@@ -168,7 +168,8 @@ export async function loadContents(
   )
 }
 
-let contentListener: ((page: string, blocks: Blocks) => void) | undefined
+let contentListener:
+  ((page: string, blocks: Blocks, saved: boolean) => void) | undefined
 /** Dipanggil dengan isi halaman yang baru dibuka atau disimpan. */
 export const onContent = (listener: typeof contentListener) => {
   contentListener = listener
@@ -216,7 +217,7 @@ async function open(page: string): Promise<OpenedDocument> {
     if (existing.draft) return { saver: existing, blocks: existing.draft }
   }
   const stored = await loadContent(page)
-  contentListener?.(page, stored.value)
+  contentListener?.(page, stored.value, false)
   if (existing) closeDocument(page, existing)
 
   const draft = await findOrphanedDraft(user, page)
@@ -228,7 +229,7 @@ async function open(page: string): Promise<OpenedDocument> {
   const save = async (value: Blocks, version: string) => {
     const previous = known
     const updated = await saveContent(page, value, version)
-    contentListener?.(page, value)
+    contentListener?.(page, value, true)
     known = {
       value,
       version: updated,
@@ -287,7 +288,7 @@ export async function appendContent(page: string, added: Blocks) {
   while (list.length > 0 && isBlank([list.at(-1)!])) list.pop()
   const next = [...list, ...added] as Blocks
   saver.version = await saveContent(page, next, saver.version)
-  contentListener?.(page, next)
+  contentListener?.(page, next, true)
 }
 
 function closeDocument(page: string, saver: AutoSaver<Blocks>) {

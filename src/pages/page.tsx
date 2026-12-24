@@ -291,11 +291,12 @@ function PageView({
                 <>
                   <PageViewMenu page={page} />
                   <DropdownMenuSeparator />
-                  <p className="px-2 py-1.5 text-xs text-muted-foreground tabular-nums">
-                    {(count?.words ?? 0).toLocaleString("en-US")} words ·{" "}
-                    {(count?.characters ?? 0).toLocaleString("en-US")}{" "}
-                    characters
-                  </p>
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground tabular-nums">
+                    <p>{describeCount(count)}</p>
+                    {count?.selected && (
+                      <p>Selected: {describeCount(count.selected)}</p>
+                    )}
+                  </div>
                 </>
               )}
             </DropdownMenuContent>
@@ -398,6 +399,9 @@ function PageView({
     </CurrentPageContext>
   )
 }
+
+const describeCount = ({ words, characters } = { words: 0, characters: 0 }) =>
+  `${words.toLocaleString("en-US")} words · ${characters.toLocaleString("en-US")} characters`
 
 const labels: [SaveStatus, string][] = [
   ["conflict", "Conflict"],

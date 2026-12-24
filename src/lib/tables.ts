@@ -1,3 +1,4 @@
+import { thisMinute } from "./calendar"
 import { fileName } from "./file-ref"
 import {
   FormulaError,
@@ -30,12 +31,20 @@ import {
 export type TableConfig = { id: string; columns: Column[] }
 /** Isi tersimpan sebuah baris, bila ada. */
 export type ReadStored = (table: string, row: string) => Values | undefined
+/** Kapan isi itu terakhir disimpan, menurut server. */
+export type ReadSaved = (table: string, row: string) => string | undefined
 
 type Resolved = {
   column: Column
   formula?: Formula
   /** Tabel yang isinya dibutuhkan untuk menghitung kolom ini. */
   needs: ReadonlySet<string>
+}
+
+/** Waktu dari server, ditulis seperti isi sel tanggal menurut jam perangkat. */
+function moment(time: string): Value {
+  const date = new Date(time)
+  return Number.isNaN(date.getTime()) ? null : thisMinute(date)
 }
 
 const NONE: Page[] = []
@@ -282,7 +291,8 @@ export class Tables {
    */
   evaluator(
     read: ReadStored,
-    today: string
+    today: string,
+    savedAt?: ReadSaved
   ): (table: string, page: Page) => Row {
     const cells = new Map<string, Value>()
     const lists = new Map<string, Value[]>()
@@ -361,6 +371,15 @@ export class Tables {
     }
     const calculate = (table: string, page: Page, column: Column): Value => {
       if (column.error) return null
+      if (column.type === "created") return moment(page.created)
+      if (column.type === "updated") {
+        // Nama ada di halamannya, isi kolom lainnya disimpan terpisah.
+        const saved = savedAt?.(table, page.id) ?? ""
+        return moment(saved > page.updated ? saved : page.updated)
+      }
+      if (column.type === "serial") {
+        return getValue({ page, values: valuesOf(table, page.id) }, column)
+      }
       if (column.type === "relation") {
         const ids = linked(page, table, column).map(({ id }) => id)
         return ids.length > 0 ? ids : null

@@ -5,6 +5,7 @@ import { PAGE_LINK, fileRefs, isBlank, rewriteBlocks } from "./blocks"
 import { copyFile, copyFileRefs } from "./copy-files"
 import { isCoverFile } from "./covers"
 import { fileName, isFileUrl, withName } from "./file-ref"
+import type { Database } from "./databases"
 import { newContent, saveContent, type Blocks } from "./documents"
 import { createPage, deletePage, queryClient } from "./pages"
 import {
@@ -104,6 +105,16 @@ async function copyCellFiles(page: string, values: Values, columns: string[]) {
   await bf.collection("page_properties").update(page, { properties })
 }
 
+/** Baris yang disalin di tabel yang sama mendapat nomor otomatisnya sendiri. */
+const unnumbered = (values?: Values, database?: Database) =>
+  values &&
+  Object.fromEntries(
+    Object.entries(values).filter(
+      ([id]) =>
+        !database?.columns.some((c) => c.id === id && c.type === "serial")
+    )
+  )
+
 type Place = Pick<Page, "title" | "parent" | "position">
 
 /**
@@ -192,7 +203,7 @@ async function copyTree(
         ?.values(
           values.get(node.id) ?? {},
           calculated.values.get(node.id) ?? {}
-        ) ?? values.get(node.id)
+        ) ?? unnumbered(values.get(node.id), databases.get(node.parent!))
     if (properties && Object.keys(properties).length > 0) {
       create("page_properties", page, {
         userId,

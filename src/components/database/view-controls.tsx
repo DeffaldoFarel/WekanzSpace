@@ -8,6 +8,7 @@ import {
   PlusIcon,
   Rows3Icon,
   SearchIcon,
+  WorkflowIcon,
   XIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -19,8 +20,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { addNesting, updateDatabase } from "@/lib/databases"
-import { INTERVALS, groupColumn, groupColumns, nestColumns } from "@/lib/groups"
+import { addDependencies, addNesting, updateDatabase } from "@/lib/databases"
+import { dependencyColumn } from "@/lib/dependencies"
+import { INTERVALS, groupColumns, groupings, nestColumns } from "@/lib/groups"
 import {
   OPTION_COLORS,
   activeFilters,
@@ -608,7 +610,7 @@ const ROW_HEIGHTS: [lines: number, label: string][] = [
 
 /** Susunan baris di tampilan tabel. */
 export function LayoutControl({ databaseId, view, columns }: Props) {
-  const group = groupColumn(view, columns)
+  const [group, subgroup] = groupings(view, columns)
   const parents = nestColumns(columns, databaseId)
   const nested = parents.find((c) => c.id === view.nest)
   const update = (patch: Partial<View>) =>
@@ -620,7 +622,7 @@ export function LayoutControl({ databaseId, view, columns }: Props) {
     <Popover>
       <ToolbarTrigger
         label="Table layout"
-        count={(group ? 1 : 0) + (nested ? 1 : 0)}
+        count={(group ? 1 : 0) + (subgroup ? 1 : 0) + (nested ? 1 : 0)}
       >
         <Rows3Icon />
       </ToolbarTrigger>
@@ -633,7 +635,7 @@ export function LayoutControl({ databaseId, view, columns }: Props) {
         />
         <LayoutChoice
           label="Group by"
-          value={group?.id ?? ""}
+          value={group?.column.id ?? ""}
           options={[
             ["", "No grouping"],
             ...groupColumns(columns).map((c): [string, string] => [
@@ -641,34 +643,119 @@ export function LayoutControl({ databaseId, view, columns }: Props) {
               c.name || "Untitled",
             ]),
           ]}
-          onChange={(column) => update({ column, collapsed: [] })}
+          onChange={(column) =>
+            update({ column, subgroup: undefined, collapsed: [] })
+          }
         />
-        <LayoutChoice
-          label="Sub-items"
-          value={nested?.id ?? ""}
-          options={[
-            ["", "Off"],
-            ...(parents.length > 0
-              ? parents.map((c): [string, string] => [
-                  c.id,
-                  `By ${c.name || "Untitled"}`,
-                ])
-              : [["new", "On"] as [string, string]]),
-          ]}
-          onChange={(value) => {
-            if (value === "new") addNesting(databaseId, view.id)
-            else update({ nest: value || undefined })
-          }}
-        />
-        {group && valueType(group) === "date" && (
+        {group && valueType(group.column) === "date" && (
           <LayoutChoice
             label="Dates by"
-            value={view.interval ?? "month"}
+            value={group.interval}
             options={Object.entries(INTERVALS)}
             onChange={(value) =>
               update({ interval: value as View["interval"], collapsed: [] })
             }
           />
+        )}
+        {group && (
+          <LayoutChoice
+            label="Then by"
+            value={subgroup?.column.id ?? ""}
+            options={[
+              ["", "Nothing"],
+              ...groupColumns(columns)
+                .filter((c) => c !== group.column || valueType(c) === "date")
+                .map((c): [string, string] => [c.id, c.name || "Untitled"]),
+            ]}
+            onChange={(column) =>
+              update({
+                subgroup: column ? { column } : undefined,
+                collapsed: [],
+              })
+            }
+          />
+        )}
+        {subgroup && valueType(subgroup.column) === "date" && (
+          <LayoutChoice
+            label="Then dates by"
+            value={subgroup.interval}
+            options={Object.entries(INTERVALS)}
+            onChange={(value) =>
+              update({
+                subgroup: {
+                  column: subgroup.column.id,
+                  interval: value as View["interval"],
+                },
+                collapsed: [],
+              })
+            }
+          />
+        )}
+        <LayoutChoice
+          label="Sub-items"
+          value={nested?.id ?? ""}
+          options={[["", "Off"], ...relationChoices(parents)]}
+          onChange={(value) => {
+            if (value === "new") addNesting(databaseId, view.id)
+            else update({ nest: value || undefined })
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Relasi yang sudah ada, atau pasangan baru untuk keperluan ini. */
+const relationChoices = (columns: Column[]): [string, string][] => [
+  ...columns.map((c): [string, string] => [c.id, `By ${c.name || "Untitled"}`]),
+  ["new", columns.length > 0 ? "New relation" : "On"],
+]
+
+/** Baris mana yang menunggu baris lain di linimasa. */
+export function DependencyControl({ databaseId, view, columns }: Props) {
+  const { dependency } = view
+  const chosen = dependencyColumn(view, columns)
+  const update = (next: View["dependency"]) =>
+    updateDatabase(
+      databaseId,
+      changeView(view.id, () => ({ dependency: next }))
+    )
+  return (
+    <Popover>
+      <ToolbarTrigger label="Dependencies" count={chosen ? 1 : 0}>
+        <WorkflowIcon />
+      </ToolbarTrigger>
+      <PopoverContent align="end" className="w-72 gap-2 p-2.5">
+        <LayoutChoice
+          label="Dependencies"
+          value={chosen?.id ?? ""}
+          options={[
+            ["", "Off"],
+            ...relationChoices(nestColumns(columns, databaseId)),
+          ]}
+          onChange={(value) => {
+            if (value === "new") addDependencies(databaseId, view.id)
+            else update(value ? { ...dependency, column: value } : undefined)
+          }}
+        />
+        {chosen && (
+          <>
+            <LayoutChoice
+              label="When rows overlap"
+              value={dependency!.shift ? "shift" : ""}
+              options={[
+                ["", "Only mark them"],
+                ["shift", "Move the later rows"],
+              ]}
+              onChange={(value) =>
+                update({ column: chosen.id, shift: value !== "" || undefined })
+              }
+            />
+            <p className="text-muted-foreground">
+              Drag the dot at the end of a bar to the row that has to wait for
+              it. Click a line to remove it.
+            </p>
+          </>
         )}
       </PopoverContent>
     </Popover>

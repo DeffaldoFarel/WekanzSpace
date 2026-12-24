@@ -41,8 +41,10 @@ export function blocksToText(blocks: unknown): string {
   return lines.join("\n")
 }
 
+export type TextCount = { words: number; characters: number }
+
 /** Jumlah kata dan huruf, tanpa menghitung tanda baca yang berdiri sendiri. */
-export function countText(text: string) {
+export function countText(text: string): TextCount {
   const words = text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word))
   return {
     words: words.length,

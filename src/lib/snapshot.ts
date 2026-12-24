@@ -94,7 +94,11 @@ export async function takeSnapshot(pageId?: string): Promise<FullSnapshot> {
   ])
   const stored = new Map(needs.map((id, i) => [id, rows[i]]))
   const read = (table: string, row: string) => stored.get(table)?.[row]?.value
-  const row = tables.evaluator(read, today())
+  const row = tables.evaluator(
+    read,
+    today(),
+    (table, row) => stored.get(table)?.[row]?.version
+  )
   const tableRows = included.filter(
     (node) => node.parent && stored.has(node.parent)
   )

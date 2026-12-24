@@ -23,6 +23,9 @@ export type ColumnType =
   | "rollup"
   | "formula"
   | "button"
+  | "created"
+  | "updated"
+  | "serial"
 
 export const OPTION_COLORS = [
   "gray",
@@ -62,6 +65,9 @@ export type Column = {
   action?: ButtonAction
   /** Hanya untuk kolom tanggal. */
   reminder?: Reminder
+  /** Awalan nomor otomatis, dan nomor untuk baris berikutnya. */
+  prefix?: string
+  next?: number
 
   // Hanya diisi tables.ts, tidak pernah disimpan. Untuk relasi, `options` di
   // sana berisi baris tabel tujuannya.
@@ -208,6 +214,13 @@ export type View = {
   nest?: string
   /** Lebar kelompok tanggal di tabel. */
   interval?: ChartSettings["interval"]
+  /**
+   * Linimasa: relasi ke baris yang harus selesai lebih dulu. Dengan `shift`,
+   * baris yang menunggu ikut mundur bila bertabrakan.
+   */
+  dependency?: { column: string; shift?: boolean }
+  /** Kelompok tingkat kedua di tabel. */
+  subgroup?: { column: string; interval?: ChartSettings["interval"] }
   /** Kelompok dan baris tabel yang sedang dilipat; lihat groups.ts. */
   collapsed?: string[]
   /** Warna otomatis. Yang lebih atas didahulukan. */
@@ -239,16 +252,30 @@ export type DatabaseConfig = {
 }
 
 /** Jenis isinya: hasil rumus diperlakukan seperti kolom biasa sejenisnya. */
-export const valueType = (column: Column): ColumnType =>
-  column.type === "relation"
-    ? "multi"
-    : column.type === "formula" || column.type === "rollup"
-      ? (column.result ?? "text")
-      : column.type
+export function valueType(column: Column): ColumnType {
+  switch (column.type) {
+    case "relation":
+      return "multi"
+    case "formula":
+    case "rollup":
+      return column.result ?? "text"
+    case "created":
+    case "updated":
+      return "date"
+    case "serial":
+      return "number"
+    default:
+      return column.type
+  }
+}
 
-/** Hasil hitungan tidak bisa diketik. */
-export const isComputed = ({ type }: Column) =>
-  type === "formula" || type === "rollup"
+/** Diisi oleh aplikasi, bukan dihitung dari kolom lain. */
+export const isAutomatic = ({ type }: Column) =>
+  type === "created" || type === "updated" || type === "serial"
+
+/** Hasil hitungan dan isi otomatis tidak bisa diketik. */
+export const isComputed = (column: Column) =>
+  column.type === "formula" || column.type === "rollup" || isAutomatic(column)
 
 /** Kolom yang punya isi; tombol tidak. */
 export const dataColumns = (columns: Column[]) =>
@@ -368,6 +395,36 @@ function readValue(values: Values, column: Column): Value {
   }
 }
 
+// ── Nomor otomatis ───────────────────────────────────────────────────────────
+
+/**
+ * Nomor untuk baris yang belum punya, menurut urutan dibuatnya. Baris salinan
+ * membawa nomor aslinya, jadi yang lebih baru mendapat nomor sendiri. Nomor
+ * baris yang sudah dihapus tidak dipakai lagi.
+ */
+export function numberRows(
+  pages: Page[],
+  { next = 1 }: Pick<Column, "next">,
+  numberOf: (row: string) => Value | undefined
+) {
+  const taken = new Set<number>()
+  const missing: string[] = []
+  const oldest = [...pages].sort((a, b) =>
+    a.created === b.created ? byPosition(a, b) : a.created < b.created ? -1 : 1
+  )
+  for (const { id } of oldest) {
+    const number = numberOf(id)
+    if (typeof number === "number" && !taken.has(number)) taken.add(number)
+    else missing.push(id)
+  }
+  let free = [...taken].reduce((max, n) => Math.max(max, n + 1), next)
+  const numbers = missing.map((id): [row: string, number: number] => [
+    id,
+    free++,
+  ])
+  return { numbers, next: free }
+}
+
 // ── Beberapa baris sekaligus ─────────────────────────────────────────────────
 
 const listOf = (value: Value) => (Array.isArray(value) ? value : [])
@@ -441,10 +498,15 @@ const optionNames = (column: Column, value: Value) =>
     .map((option) => option.name)
     .join(", ")
 
+/** "TASK-12", atau hanya angkanya bila tanpa awalan. */
+const serialText = ({ prefix }: Column, value: number) =>
+  prefix ? `${prefix}-${value}` : String(value)
+
 /** Isi sel seperti yang tampil di layar. */
 export function formatValue(column: Column, value: Value): string {
   if (value === null) return ""
   const type = valueType(column)
+  if (column.type === "serial") return serialText(column, value as number)
   if (type === "number") return formatNumber(value as number, column.format)
   if (type === "date") return formatRange(String(value))
   if (isChoice(type)) return optionNames(column, value)
@@ -462,6 +524,7 @@ export function plainValue(column: Column, value: Value): string {
     return String(value).replaceAll("T", " ").replace("/", " → ")
   }
   if (isChoice(type)) return optionNames(column, value)
+  if (column.type === "serial") return serialText(column, value as number)
   if (type === "number") return plainNumber(value as number, column.format)
   return formatValue(column, value)
 }
@@ -975,8 +1038,14 @@ function moveCalculation(view: View, id: string, next?: string): View {
 function moveView(view: View, id: string, next: string): View {
   const moved = moveCalculation(view, id, next)
   if (view.column === id) moved.column = next
+  if (view.subgroup?.column === id) {
+    moved.subgroup = { ...view.subgroup, column: next }
+  }
   if (view.color === id) moved.color = next
   if (view.nest === id) moved.nest = next
+  if (view.dependency?.column === id) {
+    moved.dependency = { ...view.dependency, column: next }
+  }
   moved.colors = view.colors?.map((rule) => ({
     ...rule,
     when: rule.when.column === id ? { ...rule.when, column: next } : rule.when,

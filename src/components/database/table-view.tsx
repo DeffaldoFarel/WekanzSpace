@@ -11,9 +11,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { today } from "@/lib/calendar"
 import { setCell, updateDatabase } from "@/lib/databases"
 import {
-  groupColumn,
   groupKey,
-  groupValue,
+  groupValues,
+  groupings,
   nestRows,
   rowKey,
   tableItems,
@@ -74,6 +74,9 @@ const defaultWidths: Record<ColumnType, number> = {
   rollup: 150,
   formula: 150,
   button: 150,
+  created: 180,
+  updated: 180,
+  serial: 100,
 }
 
 const widthOf = (column: Column) => column.width ?? defaultWidths[column.type]
@@ -148,7 +151,7 @@ export function TableView({
     () => items.flatMap((item) => ("row" in item ? [item.row] : [])),
     [items]
   )
-  const grouping = groupColumn(view, allColumns)
+  const groupedBy = groupings(view, allColumns).map(({ column }) => column)
   const fold = useCallback(
     (key: string, closed: boolean) =>
       updateDatabase(
@@ -217,11 +220,15 @@ export function TableView({
       selectable && visible.length <= limit
         ? (added) =>
             onCreate(
-              grouping && isStored(grouping) && last
+              last
                 ? added.map((row) => ({
                     ...row,
                     values: {
-                      [grouping.id]: getValue(last, grouping),
+                      ...Object.fromEntries(
+                        groupedBy
+                          .filter(isStored)
+                          .map((column) => [column.id, getValue(last, column)])
+                      ),
                       ...row.values,
                     },
                   }))
@@ -284,18 +291,18 @@ export function TableView({
         )
       }
     }
-    if (!grouping || !(isStored(grouping) || grouping.relation)) {
-      return { drop, moved }
-    }
-    const groupOf = (row: string) =>
-      items.find(
-        (item) =>
-          "group" in item && item.group.rows.some((r) => r.page.id === row)
-      )
     const row = rows.find((r) => r.page.id === wanted.id)
-    if (row && groupOf(id) !== groupOf(wanted.id)) {
+    if (!row) return { drop, moved }
+    // Kelompok kedua baru sama bila kelompok yang memuatnya juga sama.
+    for (const item of items) {
+      if (!("group" in item)) continue
+      const { column } = item.group.by
+      const inside = (row: string) =>
+        item.group.rows.some((r) => r.page.id === row)
+      if (!inside(wanted.id) || inside(id)) continue
+      if (!isStored(column) && !column.relation) continue
       moved = true
-      setCell(databaseId, id, grouping, getValue(row, grouping))
+      setCell(databaseId, id, column, getValue(row, column))
     }
     return { drop, moved }
   }
@@ -423,6 +430,7 @@ export function TableView({
                 if (shownRows >= limit) return null
                 if ("group" in item) {
                   const { group, open } = item
+                  const values = selectable && groupValues(group, today())
                   return (
                     <GroupRow
                       key={groupKey(group)}
@@ -440,16 +448,7 @@ export function TableView({
                         )
                       }
                       onFold={() => fold(groupKey(group), open)}
-                      onAdd={
-                        selectable && grouping && isStored(grouping)
-                          ? () =>
-                              onAdd({
-                                [grouping.id]:
-                                  groupValue(group, view, grouping, today()) ??
-                                  null,
-                              })
-                          : undefined
-                      }
+                      onAdd={values ? () => onAdd(values) : undefined}
                     />
                   )
                 }
@@ -558,7 +557,8 @@ function GroupRow({
   /** Kosong bila isi kolom kelompoknya tidak bisa ditentukan. */
   onAdd?: () => void
 }) {
-  const { label, options, rows } = group
+  const { label, options, rows, within } = group
+  const name = within ? `${within.label}, ${label}` : label
   return (
     <tr data-group className="group/group">
       {gutter}
@@ -569,14 +569,23 @@ function GroupRow({
           <td
             key={column.id}
             style={style}
-            className={cn("border-b p-0 pt-3", className)}
+            className={cn(
+              "border-b p-0",
+              group.within ? "bg-muted/30" : "pt-3",
+              className
+            )}
           >
             {column.type === "title" ? (
-              <div className="flex h-9 items-center gap-1 pr-1">
+              <div
+                className={cn(
+                  "flex h-9 items-center gap-1 pr-1",
+                  group.within && "pl-5"
+                )}
+              >
                 <button
                   type="button"
                   aria-expanded={open}
-                  aria-label={`${label}, ${plural(rows.length, "row")}`}
+                  aria-label={`${name}, ${plural(rows.length, "row")}`}
                   onClick={onFold}
                   className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-1 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
@@ -601,7 +610,7 @@ function GroupRow({
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={`Add row to ${label}`}
+                    aria-label={`Add row to ${name}`}
                     title="Add row"
                     className="opacity-0 group-hover/group:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                     onClick={onAdd}
@@ -613,7 +622,7 @@ function GroupRow({
             ) : (
               total && (
                 <p
-                  aria-label={`${column.name} in ${label}: ${total.label} ${total.text}`}
+                  aria-label={`${column.name} in ${name}: ${total.label} ${total.text}`}
                   className="flex h-9 items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground"
                 >
                   <span className="truncate">{total.label}</span>

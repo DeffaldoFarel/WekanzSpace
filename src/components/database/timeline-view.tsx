@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from "react"
-import { DndContext, useDraggable } from "@dnd-kit/core"
+import { DndContext, useDraggable, type DragMoveEvent } from "@dnd-kit/core"
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   PlusIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,9 +20,16 @@ import {
   shiftMonth,
   shiftRange,
 } from "@/lib/calendar"
+import { errorMessage } from "@/lib/baseforge"
 import { SCALES, timelineSpan, type Scale } from "@/lib/chart"
 import { useToday } from "@/lib/clock"
-import { setValue, updateDatabase } from "@/lib/databases"
+import { setCell, setCells, setValue, updateDatabase } from "@/lib/databases"
+import {
+  blockersOf,
+  delayNeeded,
+  pushLater,
+  wouldLoop,
+} from "@/lib/dependencies"
 import { useDragSensors } from "@/lib/drag"
 import {
   changeView,
@@ -29,10 +37,12 @@ import {
   selectedOptions,
   type Column,
   type Row,
+  type Value,
   type Values,
   type View,
 } from "@/lib/table"
-import { cn } from "@/lib/utils"
+import { useWidth } from "@/lib/use-width"
+import { cn, plural } from "@/lib/utils"
 import { QuickAdd, RowTitle, rowName } from "./cards"
 import { optionColors } from "./cell-class"
 
@@ -54,15 +64,31 @@ const shortMonth = format({ month: "short" })
 /** Bulan yang terakhir dilihat, supaya kembali dari halaman baris tidak melompat. */
 const lastMonth = new Map<string, string>()
 
-type Edge = "move" | "start" | "end"
+/** Yang ditarik: seluruh batang, satu ujungnya, atau garis ke baris lain. */
+type Edge = "move" | "start" | "end" | "link"
 const change = (value: string, edge: Edge, days: number) =>
-  edge === "move" ? shiftRange(value, days) : resizeRange(value, edge, days)
+  edge === "move"
+    ? shiftRange(value, days)
+    : edge === "link"
+      ? value
+      : resizeRange(value, edge, days)
+
+/** Baris yang ditunjuk saat garisnya ditarik. */
+function rowUnder({ activatorEvent, delta }: DragMoveEvent) {
+  const { clientX, clientY } = activatorEvent as PointerEvent
+  // Bisa ada garis lain di atas barisnya.
+  return document
+    .elementsFromPoint(clientX + delta.x, clientY + delta.y)
+    .map((el) => el.closest<HTMLElement>("[data-timeline-row]"))
+    .find((row) => row !== null)?.dataset.timelineRow
+}
 
 export function TimelineView({
   databaseId,
   view,
   column,
   color,
+  dependency,
   rows,
   onAdd,
 }: {
@@ -70,6 +96,8 @@ export function TimelineView({
   view: View
   column: Column
   color?: Column
+  /** Relasi ke baris yang harus selesai lebih dulu. */
+  dependency?: Column
   rows: Row[]
   onAdd: (values: Values, title: string) => Promise<boolean>
 }) {
@@ -92,6 +120,10 @@ export function TimelineView({
     id: string
     edge: Edge
     days: number
+    /** Ujung garis yang sedang ditarik, dari titik asalnya. */
+    x: number
+    y: number
+    target?: string
   } | null>(null)
 
   const { start, end, months, marks } = timelineSpan(month, scale)
@@ -103,33 +135,88 @@ export function TimelineView({
   const daysOf = (distance: number) =>
     Math.round((distance / (track.current?.offsetWidth || 1)) * total)
 
+  /** `target` harus menunggu `source`. */
+  const connect = (source: string, target?: string) => {
+    const row = rows.find((r) => r.page.id === target)
+    if (!dependency || !row || !target || target === source) return
+    const known = blockersOf(row, dependency)
+    if (known.includes(source)) return
+    if (wouldLoop(rows, dependency, target, source)) {
+      toast.error("These rows would end up waiting for each other.")
+      return
+    }
+    setCell(databaseId, target, dependency, [...known, source])
+  }
+  const disconnect = (source: Row, target: Row) => {
+    const known = blockersOf(target, dependency!)
+    const set = (value: string[]) =>
+      setCell(databaseId, target.page.id, dependency!, value)
+    set(known.filter((id) => id !== source.page.id))
+    toast(`“${rowName(target)}” no longer waits for “${rowName(source)}”.`, {
+      action: { label: "Undo", onClick: () => set(known) },
+    })
+  }
+  const reschedule = (id: string, before: string, value: string) => {
+    setValue(databaseId, id, column.id, value)
+    if (!dependency || !view.dependency?.shift) return
+    const pushed = pushLater(rows, column, dependency, id, value)
+    if (pushed.length === 0) return
+    const old = pushed.map(([id]): [string, Value] => [
+      id,
+      getValue(
+        rows.find((r) => r.page.id === id)!,
+        column
+      ),
+    ])
+    const set = (values: [string, Value][]) =>
+      void setCells(databaseId, column, values).catch((error) =>
+        toast.error(errorMessage(error))
+      )
+    set(pushed)
+    toast(`${plural(pushed.length, "waiting row")} moved along.`, {
+      action: { label: "Undo", onClick: () => set([[id, before], ...old]) },
+    })
+  }
+
+  const visible = rows.slice(0, limit)
+  const names = new Map(rows.map((row) => [row.page.id, rowName(row)]))
+  const waits = (row: Row) =>
+    dependency
+      ? blockersOf(row, dependency)
+          .flatMap((id) => names.get(id) ?? [])
+          .join(", ")
+      : ""
+
   return (
     <DndContext
       sensors={sensors}
       autoScroll={false}
       onDragStart={({ active }) => {
         const [id, edge] = String(active.id).split("@")
-        setDrag({ id, edge: edge as Edge, days: 0 })
+        setDrag({ id, edge: edge as Edge, days: 0, x: 0, y: 0 })
       }}
-      onDragMove={({ delta }) => {
-        const days = daysOf(delta.x)
+      onDragMove={(event) => {
+        const { x, y } = event.delta
+        if (String(event.active.id).endsWith("@link")) {
+          const target = rowUnder(event)
+          setDrag((now) => now && { ...now, x, y, target })
+          return
+        }
+        const days = daysOf(x)
         setDrag((now) => (now && now.days !== days ? { ...now, days } : now))
       }}
       onDragCancel={() => setDrag(null)}
-      onDragEnd={({ active, delta }) => {
+      onDragEnd={(event) => {
+        const { active, delta } = event
         setDrag(null)
         // Gerakan terakhir bisa belum sempat masuk ke `drag`.
         const days = daysOf(delta.x)
         const [id, edge] = String(active.id).split("@")
+        if (edge === "link") return connect(id, rowUnder(event))
         const row = rows.find((r) => r.page.id === id)
         const value = row && getValue(row, column)
         if (!value || days === 0) return
-        setValue(
-          databaseId,
-          id,
-          column.id,
-          change(String(value), edge as Edge, days)
-        )
+        reschedule(id, String(value), change(String(value), edge as Edge, days))
       }}
     >
       <div className="flex flex-wrap items-center gap-1 py-2">
@@ -241,26 +328,44 @@ export function TimelineView({
               ))}
             </div>
           </div>
-          <ul>
-            {rows.slice(0, limit).map((row) => {
-              const moving = drag?.id === row.page.id ? drag : null
-              return (
-                <TimelineRow
-                  key={row.page.id}
-                  databaseId={databaseId}
-                  row={row}
-                  column={column}
-                  color={color}
-                  start={start}
-                  end={end}
-                  now={now}
-                  edge={moving?.edge}
-                  days={moving?.days ?? 0}
-                  onShow={(day) => show(around(day))}
-                />
-              )
-            })}
-          </ul>
+          <div className="relative">
+            <ul>
+              {visible.map((row) => {
+                const moving = drag?.id === row.page.id ? drag : null
+                return (
+                  <TimelineRow
+                    key={row.page.id}
+                    databaseId={databaseId}
+                    row={row}
+                    column={column}
+                    color={color}
+                    start={start}
+                    end={end}
+                    now={now}
+                    edge={moving?.edge}
+                    days={moving?.days ?? 0}
+                    linkable={dependency !== undefined}
+                    target={
+                      drag?.target === row.page.id && drag.id !== row.page.id
+                    }
+                    waits={waits(row)}
+                    onShow={(day) => show(around(day))}
+                  />
+                )
+              })}
+            </ul>
+            {dependency && (
+              <Lines
+                rows={visible}
+                column={column}
+                dependency={dependency}
+                start={start}
+                end={end}
+                drag={drag}
+                onRemove={disconnect}
+              />
+            )}
+          </div>
           <div className="flex">
             <QuickAdd
               label="Add row to timeline"
@@ -303,6 +408,12 @@ type RowProps = {
   /** Terisi selama batangnya ditarik. */
   edge?: Edge
   days: number
+  /** Punya titik untuk menarik garis ke baris yang menunggunya. */
+  linkable: boolean
+  /** Garis yang sedang ditarik ada di atas baris ini. */
+  target: boolean
+  /** Nama baris yang ditunggunya. */
+  waits: string
   onShow: (day: string) => void
 }
 
@@ -320,7 +431,13 @@ const TimelineRow = memo(
     // Hari terakhirnya ikut terisi penuh.
     const after = range && shiftDay(dayOf(range.end ?? range.start), 1)
     return (
-      <li className="flex h-9 border-b text-sm hover:bg-muted/40">
+      <li
+        data-timeline-row={row.page.id}
+        className={cn(
+          "flex h-9 border-b text-sm hover:bg-muted/40",
+          props.target && "bg-muted"
+        )}
+      >
         <div className={nameClass}>
           <RowLink
             id={row.page.id}
@@ -390,6 +507,9 @@ const TimelineRow = memo(
     a.now === b.now &&
     a.edge === b.edge &&
     a.days === b.days &&
+    a.linkable === b.linkable &&
+    a.target === b.target &&
+    a.waits === b.waits &&
     getValue(a.row, a.column) === getValue(b.row, b.column) &&
     (!a.color || getValue(a.row, a.color) === getValue(b.row, a.color))
 )
@@ -403,13 +523,16 @@ function Bar({
   value,
   first,
   after,
+  linkable,
+  waits,
 }: RowProps & { value: string; first: string; after: string }) {
   const { setNodeRef, listeners } = useDraggable({ id: `${row.page.id}@move` })
   const total = daysBetween(start, end)
   const from = first < start ? start : first
   const to = after > end ? end : after
   const option = color && selectedOptions(color, getValue(row, color))[0]
-  const text = `${rowName(row)}, ${formatRange(value)}`
+  const text = `${rowName(row)}, ${formatRange(value)}${waits && `, waits for ${waits}`}`
+  const dragged = edge !== undefined && edge !== "link"
   return (
     <div
       ref={setNodeRef}
@@ -418,7 +541,7 @@ function Bar({
       className={cn(
         "group/bar absolute inset-y-1.5 min-w-2 cursor-grab touch-manipulation",
         optionColors[option?.color ?? "gray"],
-        edge && "z-10 cursor-grabbing ring-1 ring-ring"
+        dragged && "z-10 cursor-grabbing ring-1 ring-ring"
       )}
       style={{
         left: `${(daysBetween(start, from) / total) * 100}%`,
@@ -437,11 +560,138 @@ function Bar({
       >
         {/* Jaraknya di dalam, supaya batang sehari tidak melebar. */}
         <span className="px-2">
-          {edge ? formatRange(value) : <RowTitle row={row} />}
+          {dragged ? formatRange(value) : <RowTitle row={row} />}
         </span>
       </RowLink>
       {first >= start && <Handle row={row} edge="start" />}
       {after <= end && <Handle row={row} edge="end" />}
+      {linkable && after <= end && <LinkHandle row={row} />}
+    </div>
+  )
+}
+
+/** Titik di belakang batang, ditarik ke baris yang harus menunggunya. */
+function LinkHandle({ row }: { row: Row }) {
+  const { setNodeRef, listeners } = useDraggable({ id: `${row.page.id}@link` })
+  return (
+    <span
+      ref={setNodeRef}
+      {...listeners}
+      data-link={rowName(row)}
+      title="Drag to a row that has to wait for this one"
+      className="absolute inset-y-0 -right-6 flex w-5 cursor-crosshair touch-manipulation items-center justify-center opacity-0 group-hover/bar:opacity-100 pointer-coarse:opacity-100"
+    >
+      <span className="size-2 rounded-full border border-muted-foreground bg-background" />
+    </span>
+  )
+}
+
+const ROW = 36
+/** Jarak garis dari ujung batang sebelum berbelok. */
+const TURN = 8
+
+/** Garis siku dari akhir satu batang ke awal batang lainnya. */
+function route(x1: number, y1: number, x2: number, y2: number): string {
+  if (x2 >= x1 + 2 * TURN) return `M${x1} ${y1}h${TURN}V${y2}H${x2}`
+  // Lewat batas baris, supaya tidak menutupi batangnya.
+  const border = y2 + (y2 > y1 ? -ROW / 2 : ROW / 2)
+  return `M${x1} ${y1}h${TURN}V${border}H${x2 - TURN}V${y2}H${x2}`
+}
+
+function Lines({
+  rows,
+  column,
+  dependency,
+  start,
+  end,
+  drag,
+  onRemove,
+}: {
+  rows: Row[]
+  column: Column
+  dependency: Column
+  start: string
+  end: string
+  drag: { id: string; edge: Edge; days: number; x: number; y: number } | null
+  onRemove: (source: Row, target: Row) => void
+}) {
+  const [area, width] = useWidth()
+  const total = daysBetween(start, end)
+  const x = (day: string) => (daysBetween(start, day) / total) * width
+  const bars = new Map(
+    rows.map((row, index) => {
+      const stored = getValue(row, column)
+      const value =
+        stored && drag?.id === row.page.id
+          ? change(String(stored), drag.edge, drag.days)
+          : stored
+      const range = parseRange(value)
+      return [
+        row.page.id,
+        range && {
+          row,
+          value,
+          from: x(dayOf(range.start)),
+          to: x(shiftDay(dayOf(range.end ?? range.start), 1)),
+          y: index * ROW + ROW / 2,
+        },
+      ]
+    })
+  )
+  const pulled = drag?.edge === "link" && bars.get(drag.id)
+  return (
+    <div
+      ref={area}
+      className="pointer-events-none absolute inset-y-0 right-0 left-28 z-10 sm:left-44"
+    >
+      <svg aria-hidden className="size-full overflow-hidden">
+        {[...bars.values()].flatMap((target) =>
+          !target
+            ? []
+            : blockersOf(target.row, dependency).flatMap((id) => {
+                const source = bars.get(id)
+                if (!source) return []
+                const late = delayNeeded(source.value, target.value) > 0
+                const path = route(source.to, source.y, target.from, target.y)
+                return (
+                  <g
+                    key={`${id}/${target.row.page.id}`}
+                    data-dependency={`${rowName(source.row)} → ${rowName(target.row)}`}
+                    data-late={late || undefined}
+                    className={cn(
+                      "group/line",
+                      late ? "text-destructive" : "text-muted-foreground"
+                    )}
+                  >
+                    <path
+                      d={path}
+                      className="fill-none stroke-current group-hover/line:stroke-2"
+                    />
+                    <path
+                      d={`M${target.from} ${target.y}l-5 -3.5v7z`}
+                      className="fill-current"
+                    />
+                    <path
+                      d={path}
+                      strokeWidth={9}
+                      className="[pointer-events:stroke] cursor-pointer fill-none stroke-transparent"
+                      onClick={() => onRemove(source.row, target.row)}
+                    >
+                      <title>
+                        {`“${rowName(target.row)}” waits for “${rowName(source.row)}”. Click to remove.`}
+                      </title>
+                    </path>
+                  </g>
+                )
+              })
+        )}
+        {pulled && (
+          <path
+            d={`M${pulled.to} ${pulled.y}l${drag.x + 14} ${drag.y}`}
+            className="fill-none stroke-primary"
+          />
+        )}
+      </svg>
     </div>
   )
 }

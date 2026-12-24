@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { ClientResponseError, type BatchRequest } from "@wekanz/baseforge"
 import { generateNKeysBetween } from "fractional-indexing"
@@ -30,6 +30,7 @@ import {
   defaultDatabase,
   insertColumn,
   newId,
+  numberRows,
   removeColumn,
   replaceColumn,
   uniqueName,
@@ -40,6 +41,7 @@ import {
   type DatabaseConfig,
   type Value,
   type Values,
+  type View,
   type ViewType,
 } from "./table"
 import { Tables, reverseColumns } from "./tables"
@@ -249,7 +251,8 @@ export function useTable(id: string) {
     const byTable = new Map(needs.map((table, i) => [table, data[i]]))
     const row = tables.evaluator(
       (table, page) => byTable.get(table)?.[page]?.value,
-      day
+      day,
+      (table, page) => byTable.get(table)?.[page]?.version
     )
     return (page: Page) => row(id, page)
   }, [tables, needs, data, day, id])
@@ -299,6 +302,14 @@ function withRules(database: string, row: string, patch: Values): Values {
 
 export function setValues(database: string, row: string, change: Values) {
   const patch = withRules(database, row, change)
+  editValues(database, row, (values) => ({ ...values, ...patch }))
+}
+
+function editValues(
+  database: string,
+  row: string,
+  change: (values: Values) => Values
+) {
   const { queryKey } = valuesQuery(database)
   void queryClient.cancelQueries({ queryKey })
   edit<Values>(
@@ -329,8 +340,63 @@ export function setValues(database: string, row: string, change: Values) {
           (rows) => rows && { ...rows, [row]: stored }
         ),
     }),
-    (values) => ({ ...values, ...patch })
+    change
   )
+}
+
+// ── Nomor otomatis ───────────────────────────────────────────────────────────
+
+const numbering = new Set<string>()
+
+/**
+ * Beri nomor ke baris yang belum punya. Dipanggil setiap kali barisnya berubah,
+ * jadi dari mana pun baris dibuat, nomornya menyusul saat tabelnya dibuka.
+ */
+export async function numberNewRows(database: string) {
+  if (numbering.has(database)) return
+  numbering.add(database)
+  try {
+    const { queryKey } = valuesQuery(database)
+    // Diperiksa lagi setelahnya: baris baru bisa datang selama menyimpan.
+    for (let round = 0; round < 3; round++) {
+      let found = false
+      const rows = queryClient.getQueryData(queryKey)
+      const config = cachedDatabases().find((d) => d.id === database)
+      if (!rows || !config) return
+      const pages = getTables(cachedDatabases(), cachedPages()).rowPages(
+        database
+      )
+      for (const column of config.columns) {
+        if (column.type !== "serial") continue
+        const { id } = column
+        const { numbers, next } = numberRows(
+          pages,
+          column,
+          (row) => rows[row]?.value[id]
+        )
+        if (numbers.length === 0) continue
+        found = true
+        updateDatabase(
+          database,
+          changeColumn(id, (current) => ({
+            next: Math.max(current.next ?? 1, next),
+          }))
+        )
+        await inBatches(numbers, ([row, number]) => {
+          const before = rows[row]?.value[id]
+          // Tab lain bisa sudah lebih dulu memberinya nomor.
+          editValues(database, row, (values) =>
+            values[id] === before ? { ...values, [id]: number } : values
+          )
+        })
+      }
+      if (!found) return
+    }
+  } catch {
+    // Belum tersambung ke server; dicoba lagi saat barisnya berubah.
+  } finally {
+    numbering.delete(database)
+  }
 }
 
 export const setValue = (
@@ -344,6 +410,13 @@ const idList = (value: Value | undefined) => (Array.isArray(value) ? value : [])
 /** Isi baris yang sudah dimuat, dengan perubahan yang belum tersimpan. */
 export const cachedValues = (database: string, row: string) =>
   queryClient.getQueryData(valuesQuery(database).queryKey)?.[row]?.value
+
+/** Nomori baris baru selama tabelnya tampil. `rows` berganti bersama isinya. */
+export function useNumbering(database: string, rows: unknown) {
+  useEffect(() => {
+    if (rows) void numberNewRows(database)
+  }, [database, rows])
+}
 
 /** Isi sebuah sel. `column` adalah kolom dari useTable. */
 export function setCell(
@@ -581,22 +654,36 @@ export async function addRowFrom(
   return page
 }
 
-/** Nyalakan sub-baris: pasangan relasi induk dan bagiannya, tersembunyi. */
-export function addNesting(database: string, view: string) {
-  const parent = addRelation(database, database, {
-    name: "Parent item",
-    reverseName: "Sub-items",
-  })
+/** Nyalakan sub-baris: pasangan relasi induk dan bagiannya. */
+export const addNesting = (database: string, view: string) =>
+  addHiddenPair(database, view, ["Parent item", "Sub-items"], (nest) => ({
+    nest,
+  }))
+
+/** Nyalakan ketergantungan di linimasa. */
+export const addDependencies = (database: string, view: string) =>
+  addHiddenPair(database, view, ["Blocked by", "Blocking"], (column) => ({
+    dependency: { column },
+  }))
+
+/** Relasi dua arah ke tabel yang sama, tersembunyi sampai ditampilkan. */
+function addHiddenPair(
+  database: string,
+  view: string,
+  [name, reverseName]: [string, string],
+  use: (column: string) => Partial<View>
+) {
+  const first = addRelation(database, database, { name, reverseName })
   updateDatabase(database, (config) => {
     const pair = config.columns
-      .filter((c) => c.id === parent || c.relation?.column === parent)
+      .filter((c) => c.id === first || c.relation?.column === first)
       .map((c) => c.id)
     return {
       ...config,
       views: config.views.map((v) => ({
         ...v,
         hidden: [...new Set([...(v.hidden ?? []), ...pair])],
-        ...(v.id === view && { nest: parent }),
+        ...(v.id === view && use(first)),
       })),
     }
   })

@@ -10,9 +10,11 @@ import {
   createRow,
   createRows,
   startRow,
+  useNumbering,
   useTable,
   type Database,
 } from "@/lib/databases"
+import { dependencyColumn } from "@/lib/dependencies"
 import { painter } from "@/lib/groups"
 import type { Page } from "@/lib/page-tree"
 import { useOpenRow } from "@/lib/row-panel"
@@ -43,6 +45,7 @@ import { TimelineView } from "./timeline-view"
 import {
   ColorControl,
   ColumnsControl,
+  DependencyControl,
   FilterControl,
   LayoutControl,
   SearchControl,
@@ -147,6 +150,7 @@ export function DatabaseView({
   )
 
   const paint = useMemo(() => painter(view, columns), [view, columns])
+  useNumbering(database.id, readRow && rows)
 
   const onNamed = useCallback(() => setNaming(null), [])
   const defaults = valuesFromFilters(view, columns)
@@ -264,6 +268,13 @@ export function DatabaseView({
                   )}
                   {view.type === "table" && (
                     <LayoutControl
+                      databaseId={database.id}
+                      view={view}
+                      columns={columns}
+                    />
+                  )}
+                  {view.type === "timeline" && column && (
+                    <DependencyControl
                       databaseId={database.id}
                       view={view}
                       columns={columns}
@@ -409,6 +420,7 @@ export function DatabaseView({
           view={view}
           column={column}
           color={colorColumn(view, columns)}
+          dependency={dependencyColumn(view, columns)}
           rows={shown}
           onAdd={addCard}
         />

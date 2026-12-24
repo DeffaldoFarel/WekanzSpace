@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button"
 import { VersionHistory } from "@/components/version-history"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
-import { blocksToText, countText } from "@/lib/block-text"
+import { blocksToText, countText, type TextCount } from "@/lib/block-text"
 import { isBlank } from "@/lib/blocks"
 import {
   discardDocument,
@@ -46,7 +46,8 @@ export type EditorHandle = {
   focus: () => void
   /** Lanjut menulis di baris kosong terakhir, bila `y` ada di bawah tulisan. */
   focusBelow: (y: number) => boolean
-  count: () => ReturnType<typeof countText>
+  /** Seluruh halaman, dan bagian yang sedang dipilih bila ada. */
+  count: () => TextCount & { selected?: TextCount }
 }
 
 type Props = {
@@ -160,7 +161,13 @@ function LoadedEditor({
         editor.focus()
         return true
       },
-      count: () => countText(blocksToText(editor.document)),
+      count: () => {
+        const selected = editor.getSelectedText()
+        return {
+          ...countText(blocksToText(editor.document)),
+          ...(selected.trim() && { selected: countText(selected) }),
+        }
+      },
     }
     return () => {
       editorRef.current = null

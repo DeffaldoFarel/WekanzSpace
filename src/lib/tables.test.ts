@@ -4,6 +4,8 @@ import { footerText } from "./summary"
 import {
   applyView,
   convertColumn,
+  formatValue,
+  numberRows,
   removeColumn,
   replaceColumn,
   searchRows,
@@ -424,4 +426,64 @@ test("rumus membaca tabel lain, mengikuti salinan dan sampahnya", () => {
   expect(new Tables(configs, trashed).columns("pos")[1].error).toContain(
     "Trash"
   )
+})
+
+test("waktu dibuat, waktu diubah, dan nomor otomatis dibaca sebagai isi sel", () => {
+  const columns: Column[] = [
+    title,
+    { id: "c", name: "Dibuat", type: "created" },
+    { id: "u", name: "Diubah", type: "updated" },
+    { id: "n", name: "Nomor", type: "serial", prefix: "TGS" },
+    { id: "f", name: "Rumus", type: "formula", formula: "{n} * 2" },
+  ]
+  // Tanpa zona waktu berarti jam perangkat, jadi hasilnya sama di mana pun.
+  const baris = page("a", "db", {
+    created: "2026-12-01T08:30:00",
+    updated: "2026-12-02T09:00:00",
+  })
+  const tables = new Tables(
+    [{ id: "db", columns }],
+    [page("db", null), baris, page("b", "db")]
+  )
+  const at = (saved?: string) =>
+    tables.evaluator(
+      () => ({ n: 7 }),
+      "2026-12-24",
+      () => saved
+    )("db", baris).values
+  expect(at()).toEqual({
+    c: "2026-12-01T08:30",
+    u: "2026-12-02T09:00",
+    n: 7,
+    f: 14,
+  })
+  expect(at("2026-12-03T10:00:00").u).toBe("2026-12-03T10:00")
+  // Halaman yang baru dibuat belum punya waktu dari server.
+  expect(
+    tables.evaluator(() => undefined, "")("db", page("b", "db")).values
+  ).toMatchObject({ c: null, u: null, n: null })
+  expect(formatValue(columns[3], 7)).toBe("TGS-7")
+})
+
+test("nomor diberikan menurut urutan dibuat dan tidak pernah dipakai ulang", () => {
+  const made = (id: string, created: string) => page(id, "db", { created })
+  const list = [made("c", "3"), made("a", "1"), made("b", "2"), made("d", "4")]
+  expect(numberRows(list, {}, () => undefined)).toEqual({
+    numbers: [
+      ["a", 1],
+      ["b", 2],
+      ["c", 3],
+      ["d", 4],
+    ],
+    next: 5,
+  })
+  // "d" salinan "b", dan nomor 9 pernah dipakai baris yang sudah dihapus.
+  const numbers: Values = { a: 1, b: 2, c: null, d: 2 }
+  expect(numberRows(list, { next: 10 }, (id) => numbers[id])).toEqual({
+    numbers: [
+      ["c", 10],
+      ["d", 11],
+    ],
+    next: 12,
+  })
 })

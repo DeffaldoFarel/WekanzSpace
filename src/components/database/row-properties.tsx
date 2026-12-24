@@ -2,6 +2,7 @@ import { errorMessage } from "@/lib/baseforge"
 import {
   setCell,
   updateDatabase,
+  useNumbering,
   useTable,
   type Database,
 } from "@/lib/databases"
@@ -22,6 +23,7 @@ export function RowProperties({
   editable: boolean
 }) {
   const table = useTable(database.id)
+  useNumbering(database.id, table.readRow)
   if (table.error) {
     return (
       <p className="mb-6 px-5 text-sm text-muted-foreground sm:px-14">

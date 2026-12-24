@@ -1,5 +1,12 @@
 import { expect, test } from "vitest"
-import { groupValue, nestRows, painter, rowGroups, tableItems } from "./groups"
+import {
+  groupValues,
+  nestRows,
+  painter,
+  rowGroups,
+  tableItems,
+  type Grouping,
+} from "./groups"
 import type { Page } from "./page-tree"
 import {
   activeFilters,
@@ -56,8 +63,12 @@ const filter = (
   operator: Filter["operator"],
   value: Filter["value"]
 ): Filter => ({ id, column, operator, value })
+const by = (column: Column, interval: Grouping["interval"] = "month") => ({
+  column,
+  interval,
+})
 const named = (v: View, column: Column) =>
-  rowGroups(rows, v, column).map((g) => [
+  rowGroups(rows, v, by(column, v.interval)).map((g) => [
     g.label,
     g.rows.map((r) => r.page.id).join(""),
   ])
@@ -103,14 +114,66 @@ test("kelompok yang dilipat hanya menyisakan judulnya", () => {
 })
 
 test("baris baru mendapat isi kelompoknya", () => {
-  const [november, december, none] = rowGroups(rows, view(), columns[3])
-  const value = (group: typeof november) =>
-    groupValue(group, view(), columns[3], "2026-12-25")
-  expect(value(november)).toBe("2026-11-01")
-  expect(value(december)).toBe("2026-12-25")
-  expect(value(none)).toBeNull()
+  const [november, december, none] = rowGroups(rows, view(), by(columns[3]))
+  const value = (group: typeof november) => groupValues(group, "2026-12-25")
+  expect(value(november)).toEqual({ t: "2026-11-01" })
+  expect(value(december)).toEqual({ t: "2026-12-25" })
+  expect(value(none)).toEqual({ t: null })
   const formula: Column = { id: "f", name: "F", type: "formula" }
-  expect(groupValue(november, view(), formula, "")).toBeUndefined()
+  expect(groupValues({ ...november, by: by(formula) }, "")).toBeUndefined()
+})
+
+test("kelompok tingkat kedua ada di dalam kelompoknya masing-masing", () => {
+  const v = view({ column: "s", subgroup: { column: "t" } })
+  const items = (collapsed: string[] = []) =>
+    tableItems(nestRows(rows, undefined), { ...v, collapsed }, columns)
+  const text = (collapsed?: string[]) =>
+    items(collapsed).map((i) =>
+      "row" in i
+        ? i.row.page.id
+        : `${i.group.within ? "- " : ""}${i.group.label} (${i.group.rows.length})`
+    )
+  expect(text()).toEqual([
+    "Baru (2)",
+    "- November 2026 (2)",
+    "b",
+    "e",
+    "Baru, Selesai (1)",
+    "- December 2026 (1)",
+    "d",
+    "Selesai (1)",
+    "- December 2026 (1)",
+    "a",
+    "No Status (1)",
+    "- No Tanggal (1)",
+    "c",
+  ])
+  // Bulan yang sama di kelompok lain tidak ikut terlipat.
+  const folded = text(["group:x/2026-12-01", "group:b"])
+  expect(folded).toEqual([
+    "Baru (2)",
+    "Baru, Selesai (1)",
+    "- December 2026 (1)",
+    "d",
+    "Selesai (1)",
+    "- December 2026 (1)",
+    "No Status (1)",
+    "- No Tanggal (1)",
+    "c",
+  ])
+  const inner = items().flatMap((i) => ("group" in i ? [i.group] : []))[1]
+  expect(groupValues(inner, "2026-12-25")).toEqual({
+    s: ["b"],
+    t: "2026-11-01",
+  })
+  // Kolom yang sama dua kali hanya berguna untuk tanggal.
+  expect(
+    tableItems(
+      nestRows(rows, undefined),
+      view({ column: "s", subgroup: { column: "s" } }),
+      columns
+    )
+  ).toHaveLength(9)
 })
 
 // (Status berisi Selesai) dan (Jumlah > 4 atau (Tanggal kosong))

@@ -25,6 +25,7 @@ import {
   type Row,
   type SelectOption,
   type Value,
+  type Values,
   type View,
 } from "./table"
 
@@ -130,6 +131,9 @@ export function bucketsOf(
 export type RowGroup = {
   key: string
   label: string
+  by: Grouping
+  /** Kelompok yang memuatnya, untuk kelompok tingkat kedua. */
+  within?: RowGroup
   /** Pilihan yang ditampilkan berwarna. */
   options: SelectOption[]
   rows: Row[]
@@ -139,18 +143,41 @@ export type RowGroup = {
 export const groupColumns = (columns: Column[]) =>
   groupableColumns(columns).filter((c) => c.type !== "title")
 
-export const groupColumn = (view: View, columns: Column[]) =>
-  groupColumns(columns).find((c) => c.id === view.column)
+/** Kolom kelompok dan lebar tanggalnya, dari tingkat teratas. */
+export type Grouping = { column: Column; interval: Interval }
+
+/** Kosong, satu, atau dua tingkat. */
+export function groupings(view: View, columns: Column[]): Grouping[] {
+  const { subgroup } = view
+  const usable = groupColumns(columns)
+  const first = usable.find((c) => c.id === view.column)
+  if (!first) return []
+  const second = usable.find((c) => c.id === subgroup?.column)
+  // Kolom yang sama hanya berguna untuk tanggal, misalnya tahun lalu bulan.
+  const useful = second && (second !== first || valueType(second) === "date")
+  return [
+    { column: first, interval: view.interval ?? "month" },
+    ...(useful
+      ? [{ column: second, interval: subgroup!.interval ?? "month" }]
+      : []),
+  ]
+}
 
 /**
  * Tiap baris hanya masuk ke satu kelompok, jadi beberapa pilihan sekaligus
  * menjadi kelompok sendiri. Urutannya mengikuti isi kolomnya.
  */
-export function rowGroups(rows: Row[], view: View, column: Column): RowGroup[] {
+export function rowGroups(
+  rows: Row[],
+  { sorts }: Pick<View, "sorts">,
+  by: Grouping,
+  within?: RowGroup
+): RowGroup[] {
+  const { column, interval } = by
   const groups = new Map<string, RowGroup>()
   for (const row of rows) {
     const value = getValue(row, column)
-    const buckets = bucketsOf(column, value, view.interval ?? "month")
+    const buckets = bucketsOf(column, value, interval)
     const key = buckets.map((bucket) => bucket.key).join(",")
     const group = groups.get(key)
     if (group) group.rows.push(row)
@@ -158,6 +185,8 @@ export function rowGroups(rows: Row[], view: View, column: Column): RowGroup[] {
       groups.set(key, {
         key,
         label: buckets.map((bucket) => bucket.label).join(", "),
+        by,
+        ...(within && { within }),
         options:
           column.type === "relation" ? [] : selectedOptions(column, value),
         rows: [row],
@@ -165,7 +194,7 @@ export function rowGroups(rows: Row[], view: View, column: Column): RowGroup[] {
     }
   }
   const direction =
-    view.sorts.find((s) => s.column === column.id)?.direction ?? "asc"
+    sorts.find((s) => s.column === column.id)?.direction ?? "asc"
   return [...groups.values()].sort((a, b) =>
     compareRows(a.rows[0], b.rows[0], { column: column.id, direction }, [
       column,
@@ -173,16 +202,24 @@ export function rowGroups(rows: Row[], view: View, column: Column): RowGroup[] {
   )
 }
 
-/** Isi kolom untuk baris baru di kelompok ini; undefined bila tidak bisa. */
-export function groupValue(
-  { key, rows }: RowGroup,
-  view: View,
-  column: Column,
+/**
+ * Isi kolom untuk baris baru di kelompok ini, juga di kelompok yang memuatnya;
+ * undefined bila tidak bisa ditentukan.
+ */
+export function groupValues(
+  { key, rows, by: { column, interval }, within }: RowGroup,
   today: string
-): Value | undefined {
-  if (!isStored(column)) return undefined
-  if (column.type !== "date" || key === "") return getValue(rows[0], column)
-  return bucketOf(today, view.interval ?? "month") === key ? today : key
+): Values | undefined {
+  const outer = within ? groupValues(within, today) : {}
+  if (!outer || !isStored(column)) return undefined
+  const value =
+    column.type !== "date" || key === ""
+      ? getValue(rows[0], column)
+      : bucketOf(today, interval) === key
+        ? today
+        : key
+  // Tanggal kelompok dalam lebih tepat daripada kelompok luarnya.
+  return { ...outer, [column.id]: value }
 }
 
 /** Letak sebuah baris di antara induk dan bagiannya. */
@@ -194,7 +231,8 @@ export type RowItem = {
 }
 export type TableItem = { group: RowGroup; open: boolean } | RowItem
 
-export const groupKey = (group: RowGroup) => `group:${group.key}`
+export const groupKey = ({ key, within }: RowGroup): string =>
+  `${within ? groupKey(within) + "/" : "group:"}${key}`
 export const rowKey = (id: string) => `row:${id}`
 
 /** Relasi ke tabel yang sama yang bisa menunjuk induk sebuah baris. */
@@ -271,16 +309,22 @@ export function tableItems(
       ...(open ? own.flatMap((part) => place(part, depth + 1)) : []),
     ]
   }
-  const column = groupColumn(view, columns)
-  if (!column) return roots.flatMap((row) => place(row, 0))
-  return rowGroups(roots, view, column).flatMap((group): TableItem[] => {
-    const open = !closed.has(groupKey(group))
-    return [
-      // Bagian selalu ikut kelompok induknya, juga dalam hitungannya.
-      { group: { ...group, rows: group.rows.flatMap(branch) }, open },
-      ...(open ? group.rows.flatMap((row) => place(row, 0)) : []),
-    ]
-  })
+  const divide = (
+    rows: Row[],
+    [by, ...deeper]: Grouping[],
+    within?: RowGroup
+  ): TableItem[] => {
+    if (!by) return rows.flatMap((row) => place(row, 0))
+    return rowGroups(rows, view, by, within).flatMap((group): TableItem[] => {
+      const open = !closed.has(groupKey(group))
+      return [
+        // Bagian selalu ikut kelompok induknya, juga dalam hitungannya.
+        { group: { ...group, rows: group.rows.flatMap(branch) }, open },
+        ...(open ? divide(group.rows, deeper, group) : []),
+      ]
+    })
+  }
+  return divide(roots, groupings(view, columns))
 }
 
 // ── Warna otomatis ───────────────────────────────────────────────────────────

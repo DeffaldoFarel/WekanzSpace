@@ -11,7 +11,10 @@ import {
   BetweenVerticalStartIcon,
   ChartPieIcon,
   CircleChevronDownIcon,
+  ClockIcon,
+  ClockPlusIcon,
   CopyIcon,
+  FingerprintIcon,
   EyeOffIcon,
   HashIcon,
   LinkIcon,
@@ -118,6 +121,9 @@ const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
   rollup: { label: "Rollup", icon: ChartPieIcon },
   formula: { label: "Formula", icon: SigmaIcon },
   button: { label: "Button", icon: MousePointerClickIcon },
+  created: { label: "Created time", icon: ClockPlusIcon },
+  updated: { label: "Last edited time", icon: ClockIcon },
+  serial: { label: "ID", icon: FingerprintIcon },
 }
 const configuredTypes: ConfiguredType[] = [
   "relation",
@@ -132,8 +138,10 @@ const settingNames: Partial<Record<ColumnType, string>> = {
 }
 const isConfigured = (type: ColumnType): type is ConfiguredType =>
   (configuredTypes as ColumnType[]).includes(type)
+const automaticTypes: ColumnType[] = ["created", "updated", "serial"]
 const simpleTypes = (Object.keys(columnTypes) as ColumnType[]).filter(
-  (type) => type !== "title" && !isConfigured(type)
+  (type) =>
+    type !== "title" && !isConfigured(type) && !automaticTypes.includes(type)
 )
 /** Jenis yang isinya diketik, dan bisa diganti menjadi satu sama lain. */
 const convertible: ColumnType[] = simpleTypes.filter((type) => type !== "file")
@@ -143,16 +151,18 @@ const newColumns: {
   label: string
   type: ColumnType
   style?: NumberFormat["style"]
-}[] = [...simpleTypes, ...configuredTypes].flatMap((type) => [
-  { type, label: columnTypes[type].label },
-  ...(type === "number"
-    ? Object.entries(formatStyles).map(([style, { label }]) => ({
-        type,
-        label,
-        style: style as NumberFormat["style"],
-      }))
-    : []),
-])
+}[] = [...simpleTypes, ...configuredTypes, ...automaticTypes].flatMap(
+  (type) => [
+    { type, label: columnTypes[type].label },
+    ...(type === "number"
+      ? Object.entries(formatStyles).map(([style, { label }]) => ({
+          type,
+          label,
+          style: style as NumberFormat["style"],
+        }))
+      : []),
+  ]
+)
 
 export function ColumnIcon({ type, format }: Pick<Column, "type" | "format">) {
   const Icon =
@@ -400,7 +410,26 @@ export function ColumnHeader({
               </NativeSelect>
             </label>
           )}
-          {valueType(column) === "number" && (
+          {column.type === "serial" && (
+            <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
+              Prefix
+              <LiveInput
+                aria-label="Prefix"
+                placeholder="TASK"
+                maxLength={20}
+                value={column.prefix ?? ""}
+                onType={(prefix) =>
+                  update(
+                    changeColumn(column.id, () => ({
+                      prefix: prefix.trim() || undefined,
+                    }))
+                  )
+                }
+                className="h-6 w-36 text-foreground"
+              />
+            </label>
+          )}
+          {valueType(column) === "number" && column.type !== "serial" && (
             <NumberSettings databaseId={databaseId} column={column} />
           )}
           {isChoice(column.type) && (
@@ -637,6 +666,9 @@ function DeleteWarning({
   )
   if (column.type === "button") {
     return "Values in columns changed by this button are kept."
+  }
+  if (column.type === "serial") {
+    return "Every row loses its number. A new ID column starts again from 1."
   }
   if (isComputed(column)) {
     return "Only the calculated values are lost. The source column doesn’t change."
