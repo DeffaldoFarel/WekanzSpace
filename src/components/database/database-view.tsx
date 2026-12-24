@@ -22,28 +22,45 @@ import { ViewTabs, addMissingColumn } from "./view-tabs"
 
 const EMPTY: Values = {}
 
-/** Tampilan yang terakhir dibuka di perangkat ini. */
-function useActiveView({ id, views }: Database) {
-  const key = `wekanzspace_view:${id}`
-  const [selected, setSelected] = useState(() => localStorage.getItem(key))
-  const select = (view: string) => {
-    localStorage.setItem(key, view)
-    setSelected(view)
-  }
-  return [views.find((v) => v.id === selected) ?? views[0], select] as const
+/** Tabel sebagai halamannya sendiri. Tampilan terakhir diingat di perangkat. */
+export function DatabasePage(
+  props: Pick<DatabaseViewProps, "database" | "pages" | "editable">
+) {
+  const key = `wekanzspace_view:${props.database.id}`
+  const [viewId, setViewId] = useState(() => localStorage.getItem(key))
+  return (
+    <DatabaseView
+      {...props}
+      viewId={viewId}
+      onSelectView={(view) => {
+        localStorage.setItem(key, view)
+        setViewId(view)
+      }}
+      className="px-5 sm:px-14"
+    />
+  )
+}
+
+export type DatabaseViewProps = {
+  database: Database
+  pages: Page[]
+  editable: boolean
+  /** Bila kosong atau sudah dihapus, tampilan pertama yang dipakai. */
+  viewId: string | null
+  onSelectView: (id: string) => void
+  className: string
 }
 
 export function DatabaseView({
   database,
   pages,
   editable,
-}: {
-  database: Database
-  pages: Page[]
-  editable: boolean
-}) {
-  const { columns } = database
-  const [view, selectView] = useActiveView(database)
+  viewId,
+  onSelectView,
+  className,
+}: DatabaseViewProps) {
+  const { columns, views } = database
+  const view = views.find((v) => v.id === viewId) ?? views[0]
   const column = viewColumn(view, columns)
   const values = useRowValues(database.id)
   const navigate = useNavigate()
@@ -72,7 +89,7 @@ export function DatabaseView({
 
   if (!values.data) {
     return (
-      <div className="px-5 sm:px-14">
+      <div className={className}>
         {values.isError ? (
           <div className="flex flex-col items-start gap-3 text-sm">
             <p>Isi tabel gagal dimuat. {errorMessage(values.error)}</p>
@@ -117,9 +134,9 @@ export function DatabaseView({
   const filtered = activeFilters(view, columns).length > 0
 
   return (
-    <div inert={!editable} className="px-5 sm:px-14">
+    <div inert={!editable} className={className}>
       <div className="flex flex-wrap items-center justify-end gap-1 border-b pb-1.5">
-        <ViewTabs database={database} active={view} onSelect={selectView} />
+        <ViewTabs database={database} active={view} onSelect={onSelectView} />
         <FilterControl databaseId={database.id} view={view} columns={columns} />
         <SortControl databaseId={database.id} view={view} columns={columns} />
         <Button size="sm" disabled={adding} onClick={() => void addRow()}>

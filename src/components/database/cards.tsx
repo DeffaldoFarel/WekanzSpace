@@ -17,6 +17,14 @@ export async function trashRow(page: Page) {
 
 export const rowName = (row: Row) => row.page.title || "Tanpa judul"
 
+/** Nama baris yang ditampilkan, dengan ikonnya bila ada. */
+export const RowTitle = ({ row }: { row: Row }) => (
+  <>
+    {row.page.icon && <span aria-hidden>{row.page.icon} </span>}
+    {rowName(row)}
+  </>
+)
+
 /** Isi kolom yang terisi, di bawah judul kartu. */
 export function CardValues({ row, columns }: { row: Row; columns: Column[] }) {
   const filled = columns

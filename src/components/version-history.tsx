@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
 import { toast } from "sonner"
-import { initialContent, schema } from "@/components/page-link"
+import { initialContent, schema } from "@/components/editor/schema"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {

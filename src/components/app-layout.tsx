@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router"
 import {
   ChevronsUpDownIcon,
+  LayoutTemplateIcon,
   LogOutIcon,
   MailCheckIcon,
   MonitorIcon,
@@ -25,6 +26,7 @@ import { toast } from "sonner"
 import { Favorites } from "@/components/favorites"
 import { PageTree } from "@/components/page-tree"
 import { SearchDialog } from "@/components/search-dialog"
+import { TemplateDialog } from "@/components/template-dialog"
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -66,6 +68,9 @@ function Workspace() {
   const { pageId } = useParams({ strict: false })
   const [sidebar, setSidebar] = useState(() => !narrow())
   const [searching, setSearching] = useState(false)
+  const [template, setTemplate] = useState<{ parent: string | null } | null>(
+    null
+  )
 
   // Di layar kecil sidebar menutupi halaman, jadi tutup setelah berpindah.
   const [shownPage, setShownPage] = useState(pageId)
@@ -89,7 +94,10 @@ function Workspace() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  const create = async (parent: string | null, make = createPage) => {
+  const create = async (
+    parent: string | null,
+    make: (parent: string | null) => Promise<Page | null> = createPage
+  ) => {
     const page = await make(parent)
     if (page) {
       await navigate({ to: "/p/$pageId", params: { pageId: page.id } })
@@ -137,6 +145,9 @@ function Workspace() {
               <SidebarButton onClick={() => void create(null, createDatabase)}>
                 <TableIcon /> Tabel baru
               </SidebarButton>
+              <SidebarButton onClick={() => setTemplate({ parent: null })}>
+                <LayoutTemplateIcon /> Dari template
+              </SidebarButton>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
               {loaded && <Favorites pages={pages.data} />}
@@ -154,6 +165,7 @@ function Workspace() {
                     onCreateTable={(parent) =>
                       void create(parent, createDatabase)
                     }
+                    onUseTemplate={(parent) => setTemplate({ parent })}
                     activeId={pageId}
                     onCreate={(parent) => void create(parent)}
                     onTrash={(page) => void trash(page)}
@@ -207,6 +219,11 @@ function Workspace() {
           ) : null}
         </div>
       </div>
+      <TemplateDialog
+        pages={pages.data ?? []}
+        target={template}
+        onClose={() => setTemplate(null)}
+      />
       <SearchDialog
         pages={pages.data ?? []}
         open={searching}

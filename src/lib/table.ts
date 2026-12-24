@@ -95,16 +95,14 @@ const dateColumn = (): Column => ({
   type: "date",
 })
 
-export function defaultDatabase(): DatabaseConfig {
+export function defaultDatabase(type: ViewType = "table"): DatabaseConfig {
   return {
     columns: [
       { id: TITLE_COLUMN, name: "Nama", type: "title" },
       statusColumn(),
       dateColumn(),
     ],
-    views: [
-      { id: newId(), name: "Tabel", type: "table", filters: [], sorts: [] },
-    ],
+    views: [newView(type, { columns: [], views: [] })],
   }
 }
 

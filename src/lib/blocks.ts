@@ -6,6 +6,11 @@ export const FILE_SCHEME = "wekanz-file:"
 /** Tautan `@` ke halaman lain. Judulnya selalu dibaca dari halamannya. */
 export const PAGE_LINK = "pageLink"
 
+/** Blok buatan sendiri, selain bawaan editor. */
+export const CALLOUT = "callout"
+export const TOC = "toc"
+export const DATABASE = "database"
+
 type Node = Record<string, unknown>
 const isNode = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -55,27 +60,70 @@ export const isBlank = (blocks: Blocks) =>
       (!Array.isArray(children) || children.length === 0)
   )
 
-type Rewrite = {
-  file: (url: string) => string
-  /** Pengganti tautan ke halaman; `text` adalah tulisan tautan biasa. */
-  page: (id: string, original: Node) => Node
+/**
+ * Ubah blok buatan sendiri menjadi blok biasa, untuk dibaca di luar aplikasi.
+ * Daftar isi dihilangkan, dan tabel menjadi tautan ke tabelnya.
+ */
+export function plainBlocks(blocks: Blocks): Blocks {
+  return (blocks as Node[]).flatMap((block): Node[] => {
+    const children = plainBlocks((block.children ?? []) as Blocks)
+    const props = (block.props ?? {}) as Node
+    if (block.type === TOC) return children as Node[]
+    if (block.type === DATABASE) {
+      if (!props.databaseId) return []
+      const link = { type: PAGE_LINK, props: { pageId: props.databaseId } }
+      return [{ type: "paragraph", props: {}, content: [link], children }]
+    }
+    if (block.type === CALLOUT) {
+      const content = Array.isArray(block.content) ? block.content : []
+      const icon = { type: "text", text: `${props.icon ?? "💡"} `, styles: {} }
+      return [
+        { type: "quote", props: {}, content: [icon, ...content], children: [] },
+        ...(children as Node[]),
+      ]
+    }
+    return [{ ...block, children }]
+  }) as Blocks
 }
 
-/** Salinan `blocks` dengan alamat file dan tautan halaman yang diganti. */
-export function rewriteBlocks(blocks: Blocks, { file, page }: Rewrite): Blocks {
+type Rewrite = {
+  text?: (text: string) => string
+  file?: (url: string) => string
+  /** Pengganti ID tabel yang ditampilkan di tengah tulisan. */
+  database?: (id: string) => string
+  /** Pengganti tautan ke halaman, baik `@` maupun tautan biasa. */
+  page?: (id: string, original: Node) => Node
+}
+
+/** Salinan `blocks` dengan bagian-bagian di atas yang diganti. */
+export function rewriteBlocks(
+  blocks: Blocks,
+  { text, file, database, page }: Rewrite
+): Blocks {
   const rewrite = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(rewrite)
     if (!isNode(value)) return value
-    if (value.type === PAGE_LINK) {
+    if (text && value.type === "text" && typeof value.text === "string") {
+      return { ...value, text: text(value.text) }
+    }
+    if (database && value.type === DATABASE) {
+      const props = value.props as Node
+      return {
+        ...value,
+        props: { ...props, databaseId: database(String(props.databaseId)) },
+      }
+    }
+    if (page && value.type === PAGE_LINK) {
       return page(String((value.props as Node).pageId), value)
     }
-    if (value.type === "link") {
+    if (page && value.type === "link") {
       const id = linkedPage(value.href)
       if (id) return page(id, value)
     }
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
+        file &&
         key === "url" &&
         typeof item === "string" &&
         item.startsWith(FILE_SCHEME)

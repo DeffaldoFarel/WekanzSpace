@@ -34,7 +34,7 @@ import {
   type Values,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { CardValues, QuickAdd, rowName, trashRow } from "./cards"
+import { CardValues, QuickAdd, RowTitle, rowName, trashRow } from "./cards"
 import { OptionTag } from "./cells"
 
 const PAGE_SIZE = 50
@@ -200,7 +200,7 @@ export function BoardView({
         {dragged && (
           <div className="w-64 border bg-popover p-2.5 shadow-md">
             <p className="text-sm font-medium wrap-break-word">
-              {rowName(dragged)}
+              <RowTitle row={dragged} />
             </p>
             <CardValues row={dragged} columns={shownColumns} />
           </div>
@@ -332,7 +332,7 @@ const Card = memo(function Card({
           className="block p-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <span className="block pr-5 text-sm font-medium wrap-break-word">
-            {name}
+            <RowTitle row={row} />
           </span>
           <CardValues row={row} columns={shownColumns} />
         </Link>

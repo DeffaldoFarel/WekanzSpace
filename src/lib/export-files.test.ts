@@ -147,3 +147,57 @@ test("tabel menjadi CSV, baris yang berisi tulisan juga menjadi halaman", () => 
   )
   expect(files["Catatan.md"]).toContain('"href":"Tugas.csv"')
 })
+
+test("blok sendiri diekspor sebagai Markdown biasa, tabel sebagai tautan", () => {
+  const files = exportFiles(
+    snapshot([page("a", "Beranda"), page("b", "Tugas")], {
+      a: [
+        { type: "toc", props: {}, children: [] },
+        {
+          type: "callout",
+          props: { icon: "🎯" },
+          content: [text("Fokus")],
+          children: [paragraph(text("rincian"))],
+        },
+        {
+          type: "database",
+          props: { databaseId: "b", viewId: "" },
+          children: [],
+        },
+        { type: "database", props: { databaseId: "" }, children: [] },
+      ],
+    }),
+    (blocks) => JSON.stringify(blocks)
+  )
+  const body = JSON.parse(
+    byPath(files)["Beranda.md"].replace("# Beranda\n\n", "")
+  )
+  expect(body.map((b: { type: string }) => b.type)).toEqual([
+    "quote",
+    "paragraph",
+    "paragraph",
+  ])
+  expect(blocksToText([body[0]])).toBe("🎯 Fokus")
+  expect(body[2].content[0]).toMatchObject({ type: "link", href: "Tugas.md" })
+})
+
+test("ikon ada di judul, dan sampul ikut sebagai lampiran", () => {
+  const cover = `${FILE_SCHEME}1/laut_x1.png`
+  const files = byPath(
+    exportFiles(
+      snapshot(
+        [
+          { ...page("a", "Liburan"), icon: "🏖️", cover },
+          { ...page("b", "Polos"), cover: "warna:laut" },
+        ],
+        {}
+      ),
+      markdown
+    )
+  )
+  expect(files["Liburan.md"]).toBe(
+    "![Sampul](Liburan/laut_x1.png)\n\n# 🏖️ Liburan\n"
+  )
+  expect(files["Liburan/laut_x1.png"]).toBe(cover)
+  expect(files["Polos.md"]).toBe("# Polos\n")
+})

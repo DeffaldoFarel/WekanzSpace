@@ -192,7 +192,12 @@ const TableRow = memo(function TableRow({
         return (
           <td key={column.id} className="border-r border-b p-0">
             {column.type === "title" ? (
-              <div className="relative">
+              <div className="relative flex items-center">
+                {page.icon && (
+                  <span aria-hidden className="pl-2 text-sm">
+                    {page.icon}
+                  </span>
+                )}
                 <InputCell
                   column={column}
                   value={value}

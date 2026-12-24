@@ -12,6 +12,7 @@ import { useDragSensors } from "@/lib/drag"
 import {
   ChevronRightIcon,
   EllipsisIcon,
+  LayoutTemplateIcon,
   PlusIcon,
   TableIcon,
   Trash2Icon,
@@ -98,6 +99,7 @@ type Actions = {
   activeId?: string
   databases: ReadonlySet<string>
   onCreateTable: (parent: string) => void
+  onUseTemplate: (parent: string) => void
   onCreate: (parent: string) => void
   onTrash: (page: Page) => void
 }
@@ -153,7 +155,7 @@ export function PageTree({ pages, ...actions }: Actions & { pages: Page[] }) {
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div className="flex h-7 w-fit max-w-56 items-center gap-1.5 bg-popover px-2 text-xs shadow-md ring-1 ring-foreground/10">
-            <PageIcon pageId={dragged.id} />
+            <PageIcon page={dragged} />
             <span className="truncate">{dragged.title || "Tanpa judul"}</span>
           </div>
         )}
@@ -172,6 +174,7 @@ function TreeItem({
   databases,
   onCreate,
   onCreateTable,
+  onUseTemplate,
   onTrash,
 }: Actions & {
   node: PageNode
@@ -235,7 +238,7 @@ function TreeItem({
           draggable={false}
           className="flex h-full min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline"
         >
-          <PageIcon pageId={node.id} />
+          <PageIcon page={node} />
           <span className="truncate">{title}</span>
         </Link>
         <div className="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
@@ -247,7 +250,7 @@ function TreeItem({
               <EllipsisIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-48">
-              <PageActions pageId={node.id} />
+              <PageActions page={node} />
               <DropdownMenuSeparator />
               {!isTable && (
                 <DropdownMenuItem
@@ -258,6 +261,12 @@ function TreeItem({
                 >
                   <TableIcon />
                   Tambah tabel di dalam
+                </DropdownMenuItem>
+              )}
+              {!isTable && (
+                <DropdownMenuItem onClick={() => onUseTemplate(node.id)}>
+                  <LayoutTemplateIcon />
+                  Tambah dari template
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
@@ -295,6 +304,7 @@ function TreeItem({
               activeId={activeId}
               databases={databases}
               onCreateTable={onCreateTable}
+              onUseTemplate={onUseTemplate}
               onCreate={onCreate}
               onTrash={onTrash}
             />

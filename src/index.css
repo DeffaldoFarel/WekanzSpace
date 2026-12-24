@@ -148,16 +148,60 @@
     padding-inline: 1.25rem;
   }
 }
+/* Judul yang dituju daftar isi tidak tertutup kepala halaman. */
+.page-editor .bn-block-outer {
+  scroll-margin-top: 3.5rem;
+}
+.callout {
+  display: flex;
+  width: 100%;
+  gap: 0.6rem;
+  margin-block: 0.25rem;
+  padding: 0.6rem 0.9rem;
+}
+.callout[data-background-color="default"] {
+  background: var(--muted);
+}
+.callout-icon {
+  flex-shrink: 0;
+  padding-top: 3px;
+  user-select: none;
+}
+.callout-body {
+  min-width: 0;
+  flex: 1;
+}
+/* Isi kotak sejajar dengan baris pertamanya, tidak menjorok. */
+.bn-editor .callout-body > .bn-block-group,
+.bn-editor .callout-body > * > .bn-block-group {
+  margin-inline-start: 0;
+  > .bn-block-outer::before,
+  > * > .bn-block-outer::before {
+    display: none;
+  }
+}
+/* Tabel di tengah tulisan memakai gaya aplikasi, bukan gaya teks editor.
+   Gaya aplikasi ada di dalam @layer, sedangkan gaya editor tidak. */
+.page-editor .bn-editor .database-block {
+  white-space: normal;
+}
+.page-editor .bn-editor .database-block * {
+  &,
+  &::before,
+  &::after {
+    all: revert-layer;
+  }
+}
 .page-editor .bn-editor a.page-link {
   color: inherit;
   text-decoration: none;
 }
-.page-editor .page-link svg {
+.page-editor .page-link .page-icon {
   display: inline;
   margin-inline-end: 0.2em;
   vertical-align: -0.15em;
 }
-.page-editor .page-link span {
+.page-editor .page-link span:last-child {
   text-decoration: underline;
   text-decoration-color: var(--muted-foreground);
   text-underline-offset: 0.2em;

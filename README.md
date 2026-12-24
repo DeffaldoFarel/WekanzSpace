@@ -51,8 +51,10 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/snapshot.ts` | Membaca halaman beserta seluruh isinya, untuk ekspor dan duplikat |
 | `src/lib/export-files.ts`, `export.ts` | Susunan file ekspor, lalu pembuatan ZIP |
 | `src/lib/copy-pages.ts` | Duplikat halaman, termasuk file dan tautan di dalamnya |
-| `src/lib/blocks.ts` | Mencari dan mengganti file serta tautan halaman di isi editor |
-| `src/components/page-link.tsx` | Tautan `@` dan skema editor |
+| `src/lib/blocks.ts` | Mencari dan mengganti file, tautan, dan tabel di isi editor |
+| `src/lib/templates.ts` | Template bawaan, dan halaman baru dari template |
+| `src/components/editor/` | Skema editor dan blok sendiri: tautan `@`, sorotan, daftar isi, tabel di tengah tulisan |
+| `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
 | `src/components/database/` | Tampilan tabel, kanban, kalender, dan kolom di halaman baris |
 | `src/lib/baseforge.ts` | Sesi login |

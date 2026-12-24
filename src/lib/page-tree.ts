@@ -6,6 +6,12 @@ export type Page = {
   parent: string | null
   position: string
   trashedAt: string | null
+  /** Satu emoji. */
+  icon?: string | null
+  /** Lihat covers.ts. */
+  cover?: string | null
+  /** Bisa dipilih di "Dari template". */
+  template?: boolean | null
   created: string
   updated: string
 }

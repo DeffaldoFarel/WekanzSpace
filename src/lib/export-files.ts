@@ -1,4 +1,5 @@
-import { fileRefs, isBlank, rewriteBlocks } from "./blocks"
+import { fileRefs, isBlank, plainBlocks, rewriteBlocks } from "./blocks"
+import { isCoverFile } from "./covers"
 import type { Blocks } from "./documents"
 import type { Page, PageNode } from "./page-tree"
 import type { Snapshot } from "./snapshot"
@@ -103,7 +104,14 @@ export function exportFiles(
       const isTable = databases.has(node.id)
       const table = node.parent ? paths.get(node.parent) : undefined
       const isRow = node.parent !== null && databases.has(node.parent)
-      if (isRow && table && isBlank(body(node)) && node.children.length === 0) {
+      const cover = isCoverFile(node.cover) ? node.cover : null
+      if (
+        isRow &&
+        table &&
+        isBlank(body(node)) &&
+        node.children.length === 0 &&
+        !cover
+      ) {
         // Isinya sudah lengkap di CSV.
         paths.set(node.id, table)
         continue
@@ -113,7 +121,8 @@ export function exportFiles(
       written.push(node)
       const inside = new Folder()
       place(node.children, `${directory}${name}/`, inside)
-      for (const { url, name: original } of fileRefs(body(node))) {
+      const used = [...body(node), { props: { url: cover } }] as Blocks
+      for (const { url, name: original } of fileRefs(used)) {
         if (attachments.has(url)) continue
         const ext = original.match(/\.[a-z0-9]{1,10}$/i)?.[0] ?? ""
         const stem = safeName(
@@ -141,7 +150,7 @@ export function exportFiles(
       files.push({ path, text: toCsv([columns.map((c) => c.name), ...rows]) })
       continue
     }
-    const blocks = rewriteBlocks(body(node), {
+    const blocks = rewriteBlocks(plainBlocks(body(node)), {
       file: (url) => relativeLink(path, attachments.get(url)!),
       page: (id, original) => {
         const target = paths.get(id)
@@ -169,7 +178,9 @@ export function exportFiles(
       .map(({ name, text }) => `- ${name}: ${text}`)
       .join("\n")
     const parts = [
-      `# ${titleOf(node)}`,
+      isCoverFile(node.cover) &&
+        `![Sampul](${relativeLink(path, attachments.get(node.cover)!)})`,
+      `# ${node.icon ? `${node.icon} ` : ""}${titleOf(node)}`,
       properties,
       isBlank(blocks) ? "" : toMarkdown(blocks).trim(),
     ]

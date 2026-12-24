@@ -10,13 +10,15 @@ import { Link, Navigate, useParams } from "@tanstack/react-router"
 import { EllipsisIcon, HistoryIcon } from "lucide-react"
 import { Backlinks } from "@/components/backlinks"
 import { PageActions } from "@/components/page-actions"
+import { PageEmoji } from "@/components/page-icon"
+import { PageCover, PageLook } from "@/components/page-look"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { DatabaseView } from "@/components/database/database-view"
+import { DatabasePage } from "@/components/database/database-view"
 import { RowProperties } from "@/components/database/row-properties"
 import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
 import { useDatabases } from "@/lib/databases"
@@ -123,16 +125,23 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
               <Link
                 to="/p/$pageId"
                 params={{ pageId: parent.id }}
-                className="truncate hover:text-foreground"
+                className="flex min-w-0 items-center gap-1 hover:text-foreground"
               >
-                {parent.title || "Tanpa judul"}
+                <PageEmoji page={parent} />
+                <span className="truncate">
+                  {parent.title || "Tanpa judul"}
+                </span>
               </Link>
               <span>/</span>
             </span>
           ))}
+          <PageEmoji page={page} />
           <span className="truncate text-foreground">
             {title || "Tanpa judul"}
           </span>
+          {page.template && (
+            <span className="shrink-0 bg-muted px-1.5 py-0.5">Template</span>
+          )}
         </div>
         <SaveIndicator statuses={[contentStatus, titleStatus, editStatus]} />
         {!trashed && !database && (
@@ -156,7 +165,7 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
               <EllipsisIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <PageActions pageId={page.id} />
+              <PageActions page={page} />
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -179,39 +188,38 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
           )}
         </div>
       )}
-      <article
-        className={cn(
-          "mx-auto w-full pt-10 pb-40 sm:pt-16",
-          !database && "max-w-4xl"
-        )}
-      >
-        <textarea
-          aria-label="Judul halaman"
-          placeholder="Tanpa judul"
-          rows={1}
-          maxLength={500}
-          readOnly={trashed}
-          autoFocus={!page.title && !trashed}
-          value={title}
-          onChange={(event) => {
-            const value = event.target.value.replace(/\n/g, " ")
-            setTitle(value)
-            setSeenTitle(value)
-            typeTitle(page.id, value)
-            titleSaver.change(value)
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.nativeEvent.isComposing) return
-            event.preventDefault()
-            editor.current?.focus()
-          }}
-          className="mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
-        />
+      <PageCover page={page} editable={!trashed} />
+      <article className={cn("mx-auto w-full pb-40", !database && "max-w-4xl")}>
+        <div className={cn("group/head", !page.cover && "pt-3 sm:pt-8")}>
+          <PageLook page={page} editable={!trashed} />
+          <textarea
+            aria-label="Judul halaman"
+            placeholder="Tanpa judul"
+            rows={1}
+            maxLength={500}
+            readOnly={trashed}
+            autoFocus={!page.title && !trashed}
+            value={title}
+            onChange={(event) => {
+              const value = event.target.value.replace(/\n/g, " ")
+              setTitle(value)
+              setSeenTitle(value)
+              typeTitle(page.id, value)
+              titleSaver.change(value)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              editor.current?.focus()
+            }}
+            className="mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
+          />
+        </div>
         {table && (
           <RowProperties database={table} page={page} editable={!trashed} />
         )}
         {database ? (
-          <DatabaseView database={database} pages={pages} editable={!trashed} />
+          <DatabasePage database={database} pages={pages} editable={!trashed} />
         ) : (
           <Suspense>
             <PageEditor

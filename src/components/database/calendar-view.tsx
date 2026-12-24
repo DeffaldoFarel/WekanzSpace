@@ -14,7 +14,7 @@ import { setValue } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
 import { getValue, type Column, type Row, type Values } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { QuickAdd, rowName } from "./cards"
+import { QuickAdd, RowTitle, rowName } from "./cards"
 
 const PER_DAY = 4
 const PER_LIST = 50
@@ -138,7 +138,7 @@ export function CalendarView({
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div className="w-fit max-w-48 truncate border bg-popover px-1.5 py-1 text-xs shadow-md">
-            {rowName(dragged)}
+            <RowTitle row={dragged} />
           </div>
         )}
       </DragOverlay>
@@ -274,7 +274,7 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
         title={name}
         className="block truncate border bg-background px-1.5 py-0.5 text-xs outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring"
       >
-        {name}
+        <RowTitle row={row} />
       </Link>
     </li>
   )

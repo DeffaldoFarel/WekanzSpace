@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { FileTextIcon } from "lucide-react"
+import { PageIcon } from "@/components/page-icon"
 import {
   Command,
   CommandGroup,
@@ -75,7 +75,7 @@ function SearchResults({
         void navigate({ to: "/p/$pageId", params: { pageId: page.id } })
       }}
     >
-      <FileTextIcon className="text-muted-foreground" />
+      <PageIcon page={page} />
       <div className="min-w-0">
         <div className="truncate">{page.title || "Tanpa judul"}</div>
         {text && (

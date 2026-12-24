@@ -1,10 +1,18 @@
 import { useNavigate } from "@tanstack/react-router"
-import { CopyIcon, DownloadIcon, StarIcon, StarOffIcon } from "lucide-react"
+import {
+  CopyIcon,
+  DownloadIcon,
+  LayoutTemplateIcon,
+  StarIcon,
+  StarOffIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { errorMessage } from "@/lib/baseforge"
 import { duplicatePage } from "@/lib/copy-pages"
 import { setFavorite, useFavorites } from "@/lib/favorites"
+import type { Page } from "@/lib/page-tree"
+import { updatePage } from "@/lib/pages"
 
 /** Ekspor satu halaman, atau semuanya, dengan pemberitahuan kemajuannya. */
 export async function runExport(pageId?: string) {
@@ -29,7 +37,8 @@ export async function runExport(pageId?: string) {
 }
 
 /** Isi menu "…" sebuah halaman, di sidebar maupun di atas halamannya. */
-export function PageActions({ pageId }: { pageId: string }) {
+export function PageActions({ page }: { page: Page }) {
+  const pageId = page.id
   const navigate = useNavigate()
   const favorite = useFavorites().includes(pageId)
 
@@ -44,6 +53,16 @@ export function PageActions({ pageId }: { pageId: string }) {
     }
   }
 
+  const toggleTemplate = async () => {
+    const template = !page.template
+    if (!(await updatePage(pageId, { template }))) return
+    toast.success(
+      template
+        ? "Halaman ini sekarang ada di “Dari template”."
+        : "Halaman ini bukan template lagi."
+    )
+  }
+
   return (
     <>
       <DropdownMenuItem onClick={() => void setFavorite(pageId, !favorite)}>
@@ -53,6 +72,10 @@ export function PageActions({ pageId }: { pageId: string }) {
       <DropdownMenuItem onClick={() => void duplicate()}>
         <CopyIcon />
         Duplikat
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => void toggleTemplate()}>
+        <LayoutTemplateIcon />
+        {page.template ? "Berhenti jadi template" : "Jadikan template"}
       </DropdownMenuItem>
       <DropdownMenuItem onClick={() => void runExport(pageId)}>
         <DownloadIcon />

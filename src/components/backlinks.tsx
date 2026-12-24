@@ -32,7 +32,7 @@ export function Backlinks({
               params={{ pageId: page.id }}
               className="-mx-2 flex h-7 items-center gap-1.5 px-2 text-xs hover:bg-muted"
             >
-              <PageIcon pageId={page.id} />
+              <PageIcon page={page} />
               <span className="truncate">{page.title || "Tanpa judul"}</span>
             </Link>
           </li>

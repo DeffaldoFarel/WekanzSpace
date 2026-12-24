@@ -1,4 +1,3 @@
-import { BlockNoteSchema, defaultInlineContentSpecs } from "@blocknote/core"
 import {
   SuggestionMenuController,
   createReactInlineContentSpec,
@@ -7,10 +6,10 @@ import {
 import { Link } from "@tanstack/react-router"
 import { PageIcon } from "@/components/page-icon"
 import { PAGE_LINK } from "@/lib/blocks"
-import type { Blocks } from "@/lib/documents"
 import { ancestors, isInTrash, type Page } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import { cn } from "@/lib/utils"
+import type { Editor } from "./schema"
 
 function PageLink({ pageId }: { pageId: string }) {
   const pages = usePages().data ?? []
@@ -28,13 +27,13 @@ function PageLink({ pageId }: { pageId: string }) {
         isInTrash(pages, pageId) && "text-muted-foreground line-through"
       )}
     >
-      <PageIcon pageId={pageId} />
+      <PageIcon page={page} />
       <span>{page.title || "Tanpa judul"}</span>
     </Link>
   )
 }
 
-const pageLink = createReactInlineContentSpec(
+export const pageLink = createReactInlineContentSpec(
   {
     type: PAGE_LINK,
     propSchema: { pageId: { default: "" } },
@@ -46,17 +45,6 @@ const pageLink = createReactInlineContentSpec(
     ),
   }
 )
-
-/** Dipakai semua editor: isi dengan tautan halaman tidak terbaca tanpanya. */
-export const schema = BlockNoteSchema.create({
-  inlineContentSpecs: { ...defaultInlineContentSpecs, [PAGE_LINK]: pageLink },
-})
-
-export type Editor = typeof schema.BlockNoteEditor
-
-/** Isi tersimpan untuk membuka editor; halaman kosong berarti undefined. */
-export const initialContent = (blocks: Blocks) =>
-  blocks.length > 0 ? (blocks as (typeof schema.PartialBlock)[]) : undefined
 
 /** Halaman yang cocok; yang judulnya diawali ketikan tampil lebih dulu. */
 function findPages(pages: Page[], query: string, current: string) {
@@ -141,7 +129,7 @@ function Matches({
             index === selectedIndex && "bg-accent"
           )}
         >
-          <PageIcon pageId={item.page.id} />
+          <PageIcon page={item.page} />
           <span className="min-w-0">
             <span className="block truncate">
               {item.page.title || "Tanpa judul"}

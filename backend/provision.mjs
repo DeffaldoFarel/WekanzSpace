@@ -45,12 +45,20 @@ export async function provision(url, adminToken) {
     const missing = def.fields.filter(
       (f) => !current.fields.some((c) => c.name === f.name)
     )
-    if (missing.length > 0) {
-      // Mengubah skema membangun ulang tabel, jadi tidak dilakukan diam-diam.
+    if (missing.length === 0) continue
+    if (missing.some((f) => f.required)) {
+      // Baris lama tidak punya isinya, jadi perlu keputusan sendiri.
       throw new Error(
-        `Koleksi ${def.name} belum punya kolom: ${missing.map((f) => f.name).join(", ")}`
+        `Koleksi ${def.name} belum punya kolom wajib: ${missing.map((f) => f.name).join(", ")}`
       )
     }
+    // PATCH hanya menambah kolom kosong; kolom dan isi yang ada tidak disentuh.
+    await call("PATCH", `/${project.id}/collections/${def.name}`, {
+      fields: [...current.fields, ...missing],
+    })
+    console.log(
+      `Kolom baru di ${def.name}: ${missing.map((f) => f.name).join(", ")}`
+    )
   }
   return project.id
 }

@@ -1,12 +1,4 @@
-import {
-  CalendarDaysIcon,
-  ChevronDownIcon,
-  Columns3Icon,
-  PlusIcon,
-  TableIcon,
-  Trash2Icon,
-  type LucideIcon,
-} from "lucide-react"
+import { ChevronDownIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,12 +27,7 @@ import {
   type View,
   type ViewType,
 } from "@/lib/table"
-
-const viewTypes: Record<ViewType, { label: string; icon: LucideIcon }> = {
-  table: { label: "Tabel", icon: TableIcon },
-  board: { label: "Kanban", icon: Columns3Icon },
-  calendar: { label: "Kalender", icon: CalendarDaysIcon },
-}
+import { viewTypes } from "./view-types"
 
 /** Tambahkan kolom yang dibutuhkan tampilan, bila tabelnya belum punya. */
 export function addMissingColumn(database: Database, view: View) {

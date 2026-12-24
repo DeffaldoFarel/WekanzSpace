@@ -11,6 +11,7 @@ import {
   type DatabaseConfig,
   type Value,
   type Values,
+  type ViewType,
 } from "./table"
 
 export type Database = DatabaseConfig & { id: string; version: string }
@@ -61,14 +62,17 @@ const setDatabases = (update: (list: Database[]) => Database[]) =>
     (list) => list && update(list)
   )
 
-export async function createDatabase(parent: string | null) {
-  const page = await createPage(parent)
+export async function createDatabase(
+  parent: string | null,
+  { title = "", type }: { title?: string; type?: ViewType } = {}
+) {
+  const page = await createPage(parent, title)
   if (!page) return null
   try {
     const record = await databases().createWithId<DatabaseRecord>(page.id, {
       userId: userId(),
       page: page.id,
-      ...defaultDatabase(),
+      ...defaultDatabase(type),
     })
     setDatabases((list) => [...list, toDatabase(record)])
     return page

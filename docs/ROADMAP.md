@@ -14,7 +14,7 @@ Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Co
 | Ekspor | ✅ Markdown, CSV, HTML, PDF | 🟡 PDF, CSV | ✅ Markdown, CSV | 3 |
 | Tautan antar halaman | ✅ dengan backlink | ✅ | ✅ dengan backlink | 3 |
 | Favorit | ✅ | ✅ | ✅ | 3 |
-| Template | ✅ | ✅ | ❌ | 4 |
+| Template | ✅ | ✅ | ✅ | 4 |
 | Relasi antar tabel | ✅ | ✅ ¹ | ❌ | 6 |
 | Filter "dan" / "atau" | ✅ bertingkat | ❔ | 🟡 hanya "dan" | 5 |
 | Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | ❌ | 5 dan 8 |
@@ -50,13 +50,8 @@ Lima jenis kolom, filter, urutan, dan tiap baris berupa halaman lengkap.
 ### 3. Nyaman untuk harian: selesai
 Ekspor ke Markdown dan CSV, tautan `@` dengan daftar tautan balik, favorit, duplikat halaman, dan pengaturan akun.
 
-### 4. Menulis lebih kaya (ukuran: sedang)
-1. Ikon dan sampul halaman.
-2. Template halaman, misalnya jurnal harian atau catatan rapat.
-3. Blok sorotan (callout) dan daftar isi otomatis.
-4. Menampilkan tabel, kanban, atau kalender di tengah tulisan.
-
-Selesai bila: satu halaman bisa menjadi beranda yang memuat tulisan dan tabel sekaligus.
+### 4. Menulis lebih kaya: selesai
+Ikon dan sampul, template bawaan dan buatan sendiri, blok sorotan, daftar isi otomatis, serta tabel, kanban, dan kalender di tengah tulisan.
 
 ### 5. Tabel lebih kuat (ukuran: sedang)
 1. Kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang.

@@ -22,7 +22,7 @@ export function Favorites({ pages }: { pages: Page[] }) {
               className="flex h-7 items-center gap-1.5 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent"
               activeProps={{ className: "bg-sidebar-accent font-medium" }}
             >
-              <PageIcon pageId={page.id} />
+              <PageIcon page={page} />
               <span className="truncate">{page.title || "Tanpa judul"}</span>
             </Link>
           </li>

@@ -7,7 +7,9 @@ import {
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
 import { useNavigate } from "@tanstack/react-router"
-import { PageLinkMenu, initialContent, schema } from "@/components/page-link"
+import { SlashMenu, TextToolbar } from "@/components/editor/menus"
+import { PageLinkMenu } from "@/components/editor/page-link"
+import { initialContent, schema } from "@/components/editor/schema"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { VersionHistory } from "@/components/version-history"
@@ -155,8 +157,12 @@ function LoadedEditor({
         editor={editor}
         editable={editable}
         theme={theme}
+        slashMenu={false}
+        formattingToolbar={false}
         onChange={() => saver.change(editor.document as Blocks)}
       >
+        <SlashMenu editor={editor} />
+        <TextToolbar editor={editor} />
         <PageLinkMenu editor={editor} pageId={page.id} />
       </BlockNoteView>
       <VersionHistory

@@ -2,39 +2,71 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import { bf, errorMessage } from "./baseforge"
 import { PAGE_LINK, fileRefs, isBlank, rewriteBlocks } from "./blocks"
+import { isCoverFile } from "./covers"
 import { downloadFile, saveContent, uploadFile, type Blocks } from "./documents"
 import { createPage, deletePage, queryClient } from "./pages"
-import { resolveDrop, type Page, type PageNode } from "./page-tree"
+import {
+  lastPosition,
+  resolveDrop,
+  type Page,
+  type PageNode,
+} from "./page-tree"
 import { flatten, takeSnapshot } from "./snapshot"
 
 const copyTitle = (page: Page) =>
   `${(page.title || "Tanpa judul").slice(0, 480)} (salinan)`
 
 /**
- * Simpan `blocks` sebagai isi halaman baru `page`. File ikut disalin, karena
- * file asli terhapus bersama halaman asalnya. Tautan ke halaman yang juga
+ * File ikut disalin, karena file asli terhapus bersama halaman asalnya.
+ * Undefined bila file aslinya memang sudah hilang.
+ */
+async function copyFile(url: string, name: string, page: string) {
+  try {
+    const blob = await downloadFile(url)
+    return await uploadFile(page, new File([blob], name, { type: blob.type }))
+  } catch (error) {
+    // File yang sudah hilang tidak boleh menghalangi penyalinan.
+    if (error instanceof ClientResponseError && error.status === 404) return
+    throw error
+  }
+}
+
+/** Sampul berupa file baru bisa disalin setelah halamannya ada. */
+async function copyCover(source: Page, page: string) {
+  if (!isCoverFile(source.cover)) return
+  const [{ url, name }] = fileRefs([{ props: { url: source.cover } }] as Blocks)
+  const cover = await copyFile(url, name, page)
+  if (cover) await bf.collection("pages").update(page, { cover })
+}
+const look = ({ icon, cover }: Page) => ({
+  icon: icon ?? null,
+  cover: isCoverFile(cover) ? null : (cover ?? null),
+})
+
+type ContentOptions = {
+  /** ID salinan dari tiap halaman yang ikut disalin. */
+  copies?: ReadonlyMap<string, string>
+  text?: (text: string) => string
+}
+
+/**
+ * Simpan `blocks` sebagai isi halaman baru `page`. Tautan ke halaman yang juga
  * disalin diarahkan ke salinannya.
  */
 async function copyContent(
   blocks: Blocks,
   page: string,
-  copies: ReadonlyMap<string, string> = new Map()
+  { copies = new Map(), text }: ContentOptions = {}
 ) {
   const files = new Map<string, string>()
   for (const { url, name } of fileRefs(blocks)) {
-    try {
-      const blob = await downloadFile(url)
-      const file = new File([blob], name, { type: blob.type })
-      files.set(url, await uploadFile(page, file))
-    } catch (error) {
-      // File yang memang sudah hilang tidak boleh menghalangi penyalinan.
-      if (!(error instanceof ClientResponseError && error.status === 404)) {
-        throw error
-      }
-    }
+    const copy = await copyFile(url, name, page)
+    if (copy) files.set(url, copy)
   }
   const copied = rewriteBlocks(blocks, {
+    text,
     file: (url) => files.get(url) ?? url,
+    database: (id) => copies.get(id) ?? id,
     page: (id, original) => {
       const copy = copies.get(id)
       if (!copy) return original
@@ -48,10 +80,12 @@ async function copyContent(
 
 /** Menyimpan `blocks` sebagai halaman baru di sebelah halaman asalnya. */
 export async function createCopy(source: Page, blocks: Blocks) {
-  const page = await createPage(source.parent, copyTitle(source))
+  const page = await createPage(source.parent, copyTitle(source), look(source))
   if (!page) return null
   try {
     await copyContent(blocks, page.id)
+    await copyCover(source, page.id)
+    void queryClient.invalidateQueries({ queryKey: ["pages"] })
     return page
   } catch (error) {
     toast.error(errorMessage(error))
@@ -60,11 +94,17 @@ export async function createCopy(source: Page, blocks: Blocks) {
   }
 }
 
+type Place = Pick<Page, "title" | "parent" | "position">
+
 /**
- * Salin halaman beserta sub-halaman, tabel, dan filenya, tepat di bawah yang
- * asli. Riwayatnya tidak ikut. Mengembalikan ID salinannya.
+ * Salin halaman beserta sub-halaman, tabel, dan filenya ke tempat dari `place`.
+ * Riwayatnya tidak ikut. Mengembalikan ID salinannya.
  */
-export async function duplicatePage(id: string): Promise<string> {
+async function copyTree(
+  id: string,
+  place: (root: Page, pages: Page[], copy: string) => Place,
+  text: (text: string) => string = (value) => value
+): Promise<string> {
   const { roots, pages, contents, databases, values } = await takeSnapshot(id)
   const [root] = roots
   if (!root) throw new Error("Halaman ini tidak ditemukan.")
@@ -78,13 +118,16 @@ export async function duplicatePage(id: string): Promise<string> {
     const page = copies.get(node.id)!
     await bf.collection("pages").createWithId(page, {
       userId,
-      title: node === root ? copyTitle(root) : node.title,
-      parent: node === root ? root.parent : copies.get(node.parent!),
-      position:
-        node === root
-          ? resolveDrop(pages, page, id, "after")!.position
-          : node.position,
+      ...look(node),
+      ...(node === root
+        ? place(root, pages, page)
+        : {
+            title: text(node.title ?? ""),
+            parent: copies.get(node.parent!),
+            position: node.position,
+          }),
     })
+    await copyCover(node, page)
     const database = databases.get(node.id)
     if (database) {
       await bf.collection("databases").createWithId(page, {
@@ -104,7 +147,7 @@ export async function duplicatePage(id: string): Promise<string> {
       })
     }
     const blocks = contents.get(node.id) ?? []
-    if (!isBlank(blocks)) await copyContent(blocks, page, copies)
+    if (!isBlank(blocks)) await copyContent(blocks, page, { copies, text })
   }
 
   try {
@@ -132,3 +175,27 @@ export async function duplicatePage(id: string): Promise<string> {
   }
   return rootCopy
 }
+
+/** Salinan tepat di bawah yang asli. */
+export const duplicatePage = (id: string) =>
+  copyTree(id, (root, pages, copy) => ({
+    title: copyTitle(root),
+    parent: root.parent,
+    position: resolveDrop(pages, copy, id, "after")!.position,
+  }))
+
+/** Halaman baru dari template; `text` mengisi tulisan seperti {tanggal}. */
+export const copyTemplate = (
+  id: string,
+  parent: string | null,
+  text: (text: string) => string
+) =>
+  copyTree(
+    id,
+    (root, pages) => ({
+      title: text(root.title ?? "").slice(0, 500),
+      parent,
+      position: lastPosition(pages, parent),
+    }),
+    text
+  )

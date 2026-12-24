@@ -66,12 +66,14 @@ export const patchCachedPage = (id: string, patch: Partial<Page>) =>
   setPages((pages) => pages.map((p) => (p.id === id ? { ...p, ...patch } : p)))
 
 /** Langsung tampil di layar; dikembalikan ke data server bila gagal disimpan. */
-async function updatePage(id: string, patch: Partial<Page>) {
+export async function updatePage(id: string, patch: Partial<Page>) {
   // Pemuatan daftar yang sedang berjalan akan menimpa perubahan ini.
   await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
   patchCachedPage(id, patch)
   try {
-    patchCachedPage(id, await collection().update<Page>(id, patch))
+    const { updated } = await collection().update<Page>(id, patch)
+    // Hanya yang diubah: judul di server bisa lebih lama dari yang diketik.
+    patchCachedPage(id, { ...patch, updated })
     return true
   } catch (error) {
     toast.error(errorMessage(error))
@@ -117,13 +119,15 @@ export function renamePage(id: string, title: string) {
 
 export async function createPage(
   parent: string | null,
-  title = ""
+  title = "",
+  look: Pick<Page, "icon" | "cover"> = {}
 ): Promise<Page | null> {
   try {
     const page = await collection().create<Page>({
       userId: userId(),
       title,
       parent,
+      ...look,
       position: lastPosition(cachedPages(), parent),
     })
     setPages((pages) => [...pages.filter((p) => p.id !== page.id), page])
