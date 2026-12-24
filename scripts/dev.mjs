@@ -64,6 +64,8 @@ run(["--no-warnings", "--import", "tsx", "src/index.ts"], {
     DATA_DIR: path.join(dataDir, "data"),
     STORAGE_DIR: path.join(dataDir, "data/storage"),
     BACKUP_DIR: path.join(dataDir, "data/backups"),
+    // Pendaftaran dibatasi per alamat IP; tiap akun uji menyebut IP sendiri.
+    TRUST_PROXY: "true",
     AUTH_REDIRECT_ORIGINS: `http://localhost:${webPort}`,
   },
   stdio: [
@@ -101,7 +103,8 @@ if (!fs.existsSync(adminFile)) {
 }
 const login = async () =>
   (await post("login", JSON.parse(fs.readFileSync(adminFile, "utf8")))).token
-const projectId = await provision(api, await login())
+let token = await login()
+const projectId = await provision(api, token)
 
 const vite = path.join(root, "node_modules/vite/bin/vite.js")
 const webEnv = {
@@ -110,41 +113,32 @@ const webEnv = {
   VITE_BASEFORGE_PROJECT: projectId,
 }
 const serve = ["--port", webPort, "--strictPort"]
-if (env.WS_PREVIEW) {
-  // Tes menjalankan hasil build, bukan server pengembangan.
-  const out = ["--outDir", path.join(dataDir, "dist")]
-  const build = spawnSync(
-    process.execPath,
-    [vite, "build", "--emptyOutDir", "--logLevel", "warn", ...out],
-    { cwd: root, env: webEnv, stdio: "inherit" }
-  )
-  if (build.status !== 0) stop(1)
-  run([vite, "preview", ...serve, ...out], { cwd: root, env: webEnv })
-} else {
-  run([vite, ...serve], { cwd: root, env: webEnv })
+run([vite, ...serve], { cwd: root, env: webEnv })
 
-  // Tampilan langsung mengikuti perubahan kode, jadi kolom dan fungsi di
-  // server juga. Dijalankan terpisah supaya berkasnya dibaca ulang.
-  let timer
-  const update = async () => {
-    try {
-      const script = path.join(root, "backend/provision.mjs")
-      const { status, stderr } = spawnSync(process.execPath, [script], {
-        env: {
-          ...env,
-          BASEFORGE_URL: api,
-          BASEFORGE_ADMIN_TOKEN: await login(),
-        },
-        encoding: "utf8",
-      })
-      if (status !== 0) throw new Error(stderr)
-      console.log("BaseForge mengikuti perubahan di backend/.")
-    } catch (error) {
-      console.error(`BaseForge gagal diperbarui. ${error.message}`)
-    }
-  }
-  fs.watch(path.join(root, "backend"), () => {
-    clearTimeout(timer)
-    timer = setTimeout(update, 300)
+// Tampilan langsung mengikuti perubahan kode, jadi kolom dan fungsi di
+// server juga. Dijalankan terpisah supaya berkasnya dibaca ulang.
+let timer
+const script = path.join(root, "backend/provision.mjs")
+const runProvision = () =>
+  spawnSync(process.execPath, [script], {
+    env: { ...env, BASEFORGE_URL: api, BASEFORGE_ADMIN_TOKEN: token },
+    encoding: "utf8",
   })
+const update = async () => {
+  try {
+    let result = runProvision()
+    // Login admin dibatasi, jadi diulang hanya bila sesinya sudah berakhir.
+    if (result.status !== 0 && result.stderr.includes(": 401")) {
+      token = await login()
+      result = runProvision()
+    }
+    if (result.status !== 0) throw new Error(result.stderr)
+    console.log("BaseForge mengikuti perubahan di backend/.")
+  } catch (error) {
+    console.error(`BaseForge gagal diperbarui. ${error.message}`)
+  }
 }
+fs.watch(path.join(root, "backend"), () => {
+  clearTimeout(timer)
+  timer = setTimeout(update, 300)
+})

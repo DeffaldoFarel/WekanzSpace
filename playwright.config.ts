@@ -1,16 +1,17 @@
 import { defineConfig, devices } from "@playwright/test"
+import { WEB } from "./e2e/server"
 
-const webPort = "5174"
-
-// Memakai server dan data sendiri, terpisah dari `npm run dev`.
+// Memakai server `npm run dev` yang sedang menyala, atau menyalakannya dulu.
+// Akun uji dihapus lagi setelah selesai.
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  workers: 3,
+  globalTeardown: "./e2e/clean-up.ts",
+  workers: 6,
   timeout: 45_000,
   expect: { timeout: 8_000 },
   use: {
-    baseURL: `http://localhost:${webPort}`,
+    baseURL: WEB,
     trace: "retain-on-failure",
   },
   // Memakai Edge/Chrome yang terpasang, jadi tidak perlu mengunduh browser.
@@ -24,15 +25,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "node scripts/dev.mjs",
-    url: `http://localhost:${webPort}`,
-    env: {
-      WS_API_PORT: "5121",
-      WS_WEB_PORT: webPort,
-      WS_DATA_DIR: ".baseforge-e2e",
-      WS_PREVIEW: "1",
-      TRUST_PROXY: "true",
-    },
+    command: "npm run dev",
+    url: WEB,
+    reuseExistingServer: true,
     timeout: 60_000,
   },
 })

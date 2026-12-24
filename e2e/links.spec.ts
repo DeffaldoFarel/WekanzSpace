@@ -8,16 +8,17 @@ import {
   sidebar,
   titleBox,
 } from "./helpers"
+import { API } from "./server"
 
 const ARTICLE = "https://berita.example/kopi"
-const API = "**/functions/link_preview/execute"
+const PREVIEW = "**/functions/link_preview/execute"
 
 type Reply = { frame?: boolean; title?: string } | null
 
 /** Situs luar diganti tiruannya, supaya uji tidak bergantung pada internet. */
 async function fakeSites(page: Page, replies: Record<string, Reply> = {}) {
   const asked: string[] = []
-  await page.route(API, async (route) => {
+  await page.route(PREVIEW, async (route) => {
     const { url } = route.request().postDataJSON().body
     asked.push(url)
     const reply = replies[url]
@@ -253,7 +254,7 @@ test("server menolak alamat internal dan yang belum masuk", async ({
       headers,
     })
   const authorization = (await request.allHeaders()).authorization
-  for (const url of ["http://localhost:5121/api/health", "http://127.0.0.1"]) {
+  for (const url of [`${API}/api/health`, "http://127.0.0.1"]) {
     const response = await ask(url, { authorization })
     expect(response.ok()).toBe(true)
     expect((await response.json()).result).toBeNull()

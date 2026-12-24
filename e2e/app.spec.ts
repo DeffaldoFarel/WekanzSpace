@@ -264,7 +264,7 @@ test("sesi yang kedaluwarsa diperpanjang bersamaan di dua tab", async ({
   }
 })
 
-test("lupa kata sandi lewat tautan email", async ({ page, request }) => {
+test("lupa kata sandi lewat tautan email", async ({ page }) => {
   const email = await register(page)
   await page.getByRole("button", { name: "Menu akun" }).click()
   await page.getByRole("menuitem", { name: "Keluar" }).click()
@@ -273,7 +273,7 @@ test("lupa kata sandi lewat tautan email", async ({ page, request }) => {
   await page.getByRole("button", { name: "Kirim tautan" }).click()
   await expect(page.getByText("Periksa email Anda")).toBeVisible()
 
-  await page.goto(await emailLink(request, email, "confirm-password-reset"))
+  await page.goto(await emailLink(email, "confirm-password-reset"))
   await expect(page).toHaveURL(/\/reset-password/)
   await page.getByLabel("Kata sandi").fill("sandi-baru-456")
   await page.getByRole("button", { name: "Simpan" }).click()
@@ -284,14 +284,14 @@ test("lupa kata sandi lewat tautan email", async ({ page, request }) => {
   await expect(page.getByRole("button", { name: "Menu akun" })).toBeVisible()
 })
 
-test("verifikasi email", async ({ page, request }) => {
+test("verifikasi email", async ({ page }) => {
   const email = await register(page)
   const menu = page.getByRole("button", { name: "Menu akun" })
   const verify = page.getByRole("menuitem", { name: "Verifikasi email" })
   await menu.click()
   await verify.click()
   await expect(page.getByText("Tautan verifikasi dikirim")).toBeVisible()
-  await page.goto(await emailLink(request, email, "verify-email"))
+  await page.goto(await emailLink(email, "verify-email"))
   await expect(page.getByText("Belum ada halaman")).toBeVisible()
   await menu.click()
   await expect(page.getByRole("menuitem", { name: "Keluar" })).toBeVisible()

@@ -1,11 +1,6 @@
 import { randomUUID } from "node:crypto"
-import fs from "node:fs"
-import {
-  expect,
-  type APIRequestContext,
-  type Locator,
-  type Page,
-} from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
+import { admin } from "./server"
 
 export const PASSWORD = "rahasia-123"
 
@@ -16,6 +11,7 @@ export const PNG = Buffer.from(
 )
 
 export async function register(page: Page, name = "Uji") {
+  // Bentuk alamat ini yang dibersihkan setelah uji selesai (clean-up.ts).
   const email = `uji-${randomUUID()}@example.com`
   // BaseForge membatasi pendaftaran per alamat IP; tiap akun uji memakai IP sendiri.
   const ip = Array.from({ length: 3 }, () => Math.floor(Math.random() * 256))
@@ -86,18 +82,13 @@ export async function uploadImage(page: Page, name = "titik.png") {
 
 /** Tanpa SMTP, BaseForge menaruh email di kotak keluar yang bisa dibaca admin. */
 export async function emailLink(
-  request: APIRequestContext,
   email: string,
   action: "verify-email" | "confirm-password-reset"
 ) {
-  const api = "http://localhost:5121/api/admin"
-  const admin = JSON.parse(fs.readFileSync(".baseforge-e2e/admin.json", "utf8"))
-  const login = await request.post(`${api}/auth/login`, { data: admin })
-  const { token } = await login.json()
-  const response = await request.get(`${api}/settings/mail/outbox`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
-  const mails = Object.values(await response.json()).flat() as unknown[]
+  const call = await admin()
+  const mails = Object.values(
+    await call<object>("/settings/mail/outbox")
+  ).flat() as unknown[]
   const pattern = new RegExp(`http[^"\\s\\\\<]*${action}\\?token=[^"\\s\\\\<]*`)
   const links = mails
     .map((mail) => JSON.stringify(mail))

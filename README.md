@@ -23,8 +23,11 @@ Email tidak benar-benar dikirim saat lokal; isinya masuk kotak keluar BaseForge.
 
 ```bash
 npm test          # logika inti
-npm run test:e2e  # alur lengkap di Chrome, dengan server dan data sendiri
+npm run test:e2e  # alur lengkap di Chrome
 ```
+
+Uji di Chrome memakai server `npm run dev` yang sedang menyala, atau menyalakannya dulu. Tiap uji
+membuat akun `uji-…@example.com` sendiri, dan semuanya dihapus lagi beserta halamannya setelah selesai.
 
 Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 
