@@ -1,0 +1,98 @@
+// Skema koleksi BaseForge untuk WekanzSpace.
+//
+// Kolom pemilik HARUS bernama `userId`: perlindungan BaseForge agar kepemilikan
+// tidak bisa dipindah, dan agar relasi tidak bisa menunjuk data orang lain,
+// hanya aktif untuk nama itu.
+
+const owner = "userId = @request.auth.id"
+const rules = {
+  listRule: owner,
+  viewRule: owner,
+  createRule: owner,
+  updateRule: owner,
+  deleteRule: owner,
+}
+// Bisa dibuat dan dihapus, tetapi isinya tidak bisa diubah.
+const readOnly = { ...rules, updateRule: null }
+
+const userId = {
+  name: "userId",
+  type: "text",
+  required: true,
+  options: { max: 64 },
+}
+// Menghapus halaman ikut menghapus isi, file, dan sub-halamannya.
+const page = {
+  name: "page",
+  type: "relation",
+  required: true,
+  options: { collectionId: "pages", cascadeDelete: "cascade" },
+}
+
+export const PROJECT_NAME = "wekanzspace"
+
+export const collections = [
+  {
+    // Hanya metadata: daftar halaman di sidebar mengambil semua kolom, jadi
+    // isi halaman sengaja dipisah ke page_contents.
+    name: "pages",
+    fields: [
+      userId,
+      { name: "title", type: "text", options: { max: 500 } },
+      { ...page, name: "parent", required: false },
+      { name: "position", type: "text", required: true },
+      { name: "trashedAt", type: "date" },
+    ],
+    indexes: [{ name: "idx_pages_parent", fields: ["parent"] }],
+    rules,
+  },
+  {
+    // ID record sama dengan ID halamannya.
+    name: "page_contents",
+    fields: [
+      userId,
+      page,
+      { name: "content", type: "json" },
+      { name: "text", type: "text", options: { fulltext: true } },
+    ],
+    indexes: [{ name: "idx_page_contents_page", fields: ["page"] }],
+    rules,
+  },
+  {
+    // Isi lama halaman. Dipisah dari page_versions agar daftar versi ringan.
+    name: "page_snapshots",
+    fields: [userId, page, { name: "content", type: "json" }],
+    indexes: [{ name: "idx_page_snapshots_page", fields: ["page"] }],
+    rules: readOnly,
+  },
+  {
+    // Dibuat setelah snapshot-nya, dan ikut terhapus bersamanya.
+    name: "page_versions",
+    fields: [
+      userId,
+      page,
+      {
+        name: "snapshot",
+        type: "relation",
+        required: true,
+        options: { collectionId: "page_snapshots", cascadeDelete: "cascade" },
+      },
+      { name: "savedAt", type: "date", required: true },
+    ],
+    indexes: [
+      { name: "idx_page_versions_page", fields: ["page", "savedAt"] },
+      { name: "idx_page_versions_snapshot", fields: ["snapshot"] },
+    ],
+    rules: readOnly,
+  },
+  {
+    name: "page_files",
+    fields: [
+      userId,
+      page,
+      { name: "file", type: "file", options: { maxSize: 20 * 1024 * 1024 } },
+    ],
+    indexes: [{ name: "idx_page_files_page", fields: ["page"] }],
+    rules,
+  },
+]

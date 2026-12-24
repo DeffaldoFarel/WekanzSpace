@@ -1,0 +1,276 @@
+import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import {
+  Link,
+  Navigate,
+  Outlet,
+  useNavigate,
+  useParams,
+} from "@tanstack/react-router"
+import {
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  MailCheckIcon,
+  MonitorIcon,
+  MoonIcon,
+  PanelLeftIcon,
+  PlusIcon,
+  SearchIcon,
+  SunIcon,
+  Trash2Icon,
+} from "lucide-react"
+import { toast } from "sonner"
+import { PageTree } from "@/components/page-tree"
+import { SearchDialog } from "@/components/search-dialog"
+import { useTheme } from "@/components/theme-provider"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  bf,
+  errorMessage,
+  requestEmail,
+  signOut,
+  useCurrentUser,
+} from "@/lib/baseforge"
+import { flushAll, hasUnsaved } from "@/lib/documents"
+import { createPage, trashPage, usePages } from "@/lib/pages"
+import { ancestors, type Page } from "@/lib/page-tree"
+
+export function AppLayout() {
+  const user = useCurrentUser()
+  if (!user) return <Navigate to="/login" replace />
+  return <Workspace key={user.id} />
+}
+
+const narrow = () => window.matchMedia("(max-width: 767px)").matches
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+function Workspace() {
+  const pages = usePages()
+  const navigate = useNavigate()
+  const { pageId } = useParams({ strict: false })
+  const [sidebar, setSidebar] = useState(() => !narrow())
+  const [searching, setSearching] = useState(false)
+
+  // Di layar kecil sidebar menutupi halaman, jadi tutup setelah berpindah.
+  const [shownPage, setShownPage] = useState(pageId)
+  if (shownPage !== pageId) {
+    setShownPage(pageId)
+    if (narrow()) setSidebar(false)
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k")
+        return
+      // Di editor, Ctrl+K pada teks yang dipilih berarti "buat tautan".
+      const inEditor =
+        event.target instanceof HTMLElement && event.target.isContentEditable
+      if (inEditor && !window.getSelection()?.isCollapsed) return
+      event.preventDefault()
+      setSearching(true)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
+  const create = async (parent: string | null) => {
+    const page = await createPage(parent)
+    if (page) {
+      await navigate({ to: "/p/$pageId", params: { pageId: page.id } })
+    }
+  }
+  const trash = async (page: Page) => {
+    const list = pages.data ?? []
+    const viewing =
+      pageId && ancestors(list, pageId).some((p) => p.id === page.id)
+    if ((await trashPage(page.id)) && viewing) await navigate({ to: "/" })
+  }
+
+  return (
+    <div className="flex h-svh">
+      {sidebar && (
+        <>
+          <button
+            type="button"
+            aria-label="Tutup sidebar"
+            className="fixed inset-0 z-30 bg-black/20 md:hidden"
+            onClick={() => setSidebar(false)}
+          />
+          <aside className="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:static">
+            <div className="flex items-center gap-1 p-2">
+              <AccountMenu />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Sembunyikan sidebar"
+                onClick={() => setSidebar(false)}
+              >
+                <PanelLeftIcon />
+              </Button>
+            </div>
+            <div className="px-2 pb-2">
+              <SidebarButton onClick={() => setSearching(true)}>
+                <SearchIcon /> Cari
+                <kbd className="ml-auto font-sans text-muted-foreground">
+                  {isMac ? "⌘K" : "Ctrl K"}
+                </kbd>
+              </SidebarButton>
+              <SidebarButton onClick={() => void create(null)}>
+                <PlusIcon /> Halaman baru
+              </SidebarButton>
+            </div>
+            <nav
+              aria-label="Halaman"
+              className="min-h-0 flex-1 overflow-y-auto px-2 pb-4"
+            >
+              {pages.isPending ? (
+                <div className="flex flex-col gap-2 p-1">
+                  <Skeleton className="h-5 w-4/5" />
+                  <Skeleton className="h-5 w-3/5" />
+                  <Skeleton className="h-5 w-2/3" />
+                </div>
+              ) : pages.data ? (
+                <PageTree
+                  pages={pages.data}
+                  activeId={pageId}
+                  onCreate={(parent) => void create(parent)}
+                  onTrash={(page) => void trash(page)}
+                />
+              ) : null}
+            </nav>
+            <div className="border-t border-sidebar-border p-2">
+              <Link
+                to="/trash"
+                className="flex h-7 items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent"
+                activeProps={{ className: "bg-sidebar-accent font-medium" }}
+              >
+                <Trash2Icon className="size-4" /> Sampah
+              </Link>
+            </div>
+          </aside>
+        </>
+      )}
+      <div
+        data-sidebar={sidebar ? "open" : "closed"}
+        className="group/main relative min-w-0 flex-1"
+      >
+        {!sidebar && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Tampilkan sidebar"
+            className="absolute top-2 left-2 z-20"
+            onClick={() => setSidebar(true)}
+          >
+            <PanelLeftIcon />
+          </Button>
+        )}
+        <div className="h-full overflow-y-auto">
+          {pages.data ? (
+            <Outlet />
+          ) : pages.isError ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-sm">
+              <p>{errorMessage(pages.error)}</p>
+              <Button variant="outline" onClick={() => void pages.refetch()}>
+                Coba lagi
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <SearchDialog
+        pages={pages.data ?? []}
+        open={searching}
+        onOpenChange={setSearching}
+      />
+    </div>
+  )
+}
+
+const SidebarButton = (props: React.ComponentProps<"button">) => (
+  <button
+    type="button"
+    className="flex h-7 w-full items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent [&_svg]:size-4"
+    {...props}
+  />
+)
+
+function AccountMenu() {
+  const user = useCurrentUser()
+  const { theme, setTheme } = useTheme()
+  // Status verifikasi bisa berubah lewat tautan email di tab lain.
+  const me = useQuery({
+    queryKey: ["me", user?.id],
+    queryFn: async () => (await bf.auth.me()).user,
+  })
+  if (!user) return null
+
+  const themes = [
+    { value: "light", label: "Terang", icon: SunIcon },
+    { value: "dark", label: "Gelap", icon: MoonIcon },
+    { value: "system", label: "Ikuti sistem", icon: MonitorIcon },
+  ] as const
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Menu akun"
+        className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-left text-xs font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <span className="truncate">{user.name || user.email}</span>
+        <ChevronsUpDownIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-56">
+        <p className="truncate px-2 py-2 text-xs text-muted-foreground">
+          {user.email}
+        </p>
+        {me.data?.verified === false && (
+          <DropdownMenuItem
+            onClick={() =>
+              toast.promise(
+                requestEmail("request-verification", user.email, "/"),
+                {
+                  loading: "Mengirim…",
+                  success: "Tautan verifikasi dikirim ke email Anda.",
+                  error: errorMessage,
+                }
+              )
+            }
+          >
+            <MailCheckIcon /> Verifikasi email
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        {themes.map(({ value, label, icon: Icon }) => (
+          <DropdownMenuItem key={value} onClick={() => setTheme(value)}>
+            <Icon /> {label}
+            {theme === value && <span className="ml-auto">✓</span>}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={async () => {
+            await flushAll()
+            if (hasUnsaved()) {
+              toast.error(
+                "Ada perubahan yang belum tersimpan. Coba lagi saat terhubung ke server."
+              )
+              return
+            }
+            await signOut()
+          }}
+        >
+          <LogOutIcon /> Keluar
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

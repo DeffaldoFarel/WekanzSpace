@@ -1,0 +1,243 @@
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react"
+import type { BlockNoteEditor } from "@blocknote/core"
+import { useCreateBlockNote } from "@blocknote/react"
+import { BlockNoteView } from "@blocknote/shadcn"
+import { useNavigate } from "@tanstack/react-router"
+import { useResolvedTheme } from "@/components/theme-provider"
+import { Button } from "@/components/ui/button"
+import { VersionHistory } from "@/components/version-history"
+import { Skeleton } from "@/components/ui/skeleton"
+import { errorMessage } from "@/lib/baseforge"
+import {
+  discardDocument,
+  hasNewerVersion,
+  openDocument,
+  overwriteDocument,
+  resolveFileUrl,
+  uploadFile,
+  type OpenedDocument,
+} from "@/lib/documents"
+import { dictionary } from "@/lib/editor-dictionary"
+import { createCopy } from "@/lib/pages"
+import type { Page } from "@/lib/page-tree"
+import type { SaveStatus } from "@/lib/auto-saver"
+
+type Props = {
+  page: Page
+  editable: boolean
+  editorRef: RefObject<{ focus: () => void } | null>
+  onStatus: (status: SaveStatus) => void
+  historyOpen: boolean
+  onHistoryOpenChange: (open: boolean) => void
+}
+
+export default function PageEditor(props: Props) {
+  const pageId = props.page.id
+  // Bertambah setiap kali isi harus dimuat ulang dari server.
+  const [generation, setGeneration] = useState(0)
+  const [state, setState] = useState<{
+    generation: number
+    opened?: OpenedDocument
+    error?: unknown
+  }>()
+
+  useEffect(() => {
+    let cancelled = false
+    openDocument(pageId).then(
+      (opened) => !cancelled && setState({ generation, opened }),
+      (error) => !cancelled && setState({ generation, error })
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [pageId, generation])
+
+  if (state?.error) {
+    return (
+      <div className="flex flex-col items-start gap-3 px-5 text-sm sm:px-14">
+        <p>Isi halaman gagal dimuat. {errorMessage(state.error)}</p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setState(undefined)
+            setGeneration((n) => n + 1)
+          }}
+        >
+          Coba lagi
+        </Button>
+      </div>
+    )
+  }
+  if (!state?.opened) {
+    return (
+      <div className="flex flex-col gap-3 px-5 sm:px-14">
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-4 w-3/5" />
+      </div>
+    )
+  }
+  return (
+    <LoadedEditor
+      key={state.generation}
+      {...props}
+      opened={state.opened}
+      onReload={() => setGeneration((n) => n + 1)}
+    />
+  )
+}
+
+function LoadedEditor({
+  page,
+  editable,
+  editorRef,
+  onStatus,
+  historyOpen,
+  onHistoryOpenChange,
+  opened: { saver, blocks },
+  onReload,
+}: Props & { opened: OpenedDocument; onReload: () => void }) {
+  const theme = useResolvedTheme()
+  const status = useSyncExternalStore(saver.subscribe, saver.getStatus)
+  const editor = useCreateBlockNote({
+    initialContent: blocks.length > 0 ? blocks : undefined,
+    dictionary,
+    uploadFile: (file) => uploadFile(page.id, file),
+    resolveFileUrl,
+  }) as BlockNoteEditor
+
+  useEffect(() => onStatus(status), [status, onStatus])
+
+  useEffect(() => {
+    editorRef.current = {
+      focus: () => {
+        editor.setTextCursorPosition(editor.document[0], "start")
+        editor.focus()
+      },
+    }
+    return () => {
+      editorRef.current = null
+    }
+  }, [editor, editorRef])
+
+  // Kirim sisa perubahan saat berpindah halaman.
+  useEffect(() => () => void saver.flush(), [saver])
+
+  // Kembali ke tab ini: ambil versi terbaru bila diubah di tempat lain.
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "visible") return
+      hasNewerVersion(page.id, saver).then(
+        (newer) => newer && onReload(),
+        () => {}
+      )
+    }
+    window.addEventListener("focus", check)
+    document.addEventListener("visibilitychange", check)
+    return () => {
+      window.removeEventListener("focus", check)
+      document.removeEventListener("visibilitychange", check)
+    }
+  }, [page.id, saver, onReload])
+
+  return (
+    <div className="page-editor">
+      {status === "conflict" && (
+        <ConflictNotice page={page} saver={saver} onReload={onReload} />
+      )}
+      <BlockNoteView
+        editor={editor}
+        editable={editable}
+        theme={theme}
+        onChange={() => saver.change(editor.document)}
+      />
+      <VersionHistory
+        open={historyOpen}
+        onOpenChange={onHistoryOpenChange}
+        pageId={page.id}
+        saver={saver}
+        onRestored={() => {
+          onHistoryOpenChange(false)
+          onReload()
+        }}
+      />
+    </div>
+  )
+}
+
+function ConflictNotice({
+  page,
+  saver,
+  onReload,
+}: {
+  page: Page
+  saver: OpenedDocument["saver"]
+  onReload: () => void
+}) {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const run = (action: () => Promise<void>) => async () => {
+    setBusy(true)
+    setError("")
+    try {
+      await action()
+    } catch (reason) {
+      setError(errorMessage(reason))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div
+      role="alert"
+      className="mx-5 mb-4 flex flex-col gap-2 border border-destructive/40 bg-destructive/5 p-3 text-xs sm:mx-14"
+    >
+      <p>
+        Halaman ini juga diubah di tab atau perangkat lain, jadi perubahan Anda
+        di sini belum disimpan.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={run(async () => {
+            const copy = await createCopy(page, saver.draft ?? [])
+            if (!copy) return
+            discardDocument(page.id, saver)
+            await navigate({ to: "/p/$pageId", params: { pageId: copy.id } })
+          })}
+        >
+          Simpan punya saya sebagai salinan
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={run(async () => {
+            await overwriteDocument(page.id, saver)
+          })}
+        >
+          Timpa dengan punya saya
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            discardDocument(page.id, saver)
+            onReload()
+          }}
+        >
+          Buang punya saya
+        </Button>
+      </div>
+      {error && <p className="text-destructive">{error}</p>}
+    </div>
+  )
+}

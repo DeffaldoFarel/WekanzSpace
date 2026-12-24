@@ -1,21 +1,49 @@
-# React + TypeScript + Vite + shadcn/ui
+# WekanzSpace
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+Aplikasi catatan ala Notion: halaman bertingkat, editor blok, dan pencarian.
+Frontend React + Vite, backend [BaseForge](https://github.com/DeffaldoFarel/WekanzBaseForge).
 
-## Adding components
+## Menjalankan di komputer sendiri
 
-To add components to your app, run the following command:
+Perlu repo BaseForge di folder sebelah (`../WekanzBaseForge`) yang sudah di-`npm install`.
+Bila lokasinya lain, isi variabel `BASEFORGE_DIR`.
 
 ```bash
-npx shadcn@latest add button
+npm install
+npm run dev
 ```
 
-This will place the ui components in the `src/components` directory.
+Buka http://localhost:5173. Perintah itu sekaligus menyalakan BaseForge di port 5120 dan
+menyiapkan koleksinya. Datanya ada di `.baseforge/`, terpisah dari BaseForge lain.
 
-## Using components
+Email tidak benar-benar dikirim saat lokal; isinya masuk kotak keluar BaseForge.
 
-To use the components in your app, import them as follows:
+## Tes
 
-```tsx
-import { Button } from "@/components/ui/button"
+```bash
+npm test          # logika inti
+npm run test:e2e  # alur lengkap di Chrome, dengan server dan data sendiri
 ```
+
+Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
+
+## Menyiapkan BaseForge yang online
+
+1. `BASEFORGE_URL=... BASEFORGE_ADMIN_TOKEN=... npm run provision` membuat proyek dan koleksinya,
+   lalu mencetak ID proyek.
+2. Isi `.env.production.local` mengikuti `.env.example`, lalu `npm run build`. Hasilnya di `dist/`;
+   semua alamat yang tidak dikenal harus diarahkan ke `index.html`.
+3. Di server BaseForge, tambahkan alamat web ke `CORS_ALLOWED_ORIGINS` dan `AUTH_REDIRECT_ORIGINS`.
+
+## Peta kode
+
+| Tempat | Isi |
+| --- | --- |
+| `backend/schema.mjs` | Koleksi dan aturan aksesnya |
+| `src/lib/auto-saver.ts` | Simpan otomatis, coba lagi, deteksi konflik |
+| `src/lib/documents.ts` | Isi halaman, cadangan di perangkat, file |
+| `src/lib/history.ts` | Riwayat halaman: kapan dicatat, maksimal 100 versi |
+| `src/lib/pages.ts`, `page-tree.ts` | Daftar halaman, urutan, dan pemindahan |
+| `src/lib/baseforge.ts` | Sesi login |
+
+SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya cek versi record.

@@ -1,0 +1,66 @@
+// Menyiapkan proyek dan koleksi WekanzSpace di sebuah server BaseForge.
+// Aman dijalankan berulang: yang sudah ada tidak dibuat ulang.
+//
+//   BASEFORGE_URL=... BASEFORGE_ADMIN_TOKEN=... npm run provision
+
+import { pathToFileURL } from "node:url"
+import { PROJECT_NAME, collections } from "./schema.mjs"
+
+export async function provision(url, adminToken) {
+  const call = async (method, path, body) => {
+    const res = await fetch(`${url}/api/admin/projects${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: body && JSON.stringify(body),
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+      throw new Error(
+        `${method} ${path || "/"}: ${res.status} ${data?.error?.message ?? ""}`
+      )
+    }
+    return data
+  }
+
+  const { projects } = await call("GET", "")
+  const project =
+    projects.find((p) => p.name === PROJECT_NAME) ??
+    (await call("POST", "", { name: PROJECT_NAME })).project
+
+  const existing = (await call("GET", `/${project.id}/collections`)).collections
+  for (const def of collections) {
+    const current = existing.find((c) => c.name === def.name)
+    if (!current) {
+      await call("POST", `/${project.id}/collections`, def)
+      continue
+    }
+    await call(
+      "PATCH",
+      `/${project.id}/collections/${def.name}/rules`,
+      def.rules
+    )
+    const missing = def.fields.filter(
+      (f) => !current.fields.some((c) => c.name === f.name)
+    )
+    if (missing.length > 0) {
+      // Mengubah skema membangun ulang tabel, jadi tidak dilakukan diam-diam.
+      throw new Error(
+        `Koleksi ${def.name} belum punya kolom: ${missing.map((f) => f.name).join(", ")}`
+      )
+    }
+  }
+  return project.id
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { BASEFORGE_URL, BASEFORGE_ADMIN_TOKEN } = process.env
+  if (!BASEFORGE_URL || !BASEFORGE_ADMIN_TOKEN) {
+    console.error("Isi BASEFORGE_URL dan BASEFORGE_ADMIN_TOKEN lebih dulu.")
+    process.exit(1)
+  }
+  const id = await provision(BASEFORGE_URL, BASEFORGE_ADMIN_TOKEN)
+  console.log(`Siap. VITE_BASEFORGE_PROJECT=${id}`)
+}
