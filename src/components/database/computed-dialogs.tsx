@@ -602,9 +602,15 @@ function ButtonForm(props: Props) {
               value={added.table}
               onChange={(event) => {
                 const table = event.target.value
-                // Relasi di antara keduanya hampir selalu yang dimaksud.
-                const link = relatedColumns(columns).find(
+                // Relasi di antara keduanya hampir selalu yang dimaksud. Di
+                // tabel yang sama, baris barunya menjadi bagian baris ini.
+                const between = relatedColumns(columns).filter(
                   (c) => c.relation?.table === table
+                )
+                const link = (
+                  (table === databaseId &&
+                    between.find((c) => c.relation?.column)) ||
+                  between[0]
                 )?.id
                 setAdded({ kind: "add", table, values: [], link })
               }}

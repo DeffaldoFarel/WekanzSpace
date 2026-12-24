@@ -1,6 +1,6 @@
 # Tahapan pengembangan WekanzSpace
 
-Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Coda sejak 8 Juli 2026).
+Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Coda sejak 8 Juli 2026).
 
 ## Perbandingan
 
@@ -21,13 +21,20 @@ Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Co
 | Kartu pratinjau dan sematan tautan | ✅ | ✅ | ✅ | 4 |
 | Kunci halaman | ✅ | ❔ | ✅ | 4 |
 | Relasi antar tabel | ✅ | ✅ ¹ | ✅ | 6 |
-| Filter "dan" / "atau" | ✅ bertingkat | ❔ | 🟡 salah satu, tanpa tingkat | 5 |
+| Filter "dan" / "atau" | ✅ bertingkat | ❔ | ✅ bertingkat | 5 |
+| Kelompok baris, subtotal, warna otomatis ¹ | ✅ | ✅ | ✅ | 5 |
+| Blok sel, tempel dari Excel, tarik untuk mengisi ¹ | ✅ | ✅ | ✅ | 5 |
+| Sub-baris ¹ | ✅ | ✅ | ✅ | 5 |
+| Kolom gambar dan file ¹ | ✅ | ✅ | ✅ | 5 |
+| Tabel pivot | ❔ | ❔ | ✅ | 8 |
+| Rumus yang membaca tabel lain langsung ¹ | 🟡 lewat relasi | ✅ | ✅ | 6 |
 | Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | ✅ daftar, galeri, linimasa, grafik | 5 dan 8 |
 | Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
 | Offline | 🟡 per halaman, hanya di aplikasi | ❔ | ❌ | ditunda |
 | Rumus | ✅ | ✅ | ✅ | 6 |
 | Tombol dan otomatisasi | ✅ | ✅ | ✅ | 7 |
-| Formulir | ✅ | ✅ | ❌ | pilihan |
+| Formulir | ✅ | ✅ | 🟡 hanya untuk diisi sendiri | 5 |
+| Tab, blok tersinkron, rumus matematika, Mermaid ¹ | ✅ | ❔ | ✅ | 4 |
 | AI | ✅ agen otomatis | ✅ | ❌ | 9 |
 | Sambungan ke layanan lain | ✅ | ✅ ratusan Packs | ❌ | 9 |
 | Terbitkan halaman ke publik | ✅ ¹ | ✅ | ❌ | pilihan |
@@ -62,12 +69,18 @@ Tiap blok punya menu untuk mengubah jenisnya, menduplikat, memindahkannya ke hal
 
 Tautan yang ditempel bisa menjadi kartu pratinjau atau menampilkan isinya langsung, misalnya video YouTube, Google Maps, dan Spotify.
 
-Belum: cetak atau PDF, tab, blok yang sama di beberapa halaman, rumus matematika, diagram Mermaid, dan mode presentasi.
+Tulisan juga bisa berisi tab, blok yang sama di beberapa halaman, rumus matematika, dan diagram Mermaid.
+
+Belum: cetak atau PDF, dan mode presentasi.
 
 ### 5. Tabel lebih kuat (sisa: impor)
 Sudah ada: kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang; mengganti jenis kolom; menggeser baris; filter "atau"; pencarian isi sel; tampilan daftar dan galeri; dan template baris.
 
 Tabel langsung jadi saat dipilih dari menu "/", namanya diketik di judulnya, dan barisnya terbuka di panel samping. Sel bisa dipindahi dengan panah, banyak baris bisa diubah atau dihapus sekaligus, dan kolom bisa disembunyikan, dibekukan, diduplikat, atau disisipkan.
+
+Angka bisa ditulis sebagai mata uang, persen, kemajuan, bintang, atau durasi, dan baris baru bisa mulai dengan nilai bawaan. Baris bisa dikelompokkan dengan subtotal, diwarnai otomatis, disaring bertingkat, dan disusun sebagai sub-baris. Tinggi baris bisa diatur.
+
+Blok sel bisa dipilih, disalin ke dan dari Excel, ditarik untuk mengisi, dan diurungkan. Ada kolom gambar dan file, serta tampilan formulir untuk mengisi tabel sendiri.
 
 Belum: impor dari ekspor Notion (Markdown dan CSV).
 
@@ -76,13 +89,15 @@ Selesai bila: tabel Notion yang tidak memakai relasi atau rumus bisa dipindahkan
 ### 6. Relasi dan rumus: selesai
 Relasi dua arah antar tabel, ringkasan dari baris yang terhubung (misalnya persentase tugas selesai di tiap proyek), hitungan di bawah kolom, dan kolom rumus.
 
+Rumus juga bisa membaca tabel lain tanpa relasi, misalnya `sumif([Belanja.Harga], [Belanja.Pos] = [Name])`.
+
 ### 7. Tombol dan otomatisasi: selesai
-Tombol di baris dan di halaman, pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom.
+Tombol di baris dan di halaman (mengisi kolom, menambah, menduplikat, atau menghapus baris, dan membuka tautan), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom.
 
 Semuanya berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada, dengan fungsi terjadwal BaseForge.
 
 ### 8. Melihat gambaran besar: selesai
-Tampilan linimasa, grafik batang, garis, lingkaran, dan angka tunggal dari isi tabel, serta halaman ringkasan yang menyandingkan semuanya.
+Tampilan linimasa, grafik batang, garis, lingkaran, dan angka tunggal dari isi tabel, tabel pivot, serta halaman ringkasan yang menyandingkan semuanya.
 
 ### 9. AI (ukuran: sedang)
 1. Merangkum dan memperbaiki tulisan di editor.
@@ -96,7 +111,7 @@ Butuh dari pemilik: kunci API penyedia AI, dan pemakaiannya berbayar.
 Kanvas bebas berisi kartu, panah, dan gambar, dengan kartu yang tersambung ke halaman dan baris tabel.
 
 ## Pilihan, bila dibutuhkan
-- Halaman publik dan formulir untuk orang lain.
+- Halaman publik, dan formulir yang diisi orang lain.
 - Kolaborasi: berbagi, komentar, dan menulis bersama. Ini mengubah aturan akses dan cara simpan, jadi biayanya paling besar.
 
 ## Ditunda

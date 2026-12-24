@@ -68,6 +68,19 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
     "Kantor",
   ])
 
+  // Tombol yang menambah baris di tabel ini membuat sub-baris.
+  await page.getByRole("button", { name: "Add column" }).click()
+  await page.getByRole("menuitem", { name: "Button" }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("When pressed").selectOption("add")
+  await dialog
+    .getByLabel(/^Table/)
+    .selectOption({ label: "Proyek (this table)" })
+  await expect(
+    dialog.getByLabel("Link the new row to this one").locator(":checked")
+  ).toHaveText("In “Sub-items”")
+  await page.keyboard.press("Escape")
+
   // Dijatuhkan di bawah induk lain, lalu dikeluarkan dengan papan ketik.
   const row = (name: string) =>
     page.locator("tr", { has: cell(page, "Name", name) })
