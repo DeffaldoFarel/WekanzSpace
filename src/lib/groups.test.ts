@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { groupValue, painter, rowGroups, tableItems } from "./groups"
+import { groupValue, nestRows, painter, rowGroups, tableItems } from "./groups"
 import type { Page } from "./page-tree"
 import {
   activeFilters,
@@ -89,7 +89,7 @@ test("tiap baris masuk ke satu kelompok, berurutan menurut isinya", () => {
 
 test("kelompok yang dilipat hanya menyisakan judulnya", () => {
   const items = tableItems(
-    rows,
+    nestRows(rows, undefined),
     view({ column: "s", collapsed: ["group:b", "group:"] }),
     columns
   )
@@ -97,7 +97,9 @@ test("kelompok yang dilipat hanya menyisakan judulnya", () => {
     items.map((i) => ("row" in i ? i.row.page.id : `${i.group.key}:${i.open}`))
   ).toEqual(["b:false", "b,x:true", "d", "x:true", "a", ":false"])
   // Kolom kelompoknya sudah dihapus.
-  expect(tableItems(rows, view({ column: "hilang" }), columns)).toHaveLength(5)
+  expect(
+    tableItems(nestRows(rows, undefined), view({ column: "hilang" }), columns)
+  ).toHaveLength(5)
 })
 
 test("baris baru mendapat isi kelompoknya", () => {
@@ -217,4 +219,48 @@ test("warna: aturan teratas yang cocok menang, sel terpisah dari baris", () => {
     undefined,
     { "": "red", n: "blue" },
   ])
+})
+
+test("sub-baris tersusun di bawah induknya, juga saat dikelompokkan", () => {
+  const list = [
+    row("1", { s: ["b"] }),
+    row("2", { up: ["1"], s: ["x"], n: 4 }),
+    row("3", { up: ["2"] }),
+    row("4", { s: ["x"] }),
+    // Induknya tidak tampil.
+    row("5", { up: ["hilang"], s: ["b"] }),
+    // Saling menjadi induk: salah satunya tetap di tingkat teratas.
+    row("6", { up: ["7"] }),
+    row("7", { up: ["6"] }),
+  ]
+  const nesting = nestRows(list, "up")
+  const shown = (v: View) =>
+    tableItems(nesting, v, columns).map((i) =>
+      "row" in i
+        ? "-".repeat(i.depth) +
+          i.row.page.id +
+          (i.branch === "closed" ? "+" : "")
+        : `[${i.group.label} ${i.group.rows.length}]`
+    )
+  expect(shown(view())).toEqual(["1", "-2", "--3", "4", "5", "7", "-6"])
+  expect(shown(view({ collapsed: ["row:1"] }))).toEqual([
+    "1+",
+    "4",
+    "5",
+    "7",
+    "-6",
+  ])
+  expect(shown(view({ column: "s" }))).toEqual([
+    "[Baru 4]",
+    "1",
+    "-2",
+    "--3",
+    "5",
+    "[Selesai 1]",
+    "4",
+    "[No Status 2]",
+    "7",
+    "-6",
+  ])
+  expect(nesting.parentOf("3")).toBe("2")
 })

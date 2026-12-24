@@ -215,7 +215,9 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
   await page
     .getByLabel("Columns", { exact: true })
     .selectOption({ label: "Bayar" })
-  await page.getByLabel("Condition").selectOption({ label: ">" })
+  await page
+    .getByLabel("Condition", { exact: true })
+    .selectOption({ label: ">" })
   await page.getByLabel("Value").fill("35000")
   await page.keyboard.press("Escape")
   await expect(cell(page, "Name", "Beras")).toHaveCount(0)

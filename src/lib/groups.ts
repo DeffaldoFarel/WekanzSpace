@@ -8,7 +8,7 @@ import {
 } from "./calendar"
 import {
   compareRows,
-  dataColumns,
+  groupableColumns,
   formatValue,
   getValue,
   isActive,
@@ -137,7 +137,7 @@ export type RowGroup = {
 
 /** Kolom yang bisa mengelompokkan baris tabel. */
 export const groupColumns = (columns: Column[]) =>
-  dataColumns(columns).filter((c) => c.type !== "title" && !c.error)
+  groupableColumns(columns).filter((c) => c.type !== "title")
 
 export const groupColumn = (view: View, columns: Column[]) =>
   groupColumns(columns).find((c) => c.id === view.column)
@@ -185,23 +185,100 @@ export function groupValue(
   return bucketOf(today, view.interval ?? "month") === key ? today : key
 }
 
-export type TableItem = { group: RowGroup; open: boolean } | { row: Row }
+/** Letak sebuah baris di antara induk dan bagiannya. */
+export type RowItem = {
+  row: Row
+  depth: number
+  /** Bagiannya sedang terlihat atau dilipat; kosong bila tidak punya. */
+  branch?: "open" | "closed"
+}
+export type TableItem = { group: RowGroup; open: boolean } | RowItem
 
 export const groupKey = (group: RowGroup) => `group:${group.key}`
+export const rowKey = (id: string) => `row:${id}`
+
+/** Relasi ke tabel yang sama yang bisa menunjuk induk sebuah baris. */
+export const nestColumns = (columns: Column[], table: string) =>
+  columns.filter(
+    (c) =>
+      c.type === "relation" &&
+      !c.error &&
+      c.relation?.table === table &&
+      !c.relation.column
+  )
+
+export type Nesting = {
+  roots: Row[]
+  /** Bagian langsung sebuah baris, dengan urutan yang sama. */
+  parts: (id: string) => Row[]
+  parentOf: (id: string) => string | undefined
+  /** Barisnya sendiri, lalu semua yang ada di bawahnya. */
+  branch: (row: Row) => Row[]
+}
+
+/**
+ * Susunan induk dan bagian di antara baris yang tampil. Baris yang induknya
+ * tersaring, atau yang saling menjadi induk, tetap terlihat di tingkat teratas.
+ */
+export function nestRows(rows: Row[], nest: string | undefined): Nesting {
+  const byId = new Map(rows.map((row) => [row.page.id, row]))
+  const parents = new Map<string, string>()
+  const parts = new Map<string, Row[]>()
+  for (const row of nest ? rows : []) {
+    const { id } = row.page
+    const linked = row.values[nest!]
+    const parent = Array.isArray(linked)
+      ? linked.find((other) => byId.has(other) && other !== id)
+      : undefined
+    if (!parent) continue
+    // Naik ke atas; bila bertemu dirinya sendiri, kaitannya diabaikan.
+    let above: string | undefined = parent
+    while (above && above !== id) above = parents.get(above)
+    if (above === id) continue
+    parents.set(id, parent)
+    const siblings = parts.get(parent)
+    if (siblings) siblings.push(row)
+    else parts.set(parent, [row])
+  }
+  const partsOf = (id: string) => parts.get(id) ?? []
+  const branch = (row: Row): Row[] => [
+    row,
+    ...partsOf(row.page.id).flatMap(branch),
+  ]
+  return {
+    roots:
+      parents.size > 0 ? rows.filter((r) => !parents.has(r.page.id)) : rows,
+    parts: partsOf,
+    parentOf: (id) => parents.get(id),
+    branch,
+  }
+}
 
 /** Urutan yang digambar di tabel: judul kelompok dan baris yang terlihat. */
 export function tableItems(
-  rows: Row[],
+  { roots, parts, branch }: Nesting,
   view: View,
   columns: Column[]
 ): TableItem[] {
-  const column = groupColumn(view, columns)
-  if (!column) return rows.map((row) => ({ row }))
-  return rowGroups(rows, view, column).flatMap((group): TableItem[] => {
-    const open = !view.collapsed?.includes(groupKey(group))
+  const closed = new Set(view.collapsed)
+  const place = (row: Row, depth: number): RowItem[] => {
+    const { id } = row.page
+    const own = parts(id)
+    if (own.length === 0) return [{ row, depth }]
+    const open = !closed.has(rowKey(id))
     return [
-      { group, open },
-      ...(open ? group.rows.map((row) => ({ row })) : []),
+      { row, depth, branch: open ? "open" : "closed" },
+      ...(open ? own.flatMap((part) => place(part, depth + 1)) : []),
+    ]
+  }
+  const column = groupColumn(view, columns)
+  if (!column) return roots.flatMap((row) => place(row, 0))
+  return rowGroups(roots, view, column).flatMap((group): TableItem[] => {
+    const open = !closed.has(groupKey(group))
+    return [
+      // Bagian selalu ikut kelompok induknya, juga dalam hitungannya.
+      { group: { ...group, rows: group.rows.flatMap(branch) }, open },
+      ...(open ? group.rows.flatMap((row) => place(row, 0)) : []),
     ]
   })
 }

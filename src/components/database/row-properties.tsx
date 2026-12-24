@@ -57,7 +57,7 @@ export function RowProperties({
             {column.type === "button" ? (
               <ButtonCell
                 databaseId={database.id}
-                row={page.id}
+                row={page}
                 column={column}
                 rowName={page.title || "Untitled"}
               />
@@ -67,6 +67,7 @@ export function RowProperties({
                 column={column}
                 value={getValue(row, column)}
                 rowName={page.title || "Untitled"}
+                rowId={page.id}
                 onChange={(next) => setCell(database.id, page.id, column, next)}
                 onCreateOption={(option) =>
                   updateDatabase(database.id, addOption(column.id, option))

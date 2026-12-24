@@ -4,6 +4,7 @@ import { bf, errorMessage, inTransactions } from "./baseforge"
 import { PAGE_LINK, fileRefs, isBlank, rewriteBlocks } from "./blocks"
 import { copyFile, copyFileRefs } from "./copy-files"
 import { isCoverFile } from "./covers"
+import { fileName, isFileUrl, withName } from "./file-ref"
 import { newContent, saveContent, type Blocks } from "./documents"
 import { createPage, deletePage, queryClient } from "./pages"
 import {
@@ -13,6 +14,7 @@ import {
   type PageNode,
 } from "./page-tree"
 import { flatten, takeSnapshot } from "./snapshot"
+import type { Values } from "./table"
 import { mergeReminders } from "./text-dates"
 import { copyRelations } from "./tables"
 
@@ -85,6 +87,21 @@ export async function createCopy(source: Page, blocks: Blocks) {
     void deletePage(page.id)
     return null
   }
+}
+
+/** File di kolom baris juga milik barisnya, jadi salinannya punya sendiri. */
+async function copyCellFiles(page: string, values: Values, columns: string[]) {
+  const properties = { ...values }
+  for (const column of columns) {
+    const urls = (properties[column] as string[]).filter(isFileUrl)
+    const copied: string[] = []
+    for (const url of urls) {
+      const copy = await copyFile(url, fileName(url), page)
+      if (copy) copied.push(withName(copy, fileName(url)))
+    }
+    properties[column] = copied
+  }
+  await bf.collection("page_properties").update(page, { properties })
 }
 
 type Place = Pick<Page, "title" | "parent" | "position">
@@ -183,6 +200,18 @@ async function copyTree(
         database: copies.get(node.parent!) ?? node.parent,
         properties,
       })
+      const files = databases
+        .get(node.parent!)
+        ?.columns.filter((c) => c.type === "file" && properties[c.id])
+      if (files?.length) {
+        withFiles.push(() =>
+          copyCellFiles(
+            page,
+            properties,
+            files.map((c) => c.id)
+          )
+        )
+      }
     }
     if (isCoverFile(node.cover)) withFiles.push(() => copyCover(node, page))
     if (isBlank(blocks)) continue

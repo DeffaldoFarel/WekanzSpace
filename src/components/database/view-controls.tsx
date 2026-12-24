@@ -19,8 +19,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { updateDatabase } from "@/lib/databases"
-import { INTERVALS, groupColumn, groupColumns } from "@/lib/groups"
+import { addNesting, updateDatabase } from "@/lib/databases"
+import { INTERVALS, groupColumn, groupColumns, nestColumns } from "@/lib/groups"
 import {
   OPTION_COLORS,
   activeFilters,
@@ -609,6 +609,8 @@ const ROW_HEIGHTS: [lines: number, label: string][] = [
 /** Susunan baris di tampilan tabel. */
 export function LayoutControl({ databaseId, view, columns }: Props) {
   const group = groupColumn(view, columns)
+  const parents = nestColumns(columns, databaseId)
+  const nested = parents.find((c) => c.id === view.nest)
   const update = (patch: Partial<View>) =>
     updateDatabase(
       databaseId,
@@ -616,7 +618,10 @@ export function LayoutControl({ databaseId, view, columns }: Props) {
     )
   return (
     <Popover>
-      <ToolbarTrigger label="Table layout" count={group ? 1 : 0}>
+      <ToolbarTrigger
+        label="Table layout"
+        count={(group ? 1 : 0) + (nested ? 1 : 0)}
+      >
         <Rows3Icon />
       </ToolbarTrigger>
       <PopoverContent align="end" className="w-72 gap-2 p-2.5">
@@ -637,6 +642,23 @@ export function LayoutControl({ databaseId, view, columns }: Props) {
             ]),
           ]}
           onChange={(column) => update({ column, collapsed: [] })}
+        />
+        <LayoutChoice
+          label="Sub-items"
+          value={nested?.id ?? ""}
+          options={[
+            ["", "Off"],
+            ...(parents.length > 0
+              ? parents.map((c): [string, string] => [
+                  c.id,
+                  `By ${c.name || "Untitled"}`,
+                ])
+              : [["new", "On"] as [string, string]]),
+          ]}
+          onChange={(value) => {
+            if (value === "new") addNesting(databaseId, view.id)
+            else update({ nest: value || undefined })
+          }}
         />
         {group && valueType(group) === "date" && (
           <LayoutChoice

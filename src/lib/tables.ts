@@ -1,3 +1,4 @@
+import { fileName } from "./file-ref"
 import {
   FormulaError,
   compile,
@@ -48,6 +49,7 @@ const formulaType = (column: Column): FormulaType => {
     case "checkbox":
       return type
     case "multi":
+    case "file":
       return "list"
     default:
       return "text"
@@ -57,6 +59,7 @@ const formulaType = (column: Column): FormulaType => {
 /** Pilihan dan baris yang terhubung dibaca rumus lewat namanya. */
 export function formulaValue(column: Column, value: Value): Value {
   const type = valueType(column)
+  if (type === "file" && Array.isArray(value)) return value.map(fileName)
   if (type !== "select" && type !== "multi") return value
   const names = selectedOptions(column, value).map((o) => o.name)
   if (names.length === 0) return null
@@ -423,6 +426,10 @@ export function copyRelations(
   )
   return {
     columns: columns.map((column) => {
+      if (column.action?.kind === "add") {
+        const table = copies.get(column.action.table) ?? column.action.table
+        return { ...column, action: { ...column.action, table } }
+      }
       if (!column.relation) return column
       const table = copies.get(column.relation.table)
       if (table) return { ...column, relation: { ...column.relation, table } }

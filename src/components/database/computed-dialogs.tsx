@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { today } from "@/lib/calendar"
@@ -32,6 +33,7 @@ import {
   addColumn,
   changeColumn,
   formatValue,
+  linkTarget,
   newId,
   uniqueName,
   valueType,
@@ -455,29 +457,179 @@ function FormulaForm(props: Props) {
 
 // ── Tombol ───────────────────────────────────────────────────────────────────
 
+const buttonActions = {
+  fill: "Fill columns in this row",
+  add: "Add a row to a table",
+  duplicate: "Duplicate this row",
+  delete: "Move this row to Trash",
+  open: "Open a link",
+}
+
 function ButtonForm(props: Props) {
   const { databaseId, column, onClose } = props
+  const tables = useTables()
+  const configs = useDatabases().data ?? []
   const columns = useOwnColumns(databaseId)
   const save = useSave(props)
+  const saved = column?.action
+  const [kind, setKind] = useState<keyof typeof buttonActions>(
+    saved?.kind ?? "fill"
+  )
   const [assignments, setAssignments] = useState(column?.button ?? [])
+  const [added, setAdded] = useState(
+    saved?.kind === "add"
+      ? saved
+      : { kind: "add" as const, table: "", values: [] }
+  )
+  const [opened, setOpened] = useState(
+    saved?.kind === "open" ? saved : { kind: "open" as const }
+  )
+
+  const links = columns.filter((c) => c.type === "url")
+  const relations = relatedColumns(columns).filter(
+    (c) => c.relation?.table === added.table
+  )
+  const target = configs.find((d) => d.id === added.table)
+  const settings: Pick<Column, "button" | "action"> =
+    kind === "fill"
+      ? { button: assignments, action: undefined }
+      : {
+          button: undefined,
+          action: kind === "add" ? added : kind === "open" ? opened : { kind },
+        }
+  const ready =
+    kind === "fill"
+      ? assignments.length > 0
+      : kind === "add"
+        ? target !== undefined
+        : kind === "open"
+          ? Boolean(
+              opened.column || (opened.url && linkTarget(opened.url.trim()))
+            )
+          : true
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
         <DialogTitle>Button</DialogTitle>
         <DialogDescription>
-          When pressed, the button fills other columns in its row. The button
-          label follows the column name.
+          Every row gets its own button. The button label follows the column
+          name.
         </DialogDescription>
       </div>
-      <AssignmentList
-        columns={columns}
-        assignments={assignments}
-        onChange={setAssignments}
-      />
+      <Field label="When pressed">
+        <NativeSelect
+          className="w-full"
+          value={kind}
+          onChange={(event) =>
+            setKind(event.target.value as keyof typeof buttonActions)
+          }
+        >
+          {Object.entries(buttonActions).map(([id, label]) => (
+            <NativeSelectOption key={id} value={id}>
+              {label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      {kind === "fill" && (
+        <AssignmentList
+          columns={columns}
+          assignments={assignments}
+          onChange={setAssignments}
+        />
+      )}
+      {kind === "add" && (
+        <>
+          <Field label="Table">
+            <NativeSelect
+              className="w-full"
+              value={added.table}
+              onChange={(event) => {
+                const table = event.target.value
+                // Relasi di antara keduanya hampir selalu yang dimaksud.
+                const link = relatedColumns(columns).find(
+                  (c) => c.relation?.table === table
+                )?.id
+                setAdded({ kind: "add", table, values: [], link })
+              }}
+            >
+              <NativeSelectOption value="">Select a table…</NativeSelectOption>
+              {tables.available().map((id) => (
+                <NativeSelectOption key={id} value={id}>
+                  {tables.title(id)}
+                  {id === databaseId && " (this table)"}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
+          {relations.length > 0 && (
+            <Field label="Link the new row to this one">
+              <NativeSelect
+                className="w-full"
+                value={added.link ?? ""}
+                onChange={(event) =>
+                  setAdded({ ...added, link: event.target.value || undefined })
+                }
+              >
+                <NativeSelectOption value="">Don’t link</NativeSelectOption>
+                {relations.map((c) => (
+                  <NativeSelectOption key={c.id} value={c.id}>
+                    In “{c.name || "Untitled"}”
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
+          {target && (
+            <AssignmentList
+              columns={target.columns}
+              assignments={added.values}
+              onChange={(values) => setAdded({ ...added, values })}
+            />
+          )}
+        </>
+      )}
+      {kind === "open" && (
+        <>
+          <Field label="Link">
+            <NativeSelect
+              className="w-full"
+              value={opened.column ?? ""}
+              onChange={(event) =>
+                setOpened({
+                  kind: "open",
+                  url: opened.url,
+                  column: event.target.value || undefined,
+                })
+              }
+            >
+              <NativeSelectOption value="">Always the same</NativeSelectOption>
+              {links.map((c) => (
+                <NativeSelectOption key={c.id} value={c.id}>
+                  From “{c.name || "Untitled"}”
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
+          {!opened.column && (
+            <Field label="Address">
+              <Input
+                inputMode="url"
+                placeholder="example.com"
+                maxLength={2000}
+                value={opened.url ?? ""}
+                onChange={(event) =>
+                  setOpened({ kind: "open", url: event.target.value })
+                }
+              />
+            </Field>
+          )}
+        </>
+      )}
       <Actions
         onClose={onClose}
-        disabled={assignments.length === 0}
-        onClick={() => save("Button", { type: "button", button: assignments })}
+        disabled={!ready}
+        onClick={() => save("Button", { type: "button", ...settings })}
       >
         Save
       </Actions>

@@ -22,7 +22,7 @@ import type { Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { RowTitle, rowName } from "./cards"
 
-type Drop = { id: string; after: boolean }
+export type Drop = { id: string; after: boolean }
 type RowOrder = {
   /** Null bila urutannya ditentukan oleh "Urutkan". */
   move: ((id: string, by: -1 | 1) => void) | null
@@ -80,8 +80,12 @@ export function RowOrderArea({
   sorted: boolean
   /** Tersusun menyamping seperti galeri, bukan ke bawah. */
   tiles?: boolean
-  /** Baris `id` dijatuhkan di sebelah baris `target`. */
-  onPlace?: (id: string, target: string) => void
+  /**
+   * Dipanggil sebelum baris `id` dijatuhkan. Mengembalikan tempat jatuhnya,
+   * `null` untuk membatalkan, dan `moved` bila barisnya berpindah induk atau
+   * kelompok sehingga urutannya tetap harus disimpan.
+   */
+  onPlace?: (id: string, drop: Drop) => { drop: Drop; moved: boolean } | null
   children: React.ReactNode
 }) {
   const sensors = useDragSensors()
@@ -89,13 +93,19 @@ export function RowOrderArea({
   const [drop, setDrop] = useState<Drop | null>(null)
 
   const indexOf = (id: string) => rows.findIndex((r) => r.page.id === id)
-  const place = (id: string, { id: target, after }: Drop) => {
-    if (target === id) return
-    onPlace?.(id, target)
+  /** Mengembalikan false bila barisnya tidak bisa berada di sana. */
+  const place = (id: string, wanted: Drop) => {
+    if (wanted.id === id) return false
+    const placed = onPlace
+      ? onPlace(id, wanted)
+      : { drop: wanted, moved: false }
+    if (!placed) return false
+    const { id: target, after } = placed.drop
     const neighbor = rows[indexOf(target) + (after ? 1 : -1)]
-    if (neighbor?.page.id === id) return
+    if (!placed.moved && neighbor?.page.id === id) return true
     const position = resolveDrop(pages, id, target, after ? "after" : "before")
     if (position) void movePage(id, position)
+    return true
   }
   const dropFrom = ({ active, collisions }: DragMoveEvent): Drop | null => {
     const hit = collisions?.[0]
@@ -137,8 +147,10 @@ export function RowOrderArea({
           move: sorted
             ? null
             : (id, by) => {
-                const target = rows[indexOf(id) + by]
-                if (target) place(id, { id: target.page.id, after: by > 0 })
+                // Lewati bagiannya sendiri, yang ikut berpindah bersamanya.
+                for (let at = indexOf(id) + by; rows[at]; at += by) {
+                  if (place(id, { id: rows[at].page.id, after: by > 0 })) return
+                }
               },
         }}
       >

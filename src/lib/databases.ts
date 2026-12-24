@@ -33,6 +33,7 @@ import {
   removeColumn,
   replaceColumn,
   uniqueName,
+  type ButtonAction,
   type Column,
   type ColumnType,
   type Conversion,
@@ -380,7 +381,7 @@ export function setCell(
   }
 }
 
-/** Jalankan tombol `column` pada sebuah baris. */
+/** Isi kolom di barisnya sesuai pengaturan tombol `column`. */
 export function pressButton(database: string, row: string, column: Column) {
   const columns = cachedDatabases().find((d) => d.id === database)?.columns
   const values = cachedValues(database, row) ?? {}
@@ -552,11 +553,73 @@ export async function duplicateColumn(database: string, id: string) {
   return copy.id
 }
 
+/**
+ * Baris baru dari tombol, terhubung dengan baris tombolnya bila diminta.
+ * Mengembalikan halamannya, atau null bila gagal.
+ */
+export async function addRowFrom(
+  database: string,
+  row: string,
+  { table, values, link }: Extract<ButtonAction, { kind: "add" }>
+) {
+  const configs = cachedDatabases()
+  const target = configs.find((d) => d.id === table)
+  if (!target) throw new Error("The table this button adds to was deleted.")
+  const page = await createRow(
+    table,
+    assign(values, target.columns, {}, today())
+  )
+  const relation = configs
+    .find((d) => d.id === database)
+    ?.columns.find((c) => c.id === link)?.relation
+  if (!page || relation?.table !== table) return page
+  if (relation.column) setValue(table, page.id, relation.column, [row])
+  else {
+    const linked = idList(cachedValues(database, row)?.[link!])
+    setValue(database, row, link!, [...linked, page.id])
+  }
+  return page
+}
+
+/** Nyalakan sub-baris: pasangan relasi induk dan bagiannya, tersembunyi. */
+export function addNesting(database: string, view: string) {
+  const parent = addRelation(database, database, {
+    name: "Parent item",
+    reverseName: "Sub-items",
+  })
+  updateDatabase(database, (config) => {
+    const pair = config.columns
+      .filter((c) => c.id === parent || c.relation?.column === parent)
+      .map((c) => c.id)
+    return {
+      ...config,
+      views: config.views.map((v) => ({
+        ...v,
+        hidden: [...new Set([...(v.hidden ?? []), ...pair])],
+        ...(v.id === view && { nest: parent }),
+      })),
+    }
+  })
+}
+
 /** Ganti kolom `id`, juga di ringkasan tabel lain yang membacanya. */
 export function swapColumn(database: string, id: string, column: Column) {
   updateDatabase(database, replaceColumn(id, column))
   for (const other of cachedDatabases()) {
-    for (const { id: user, rollup } of other.columns) {
+    for (const { id: user, rollup, action } of other.columns) {
+      if (
+        action?.kind === "add" &&
+        action.table === database &&
+        action.values.some((value) => value.column === id)
+      ) {
+        const values = action.values.map((value) =>
+          value.column === id ? { ...value, column: column.id } : value
+        )
+        updateDatabase(
+          other.id,
+          changeColumn(user, () => ({ action: { ...action, values } }))
+        )
+      }
       const relation = other.columns.find((c) => c.id === rollup?.relation)
       if (rollup?.column !== id || relation?.relation?.table !== database) {
         continue

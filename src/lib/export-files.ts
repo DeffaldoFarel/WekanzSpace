@@ -2,6 +2,7 @@ import { fileRefs, isBlank, plainBlocks, rewriteBlocks } from "./blocks"
 import { isCoverFile } from "./covers"
 import type { Blocks } from "./documents"
 import { withMath } from "./markdown-math"
+import { fileName } from "./file-ref"
 import type { Page, PageNode } from "./page-tree"
 import type { Snapshot } from "./snapshot"
 import {
@@ -98,6 +99,15 @@ export function exportFiles(
   const written: PageNode[] = []
   const files: ExportFile[] = []
   const body = (page: Page) => contents.get(page.id) ?? []
+  const columnFiles = (page: Page, column: Column) =>
+    column.type === "file"
+      ? ((getValue({ page, values: values.get(page.id) ?? {} }, column) ??
+          []) as string[])
+      : []
+  const filesOf = (page: Page) =>
+    (databases.get(page.parent ?? "")?.columns ?? []).flatMap((column) =>
+      columnFiles(page, column)
+    )
 
   // Semua tempat ditentukan lebih dulu, karena halaman bisa saling menautkan.
   const place = (nodes: PageNode[], directory: string, folder: Folder) => {
@@ -112,7 +122,8 @@ export function exportFiles(
         table &&
         isBlank(body(node)) &&
         node.children.length === 0 &&
-        !cover
+        !cover &&
+        filesOf(node).length === 0
       ) {
         // Isinya sudah lengkap di CSV.
         paths.set(node.id, table)
@@ -123,7 +134,10 @@ export function exportFiles(
       written.push(node)
       const inside = new Folder()
       place(node.children, `${directory}${name}/`, inside)
-      const used = [...body(node), { props: { url: cover } }] as Blocks
+      const used = [
+        ...body(node),
+        ...[cover, ...filesOf(node)].map((url) => ({ props: { url } })),
+      ] as Blocks
       for (const { url, name: original } of fileRefs(used)) {
         if (attachments.has(url)) continue
         const ext = original.match(/\.[a-z0-9]{1,10}$/i)?.[0] ?? ""
@@ -174,10 +188,18 @@ export function exportFiles(
       .filter((column) => column.type !== "title")
       .map((column) => ({
         name: column.name,
-        text: cellText(
-          { page: node, values: values.get(node.id) ?? {} },
-          column
-        ),
+        text:
+          column.type === "file"
+            ? columnFiles(node, column)
+                .map(
+                  (url) =>
+                    `[${fileName(url).replace(/[[\]\\]/g, "\\$&")}](${relativeLink(path, attachments.get(url)!)})`
+                )
+                .join(", ")
+            : cellText(
+                { page: node, values: values.get(node.id) ?? {} },
+                column
+              ),
       }))
       .filter(({ text }) => text)
       .map(({ name, text }) => `- ${name}: ${text}`)

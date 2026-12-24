@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils"
 import { ComputedCell, ProgressBar } from "./computed-cell"
 import { DateCell } from "./date-cell"
+import { FileCell } from "./file-cell"
 import { OptionTag } from "./option-tag"
 import { boxLines, cellClass, tagLines, textLines } from "./cell-class"
 import { RelationCell } from "./relation-cell"
@@ -45,6 +46,8 @@ export type CellProps = {
   value: Value
   /** Nama baris, supaya pembaca layar tahu sel mana yang dibuka. */
   rowName: string
+  /** Halaman barisnya, tempat filenya disimpan. */
+  rowId?: string
   /** Baris tulisan paling banyak; 0 berarti semuanya. Bawaannya satu. */
   lines?: number
   onChange: (value: Value) => void
@@ -86,6 +89,7 @@ export function Cell(props: CellProps) {
     return <RatingCell {...props} />
   }
   if (column.type === "url") return <LinkCell {...props} />
+  if (column.type === "file") return <FileCell {...props} />
   return <InputCell {...props} />
 }
 

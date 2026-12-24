@@ -1,3 +1,4 @@
+import { fileName, isFileUrl } from "./file-ref"
 import { dayOf, formatRange, parseRange, readRange } from "./calendar"
 import {
   editNumber,
@@ -17,6 +18,7 @@ export type ColumnType =
   | "date"
   | "checkbox"
   | "url"
+  | "file"
   | "relation"
   | "rollup"
   | "formula"
@@ -56,6 +58,8 @@ export type Column = {
   formula?: string
   /** Yang diisi di barisnya saat tombol ditekan. */
   button?: Assignment[]
+  /** Pengganti `button` bila tombolnya tidak mengisi kolom barisnya. */
+  action?: ButtonAction
   /** Hanya untuk kolom tanggal. */
   reminder?: Reminder
 
@@ -79,6 +83,20 @@ export type Assignment = {
 }
 
 /** Saat isi sebuah baris mulai memenuhi `when`, kolom lainnya ikut diisi. */
+/** Yang dilakukan tombol selain mengisi kolom di barisnya. */
+export type ButtonAction =
+  | {
+      kind: "add"
+      table: string
+      values: Assignment[]
+      /** Relasi di tabel tombolnya yang menghubungkan kedua barisnya. */
+      link?: string
+    }
+  | { kind: "duplicate" }
+  | { kind: "delete" }
+  /** Tautan di kolom `column`, atau alamat yang selalu sama. */
+  | { kind: "open"; column?: string; url?: string }
+
 export type Rule = { id: string; when: Filter; then: Assignment[] }
 
 /** Baris baru dari template menurut jadwal. */
@@ -179,6 +197,8 @@ export type View = {
    * linimasa.
    */
   column?: string
+  /** Relasi ke tabel ini sendiri yang menunjuk induk tiap baris. */
+  nest?: string
   /** Lebar kelompok tanggal di tabel. */
   interval?: ChartSettings["interval"]
   /** Kelompok dan baris tabel yang sedang dilipat; lihat groups.ts. */
@@ -228,6 +248,10 @@ export const dataColumns = (columns: Column[]) =>
     ? columns.filter((c) => c.type !== "button")
     : columns
 
+/** Kolom yang bisa mengelompokkan barisnya. */
+export const groupableColumns = (columns: Column[]) =>
+  dataColumns(columns).filter((c) => !c.error && c.type !== "file")
+
 /** Isinya ada di barisnya sendiri, bukan hasil hitungan atau milik tabel lain. */
 export const isStored = (column: Column) =>
   !isComputed(column) && column.type !== "button" && !column.relation?.column
@@ -236,13 +260,22 @@ export const isStored = (column: Column) =>
 export const editableColumns = (columns: Column[]) =>
   columns.filter(
     (c) =>
-      !isComputed(c) && !c.error && c.type !== "title" && c.type !== "button"
+      !isComputed(c) &&
+      !c.error &&
+      c.type !== "title" &&
+      c.type !== "button" &&
+      // Filenya milik satu baris, jadi diunggah dari barisnya.
+      c.type !== "file"
   )
 
 /** Kolom biasa yang bisa diisi oleh tombol dan memicu aturan. */
 export const assignableColumns = (columns: Column[]) =>
   columns.filter(
-    (c) => isStored(c) && c.type !== "title" && c.type !== "relation"
+    (c) =>
+      isStored(c) &&
+      c.type !== "title" &&
+      c.type !== "relation" &&
+      c.type !== "file"
   )
 
 export const TITLE_COLUMN = "title"
@@ -318,6 +351,10 @@ function readValue(values: Values, column: Column): Value {
     }
     case "date":
       return parseRange(value) ? value : null
+    case "file": {
+      const files = Array.isArray(value) ? value.filter(isFileUrl) : []
+      return files.length > 0 ? files : null
+    }
     default:
       return typeof value === "string" && value !== "" ? value : null
   }
@@ -404,6 +441,7 @@ export function formatValue(column: Column, value: Value): string {
   if (type === "date") return formatRange(String(value))
   if (isChoice(type)) return optionNames(column, value)
   if (type === "checkbox") return value ? "Yes" : "No"
+  if (type === "file") return (value as string[]).map(fileName).join(", ")
   return String(value)
 }
 
@@ -417,7 +455,7 @@ export function plainValue(column: Column, value: Value): string {
   }
   if (isChoice(type)) return optionNames(column, value)
   if (type === "number") return plainNumber(value as number, column.format)
-  return String(value)
+  return formatValue(column, value)
 }
 
 /** Alamat yang aman dibuka, atau undefined bila bukan tautan. */
@@ -477,6 +515,10 @@ const OPERATORS: Partial<Record<ColumnType, [Operator, string][]>> = {
     ["notEmpty", "is not empty"],
   ],
   checkbox: [["is", "is"]],
+  file: [
+    ["notEmpty", "is not empty"],
+    ["empty", "is empty"],
+  ],
 }
 export const operatorsFor = (column: Column) =>
   OPERATORS[valueType(column)] ?? textOperators
@@ -743,7 +785,8 @@ export const showsColumns = ({ type }: View) =>
 /** Kolom yang menjadi pertanyaan formulir; hasil hitungan tidak bisa diisi. */
 export const formColumns = (view: View, columns: Column[]) =>
   visibleColumns(columns, view.hidden).filter(
-    (c) => !isComputed(c) && !c.error && c.type !== "button"
+    (c) =>
+      !isComputed(c) && !c.error && c.type !== "button" && c.type !== "file"
   )
 
 /** Sebutan untuk yang diharapkan di kolom angka ini. */
@@ -924,6 +967,7 @@ function moveView(view: View, id: string, next: string): View {
   const moved = moveCalculation(view, id, next)
   if (view.column === id) moved.column = next
   if (view.color === id) moved.color = next
+  if (view.nest === id) moved.nest = next
   moved.colors = view.colors?.map((rule) => ({
     ...rule,
     when: rule.when.column === id ? { ...rule.when, column: next } : rule.when,
@@ -959,6 +1003,13 @@ function moveAutomation(
       const { button, reminder } = column
       if (button?.some((a) => a.column === id)) {
         return { ...column, button: button.flatMap(move) }
+      }
+      const { action } = column
+      if (action?.kind === "open" && action.column === id) {
+        return { ...column, action: { ...action, column: next } }
+      }
+      if (action?.kind === "add" && action.link === id) {
+        return { ...column, action: { ...action, link: next } }
       }
       if (reminder?.unless?.column === id) {
         const [unless] = move(reminder.unless)

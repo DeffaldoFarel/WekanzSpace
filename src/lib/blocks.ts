@@ -1,9 +1,9 @@
 import { formatRange } from "./calendar"
 import { parseCards } from "./dashboard"
 import type { Blocks } from "./documents"
+import { FILE_SCHEME, fileName, isFileUrl } from "./file-ref"
 
-/** Alamat file yang diunggah: `wekanz-file:<id record>/<nama file>`. */
-export const FILE_SCHEME = "wekanz-file:"
+export { FILE_SCHEME }
 
 /** Tautan `@` ke halaman lain. Judulnya selalu dibaca dari halamannya. */
 export const PAGE_LINK = "pageLink"
@@ -62,12 +62,10 @@ export type FileRef = { url: string; name: string }
 export function fileRefs(blocks: Blocks): FileRef[] {
   const found = new Map<string, FileRef>()
   visit(blocks, ({ url, name }) => {
-    if (typeof url !== "string" || !url.startsWith(FILE_SCHEME)) return
-    if (found.has(url)) return
-    const stored = decodeURIComponent(url.slice(url.indexOf("/") + 1))
+    if (!isFileUrl(url) || found.has(url)) return
     found.set(url, {
       url,
-      name: typeof name === "string" && name ? name : stored,
+      name: typeof name === "string" && name ? name : fileName(url),
     })
   })
   return [...found.values()]
@@ -252,12 +250,7 @@ export function rewriteBlocks(
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
-        file &&
-        key === "url" &&
-        typeof item === "string" &&
-        item.startsWith(FILE_SCHEME)
-          ? file(item)
-          : rewrite(item),
+        file && key === "url" && isFileUrl(item) ? file(item) : rewrite(item),
       ])
     )
   }

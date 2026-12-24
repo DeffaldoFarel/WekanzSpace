@@ -6,7 +6,8 @@ import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import type { Page } from "@/lib/page-tree"
 import type { Painter } from "@/lib/groups"
-import type { Column, OptionColor, Row } from "@/lib/table"
+import { isImage } from "@/lib/file-ref"
+import { getValue, type Column, type OptionColor, type Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { tintColors } from "./cell-class"
 import { AddRowButton, CardValues, RowTitle, rowName, trashRow } from "./cards"
@@ -129,7 +130,8 @@ const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
 const Tile = memo(function Tile({ row, columns, tint }: ItemProps) {
   const { setDropRef, side, isDragging } = useRowDrop(row.page.id)
   const { setDragRef, listeners } = useRowDrag(row.page.id)
-  const { cover, icon } = row.page
+  const { icon } = row.page
+  const cover = row.page.cover || firstImage(row, columns)
   return (
     <li
       ref={setDropRef}
@@ -166,6 +168,13 @@ const Tile = memo(function Tile({ row, columns, tint }: ItemProps) {
     </li>
   )
 })
+
+/** Baris tanpa sampul memakai gambar pertama di kolom filenya. */
+const firstImage = (row: Row, columns: Column[]) =>
+  columns
+    .filter((column) => column.type === "file")
+    .flatMap((column) => (getValue(row, column) ?? []) as string[])
+    .find(isImage)
 
 const shownColumns = (columns: Column[]) =>
   columns.filter((c) => c.type !== "title")

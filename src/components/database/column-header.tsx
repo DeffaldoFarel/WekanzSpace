@@ -16,6 +16,7 @@ import {
   HashIcon,
   LinkIcon,
   MousePointerClickIcon,
+  PaperclipIcon,
   PlusIcon,
   SettingsIcon,
   SigmaIcon,
@@ -112,6 +113,7 @@ const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
   date: { label: "Date", icon: CalendarIcon },
   checkbox: { label: "Checkbox", icon: SquareCheckIcon },
   url: { label: "URL", icon: LinkIcon },
+  file: { label: "File", icon: PaperclipIcon },
   relation: { label: "Relation", icon: SquareArrowOutUpRightIcon },
   rollup: { label: "Rollup", icon: ChartPieIcon },
   formula: { label: "Formula", icon: SigmaIcon },
@@ -130,10 +132,11 @@ const settingNames: Partial<Record<ColumnType, string>> = {
 }
 const isConfigured = (type: ColumnType): type is ConfiguredType =>
   (configuredTypes as ColumnType[]).includes(type)
-/** Jenis yang isinya diketik, dan bisa diganti menjadi satu sama lain. */
 const simpleTypes = (Object.keys(columnTypes) as ColumnType[]).filter(
   (type) => type !== "title" && !isConfigured(type)
 )
+/** Jenis yang isinya diketik, dan bisa diganti menjadi satu sama lain. */
+const convertible: ColumnType[] = simpleTypes.filter((type) => type !== "file")
 
 /** Yang bisa ditambahkan: angka berformat ditawarkan seperti jenis sendiri. */
 const newColumns: {
@@ -376,7 +379,7 @@ export function ColumnHeader({
               {settingNames[column.type]}
             </Item>
           )}
-          {!isTitle && !isConfigured(column.type) && (
+          {convertible.includes(column.type) && (
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
               Type
               <NativeSelect
@@ -389,7 +392,7 @@ export function ColumnHeader({
                   void onConvert(event.target.value as ColumnType)
                 }}
               >
-                {simpleTypes.map((type) => (
+                {convertible.map((type) => (
                   <NativeSelectOption key={type} value={type}>
                     {columnTypes[type].label}
                   </NativeSelectOption>

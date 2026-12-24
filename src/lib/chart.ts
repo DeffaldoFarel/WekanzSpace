@@ -10,7 +10,7 @@ import {
 } from "./groups"
 import { calculationsFor, resultOf, summarize } from "./summary"
 import {
-  dataColumns,
+  groupableColumns,
   formatValue,
   getValue,
   isChoice,
@@ -39,8 +39,7 @@ export type Chart = Omit<ChartSettings, "measure"> & {
   format: (value: Value) => string
 }
 
-export const chartColumns = (columns: Column[]) =>
-  dataColumns(columns).filter((c) => !c.error)
+export const chartColumns = (columns: Column[]) => groupableColumns(columns)
 
 const ADDITIVE = /^(count|sum|filled|empty|checked|countIs:.*)$/
 

@@ -14,6 +14,8 @@ import {
   groupColumn,
   groupKey,
   groupValue,
+  nestRows,
+  rowKey,
   tableItems,
   type Painter,
   type RowGroup,
@@ -48,7 +50,13 @@ import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
 import { useCellRange, type RowPick } from "./use-cell-range"
-import { RowDropLine, RowGrip, RowOrderArea, useRowDrop } from "./row-drag"
+import {
+  RowDropLine,
+  RowGrip,
+  RowOrderArea,
+  useRowDrop,
+  type Drop,
+} from "./row-drag"
 
 const PAGE_SIZE = 100
 const MIN_WIDTH = 80
@@ -61,6 +69,7 @@ const defaultWidths: Record<ColumnType, number> = {
   multi: 200,
   checkbox: 110,
   url: 200,
+  file: 180,
   relation: 200,
   rollup: 150,
   formula: 150,
@@ -129,9 +138,11 @@ export function TableView({
   const body = useRef<HTMLTableSectionElement>(null)
   const openedRow = useOpenedRow()
 
+  const nest = allColumns.find((c) => c.id === view.nest && !c.error)?.id
+  const nesting = useMemo(() => nestRows(rows, nest), [rows, nest])
   const items = useMemo(
-    () => tableItems(rows, view, allColumns),
-    [rows, view, allColumns]
+    () => tableItems(nesting, view, allColumns),
+    [nesting, view, allColumns]
   )
   const visible = useMemo(
     () => items.flatMap((item) => ("row" in item ? [item.row] : [])),
@@ -152,19 +163,35 @@ export function TableView({
     [databaseId, view.id]
   )
 
+  const latestAdd = useRef(onAdd)
+  useEffect(() => {
+    latestAdd.current = onAdd
+  })
+  const addPart = useCallback(
+    (parent: string) => latestAdd.current({ [nest!]: [parent] }),
+    [nest]
+  )
+
   // Baris baru ada di urutan terakhir, yang mungkin belum ikut ditampilkan.
   const newest = naming ? visible.findIndex((r) => r.page.id === naming) + 1 : 0
   if (newest > limit) setLimit(newest)
-  // Kelompoknya bisa sedang dilipat.
-  const folded =
-    naming && newest === 0
-      ? items.find(
-          (item) =>
-            "group" in item &&
-            item.group.rows.some((row) => row.page.id === naming)
-        )
-      : undefined
-  const unfold = folded && "group" in folded ? groupKey(folded.group) : null
+  // Kelompok atau induknya bisa sedang dilipat.
+  let unfold: string | null = null
+  if (naming && newest === 0) {
+    for (const item of items) {
+      if ("group" in item) {
+        if (item.open) continue
+        if (item.group.rows.some((row) => row.page.id === naming)) {
+          unfold = groupKey(item.group)
+        }
+      } else if (item.branch === "closed") {
+        const inside = nesting.branch(item.row)
+        if (inside.some((row) => row.page.id === naming)) {
+          unfold = rowKey(item.row.page.id)
+        }
+      }
+    }
+  }
   useEffect(() => {
     if (unfold) fold(unfold, false)
   }, [unfold, fold])
@@ -225,17 +252,52 @@ export function TableView({
   const pin = (index: number) => pinOf(columns, frozen, index)
   const gutter = frozen > 0 ? pinnedGutter : {}
 
-  /** Baris yang dijatuhkan di kelompok lain mendapat isi kelompok itu. */
-  const onPlace = (id: string, target: string) => {
-    if (!grouping || !(isStored(grouping) || grouping.relation)) return
+  /**
+   * Baris yang dijatuhkan mendapat induk dan kelompok yang sama dengan baris di
+   * sebelahnya.
+   */
+  const onPlace = (id: string, wanted: Drop) => {
+    const { parentOf, parts } = nesting
+    for (let up: string | undefined = wanted.id; up; up = parentOf(up)) {
+      if (up === id) return null
+    }
+    let drop = wanted
+    let moved = false
+    const [firstPart] = parts(wanted.id)
+    if (nest) {
+      const opened =
+        firstPart &&
+        !view.collapsed?.includes(rowKey(wanted.id)) &&
+        wanted.after
+      // Tepat di bawah induk yang terbuka berarti menjadi bagian pertamanya.
+      if (opened && firstPart.page.id !== id) {
+        drop = { id: firstPart.page.id, after: false }
+      }
+      const parent = opened ? wanted.id : parentOf(wanted.id)
+      if (parent !== parentOf(id)) {
+        moved = true
+        setCell(
+          databaseId,
+          id,
+          allColumns.find((c) => c.id === nest)!,
+          parent ? [parent] : null
+        )
+      }
+    }
+    if (!grouping || !(isStored(grouping) || grouping.relation)) {
+      return { drop, moved }
+    }
     const groupOf = (row: string) =>
       items.find(
         (item) =>
           "group" in item && item.group.rows.some((r) => r.page.id === row)
       )
-    if (groupOf(id) === groupOf(target)) return
-    const row = rows.find((r) => r.page.id === target)
-    if (row) setCell(databaseId, id, grouping, getValue(row, grouping))
+    const row = rows.find((r) => r.page.id === wanted.id)
+    if (row && groupOf(id) !== groupOf(wanted.id)) {
+      moved = true
+      setCell(databaseId, id, grouping, getValue(row, grouping))
+    }
+    return { drop, moved }
   }
   let shownRows = 0
 
@@ -391,7 +453,7 @@ export function TableView({
                     />
                   )
                 }
-                const { row } = item
+                const { row, depth, branch } = item
                 const pick = cells.pickOf(shownRows)
                 shownRows++
                 return (
@@ -409,6 +471,11 @@ export function TableView({
                     opened={openedRow === row.page.id}
                     tints={paint(row)}
                     {...pick}
+                    nested={nest !== undefined}
+                    depth={depth}
+                    branch={branch}
+                    onFold={fold}
+                    onAddPart={selectable && nest ? addPart : undefined}
                     onSelect={select}
                   />
                 )
@@ -657,6 +724,10 @@ function sameRow(a: RowProps, b: RowProps) {
     a.pickFrom === b.pickFrom &&
     a.pickTo === b.pickTo &&
     a.handle === b.handle &&
+    a.nested === b.nested &&
+    a.depth === b.depth &&
+    a.branch === b.branch &&
+    a.onAddPart === b.onAddPart &&
     sameTints(a.tints, b.tints) &&
     (a.values === b.values ||
       a.columns.every(({ id }) => sameValue(a.values[id], b.values[id])))
@@ -678,6 +749,12 @@ type RowProps = RowPick & {
   opened: boolean
   tints?: Tints
   onSelect: (id: string, selected: boolean) => void
+  /** Tampilannya menyusun baris menurut induknya. */
+  nested: boolean
+  depth: number
+  branch?: "open" | "closed"
+  onFold: (key: string, closed: boolean) => void
+  onAddPart?: (parent: string) => void
 }
 
 const TableRow = memo(function TableRow({
@@ -696,6 +773,11 @@ const TableRow = memo(function TableRow({
   pickTo,
   handle,
   onSelect,
+  nested,
+  depth,
+  branch,
+  onFold,
+  onAddPart,
 }: RowProps) {
   const name = page.title || "Untitled"
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
@@ -767,6 +849,7 @@ const TableRow = memo(function TableRow({
                   "relative flex",
                   lines === 1 ? "items-center" : "h-full items-start"
                 )}
+                style={{ paddingLeft: depth * 20 || undefined }}
               >
                 <RowGrip
                   row={{ page, values }}
@@ -775,6 +858,27 @@ const TableRow = memo(function TableRow({
                     selectable ? "-left-12" : "-left-5"
                   )}
                 />
+                {nested && (
+                  <button
+                    type="button"
+                    aria-label={`Sub-items of ${name}`}
+                    aria-expanded={branch === "open"}
+                    title={branch === "open" ? "Collapse" : "Expand"}
+                    onClick={() => onFold(rowKey(page.id), branch === "open")}
+                    className={cn(
+                      "ml-1 flex h-9 w-5 shrink-0 items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring",
+                      // Tempatnya tetap ada, supaya namanya sejajar.
+                      !branch && "invisible"
+                    )}
+                  >
+                    <ChevronRightIcon
+                      className={cn(
+                        "size-3.5 transition-transform",
+                        branch === "open" && "rotate-90"
+                      )}
+                    />
+                  </button>
+                )}
                 {page.icon && (
                   <span
                     aria-hidden
@@ -791,6 +895,18 @@ const TableRow = memo(function TableRow({
                   onChange={(next) => renamePage(page.id, String(next ?? ""))}
                 />
                 <div className="absolute top-0 right-1 flex h-9 items-center gap-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
+                  {onAddPart && (
+                    <Button
+                      variant="outline"
+                      size="icon-xs"
+                      aria-label={`Add sub-item to ${name}`}
+                      title="Add sub-item"
+                      className="bg-background dark:bg-background"
+                      onClick={() => onAddPart(page.id)}
+                    >
+                      <PlusIcon />
+                    </Button>
+                  )}
                   <RowLink
                     id={page.id}
                     aria-label={`Open ${name}`}
@@ -817,7 +933,7 @@ const TableRow = memo(function TableRow({
             ) : column.type === "button" ? (
               <ButtonCell
                 databaseId={databaseId}
-                row={page.id}
+                row={page}
                 column={column}
                 rowName={name}
               />
@@ -827,6 +943,7 @@ const TableRow = memo(function TableRow({
                 column={column}
                 value={value}
                 rowName={name}
+                rowId={page.id}
                 onChange={(next) => setCell(databaseId, page.id, column, next)}
                 onCreateOption={(option) =>
                   updateDatabase(databaseId, addOption(column.id, option))
