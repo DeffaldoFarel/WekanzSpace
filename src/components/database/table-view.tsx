@@ -569,11 +569,7 @@ function GroupRow({
           <td
             key={column.id}
             style={style}
-            className={cn(
-              "border-b p-0",
-              !group.within && "pt-3",
-              className
-            )}
+            className={cn("border-b p-0", !group.within && "pt-3", className)}
           >
             {column.type === "title" ? (
               <div
