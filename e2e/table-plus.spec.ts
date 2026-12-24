@@ -8,15 +8,17 @@ import {
   createTable,
   drag,
   editor,
+  enlargeRow,
   expectSaved,
   fill,
+  panel,
   register,
   sidebar,
   titleBox,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
-  page.locator("tbody tr td:first-child button[aria-label^='Nama,']")
+  page.locator("tbody td[data-name] button[aria-label^='Nama,']")
 const changeType = async (page: Page, column: string, type: string) => {
   await page.getByRole("button", { name: `Kolom ${column}` }).click()
   await page.getByLabel("Jenis kolom").selectOption(type)
@@ -223,7 +225,10 @@ test("tampilan daftar dan galeri", async ({ page }) => {
   )
   await expect(items).toHaveText([/^Tiga/, /^Satu/, /^Dua/])
 
+  // Klik tepat setelah menarik dianggap bagian dari tarikannya.
+  await page.waitForTimeout(150)
   await items.nth(1).getByRole("link").click()
+  await enlargeRow(page)
   await expect(titleBox(page)).toHaveValue("Satu")
   await titleBox(page).hover()
   await page.getByRole("button", { name: "Tambah sampul" }).click()
@@ -231,7 +236,9 @@ test("tampilan daftar dan galeri", async ({ page }) => {
     .getByLabel("Gambar sampul")
     .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG })
   await expect(page.getByTestId("cover").locator("img")).toBeVisible()
+  // Kembali ke panelnya, lalu ke daftarnya.
   await page.goBack()
+  await page.getByRole("button", { name: "Tutup panel" }).click()
 
   await addView(page, "Galeri")
   await expect(items.nth(1).locator("img")).toBeVisible()
@@ -276,7 +283,7 @@ test("template baris mengisi kolom dan tulisan baris baru", async ({
   await expect(status).toHaveText("Dikerjakan")
   await page.locator("tbody tr").first().hover()
   await page.getByRole("link", { name: /^Buka Laporan/ }).click()
-  await expect(editor(page)).toContainText("Langkah mengulang:")
+  await expect(editor(panel(page))).toContainText("Langkah mengulang:")
 
   // Template ini milik tabelnya, dan ikut saat tabelnya diduplikat.
   await page.getByRole("button", { name: "Dari template" }).click()

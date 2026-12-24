@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { SquareCheckIcon } from "lucide-react"
+import { PlusIcon, SquareCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { restorePage, trashPage } from "@/lib/pages"
@@ -22,6 +22,50 @@ export async function trashRow(page: Page, kind = "Baris") {
     action: { label: "Urungkan", onClick: () => void restorePage(page) },
   })
 }
+
+/** Banyak baris sekaligus, dengan satu tombol untuk mengembalikan semuanya. */
+export async function trashRows(pages: Page[]) {
+  const trashed = await inTurns(pages, (page) => trashPage(page.id))
+  if (trashed.length === 0) return
+  toast(`${trashed.length} baris dipindahkan ke sampah.`, {
+    action: {
+      label: "Urungkan",
+      onClick: () => void inTurns(trashed, restorePage),
+    },
+  })
+}
+
+/** Berhenti di kegagalan pertama. Mengembalikan yang berhasil. */
+async function inTurns(
+  pages: Page[],
+  change: (page: Page) => Promise<boolean>
+): Promise<Page[]> {
+  const done: Page[] = []
+  for (let i = 0; i < pages.length; i += 20) {
+    const part = pages.slice(i, i + 20)
+    const results = await Promise.all(part.map(change))
+    done.push(...part.filter((_, index) => results[index]))
+    if (results.includes(false)) break
+  }
+  return done
+}
+
+/** Tombol di bawah baris terakhir. */
+export const AddRowButton = ({
+  className,
+  ...props
+}: React.ComponentProps<"button">) => (
+  <button
+    type="button"
+    className={cn(
+      "flex h-9 w-full items-center gap-1.5 px-2 text-sm text-muted-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+      className
+    )}
+    {...props}
+  >
+    <PlusIcon className="size-4" /> Baris baru
+  </button>
+)
 
 export const rowName = (row: Row) => row.page.title || "Tanpa judul"
 

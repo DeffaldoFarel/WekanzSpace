@@ -1,7 +1,10 @@
 import type { OptionColor } from "@/lib/table"
 
-export const cellClass =
-  "flex h-9 w-full items-center px-2 text-left text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+const focusClass =
+  "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+export const cellClass = `flex h-9 w-full items-center px-2 text-left text-sm ${focusClass}`
+/** Sel yang tidak bisa diubah, tetapi tetap bisa dilewati dengan panah. */
+export const readOnlyClass = `flex min-h-9 items-center px-2 text-sm ${focusClass}`
 
 export const optionColors: Record<OptionColor, string> = {
   gray: "bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100",

@@ -1,13 +1,13 @@
 import { memo, useState } from "react"
-import { Link } from "@tanstack/react-router"
 import { Trash2Icon } from "lucide-react"
 import { PageIcon } from "@/components/page-icon"
 import { CoverImage } from "@/components/page-look"
+import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import type { Page } from "@/lib/page-tree"
 import type { Column, Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { CardValues, RowTitle, rowName, trashRow } from "./cards"
+import { AddRowButton, CardValues, RowTitle, rowName, trashRow } from "./cards"
 import {
   RowDropLine,
   RowGrip,
@@ -23,6 +23,8 @@ type Props = {
   columns: Column[]
   rows: Row[]
   sorted: boolean
+  /** Kosong bila barisnya tidak ditambah dari sini. */
+  onAdd?: () => void
 }
 
 /** Tampilan daftar, atau galeri bila `tiles`. */
@@ -30,7 +32,7 @@ export function ListView({
   tiles = false,
   ...props
 }: Props & { tiles?: boolean }) {
-  const { columns, rows } = props
+  const { columns, rows, onAdd } = props
   const [limit, setLimit] = useState(PAGE_SIZE)
   const Item = tiles ? Tile : ListRow
   return (
@@ -48,6 +50,12 @@ export function ListView({
           ))}
         </ul>
       </RowOrderArea>
+      {onAdd && (
+        <AddRowButton
+          className={tiles ? "border" : undefined}
+          onClick={onAdd}
+        />
+      )}
       {rows.length === 0 && (
         <p className="py-3 text-sm text-muted-foreground">
           Tidak ada baris untuk ditampilkan.
@@ -94,10 +102,8 @@ const ListRow = memo(function ListRow({ row, columns }: ItemProps) {
     >
       <RowDropLine side={side} />
       <RowGrip row={row} className="absolute inset-y-0 -left-5" />
-      <Link
-        to="/p/$pageId"
-        params={{ pageId: row.page.id }}
-        draggable={false}
+      <RowLink
+        id={row.page.id}
         className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-1.5 outline-none hover:bg-muted/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:pr-9"
       >
         <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
@@ -105,7 +111,7 @@ const ListRow = memo(function ListRow({ row, columns }: ItemProps) {
           <span className="truncate">{rowName(row)}</span>
         </span>
         <CardValues row={row} columns={shownColumns(columns)} inline />
-      </Link>
+      </RowLink>
       <TrashButton row={row} className="top-1.5 right-1.5" />
     </li>
   )
@@ -128,12 +134,10 @@ const Tile = memo(function Tile({ row, columns }: ItemProps) {
           )}
         />
       )}
-      <Link
+      <RowLink
         ref={setDragRef}
         {...listeners}
-        to="/p/$pageId"
-        params={{ pageId: row.page.id }}
-        draggable={false}
+        id={row.page.id}
         className="flex h-full flex-col border bg-background outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring"
       >
         <span className="flex h-28 shrink-0 items-center justify-center border-b bg-muted/60 text-4xl">
@@ -145,7 +149,7 @@ const Tile = memo(function Tile({ row, columns }: ItemProps) {
           </span>
           <CardValues row={row} columns={shownColumns(columns)} />
         </span>
-      </Link>
+      </RowLink>
       <TrashButton row={row} className="top-1.5 right-1.5" />
     </li>
   )

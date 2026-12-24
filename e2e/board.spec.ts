@@ -6,6 +6,7 @@ import {
   createTable,
   drag,
   expectSaved,
+  panel,
   register,
   saveStatus,
   titleBox,
@@ -79,9 +80,10 @@ test("menu kartu, kelompok baru, dan membuka kartu", async ({ page }) => {
   await expect(cards(page, "Ditunda")).toHaveText(["Tugas"])
 
   await card(page, "Tugas").click()
-  await expect(titleBox(page)).toHaveValue("Tugas")
-  await expect(cell(page, "Status", "Tugas")).toHaveText("Ditunda")
+  await expect(titleBox(panel(page))).toHaveValue("Tugas")
+  await expect(cell(panel(page), "Status", "Tugas")).toHaveText("Ditunda")
   await page.goBack()
+  await expect(panel(page)).toHaveCount(0)
   await expect(cards(page, "Ditunda")).toHaveText(["Tugas"])
 
   await card(page, "Tugas").hover()

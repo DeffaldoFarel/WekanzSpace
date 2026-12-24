@@ -8,8 +8,8 @@ import {
   type CollisionDetection,
   type DragMoveEvent,
 } from "@dnd-kit/core"
-import { Link } from "@tanstack/react-router"
 import { EllipsisIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -325,17 +325,15 @@ const Card = memo(function Card({
           isDragging && "opacity-40"
         )}
       >
-        <Link
-          to="/p/$pageId"
-          params={{ pageId: row.page.id }}
-          draggable={false}
+        <RowLink
+          id={row.page.id}
           className="block p-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <span className="block pr-5 text-sm font-medium wrap-break-word">
             <RowTitle row={row} />
           </span>
           <CardValues row={row} columns={shownColumns} />
-        </Link>
+        </RowLink>
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

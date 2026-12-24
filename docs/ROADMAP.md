@@ -56,6 +56,8 @@ Ikon dan sampul, template bawaan dan buatan sendiri, blok sorotan, daftar isi ot
 ### 5. Tabel lebih kuat (sisa: impor)
 Sudah ada: kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang; mengganti jenis kolom; menggeser baris; filter "atau"; pencarian isi sel; tampilan daftar dan galeri; dan template baris.
 
+Tabel langsung jadi saat dipilih dari menu "/", namanya diketik di judulnya, dan barisnya terbuka di panel samping. Sel bisa dipindahi dengan panah, banyak baris bisa diubah atau dihapus sekaligus, dan kolom bisa disembunyikan, dibekukan, diduplikat, atau disisipkan.
+
 Belum: impor dari ekspor Notion (Markdown dan CSV).
 
 Selesai bila: tabel Notion yang tidak memakai relasi atau rumus bisa dipindahkan ke sini.

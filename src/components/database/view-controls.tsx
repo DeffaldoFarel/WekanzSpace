@@ -1,12 +1,15 @@
 import { useState } from "react"
 import {
   ArrowUpDownIcon,
+  EyeIcon,
+  EyeOffIcon,
   ListFilterIcon,
   PlusIcon,
   SearchIcon,
   XIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import {
@@ -18,6 +21,7 @@ import { updateDatabase } from "@/lib/databases"
 import {
   activeFilters,
   changeView,
+  hideColumn,
   isChoice,
   needsValue,
   newFilter,
@@ -70,6 +74,32 @@ const RemoveButton = (props: { label: string; onClick: () => void }) => (
   </Button>
 )
 
+/** Tombol toolbar: ikon saja, dengan jumlahnya bila sedang dipakai. */
+const ToolbarTrigger = ({
+  label,
+  count,
+  children,
+}: {
+  label: string
+  count: number
+  children: React.ReactNode
+}) => (
+  <PopoverTrigger
+    render={
+      <Button
+        variant={count > 0 ? "secondary" : "ghost"}
+        size={count > 0 ? "sm" : "icon-sm"}
+        aria-label={count > 0 ? `${label} (${count})` : label}
+        title={label}
+        className={count > 0 ? "px-2" : undefined}
+      />
+    }
+  >
+    {children}
+    {count > 0 && count}
+  </PopoverTrigger>
+)
+
 export function FilterControl({ databaseId, view, columns }: Props) {
   const active = activeFilters(view, columns).length
   const update = (change: (filters: Filter[]) => Filter[]) =>
@@ -84,11 +114,9 @@ export function FilterControl({ databaseId, view, columns }: Props) {
 
   return (
     <Popover>
-      <PopoverTrigger
-        render={<Button variant={active ? "secondary" : "ghost"} size="sm" />}
-      >
-        <ListFilterIcon /> Filter{active > 0 && ` (${active})`}
-      </PopoverTrigger>
+      <ToolbarTrigger label="Filter" count={active}>
+        <ListFilterIcon />
+      </ToolbarTrigger>
       <PopoverContent align="end" className="w-[26rem] max-w-[95vw]">
         {view.filters.length === 0 && (
           <p className="text-muted-foreground">
@@ -254,17 +282,9 @@ export function SortControl({ databaseId, view, columns }: Props) {
   )
   return (
     <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant={view.sorts.length ? "secondary" : "ghost"}
-            size="sm"
-          />
-        }
-      >
-        <ArrowUpDownIcon /> Urutkan
-        {view.sorts.length > 0 && ` (${view.sorts.length})`}
-      </PopoverTrigger>
+      <ToolbarTrigger label="Urutkan" count={view.sorts.length}>
+        <ArrowUpDownIcon />
+      </ToolbarTrigger>
       <PopoverContent align="end" className="w-80 max-w-[95vw]">
         {view.sorts.length === 0 && (
           <p className="text-muted-foreground">
@@ -329,6 +349,64 @@ export function SortControl({ databaseId, view, columns }: Props) {
             }}
           >
             <PlusIcon /> Tambah urutan
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Memilih kolom yang tampil. Yang disembunyikan hanya di tampilan ini. */
+export function ColumnsControl({ databaseId, view, columns }: Props) {
+  const { hidden = [] } = view
+  const others = columns.filter((c) => c.type !== "title")
+  return (
+    <Popover>
+      <ToolbarTrigger
+        label={hidden.length > 0 ? "Kolom tersembunyi" : "Kolom yang tampil"}
+        count={hidden.length}
+      >
+        {hidden.length > 0 ? <EyeOffIcon /> : <EyeIcon />}
+      </ToolbarTrigger>
+      <PopoverContent align="end" className="w-60 gap-1 p-2">
+        <p className="px-1 pb-1 text-muted-foreground">
+          Kolom yang tampil di “{view.name}”
+        </p>
+        <div className="max-h-72 overflow-y-auto">
+          {others.map((column) => {
+            const shown = !hidden.includes(column.id)
+            return (
+              <label
+                key={column.id}
+                className="flex h-7 items-center gap-2 px-1 hover:bg-muted"
+              >
+                <Checkbox
+                  checked={shown}
+                  onCheckedChange={(show) =>
+                    updateDatabase(
+                      databaseId,
+                      hideColumn(view.id, column.id, !show)
+                    )
+                  }
+                />
+                <span className="truncate">{column.name || "Tanpa nama"}</span>
+              </label>
+            )
+          })}
+        </div>
+        {hidden.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-1 w-fit"
+            onClick={() =>
+              updateDatabase(
+                databaseId,
+                changeView(view.id, () => ({ hidden: [] }))
+              )
+            }
+          >
+            Tampilkan semua
           </Button>
         )}
       </PopoverContent>

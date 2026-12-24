@@ -161,7 +161,7 @@ function LoadedEditor({
         formattingToolbar={false}
         onChange={() => saver.change(editor.document as Blocks)}
       >
-        <SlashMenu editor={editor} />
+        <SlashMenu editor={editor} pageId={page.id} />
         <TextToolbar editor={editor} />
         <PageLinkMenu editor={editor} pageId={page.id} />
       </BlockNoteView>

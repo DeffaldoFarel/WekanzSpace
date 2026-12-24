@@ -4,9 +4,12 @@ import {
   addOption,
   addView,
   applyView,
+  changeMany,
   convertColumn,
   formatValue,
   groupRows,
+  hideColumn,
+  insertColumn,
   linkTarget,
   missingColumn,
   newView,
@@ -17,8 +20,10 @@ import {
   removeView,
   replaceColumn,
   searchRows,
+  sharedValue,
   valuesFromFilters,
   viewColumn,
+  visibleColumns,
   type Column,
   type DatabaseConfig,
   type Filter,
@@ -427,5 +432,72 @@ describe("mengganti jenis kolom", () => {
     expect(changed.columns[1]).toBe(next)
     expect(changed.views[0].sorts[0].column).toBe("baru")
     expect(replaceColumn("baru", columns[1])(changed)).toEqual(config)
+  })
+})
+
+describe("kolom tersembunyi, beku, dan sisipan", () => {
+  const config: DatabaseConfig = {
+    columns,
+    views: [{ ...view([]), hidden: ["tgl"], frozen: "status" }],
+  }
+  const ids = (list: Column[]) => list.map((c) => c.id)
+
+  test("disembunyikan per tampilan, kecuali nama barisnya", () => {
+    expect(ids(visibleColumns(columns, ["title", "tgl"]))).toEqual([
+      "title",
+      "harga",
+      "status",
+      "lunas",
+    ])
+    expect(visibleColumns(columns, ["sudah-dihapus"])).toBe(columns)
+    const id = config.views[0].id
+    const hidden = hideColumn(id, "harga", true)(config)
+    expect(hidden.views[0].hidden).toEqual(["tgl", "harga"])
+    expect(hideColumn(id, "tgl", false)(hidden).views[0].hidden).toEqual([
+      "harga",
+    ])
+  })
+
+  test("kolom baru masuk tepat di sebelahnya, sekali saja", () => {
+    const added: Column = { id: "baru", name: "Baru", type: "text" }
+    const left = insertColumn(added, "left", "tgl")(config)
+    expect(ids(left.columns).slice(1, 4)).toEqual(["harga", "baru", "tgl"])
+    expect(insertColumn(added, "left", "tgl")(left)).toBe(left)
+    const right = insertColumn(added, "right", "tgl")(config)
+    expect(ids(right.columns).slice(2, 5)).toEqual(["tgl", "baru", "status"])
+    // Kolom sebelahnya baru saja dihapus di tab lain.
+    const lost = insertColumn(added, "left", "sudah-dihapus")(config)
+    expect(ids(lost.columns).at(-1)).toBe("baru")
+  })
+
+  test("mengikuti kolom yang diganti atau dihapus", () => {
+    const next: Column = { id: "baru", name: "Baru", type: "text" }
+    expect(replaceColumn("tgl", next)(config).views[0].hidden).toEqual(["baru"])
+    expect(replaceColumn("status", next)(config).views[0].frozen).toBe("baru")
+    expect(removeColumn("tgl")(config).views[0].hidden).toEqual([])
+    // Yang beku mundur ke kolom di kirinya.
+    expect(removeColumn("status")(config).views[0].frozen).toBe("tgl")
+  })
+})
+
+describe("mengubah banyak baris", () => {
+  test("isi bersama hanya yang sama di semua baris", () => {
+    const rows = [
+      row("a", { harga: 1, status: "z" }),
+      row("b", { harga: 2, status: "z" }),
+    ]
+    expect(sharedValue(rows, columns[1])).toBeNull()
+    expect(sharedValue(rows, columns[3])).toBe("z")
+  })
+
+  test("daftar hanya bertambah atau berkurang, tidak ditimpa", () => {
+    expect(changeMany(["z", null], "a")).toEqual(["a", "a"])
+    expect(changeMany([["x"], null], ["y"])).toEqual([["x", "y"], ["y"]])
+    // "x" ada di semuanya, lalu dilepas; "y" milik satu baris tetap.
+    expect(changeMany([["x", "y"], ["x"]], null)).toEqual([["y"], null])
+    expect(changeMany([["x", "y"], ["x"]], ["x", "z"])).toEqual([
+      ["x", "y", "z"],
+      ["x", "z"],
+    ])
   })
 })

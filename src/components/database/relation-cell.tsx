@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { Link } from "@tanstack/react-router"
 import { FileTextIcon, PlusIcon, XIcon } from "lucide-react"
+import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -16,7 +16,7 @@ import {
 import { createRow, useTables } from "@/lib/databases"
 import { formatValue, selectedOptions } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { cellClass } from "./cell-class"
+import { cellClass, readOnlyClass } from "./cell-class"
 import type { CellProps } from "./cells"
 import { OptionTag } from "./option-tag"
 
@@ -39,8 +39,10 @@ export function RelationCell({
   if (column.error) {
     return (
       <p
+        data-cell
+        tabIndex={-1}
         title={column.error}
-        className="flex min-h-9 items-center px-2 text-sm text-muted-foreground"
+        className={cn(readOnlyClass, "text-muted-foreground")}
       >
         {wrap ? column.error : "–"}
       </p>
@@ -77,6 +79,7 @@ export function RelationCell({
       }}
     >
       <PopoverTrigger
+        data-cell
         aria-label={`${label}: ${formatValue(column, value) || "kosong"}`}
         className={cn(
           cellClass,
@@ -100,14 +103,14 @@ export function RelationCell({
           >
             {selected.map((option) => (
               <li key={option.id} className="flex items-center gap-1">
-                <Link
-                  to="/p/$pageId"
-                  params={{ pageId: option.id }}
+                <RowLink
+                  id={option.id}
+                  onClick={() => setOpen(false)}
                   className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 outline-none hover:bg-muted focus-visible:bg-muted"
                 >
                   <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{option.name}</span>
-                </Link>
+                </RowLink>
                 <Button
                   variant="ghost"
                   size="icon-xs"

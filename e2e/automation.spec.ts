@@ -7,6 +7,7 @@ import {
   createTable,
   editor,
   expectSaved,
+  openRow,
   register,
   sidebar,
   titleBox,
@@ -79,7 +80,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await page.reload()
   await expect(cell(page, "Selesai pada", "Atap")).not.toHaveText("")
   await cell(page, "Nama", "Cat").hover()
-  await page.getByRole("link", { name: "Buka Cat" }).click()
+  await openRow(page, "Cat")
   await page.getByRole("button", { name: "Beres, Cat" }).click()
   await expect(cell(page, "Kali", "Cat")).toHaveText("3")
   await expectSaved(page)
@@ -88,7 +89,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await page.goto(table)
   await expect(
     page.getByRole("button", { name: "Aturan otomatis" })
-  ).toContainText("(1)")
+  ).toContainText("1")
   await page.getByRole("button", { name: "Kolom Selesai pada" }).click()
   await page.getByRole("button", { name: "Hapus kolom" }).click()
   await page

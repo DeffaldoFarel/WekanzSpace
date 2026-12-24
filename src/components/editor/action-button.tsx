@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { createReactBlockSpec } from "@blocknote/react"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { MousePointerClickIcon, SettingsIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,7 @@ import { BUTTON } from "@/lib/blocks"
 import { useDatabaseIds, useTables } from "@/lib/databases"
 import { isInTrash } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
+import { useCurrentPage } from "@/lib/row-panel"
 import {
   builtInTemplates,
   runPageButton,
@@ -105,7 +106,7 @@ function SettingsForm({
   settings: Settings
   onSave: (settings: Settings) => void
 }) {
-  const { pageId = "" } = useParams({ strict: false })
+  const pageId = useCurrentPage()
   const pages = usePages().data ?? []
   const databases = useDatabaseIds()
   const tables = useTables()

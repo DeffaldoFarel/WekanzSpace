@@ -38,8 +38,9 @@ export async function register(page: Page, name = "Uji") {
 
 export const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Halaman" })
-export const editor = (page: Page) => page.locator(".bn-editor")
-export const titleBox = (page: Page) => page.getByLabel("Judul halaman")
+export const editor = (page: Page | Locator) => page.locator(".bn-editor")
+export const titleBox = (page: Page | Locator) =>
+  page.getByLabel("Judul halaman")
 
 export const saveStatus = (page: Page) =>
   page.getByRole("banner").getByRole("status")
@@ -110,10 +111,18 @@ export async function emailLink(
 }
 
 /** Isi sel yang tampil, bukan kotak tanggal yang sedang terbuka untuknya. */
-export const cell = (page: Page, column: string, row: string) =>
+export const cell = (page: Page | Locator, column: string, row: string) =>
   page
     .getByLabel(new RegExp(`^${column}, ${row.replace(/[{}]/g, "\\$&")}(:|$)`))
     .and(page.locator(":not(input[type=date])"))
+
+/** Tabel baru langsung jadi, dan menunggu namanya diketik di judulnya. */
+export async function nameTable(page: Page, title: string) {
+  const name = page.getByLabel("Nama tabel").last()
+  await expect(name).toBeFocused()
+  await page.keyboard.type(title)
+  await page.keyboard.press("Enter")
+}
 
 /** Buat tabel di akhir halaman yang terbuka, lalu buka selayar penuh. */
 export async function insertTable(page: Page, title: string) {
@@ -124,8 +133,7 @@ export async function insertTable(page: Page, title: string) {
   await page.keyboard.press("Enter")
   await page.keyboard.type("/tabel data")
   await page.getByRole("option", { name: /^Tabel data/ }).click()
-  await page.getByRole("combobox", { name: "Cari atau buat tabel" }).fill(title)
-  await page.getByRole("option", { name: /^Buat tabel/ }).click()
+  await nameTable(page, title)
   const block = page.getByRole("region", { name: `Tabel ${title}` })
   await expect(block).toBeVisible()
   await expectSaved(page)
@@ -154,8 +162,29 @@ export async function fill(
 
 export async function addRow(page: Page, name: string) {
   await page.getByRole("button", { name: "Baris baru" }).click()
-  await fill(page, "Nama", "Tanpa judul", name)
+  // Namanya langsung siap diketik.
+  await expect(page.locator('input[aria-label^="Nama, "]')).toBeFocused()
+  await page.keyboard.type(name)
+  await page.keyboard.press("Enter")
   await expect(cell(page, "Nama", name)).toBeVisible()
+}
+
+/** Panel samping berisi baris yang baru dibuka. */
+export const panel = (page: Page) =>
+  page.getByRole("complementary", { name: "Baris yang dibuka" })
+
+/** Dari panel samping ke halaman penuhnya. */
+export async function enlargeRow(page: Page) {
+  await panel(page)
+    .getByRole("link", { name: "Buka sebagai halaman penuh" })
+    .click()
+  await expect(panel(page)).toHaveCount(0)
+}
+
+/** Buka baris dari tabel, sampai selayar penuh. */
+export async function openRow(page: Page, name: string) {
+  await page.getByRole("link", { name: `Buka ${name}` }).click()
+  await enlargeRow(page)
 }
 
 export async function addColumn(page: Page, type: string, name: string) {

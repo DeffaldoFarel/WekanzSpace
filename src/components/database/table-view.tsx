@@ -1,10 +1,13 @@
-import { memo, useRef, useState } from "react"
-import { Link } from "@tanstack/react-router"
-import { Maximize2Icon, Trash2Icon } from "lucide-react"
+import { memo, useCallback, useEffect, useRef, useState } from "react"
+import { PanelRightOpenIcon, Trash2Icon } from "lucide-react"
+import { RowLink } from "@/components/row-link"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { setCell, updateDatabase } from "@/lib/databases"
+import { moveInGrid } from "@/lib/grid"
 import { renamePage } from "@/lib/pages"
 import type { Page } from "@/lib/page-tree"
+import { useOpenedRow } from "@/lib/row-panel"
 import {
   addOption,
   changeColumn,
@@ -16,11 +19,14 @@ import {
   type Values,
   type View,
 } from "@/lib/table"
+import { useWidth } from "@/lib/use-width"
 import { cn } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
 import { Cell, InputCell } from "./cells"
 import { AddColumnButton, ColumnHeader } from "./column-header"
-import { trashRow } from "./cards"
+import { AddRowButton, trashRow } from "./cards"
+import { GRIP, GUTTER, pinned, pinnedGutter, type Pin } from "./pin"
+import { RowSelection } from "./row-selection"
 import { TableFooter } from "./table-footer"
 import { RowDropLine, RowGrip, RowOrderArea, useRowDrop } from "./row-drag"
 
@@ -42,93 +48,249 @@ const defaultWidths: Record<ColumnType, number> = {
 }
 
 const widthOf = (column: Column) => column.width ?? defaultWidths[column.type]
+const totalWidth = (columns: Column[]) =>
+  columns.reduce((sum, column) => sum + widthOf(column), 0)
+
+/** Banyaknya kolom yang dibekukan, dihitung dari kiri. */
+function countFrozen(view: View, columns: Column[], allColumns: Column[]) {
+  // Kolom batasnya bisa sedang disembunyikan; yang di kirinya tetap beku.
+  const end = allColumns.findIndex((c) => c.id === view.frozen)
+  return columns.filter((c) => allColumns.indexOf(c) <= end).length
+}
+
+/** Letak sel kolom ke `index`, bila termasuk `frozen` kolom yang dibekukan. */
+const pinOf = (columns: Column[], frozen: number, index: number): Pin =>
+  index < frozen
+    ? pinned(GUTTER + totalWidth(columns.slice(0, index)), index === frozen - 1)
+    : {}
+
+const NONE: ReadonlySet<string> = new Set()
 
 export function TableView({
   databaseId,
   pages,
   view,
   columns,
+  allColumns,
   rows,
+  selectable,
+  naming,
+  onNamed,
+  onAdd,
 }: {
   databaseId: string
   pages: Page[]
   view: View
+  /** Hanya yang tampil. */
   columns: Column[]
+  allColumns: Column[]
   rows: Row[]
+  /** Kartu di halaman ringkasan terlalu sempit untuk memilih baris. */
+  selectable: boolean
+  /** Baris baru yang namanya langsung siap diketik. */
+  naming: string | null
+  onNamed: () => void
+  /** Undefined selama baris sebelumnya masih dibuat. */
+  onAdd?: () => void
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [openColumn, setOpenColumn] = useState<string | null>(null)
+  const [marked, setMarked] = useState(NONE)
+  const [area, areaWidth] = useWidth()
+  const table = useRef<HTMLTableElement>(null)
+  const openedRow = useOpenedRow()
+
+  // Baris baru ada di urutan terakhir, yang mungkin belum ikut ditampilkan.
+  const newest = naming ? rows.findIndex((r) => r.page.id === naming) + 1 : 0
+  if (newest > limit) setLimit(newest)
+  useEffect(() => {
+    if (!naming) return
+    const name = table.current?.querySelector<HTMLElement>(
+      `[data-row="${naming}"] [data-name] [data-cell]`
+    )
+    if (!name) return
+    name.click()
+    onNamed()
+  }, [naming, onNamed, rows, limit])
+
+  // Yang sudah tidak tampil tidak ikut diubah atau dihapus.
+  const selected =
+    marked.size > 0 ? rows.filter((r) => marked.has(r.page.id)) : []
+  const select = useCallback(
+    (id: string, on: boolean) =>
+      setMarked((current) => {
+        const next = new Set(current)
+        if (on) next.add(id)
+        else next.delete(id)
+        return next
+      }),
+    []
+  )
+  const clear = () => setMarked(NONE)
+
+  const wanted = selectable ? countFrozen(view, columns, allColumns) : 0
+  const frozenWidth = totalWidth(columns.slice(0, wanted))
+  // Di layar sempit kolom beku akan menutupi kolom lainnya.
+  const frozen = frozenWidth < areaWidth * 0.7 ? wanted : 0
+  const pin = (index: number) => pinOf(columns, frozen, index)
+  const gutter = frozen > 0 ? pinnedGutter : {}
+
   return (
     <RowOrderArea pages={pages} rows={rows} sorted={view.sorts.length > 0}>
-      {/* Pegangan baris ada di ruang kosong di kiri tabel. */}
-      <div className="-ml-5 overflow-x-auto pl-5">
-        <table
-          style={{ width: columns.reduce((sum, c) => sum + widthOf(c), 48) }}
-          className="min-w-full table-fixed border-collapse text-left"
+      <div
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.defaultPrevented) return
+          if (!event.currentTarget.contains(event.target as Node)) return
+          if (selected.length === 0) return
+          event.preventDefault()
+          clear()
+        }}
+      >
+        {/* Pegangan dan kotak centang baris ada di ruang kosong di kiri tabel. */}
+        <div
+          ref={area}
+          className={cn(
+            "-ml-5 overflow-x-auto pl-5",
+            selectable && "sm:-ml-12"
+          )}
+          style={
+            frozen > 0
+              ? { scrollPaddingLeft: GRIP + GUTTER + frozenWidth }
+              : undefined
+          }
         >
-          <colgroup>
-            {columns.map((column) => (
-              <col key={column.id} style={{ width: widthOf(column) }} />
-            ))}
-            <col />
-          </colgroup>
-          <thead>
-            <tr>
-              {columns.map((column, index) => (
-                <th
-                  key={column.id}
-                  scope="col"
-                  className="relative border-r border-b p-0"
-                >
-                  <ColumnHeader
+          <table
+            ref={table}
+            style={{
+              width: totalWidth(columns) + 48 + (selectable ? GUTTER : 0),
+            }}
+            className="min-w-full table-fixed border-separate border-spacing-0 text-left"
+          >
+            <colgroup>
+              {selectable && <col style={{ width: GUTTER }} />}
+              {columns.map((column) => (
+                <col key={column.id} style={{ width: widthOf(column) }} />
+              ))}
+              <col />
+            </colgroup>
+            <thead>
+              <tr className="group/head">
+                {selectable && (
+                  <th
+                    style={gutter.style}
+                    className={cn("p-0", gutter.className)}
+                  >
+                    <SelectBox
+                      label="Pilih semua baris"
+                      checked={
+                        rows.length > 0 && selected.length === rows.length
+                      }
+                      shown={selected.length > 0}
+                      className="group-hover/head:opacity-100"
+                      onChange={(on) =>
+                        setMarked(
+                          on ? new Set(rows.map((r) => r.page.id)) : NONE
+                        )
+                      }
+                    />
+                  </th>
+                )}
+                {columns.map((column, index) => (
+                  <th
+                    key={column.id}
+                    scope="col"
+                    style={pin(index).style}
+                    className={cn(
+                      "relative border-r border-b p-0",
+                      pin(index).className
+                    )}
+                  >
+                    <ColumnHeader
+                      databaseId={databaseId}
+                      view={view}
+                      column={column}
+                      columns={columns}
+                      allColumns={allColumns}
+                      onInserted={setOpenColumn}
+                      open={openColumn === column.id}
+                      onOpenChange={(open) =>
+                        setOpenColumn(open ? column.id : null)
+                      }
+                    />
+                    <ResizeHandle
+                      index={index + (selectable ? 1 : 0)}
+                      onResize={(width) =>
+                        updateDatabase(
+                          databaseId,
+                          changeColumn(column.id, () => ({ width }))
+                        )
+                      }
+                    />
+                  </th>
+                ))}
+                <th className="min-w-12 border-b p-0">
+                  <AddColumnButton
                     databaseId={databaseId}
-                    viewId={view.id}
-                    column={column}
-                    columns={columns}
-                    sort={view.sorts.find((s) => s.column === column.id)}
-                    open={openColumn === column.id}
-                    onOpenChange={(open) =>
-                      setOpenColumn(open ? column.id : null)
-                    }
-                  />
-                  <ResizeHandle
-                    index={index}
-                    onResize={(width) =>
-                      updateDatabase(
-                        databaseId,
-                        changeColumn(column.id, () => ({ width }))
-                      )
-                    }
+                    columns={allColumns}
+                    onAdded={setOpenColumn}
                   />
                 </th>
-              ))}
-              <th className="min-w-12 border-b p-0">
-                <AddColumnButton
+              </tr>
+            </thead>
+            <tbody onKeyDown={moveInGrid}>
+              {rows.slice(0, limit).map((row) => (
+                <TableRow
+                  key={row.page.id}
                   databaseId={databaseId}
                   columns={columns}
-                  onAdded={setOpenColumn}
+                  page={row.page}
+                  values={row.values}
+                  frozen={frozen}
+                  selectable={selectable}
+                  selected={marked.has(row.page.id)}
+                  selecting={selected.length > 0}
+                  opened={openedRow === row.page.id}
+                  onSelect={select}
                 />
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, limit).map((row) => (
-              <TableRow
-                key={row.page.id}
-                databaseId={databaseId}
-                columns={columns}
-                page={row.page}
-                values={row.values}
-              />
-            ))}
-          </tbody>
-          <TableFooter
+              ))}
+              {selectable && rows.length <= limit && (
+                <tr>
+                  <td style={gutter.style} className={gutter.className} />
+                  <td colSpan={columns.length + 1} className="border-b p-0">
+                    <AddRowButton
+                      data-cell
+                      disabled={!onAdd}
+                      // Tetap terlihat walau tabelnya digulir ke samping.
+                      className="sticky w-fit min-w-40"
+                      style={{ left: GUTTER }}
+                      onClick={onAdd}
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            <TableFooter
+              databaseId={databaseId}
+              view={view}
+              columns={columns}
+              rows={rows}
+              pin={pin}
+              gutter={
+                selectable && (
+                  <td style={gutter.style} className={gutter.className} />
+                )
+              }
+            />
+          </table>
+        </div>
+        {selected.length > 0 && (
+          <RowSelection
             databaseId={databaseId}
-            view={view}
-            columns={columns}
-            rows={rows}
+            columns={allColumns}
+            rows={selected}
+            onClear={clear}
           />
-        </table>
+        )}
       </div>
 
       {rows.length > limit && (
@@ -144,6 +306,33 @@ export function TableView({
     </RowOrderArea>
   )
 }
+
+/** Kotak centang di ruang kiri tabel. Muncul saat barisnya disorot. */
+const SelectBox = ({
+  label,
+  checked,
+  shown,
+  className,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  shown: boolean
+  className: string
+  onChange: (checked: boolean) => void
+}) => (
+  <Checkbox
+    data-cell
+    aria-label={label}
+    checked={checked}
+    onCheckedChange={onChange}
+    className={cn(
+      "mx-auto after:-inset-x-1.5 focus-visible:opacity-100 pointer-coarse:opacity-100",
+      !shown && "opacity-0",
+      className
+    )}
+  />
+)
 
 function ResizeHandle({
   index,
@@ -205,6 +394,11 @@ function sameRow(a: RowProps, b: RowProps) {
     a.databaseId === b.databaseId &&
     a.columns === b.columns &&
     a.page === b.page &&
+    a.frozen === b.frozen &&
+    a.selectable === b.selectable &&
+    a.selected === b.selected &&
+    a.selecting === b.selecting &&
+    a.opened === b.opened &&
     (a.values === b.values ||
       a.columns.every(({ id }) => sameValue(a.values[id], b.values[id])))
   )
@@ -215,6 +409,14 @@ type RowProps = {
   columns: Column[]
   page: Page
   values: Values
+  frozen: number
+  selectable: boolean
+  selected: boolean
+  /** Ada baris yang dipilih, jadi semua kotak centang diperlihatkan. */
+  selecting: boolean
+  /** Sedang terbuka di panel samping. */
+  opened: boolean
+  onSelect: (id: string, selected: boolean) => void
 }
 
 const TableRow = memo(function TableRow({
@@ -222,26 +424,63 @@ const TableRow = memo(function TableRow({
   columns,
   page,
   values,
+  frozen,
+  selectable,
+  selected,
+  selecting,
+  opened,
+  onSelect,
 }: RowProps) {
   const name = page.title || "Tanpa judul"
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
   return (
     <tr
       ref={setDropRef}
+      data-row={page.id}
+      aria-selected={selectable ? selected : undefined}
       className={cn(
-        "group/row relative hover:bg-muted/40",
+        "group/row relative",
+        selected || opened
+          ? "[--row:color-mix(in_oklab,var(--ring)_18%,transparent)]"
+          : "hover:[--row:color-mix(in_oklab,var(--muted)_45%,transparent)]",
         isDragging && "opacity-40"
       )}
     >
-      {columns.map((column) => {
+      {selectable && (
+        <td
+          style={frozen > 0 ? pinnedGutter.style : undefined}
+          className={cn("p-0", frozen > 0 && pinnedGutter.className)}
+        >
+          <SelectBox
+            label={`Pilih ${name}`}
+            checked={selected}
+            shown={selecting}
+            className="group-hover/row:opacity-100"
+            onChange={(on) => onSelect(page.id, on)}
+          />
+        </td>
+      )}
+      {columns.map((column, index) => {
         const value = getValue({ page, values }, column)
+        const pin = pinOf(columns, frozen, index)
         return (
-          <td key={column.id} className="border-r border-b p-0">
+          <td
+            key={column.id}
+            data-name={column.type === "title" ? "" : undefined}
+            style={pin.style}
+            className={cn(
+              "border-r border-b p-0",
+              pin.className ?? "bg-(--row,transparent)"
+            )}
+          >
             {column.type === "title" ? (
               <div className="relative flex items-center">
                 <RowGrip
                   row={{ page, values }}
-                  className="absolute inset-y-0 -left-5"
+                  className={cn(
+                    "absolute inset-y-0",
+                    selectable ? "-left-12" : "-left-5"
+                  )}
                 />
                 {page.icon && (
                   <span aria-hidden className="pl-2 text-sm">
@@ -255,18 +494,17 @@ const TableRow = memo(function TableRow({
                   onChange={(next) => renamePage(page.id, String(next ?? ""))}
                 />
                 <div className="absolute inset-y-0 right-1 flex items-center gap-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
-                  <Link
-                    to="/p/$pageId"
-                    params={{ pageId: page.id }}
+                  <RowLink
+                    id={page.id}
                     aria-label={`Buka ${name}`}
-                    title="Buka sebagai halaman"
+                    title="Buka di samping"
                     className={cn(
                       buttonVariants({ variant: "outline", size: "icon-xs" }),
                       "bg-background dark:bg-background"
                     )}
                   >
-                    <Maximize2Icon />
-                  </Link>
+                    <PanelRightOpenIcon />
+                  </RowLink>
                   <Button
                     variant="outline"
                     size="icon-xs"
@@ -300,7 +538,7 @@ const TableRow = memo(function TableRow({
           </td>
         )
       })}
-      <td className="border-b">
+      <td className="border-b bg-(--row,transparent)">
         <RowDropLine side={side} />
       </td>
     </tr>

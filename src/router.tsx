@@ -13,6 +13,7 @@ import {
   RegisterPage,
   ResetPasswordPage,
 } from "@/pages/auth"
+import type { RowSearch } from "@/lib/row-panel"
 import { HomePage, PageRoute } from "@/pages/page"
 import { SettingsPage } from "@/pages/settings"
 import { TrashPage } from "@/pages/trash"
@@ -34,6 +35,8 @@ const routeTree = root.addChildren([
     createRoute({
       getParentRoute: () => app,
       path: "/p/$pageId",
+      validateSearch: ({ row }: Record<string, unknown>): RowSearch =>
+        typeof row === "string" ? { row } : {},
       component: PageRoute,
     }),
     createRoute({

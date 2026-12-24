@@ -16,6 +16,7 @@ import {
   type View,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import type { Pin } from "./pin"
 
 /** Hitungan di bawah tiap kolom, atas semua baris yang lolos filter. */
 export function TableFooter({
@@ -23,11 +24,17 @@ export function TableFooter({
   view,
   columns,
   rows,
+  gutter,
+  pin,
 }: {
   databaseId: string
   view: View
   columns: Column[]
   rows: Row[]
+  /** Sel pertama untuk kolom centang, bila ada. */
+  gutter: React.ReactNode
+  /** Letak sel kolom ke sekian bila kolomnya dibekukan. */
+  pin: (index: number) => Pin
 }) {
   const choose = (column: string, calculation: Calculation | null) =>
     updateDatabase(
@@ -42,7 +49,9 @@ export function TableFooter({
   return (
     <tfoot>
       <tr className="group/footer">
-        {columns.map((column) => {
+        {gutter}
+        {columns.map((column, index) => {
+          const pinned = pin(index)
           const calculation = view.calculations?.[column.id]
           const result =
             calculation && !column.error
@@ -52,9 +61,14 @@ export function TableFooter({
                   rows.map((row) => getValue(row, column))
                 )
               : null
-          if (column.type === "button") return <td key={column.id} />
+          if (column.type === "button")
+            return <td key={column.id} {...pinned} />
           return (
-            <td key={column.id} className="p-0">
+            <td
+              key={column.id}
+              style={pinned.style}
+              className={cn("p-0", pinned.className)}
+            >
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label={

@@ -47,6 +47,8 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/pages.ts`, `page-tree.ts` | Daftar halaman, urutan, dan pemindahan |
 | `src/lib/databases.ts` | Tabel dan isi selnya; tiap baris adalah halaman biasa di bawah halaman tabelnya |
 | `src/lib/table.ts` | Jenis kolom dan penggantiannya, filter, pencarian, urutan, dan perubahan susunan tabel |
+| `src/lib/grid.ts` | Papan ketik di dalam tabel: panah berpindah sel |
+| `src/lib/row-panel.ts` | Membuka baris di panel samping, dengan ID-nya di alamat (`?row=…`) |
 | `src/lib/tables.ts` | Menghitung relasi, ringkasan, dan rumus sebelum tabelnya ditampilkan atau diekspor |
 | `src/lib/formula.ts` | Bahasa rumus: membaca, memeriksa jenis, dan daftar fungsinya |
 | `src/lib/summary.ts` | Hitungan atas satu kolom, untuk ringkasan dan bagian bawah tabel |

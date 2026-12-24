@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useCallback, useMemo, useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { Maximize2Icon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -8,6 +8,7 @@ import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
 import { createRow, useTable, type Database } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
+import { useOpenRow } from "@/lib/row-panel"
 import { createRowFromTemplate } from "@/lib/templates"
 import {
   activeFilters,
@@ -15,10 +16,13 @@ import {
   colorColumn,
   dataColumns,
   searchRows,
+  showsColumns,
   valuesFromFilters,
   viewColumn,
+  visibleColumns,
   type Values,
 } from "@/lib/table"
+import { cn } from "@/lib/utils"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
 import { ChartView } from "./chart-view"
@@ -27,8 +31,13 @@ import { RowTemplates } from "./row-templates"
 import { RulesControl } from "./rules-dialog"
 import { TableView } from "./table-view"
 import { TimelineView } from "./timeline-view"
-import { FilterControl, SearchControl, SortControl } from "./view-controls"
-import { ViewTabs, addMissingColumn } from "./view-tabs"
+import {
+  ColumnsControl,
+  FilterControl,
+  SearchControl,
+  SortControl,
+} from "./view-controls"
+import { SingleView, ViewTabs, addMissingColumn } from "./view-tabs"
 import { viewTypes } from "./view-types"
 
 const lastViewKey = (databaseId: string) => `wekanzspace_view:${databaseId}`
@@ -62,8 +71,8 @@ export type DatabaseViewProps = {
   className: string
   /** Isinya saja, untuk kartu di halaman ringkasan. */
   bare?: boolean
-  /** Di tengah tulisan: toolbarnya bisa membuka tabel selayar penuh. */
-  embedded?: boolean
+  /** Judul tabel di tengah tulisan. Toolbarnya lebih ringkas di sana. */
+  heading?: React.ReactNode
 }
 
 export function DatabaseView({
@@ -74,7 +83,7 @@ export function DatabaseView({
   onSelectView,
   className,
   bare = false,
-  embedded = false,
+  heading,
 }: DatabaseViewProps) {
   const { views } = database
   const {
@@ -86,8 +95,10 @@ export function DatabaseView({
   } = useTable(database.id)
   const view = views.find((v) => v.id === viewId) ?? views[0]
   const column = viewColumn(view, columns)
-  const navigate = useNavigate()
+  const openRow = useOpenRow()
   const [adding, setAdding] = useState(false)
+  /** Baris baru yang namanya langsung siap diketik. */
+  const [naming, setNaming] = useState<string | null>(null)
   const [query, setQuery] = useState("")
 
   // Baris yang baru dibuat tidak langsung lenyap karena belum cocok dengan
@@ -118,23 +129,12 @@ export function DatabaseView({
     [rows, view, columns, fresh, query]
   )
 
-  if (!readRow) {
-    return (
-      <div className={className}>
-        {error ? (
-          <div className="flex flex-col items-start gap-3 text-sm">
-            <p>Isi tabel gagal dimuat. {errorMessage(error)}</p>
-            <Button variant="outline" onClick={retry}>
-              Coba lagi
-            </Button>
-          </div>
-        ) : (
-          <Skeleton className="h-24 w-full" />
-        )}
-      </div>
-    )
-  }
+  const visible = useMemo(
+    () => visibleColumns(columns, view.hidden),
+    [columns, view.hidden]
+  )
 
+  const onNamed = useCallback(() => setNaming(null), [])
   const defaults = valuesFromFilters(view, columns)
   const keepShown = (id: string) =>
     setFresh((current) => ({ ...current, ids: new Set([...current.ids, id]) }))
@@ -152,9 +152,8 @@ export function DatabaseView({
       if (!id) return
       keepShown(id)
       // Di luar tabel, nama dan kolomnya diisi di halaman barisnya.
-      if (view.type !== "table") {
-        await navigate({ to: "/p/$pageId", params: { pageId: id } })
-      }
+      if (view.type !== "table") await openRow(id)
+      else if (!template?.title) setNaming(id)
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {
@@ -170,70 +169,133 @@ export function DatabaseView({
   const filtered =
     query.trim() !== "" || activeFilters(view, columns).length > 0
   const sorted = view.sorts.length > 0
+  const tabs = { database, active: view, onSelect: onSelectView }
+  const single = heading !== undefined && views.length === 1
+  // Selama tidak ada yang diatur, ikonnya baru muncul saat tabelnya disorot.
+  const quiet =
+    heading !== undefined &&
+    !filtered &&
+    !sorted &&
+    !view.filters.length &&
+    !view.hidden?.length
 
   return (
-    <div inert={!editable} className={className}>
+    <div inert={!editable} className={cn("group/table", className)}>
       {!bare && (
-        <div className="flex flex-wrap items-center justify-end gap-1 border-b pb-1.5">
-          <ViewTabs database={database} active={view} onSelect={onSelectView} />
-          <SearchControl query={query} onChange={setQuery} />
-          <FilterControl
-            databaseId={database.id}
-            view={view}
-            columns={dataColumns(columns)}
-          />
-          <SortControl
-            databaseId={database.id}
-            view={view}
-            columns={dataColumns(columns)}
-          />
-          <RulesControl database={database} />
-          {embedded && (
-            <Link
-              to="/p/$pageId"
-              params={{ pageId: database.id }}
-              draggable={false}
-              aria-label="Buka layar penuh"
-              title="Buka layar penuh"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-              // Tampilan yang sedang dilihat ikut terbuka di sana.
-              onClick={() =>
-                localStorage.setItem(lastViewKey(database.id), view.id)
-              }
+        <div className="flex flex-wrap items-center gap-1 border-b pb-1.5">
+          {heading !== undefined && (
+            <div
+              className={single ? "min-w-20 flex-1" : "w-full min-w-0 pb-0.5"}
             >
-              <Maximize2Icon />
-            </Link>
+              {heading}
+            </div>
           )}
-          <div className="flex">
-            <Button size="sm" disabled={adding} onClick={() => void addRow()}>
-              <PlusIcon /> Baris baru
-            </Button>
-            <RowTemplates
-              database={database}
-              templates={templates}
-              disabled={adding}
-              onUse={(template) => void addRow(template)}
-            />
-          </div>
+          {readRow && (
+            <>
+              {!single && <ViewTabs {...tabs} />}
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+                <div
+                  className={cn(
+                    "flex flex-wrap items-center justify-end gap-0.5",
+                    quiet &&
+                      "opacity-0 group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                  )}
+                >
+                  {single && <SingleView {...tabs} />}
+                  <SearchControl query={query} onChange={setQuery} />
+                  <FilterControl
+                    databaseId={database.id}
+                    view={view}
+                    columns={dataColumns(columns)}
+                  />
+                  <SortControl
+                    databaseId={database.id}
+                    view={view}
+                    columns={dataColumns(columns)}
+                  />
+                  {showsColumns(view) && (
+                    <ColumnsControl
+                      databaseId={database.id}
+                      view={view}
+                      columns={columns}
+                    />
+                  )}
+                  <RulesControl database={database} />
+                  {heading !== undefined && (
+                    <Link
+                      to="/p/$pageId"
+                      params={{ pageId: database.id }}
+                      draggable={false}
+                      aria-label="Buka layar penuh"
+                      title="Buka layar penuh"
+                      className={buttonVariants({
+                        variant: "ghost",
+                        size: "icon-sm",
+                      })}
+                      // Tampilan yang sedang dilihat ikut terbuka di sana.
+                      onClick={() =>
+                        localStorage.setItem(lastViewKey(database.id), view.id)
+                      }
+                    >
+                      <Maximize2Icon />
+                    </Link>
+                  )}
+                </div>
+                <div className="flex">
+                  <Button
+                    size="sm"
+                    disabled={adding}
+                    title="Tambah baris"
+                    onClick={() => void addRow()}
+                  >
+                    <PlusIcon /> Baru
+                  </Button>
+                  <RowTemplates
+                    database={database}
+                    templates={templates}
+                    disabled={adding}
+                    onUse={(template) => void addRow(template)}
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
-      {view.type === "table" ? (
+      {!readRow ? (
+        error ? (
+          <div className="flex flex-col items-start gap-3 py-3 text-sm">
+            <p>Isi tabel gagal dimuat. {errorMessage(error)}</p>
+            <Button variant="outline" onClick={retry}>
+              Coba lagi
+            </Button>
+          </div>
+        ) : (
+          <Skeleton className="mt-2 h-24 w-full" />
+        )
+      ) : view.type === "table" ? (
         <TableView
           key={view.id}
           databaseId={database.id}
           pages={pages}
           view={view}
-          columns={columns}
+          columns={visible}
+          allColumns={columns}
           rows={shown}
+          selectable={!bare}
+          naming={naming}
+          onNamed={onNamed}
+          onAdd={adding ? undefined : () => void addRow()}
         />
       ) : view.type === "list" || view.type === "gallery" ? (
         <ListView
           key={view.id}
           tiles={view.type === "gallery"}
           pages={pages}
-          columns={columns}
+          columns={visible}
           rows={shown}
           sorted={sorted}
+          onAdd={bare ? undefined : () => void addRow()}
         />
       ) : view.type === "chart" ? (
         <ChartView
@@ -282,13 +344,13 @@ export function DatabaseView({
           databaseId={database.id}
           pages={pages}
           column={column}
-          columns={columns}
+          columns={visible}
           rows={shown}
           sorted={sorted}
           onAdd={addCard}
         />
       )}
-      {!bare && (
+      {!bare && readRow && (
         <p className="py-2 text-xs text-muted-foreground">
           {filtered
             ? `${shown.length} dari ${rows.length} baris`

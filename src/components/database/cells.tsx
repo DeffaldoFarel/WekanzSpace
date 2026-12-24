@@ -52,6 +52,7 @@ export function Cell(props: CellProps) {
     return (
       <div className="flex h-9 items-center px-2">
         <Checkbox
+          data-cell
           aria-label={`${column.name}, ${rowName}`}
           checked={value === true}
           onCheckedChange={(checked) => onChange(checked)}
@@ -94,6 +95,7 @@ export function InputCell({
       <button
         ref={display}
         type="button"
+        data-cell
         aria-label={`${column.name}, ${rowName}: ${text || "kosong"}`}
         onClick={() => {
           finished.current = false
@@ -227,6 +229,7 @@ function SelectCell({
       }}
     >
       <PopoverTrigger
+        data-cell
         aria-label={`${column.name}, ${rowName}: ${formatValue(column, value) || "kosong"}`}
         className={cn(
           cellClass,

@@ -7,14 +7,19 @@ import {
   ArrowUpIcon,
   CalendarIcon,
   BellIcon,
+  BetweenVerticalEndIcon,
+  BetweenVerticalStartIcon,
   ChartPieIcon,
   CircleChevronDownIcon,
+  CopyIcon,
+  EyeOffIcon,
   HashIcon,
   LinkIcon,
   MousePointerClickIcon,
   PlusIcon,
   SettingsIcon,
   SigmaIcon,
+  SnowflakeIcon,
   SquareArrowOutUpRightIcon,
   SquareCheckIcon,
   TagsIcon,
@@ -34,6 +39,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -52,6 +58,7 @@ import { errorMessage } from "@/lib/baseforge"
 import {
   applyConversion,
   deleteColumn,
+  duplicateColumn,
   planConversion,
   swapColumn,
   updateDatabase,
@@ -66,6 +73,8 @@ import {
   changeOption,
   changeView,
   createOption,
+  hideColumn,
+  insertColumn,
   isChoice,
   isComputed,
   newId,
@@ -77,6 +86,7 @@ import {
   type Reminder,
   type Conversion,
   type Sort,
+  type View,
 } from "@/lib/table"
 import { reverseColumns } from "@/lib/tables"
 import { cn } from "@/lib/utils"
@@ -169,21 +179,26 @@ export function AddColumnButton({
 
 export function ColumnHeader({
   databaseId,
-  viewId,
+  view,
   column,
   columns,
-  sort,
+  allColumns,
   open,
   onOpenChange,
+  onInserted,
 }: {
   databaseId: string
-  viewId: string
+  view: View
   column: Column
+  /** Hanya yang tampil. */
   columns: Column[]
-  sort?: Sort
+  allColumns: Column[]
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Kolom baru di sebelahnya, supaya langsung bisa diberi nama. */
+  onInserted: (id: string) => void
 }) {
+  const sort = view.sorts.find((s) => s.column === column.id)
   const [deleting, setDeleting] = useState(false)
   const [risky, setRisky] = useState<Conversion | null>(null)
   const [settings, setSettings] = useState<ConfiguredType | null>(null)
@@ -194,9 +209,40 @@ export function ColumnHeader({
     updateDatabase(databaseId, change)
   const sortBy = (direction: Sort["direction"]) => {
     update(
-      changeView(viewId, () => ({ sorts: [{ column: column.id, direction }] }))
+      changeView(view.id, () => ({ sorts: [{ column: column.id, direction }] }))
     )
     onOpenChange(false)
+  }
+  const insert = (side: "left" | "right") => {
+    const name = uniqueName(columnTypes.text.label, allColumns)
+    const added: Column = { id: newId(), name, type: "text" }
+    update(insertColumn(added, side, column.id))
+    onInserted(added.id)
+  }
+  const hide = () => {
+    onOpenChange(false)
+    update(hideColumn(view.id, column.id, true))
+    toast(`Kolom “${column.name}” disembunyikan di tampilan ini.`, {
+      action: {
+        label: "Tampilkan",
+        onClick: () => update(hideColumn(view.id, column.id, false)),
+      },
+    })
+  }
+  const freeze = () => {
+    onOpenChange(false)
+    const frozen = view.frozen === column.id ? undefined : column.id
+    update(changeView(view.id, () => ({ frozen })))
+  }
+  const duplicate = async () => {
+    onOpenChange(false)
+    const id = toast.loading("Menduplikat kolom…")
+    try {
+      await duplicateColumn(databaseId, column.id)
+      toast.success(`Kolom “${column.name}” diduplikat.`, { id })
+    } catch (error) {
+      toast.error(errorMessage(error), { id })
+    }
   }
   const convert = async (conversion: Conversion) => {
     const id = toast.loading("Mengganti jenis kolom…")
@@ -253,16 +299,16 @@ export function ColumnHeader({
               <ArrowDownIcon className="size-3 shrink-0" />
             ))}
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-60 gap-1 p-2">
-          <Input
+        <PopoverContent
+          align="start"
+          className="max-h-(--available-height) w-60 gap-1 overflow-y-auto p-2"
+        >
+          <LiveInput
             aria-label="Nama kolom"
             maxLength={100}
             value={column.name}
             onFocus={(event) => event.currentTarget.select()}
-            onChange={(event) => {
-              const name = event.target.value
-              update(changeColumn(column.id, () => ({ name })))
-            }}
+            onType={(name) => update(changeColumn(column.id, () => ({ name })))}
             onKeyDown={(event) => {
               if (event.key === "Enter") onOpenChange(false)
             }}
@@ -280,7 +326,7 @@ export function ColumnHeader({
             <ReminderSettings
               databaseId={databaseId}
               column={column}
-              columns={columns}
+              columns={allColumns}
             />
           )}
           {settingNames[column.type] && (
@@ -328,8 +374,33 @@ export function ColumnHeader({
               </Item>
             </>
           )}
+          <Item onClick={freeze}>
+            <SnowflakeIcon />
+            {view.frozen === column.id ? "Lepas bekuan" : "Bekukan sampai sini"}
+          </Item>
+          {!isTitle && (
+            <Item onClick={hide}>
+              <EyeOffIcon /> Sembunyikan
+            </Item>
+          )}
+          <Separator />
+          {!isTitle && (
+            <Item onClick={() => insert("left")}>
+              <BetweenVerticalEndIcon /> Sisipkan di kiri
+            </Item>
+          )}
+          <Item onClick={() => insert("right")}>
+            <BetweenVerticalStartIcon /> Sisipkan di kanan
+          </Item>
           {!isTitle && (
             <>
+              {/* Sisi balik relasi milik tabel seberang, jadi tidak disalin. */}
+              {!column.relation?.column && (
+                <Item onClick={() => void duplicate()}>
+                  <CopyIcon /> Duplikat
+                </Item>
+              )}
+              <Separator />
               <Item
                 disabled={index <= 1}
                 onClick={() => place(columns[index - 1].id)}
@@ -414,6 +485,8 @@ export function ColumnHeader({
     </>
   )
 }
+
+const Separator = () => <div className="-mx-2 my-0.5 border-t" />
 
 const REMINDERS: [number, string][] = [
   [0, "Pada harinya"],
@@ -578,16 +651,14 @@ function Options({
                 )
               }}
             />
-            <Input
+            <LiveInput
               aria-label={`Nama pilihan ${option.name}`}
               maxLength={100}
               value={option.name}
-              onChange={(event) =>
+              onType={(name) =>
                 updateDatabase(
                   databaseId,
-                  changeOption(column.id, option.id, {
-                    name: event.target.value,
-                  })
+                  changeOption(column.id, option.id, { name })
                 )
               }
               className="h-6"

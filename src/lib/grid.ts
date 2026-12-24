@@ -1,0 +1,57 @@
+/** Bagian sel yang menerima fokus, di setiap jenis sel. */
+const CELL = "[data-cell]"
+
+const STEPS: Record<string, [rows: number, columns: number]> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+  Home: [0, -Infinity],
+  End: [0, Infinity],
+}
+
+/**
+ * Papan ketik di dalam `<tbody>`: panah berpindah sel. Enter membuka sel sudah
+ * ditangani selnya sendiri, karena selnya berupa tombol.
+ */
+export function moveInGrid(event: React.KeyboardEvent<HTMLElement>) {
+  const target = event.target as HTMLElement
+  const { key, shiftKey } = event
+  // Isi menu sebuah sel ada di luar tabel, tetapi ketikannya tetap sampai sini.
+  if (event.defaultPrevented || !event.currentTarget.contains(target)) return
+  if (event.nativeEvent.isComposing) return
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+
+  const typing = target.matches("input[type=text]")
+  const cell = target.closest("td")
+  const row = cell?.closest("tr")
+  if (!cell || !row || !(typing || target.closest(CELL))) return
+
+  if (key === "Enter" && target.getAttribute("role") === "checkbox") {
+    event.preventDefault()
+    target.click()
+    return
+  }
+  // Selama mengetik, panah milik kotak isiannya; Tab pindah ke sel sebelah.
+  const step = typing
+    ? key === "Tab" && ([0, shiftKey ? -1 : 1] as const)
+    : !shiftKey && STEPS[key]
+  if (!step) return
+  const rows = row.parentElement as HTMLTableSectionElement
+  const { cells } = rows.rows[row.sectionRowIndex + step[0]] ?? { cells: [] }
+  const index = Math.max(
+    0,
+    Math.min(cells.length - 1, cell.cellIndex + step[1])
+  )
+  // Sel paling kanan kosong, jadi mundur sampai ada yang bisa disorot.
+  const next = [...cells]
+    .slice(0, index + 1)
+    .reverse()
+    .find((td) => td.querySelector(CELL))
+  // Dari sel terakhir, Tab keluar dari tabel seperti biasa.
+  if (typing && (!next || (step[1] > 0 && next.cellIndex <= cell.cellIndex))) {
+    return
+  }
+  event.preventDefault()
+  next?.querySelector<HTMLElement>(CELL)?.focus()
+}

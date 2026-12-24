@@ -80,7 +80,12 @@ export const dictionary: Dictionary = {
     code_block: item("code_block", "Kode", "Blok kode program", basic),
     page_break: item("page_break", "Pemisah halaman", "Untuk dicetak", basic),
     divider: item("divider", "Garis pemisah", "Pemisah antar bagian", basic),
-    table: item("table", "Tabel", "Tabel sederhana", "Lanjutan"),
+    table: item(
+      "table",
+      "Tabel sederhana",
+      "Hanya tulisan, tanpa jenis kolom",
+      "Lanjutan"
+    ),
     image: item("image", "Gambar", "Unggah atau tempel tautan", media, [
       "foto",
     ]),

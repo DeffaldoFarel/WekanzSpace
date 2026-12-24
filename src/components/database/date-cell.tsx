@@ -85,6 +85,7 @@ export function DateCell({
       }}
     >
       <PopoverTrigger
+        data-cell
         aria-label={`${name}: ${text || "kosong"}`}
         title={text}
         className={className}

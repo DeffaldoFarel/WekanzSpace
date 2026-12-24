@@ -31,12 +31,13 @@ export function RulesControl({ database }: { database: Database }) {
     <>
       <Button
         variant={count > 0 ? "secondary" : "ghost"}
-        size="sm"
+        size={count > 0 ? "sm" : "icon-sm"}
+        className={count > 0 ? "px-2" : undefined}
         aria-label="Aturan otomatis"
         title="Aturan otomatis"
         onClick={() => setOpen(true)}
       >
-        <ZapIcon /> {count > 0 && `(${count})`}
+        <ZapIcon /> {count > 0 && count}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-xl">

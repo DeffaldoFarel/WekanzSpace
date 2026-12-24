@@ -156,6 +156,10 @@ export type View = {
   sorts: Sort[]
   /** Hitungan di bawah kolom, per ID kolom. */
   calculations?: Record<string, Calculation>
+  /** ID kolom yang tidak ditampilkan. */
+  hidden?: string[]
+  /** Kolom ini dan semua di kirinya tetap terlihat saat tabelnya digulir. */
+  frozen?: string
 }
 export type DatabaseConfig = {
   columns: Column[]
@@ -184,6 +188,13 @@ export const dataColumns = (columns: Column[]) =>
 /** Isinya ada di barisnya sendiri, bukan hasil hitungan atau milik tabel lain. */
 const isStored = (column: Column) =>
   !isComputed(column) && column.type !== "button" && !column.relation?.column
+
+/** Kolom yang isinya bisa diubah langsung, selain nama barisnya. */
+export const editableColumns = (columns: Column[]) =>
+  columns.filter(
+    (c) =>
+      !isComputed(c) && !c.error && c.type !== "title" && c.type !== "button"
+  )
 
 /** Kolom biasa yang bisa diisi oleh tombol dan memicu aturan. */
 export const assignableColumns = (columns: Column[]) =>
@@ -264,6 +275,45 @@ function readValue(values: Values, column: Column): Value {
     default:
       return typeof value === "string" && value !== "" ? value : null
   }
+}
+
+// ── Beberapa baris sekaligus ─────────────────────────────────────────────────
+
+const listOf = (value: Value) => (Array.isArray(value) ? value : [])
+
+/** Yang sama di semua baris; untuk daftar, anggota yang ada di semuanya. */
+function common(values: Value[]): Value {
+  const [first = null, ...rest] = values
+  if (values.some(Array.isArray)) {
+    const shared = listOf(first).filter((id) =>
+      rest.every((value) => listOf(value).includes(id))
+    )
+    return shared.length > 0 ? shared : null
+  }
+  return rest.every((value) => value === first) ? first : null
+}
+
+/** Isi kolom yang sama di semua baris, atau kosong bila berbeda-beda. */
+export const sharedValue = (rows: Row[], column: Column): Value =>
+  common(rows.map((row) => getValue(row, column)))
+
+/**
+ * Isi baru tiap baris setelah isi bersamanya diubah menjadi `next`. Pada
+ * daftar, hanya yang ditambah atau dilepas yang berubah; milik masing-masing
+ * baris tetap ada.
+ */
+export function changeMany(values: Value[], next: Value): Value[] {
+  if (!Array.isArray(next) && !values.some(Array.isArray)) {
+    return values.map(() => next)
+  }
+  const before = listOf(common(values))
+  const added = listOf(next).filter((id) => !before.includes(id))
+  const removed = before.filter((id) => !listOf(next).includes(id))
+  return values.map((value) => {
+    const own = listOf(value).filter((id) => !removed.includes(id))
+    const result = [...own, ...added.filter((id) => !own.includes(id))]
+    return result.length > 0 ? result : null
+  })
 }
 
 // ── Menampilkan dan membaca ketikan ──────────────────────────────────────────
@@ -590,6 +640,16 @@ export function viewColumn(view: View, columns: Column[]): Column | undefined {
   return candidates.find((c) => c.id === view.column) ?? candidates[0]
 }
 
+/** Tampilan yang memperlihatkan isi kolom, jadi kolomnya bisa disembunyikan. */
+export const showsColumns = ({ type }: View) =>
+  type === "table" || type === "board" || type === "list" || type === "gallery"
+
+/** Kolom yang tidak disembunyikan di tampilan ini. Nama selalu tampil. */
+export const visibleColumns = (columns: Column[], hidden: string[] = []) =>
+  columns.some((c) => c.type !== "title" && hidden.includes(c.id))
+    ? columns.filter((c) => c.type === "title" || !hidden.includes(c.id))
+    : columns
+
 /** Kolom pilihan yang mewarnai linimasa; bawaannya yang pertama. */
 export function colorColumn(view: View, columns: Column[]): Column | undefined {
   if (view.color === "") return undefined
@@ -650,6 +710,24 @@ export const addColumn =
       ? config
       : { ...config, columns: [...config.columns, column] }
 
+/** Tambahkan kolom tepat di sebelah kolom `beside`. */
+export const insertColumn =
+  (column: Column, side: "left" | "right", beside: string): Change =>
+  (config) => {
+    if (config.columns.some((c) => c.id === column.id)) return config
+    const index = config.columns.findIndex((c) => c.id === beside)
+    if (index < 0) return addColumn(column)(config)
+    const columns = [...config.columns]
+    columns.splice(side === "left" ? index : index + 1, 0, column)
+    return { ...config, columns }
+  }
+
+/** Sembunyikan atau tampilkan sebuah kolom di satu tampilan. */
+export const hideColumn = (viewId: string, id: string, hide: boolean) =>
+  changeView(viewId, ({ hidden = [] }) => ({
+    hidden: [...hidden.filter((h) => h !== id), ...(hide ? [id] : [])],
+  }))
+
 export const changeColumn =
   (id: string, change: (column: Column) => Partial<Column>): Change =>
   (config) => ({
@@ -707,6 +785,10 @@ function moveView(view: View, id: string, next: string): View {
   if (view.color === id) moved.color = next
   if (view.chart?.measure === id) {
     moved.chart = { ...view.chart, measure: next }
+  }
+  if (view.frozen === id) moved.frozen = next
+  if (view.hidden?.includes(id)) {
+    moved.hidden = view.hidden.map((h) => (h === id ? next : h))
   }
   return moved
 }
@@ -779,11 +861,16 @@ export const removeColumn =
   (id: string): Change =>
   (config) => {
     const moved = moveAutomation(config, id)
+    // Yang beku tinggal sampai kolom di kirinya.
+    const left =
+      config.columns[config.columns.findIndex((c) => c.id === id) - 1]
     return {
       ...moved,
       columns: moved.columns.filter((c) => c.id !== id || c.type === "title"),
       views: config.views.map((view) => ({
         ...moveCalculation(view, id),
+        ...(view.frozen === id && { frozen: left?.id }),
+        ...(view.hidden && { hidden: view.hidden.filter((h) => h !== id) }),
         filters: view.filters.filter((f) => f.column !== id),
         sorts: view.sorts.filter((s) => s.column !== id),
       })),

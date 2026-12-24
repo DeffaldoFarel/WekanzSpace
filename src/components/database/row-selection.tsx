@@ -1,0 +1,152 @@
+import { useState } from "react"
+import { PencilIcon, Trash2Icon, XIcon } from "lucide-react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { errorMessage } from "@/lib/baseforge"
+import { setCells, updateDatabase } from "@/lib/databases"
+import {
+  addOption,
+  changeMany,
+  editableColumns,
+  getValue,
+  sharedValue,
+  type Column,
+  type Row,
+  type Value,
+} from "@/lib/table"
+import { trashRows } from "./cards"
+import { Cell } from "./cells"
+import { ColumnIcon } from "./column-header"
+
+const TOAST = "ubah-banyak-baris"
+
+/** Bilah yang muncul saat ada baris yang dicentang. */
+export function RowSelection({
+  databaseId,
+  columns,
+  rows,
+  onClear,
+}: {
+  databaseId: string
+  columns: Column[]
+  rows: Row[]
+  onClear: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const editable = editableColumns(columns)
+
+  const save = async (column: Column, values: [string, Value][]) => {
+    setBusy(true)
+    try {
+      await setCells(databaseId, column, values)
+      return true
+    } catch (error) {
+      toast.error(errorMessage(error), { id: TOAST })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const change = async (column: Column, next: Value) => {
+    const before = rows.map((row): [string, Value] => [
+      row.page.id,
+      getValue(row, column),
+    ])
+    const after = changeMany(
+      before.map(([, value]) => value),
+      next
+    )
+    const saved = await save(
+      column,
+      before.map(([id], index) => [id, after[index]])
+    )
+    if (!saved) return
+    toast(`“${column.name}” diubah di ${rows.length} baris.`, {
+      id: TOAST,
+      action: { label: "Urungkan", onClick: () => void save(column, before) },
+    })
+  }
+
+  return (
+    <div className="pointer-events-none sticky bottom-4 z-20 mt-2 flex justify-center">
+      <div
+        role="toolbar"
+        aria-label="Baris yang dipilih"
+        className="pointer-events-auto flex items-center gap-1 border bg-popover p-1 text-xs shadow-md"
+      >
+        <span role="status" className="px-2 tabular-nums">
+          {rows.length} dipilih
+        </span>
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={editable.length === 0}
+              />
+            }
+          >
+            <PencilIcon /> Ubah
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            className="max-h-[min(24rem,var(--available-height))] w-80 gap-0 overflow-y-auto"
+          >
+            <p className="pb-1.5 text-muted-foreground">
+              Berlaku untuk {rows.length} baris. Yang isinya berbeda-beda tampak
+              kosong.
+            </p>
+            {editable.map((column) => (
+              <div key={column.id} className="flex items-center" inert={busy}>
+                <div className="flex w-28 shrink-0 items-center gap-1.5 text-muted-foreground">
+                  <ColumnIcon type={column.type} />
+                  <span className="truncate">
+                    {column.name || "Tanpa nama"}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1 border-b hover:bg-muted">
+                  <Cell
+                    wrap
+                    column={column}
+                    value={sharedValue(rows, column)}
+                    rowName={`${rows.length} baris`}
+                    onChange={(next) => void change(column, next)}
+                    onCreateOption={(option) =>
+                      updateDatabase(databaseId, addOption(column.id, option))
+                    }
+                  />
+                </div>
+              </div>
+            ))}
+          </PopoverContent>
+        </Popover>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive"
+          onClick={() => {
+            onClear()
+            void trashRows(rows.map((row) => row.page))
+          }}
+        >
+          <Trash2Icon /> Hapus
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Batal memilih"
+          title="Batal memilih"
+          onClick={onClear}
+        >
+          <XIcon />
+        </Button>
+      </div>
+    </div>
+  )
+}

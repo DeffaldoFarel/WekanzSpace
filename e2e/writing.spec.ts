@@ -10,6 +10,7 @@ import {
   editor,
   expectSaved,
   fill,
+  nameTable,
   register,
   sidebar,
   titleBox,
@@ -246,9 +247,7 @@ test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async
   await createPage(page, "Beranda", "Sebelum tabel")
   await page.keyboard.press("Enter")
   await slash(page, "tabel data", /Tabel data/)
-  // Kursor langsung di kotak nama.
-  await page.keyboard.type("Tugas")
-  await page.keyboard.press("Enter")
+  await nameTable(page, "Tugas")
   const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
   await expect(block).toBeVisible()
   await addRow(page, "Bayar listrik")
@@ -288,10 +287,12 @@ test("kanban dan kalender dari tabel yang ada; pilihannya diingat halaman", asyn
   await addRow(page, "Rapat")
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
-  await slash(page, "kanban", /Kanban/)
+  await slash(page, "tabel yang", /Tabel yang sudah ada/)
   await page.keyboard.type("tug")
   await page.getByRole("option", { name: "Tugas", exact: true }).click()
   const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
+  await block.getByRole("button", { name: "Tambah tampilan" }).click()
+  await page.getByRole("menuitem", { name: "Kanban" }).click()
   const group = (name: string) =>
     block.getByRole("region", { name, exact: true })
   await expect(group("Tanpa Status")).toContainText("Rapat")
@@ -325,8 +326,7 @@ test("tabel yang ditampilkan: duplikat, ekspor, sampah, dan salin-tempel", async
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
   await slash(page, "tabel data", /Tabel data/)
-  await page.keyboard.type("Tugas")
-  await page.keyboard.press("Enter")
+  await nameTable(page, "Tugas")
   await addRow(page, "Satu")
   await expectSaved(page)
 
@@ -371,8 +371,7 @@ test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async (
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
   await slash(page, "tabel data", /Tabel data/)
-  await page.keyboard.type("Tugas")
-  await page.keyboard.press("Enter")
+  await nameTable(page, "Tugas")
   await addRow(page, "Satu")
   const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
   await editor(page).locator(".bn-block-outer").last().click()
@@ -394,7 +393,7 @@ test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async (
   await expect(cell(page, "Nama", "Satu")).toBeVisible()
 
   // Blok bisa dihapus lewat menunya; tabelnya sendiri tetap ada.
-  await block.getByText("Tugas", { exact: true }).hover()
+  await block.getByLabel("Nama tabel").hover()
   await page.getByRole("button", { name: "Buka menu blok" }).click()
   await page.getByRole("menuitem", { name: "Hapus" }).click()
   await expect(block).toHaveCount(0)
@@ -420,8 +419,7 @@ test("Delete di atas tabel tidak menghapusnya; di sampah hanya bisa dilihat", as
   await createPage(page, "Beranda", "atas")
   await page.keyboard.press("Enter")
   await slash(page, "tabel data", /Tabel data/)
-  await page.keyboard.type("Tugas")
-  await page.keyboard.press("Enter")
+  await nameTable(page, "Tugas")
   await addRow(page, "Satu")
   const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
   await editor(page).getByText("atas", { exact: true }).click()

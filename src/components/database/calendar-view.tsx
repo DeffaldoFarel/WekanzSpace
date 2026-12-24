@@ -6,8 +6,8 @@ import {
   useDraggable,
   useDroppable,
 } from "@dnd-kit/core"
-import { Link } from "@tanstack/react-router"
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
+import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
   dayOf,
@@ -318,10 +318,8 @@ const Entry = memo(function Entry({
       {...listeners}
       className={cn("max-w-full min-w-0", isDragging && "opacity-40")}
     >
-      <Link
-        to="/p/$pageId"
-        params={{ pageId: row.page.id }}
-        draggable={false}
+      <RowLink
+        id={row.page.id}
         title={name}
         className="block truncate border bg-background px-1.5 py-0.5 text-xs outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring"
       >
@@ -331,7 +329,7 @@ const Entry = memo(function Entry({
           </span>
         )}
         <RowTitle row={row} />
-      </Link>
+      </RowLink>
     </li>
   )
 })

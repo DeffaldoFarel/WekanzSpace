@@ -8,6 +8,8 @@ import {
   editor,
   expectSaved,
   fill,
+  nameTable,
+  panel,
   register,
   sidebar,
   titleBox,
@@ -112,7 +114,7 @@ test("linimasa: geser, panjangkan, dan pasang tanggal", async ({ page }) => {
   ).toHaveAttribute("aria-pressed", "true")
   await expect(bar.getByRole("link")).toHaveAccessibleName(/^Beras, 15 /)
   await bar.getByRole("link").click()
-  await expect(titleBox(page)).toHaveValue("Beras")
+  await expect(titleBox(panel(page))).toHaveValue("Beras")
 })
 
 test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
@@ -218,10 +220,7 @@ test("blok ringkasan ikut saat halamannya diduplikat", async ({ page }) => {
   await editor(page).locator("p").last().click()
   await page.keyboard.type("/tabel data")
   await page.getByRole("option", { name: /^Tabel data/ }).click()
-  await page
-    .getByRole("combobox", { name: "Cari atau buat tabel" })
-    .fill("Tugas")
-  await page.getByRole("option", { name: /^Buat tabel/ }).click()
+  await nameTable(page, "Tugas")
   await expect(page.getByRole("region", { name: "Tabel Tugas" })).toContainText(
     "0 baris"
   )

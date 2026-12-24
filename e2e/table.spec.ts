@@ -7,6 +7,7 @@ import {
   editor,
   expectSaved,
   fill,
+  openRow,
   register,
   saveStatus,
   sidebar,
@@ -14,7 +15,7 @@ import {
 } from "./helpers"
 
 const rowNames = (page: Page) =>
-  page.locator("tbody tr td:first-child button[aria-label^='Nama,']")
+  page.locator("tbody td[data-name] button[aria-label^='Nama,']")
 
 test("mengisi semua jenis kolom dan bertahan setelah dimuat ulang", async ({
   page,
@@ -95,7 +96,7 @@ test("baris dibuka sebagai halaman lengkap dan tidak memenuhi sidebar", async ({
   await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah", "Buku"])
 
   await cell(page, "Nama", "Laskar Pelangi").hover()
-  await page.getByRole("link", { name: "Buka Laskar Pelangi" }).click()
+  await openRow(page, "Laskar Pelangi")
   await expect(titleBox(page)).toHaveValue("Laskar Pelangi")
   await cell(page, "Status", "Laskar Pelangi").click()
   await page.getByRole("option", { name: "Dikerjakan" }).click()
@@ -165,7 +166,7 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await page.getByRole("button", { name: "Geser ke kiri" }).click()
   await expect(headers).toHaveText(["Nama", "Tanggal", "Status"])
 
-  const handle = page.locator("th").first().locator("div[aria-hidden]")
+  const handle = page.locator("th").nth(1).locator("div[aria-hidden]")
   const box = (await handle.boundingBox())!
   await page.mouse.move(box.x + 4, box.y + 10)
   await page.mouse.down()
@@ -174,7 +175,7 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   const width = () =>
     page
       .locator("th")
-      .first()
+      .nth(1)
       .evaluate((el) => (el as HTMLElement).offsetWidth)
   await expect.poll(width).toBe(380)
 

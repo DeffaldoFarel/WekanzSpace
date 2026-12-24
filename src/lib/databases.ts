@@ -22,6 +22,7 @@ import {
   changeColumn,
   convertColumn,
   defaultDatabase,
+  insertColumn,
   newId,
   removeColumn,
   replaceColumn,
@@ -423,14 +424,52 @@ export async function applyConversion(
   id: string,
   { column, values }: Conversion
 ) {
-  const entries = Object.entries(values)
-  for (let i = 0; i < entries.length; i += 20) {
-    for (const [row, value] of entries.slice(i, i + 20)) {
-      setValue(database, row, column.id, value)
-    }
+  await inBatches(Object.entries(values), ([row, value]) =>
+    setValue(database, row, column.id, value)
+  )
+  swapColumn(database, id, column)
+}
+
+/** Sedikit demi sedikit, supaya server tidak menerima ribuan simpanan sekaligus. */
+async function inBatches<T>(items: T[], change: (item: T) => void) {
+  for (let i = 0; i < items.length; i += 20) {
+    items.slice(i, i + 20).forEach(change)
     await saveEverything()
   }
-  swapColumn(database, id, column)
+}
+
+/** Isi satu kolom di banyak baris. `column` adalah kolom dari useTable. */
+export const setCells = (
+  database: string,
+  column: Column,
+  values: [row: string, value: Value][]
+) => inBatches(values, ([row, value]) => setCell(database, row, column, value))
+
+/** Salin kolom beserta isinya ke sebelah kanannya. Mengembalikan ID salinannya. */
+export async function duplicateColumn(database: string, id: string) {
+  const columnsOf = () =>
+    cachedDatabases().find((d) => d.id === database)?.columns ?? []
+  const source = columnsOf().find((c) => c.id === id)
+  if (!source) throw new Error("Kolom ini sudah dihapus.")
+  await saveEverything()
+  const rows = await fetchRowValues(database)
+  const copy: Column = {
+    ...source,
+    id: newId(),
+    name: uniqueName(`${source.name.slice(0, 80)} (salinan)`, columnsOf()),
+  }
+  // Satu tanggal tidak perlu diingatkan dua kali.
+  delete copy.reminder
+  await inBatches(
+    Object.entries(rows).flatMap(([row, { value }]) =>
+      value[id] === undefined || value[id] === null
+        ? []
+        : [[row, value[id]] as const]
+    ),
+    ([row, value]) => setValue(database, row, copy.id, value)
+  )
+  updateDatabase(database, insertColumn(copy, "right", id))
+  return copy.id
 }
 
 /** Ganti kolom `id`, juga di ringkasan tabel lain yang membacanya. */

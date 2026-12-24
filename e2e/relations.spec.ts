@@ -7,6 +7,8 @@ import {
   createTable,
   expectSaved,
   fill,
+  openRow,
+  panel,
   register,
   sidebar,
   titleBox,
@@ -113,14 +115,14 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
   await expect(cell(page, "Kemajuan", "Rumah")).toHaveText("100%")
 
   // Di halaman barisnya, tugas bisa dibuka.
-  await page.getByRole("link", { name: "Buka Rumah" }).click()
+  await openRow(page, "Rumah")
   await expect(page.getByRole("group", { name: "Kolom" })).toContainText("100%")
   await cell(page, "Tugas", "Rumah").click()
   await page
     .getByRole("list", { name: "Terhubung" })
     .getByRole("link", { name: "Atap" })
     .click()
-  await expect(titleBox(page)).toHaveValue("Atap")
+  await expect(titleBox(panel(page))).toHaveValue("Atap")
 
   // Tugas yang dihapus tidak ikut dihitung, dan kembali saat dipulihkan.
   await open(page, "Tugas")

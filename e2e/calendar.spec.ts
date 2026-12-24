@@ -7,6 +7,7 @@ import {
   drag,
   expectSaved,
   fill,
+  panel,
   register,
   titleBox,
 } from "./helpers"
@@ -99,15 +100,16 @@ test("menambah di kalender, hari yang penuh, dan pindah bulan", async ({
   await page.keyboard.press("Enter")
   const title = (await heading.textContent())!
   await day(page, nextDay).getByRole("link", { name: "Nanti" }).click()
-  await expect(titleBox(page)).toHaveValue("Nanti")
+  await expect(titleBox(panel(page))).toHaveValue("Nanti")
   await page.goBack()
+  await expect(panel(page)).toHaveCount(0)
   await expect(heading).toHaveText(title)
   await page.getByRole("button", { name: "Hari ini" }).click()
   await expect(target.getByRole("link").first()).toHaveText("Satu")
 
-  // "Baris baru" di kalender memakai tanggal hari ini dan langsung dibuka.
-  await page.getByRole("button", { name: "Baris baru" }).click()
-  await expect(titleBox(page)).toHaveValue("")
+  // "Baru" di kalender memakai tanggal hari ini dan langsung dibuka.
+  await page.getByRole("button", { name: "Baru", exact: true }).click()
+  await expect(titleBox(panel(page))).toHaveValue("")
   await expect(cell(page, "Tanggal", "Tanpa judul")).not.toHaveText("")
 })
 

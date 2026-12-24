@@ -16,6 +16,7 @@ export const ButtonCell = ({
 }) => (
   <div className="flex h-9 items-center px-2">
     <Button
+      data-cell
       variant="outline"
       size="xs"
       disabled={!column.button?.length}

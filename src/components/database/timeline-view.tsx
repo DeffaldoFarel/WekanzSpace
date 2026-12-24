@@ -1,6 +1,5 @@
 import { memo, useRef, useState } from "react"
 import { DndContext, useDraggable } from "@dnd-kit/core"
-import { Link } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -8,6 +7,7 @@ import {
   ChevronRightIcon,
   PlusIcon,
 } from "lucide-react"
+import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
   dayOf,
@@ -324,15 +324,13 @@ const TimelineRow = memo(
     return (
       <li className="flex h-9 border-b text-sm hover:bg-muted/40">
         <div className={nameClass}>
-          <Link
-            to="/p/$pageId"
-            params={{ pageId: row.page.id }}
-            draggable={false}
+          <RowLink
+            id={row.page.id}
             title={name}
             className="truncate outline-none hover:underline focus-visible:underline"
           >
             <RowTitle row={row} />
-          </Link>
+          </RowLink>
         </div>
         <div className="relative min-w-0 flex-1">
           {!first || !after ? (
@@ -429,10 +427,8 @@ function Bar({
         width: `${(daysBetween(from, to) / total) * 100}%`,
       }}
     >
-      <Link
-        to="/p/$pageId"
-        params={{ pageId: row.page.id }}
-        draggable={false}
+      <RowLink
+        id={row.page.id}
         aria-label={text}
         title={option ? `${text}, ${option.name}` : text}
         className={cn(
@@ -445,7 +441,7 @@ function Bar({
         <span className="px-2">
           {edge ? formatRange(value) : <RowTitle row={row} />}
         </span>
-      </Link>
+      </RowLink>
       {first >= start && <Handle row={row} edge="start" />}
       {after <= end && <Handle row={row} edge="end" />}
     </div>

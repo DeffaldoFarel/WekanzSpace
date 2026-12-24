@@ -50,6 +50,7 @@ import { flushAll, hasUnsaved } from "@/lib/documents"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
 import { createDueRows } from "@/lib/templates"
+import { RowPanel } from "@/pages/page"
 
 export function AppLayout() {
   const user = useCurrentUser()
@@ -236,6 +237,7 @@ function Workspace() {
           ) : null}
         </div>
       </div>
+      {loaded && <RowPanel />}
       <TemplateDialog
         pages={pages.data ?? []}
         target={template}

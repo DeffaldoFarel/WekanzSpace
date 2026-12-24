@@ -1,12 +1,12 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createReactBlockSpec } from "@blocknote/react"
-import { useParams } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 import {
   DatabaseView,
   type DatabaseViewProps,
 } from "@/components/database/database-view"
 import { viewTypes } from "@/components/database/view-types"
+import { LiveInput } from "@/components/live-input"
 import { PageIcon } from "@/components/page-icon"
 import {
   Command,
@@ -14,6 +14,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
+import { Skeleton } from "@/components/ui/skeleton"
 import { DATABASE } from "@/lib/blocks"
 import {
   createDatabase,
@@ -21,8 +22,9 @@ import {
   useDatabases,
   type Database,
 } from "@/lib/databases"
-import { isInTrash } from "@/lib/page-tree"
-import { usePages } from "@/lib/pages"
+import { isInTrash, type Page } from "@/lib/page-tree"
+import { renamePage, usePages } from "@/lib/pages"
+import { useCurrentPage } from "@/lib/row-panel"
 import {
   addColumn,
   addView,
@@ -32,12 +34,41 @@ import {
   type ViewType,
 } from "@/lib/table"
 import { keepDatabase } from "./keep-database"
+import { isCreating, takeUnnamed } from "./new-table"
 
 export const Note = ({ children }: { children: React.ReactNode }) => (
   <p className="w-full border border-dashed px-3 py-2 text-sm text-muted-foreground">
     {children}
   </p>
 )
+
+/** Nama tabel, langsung bisa diketik. Tabel baru menunggu namanya di sini. */
+function TableTitle({ page }: { page: Page }) {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (takeUnnamed(page.id)) input.current?.focus()
+  }, [page.id])
+  return (
+    <div className="flex items-center gap-1.5">
+      <PageIcon page={page} />
+      <LiveInput
+        ref={input}
+        aria-label="Nama tabel"
+        placeholder="Tabel tanpa nama"
+        maxLength={500}
+        value={page.title ?? ""}
+        onType={(title) => renamePage(page.id, title)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key !== "Enter" && event.key !== "Escape") return
+          event.preventDefault()
+          event.currentTarget.blur()
+        }}
+        className="h-7 min-w-0 flex-1 truncate border-0 px-0 text-base font-semibold placeholder:text-muted-foreground/50 focus-visible:ring-0 md:text-base dark:bg-transparent"
+      />
+    </div>
+  )
+}
 
 /** Tabel yang sudah dipilih, dengan tampilan yang diingat di blok ini. */
 function Embedded({
@@ -59,12 +90,8 @@ function Embedded({
   }
   return (
     <section aria-label={`Tabel ${title}`} className="w-full min-w-0 text-sm">
-      <p className="flex items-center gap-1.5 py-1 text-base font-semibold">
-        <PageIcon page={page} />
-        <span className="truncate">{title}</span>
-      </p>
       <DatabaseView
-        embedded
+        heading={<TableTitle page={page} />}
         database={database}
         pages={pages}
         className="w-full"
@@ -95,7 +122,7 @@ function Chooser({
   autoFocus: boolean
   onChoose: (databaseId: string, viewId: string) => void
 }) {
-  const { pageId = null } = useParams({ strict: false })
+  const pageId = useCurrentPage()
   const pages = usePages().data ?? []
   const databases = useDatabases().data ?? []
   const [input, setInput] = useState("")
@@ -133,14 +160,6 @@ function Chooser({
           onValueChange={setInput}
         />
         <CommandList className="max-h-52 p-1">
-          <CommandItem
-            value="buat"
-            disabled={busy}
-            onSelect={() => void create()}
-          >
-            <PlusIcon />
-            {name ? `Buat tabel “${name}”` : "Buat tabel baru"}
-          </CommandItem>
           {found.map(({ database, page }) => (
             <CommandItem
               key={page.id}
@@ -152,6 +171,14 @@ function Chooser({
               <span className="truncate">{page.title || "Tanpa judul"}</span>
             </CommandItem>
           ))}
+          <CommandItem
+            value="buat"
+            disabled={busy}
+            onSelect={() => void create()}
+          >
+            <PlusIcon />
+            {name ? `Buat tabel “${name}”` : "Buat tabel baru"}
+          </CommandItem>
         </CommandList>
       </Command>
     </div>
@@ -191,6 +218,8 @@ export const databaseBlock = createReactBlockSpec(
               onSelectView={(next) => update({ viewId: next })}
               editable={editor.isEditable}
             />
+          ) : isCreating(block.id) ? (
+            <Skeleton className="h-24 w-full" />
           ) : editor.isEditable ? (
             <Chooser
               type={viewType}

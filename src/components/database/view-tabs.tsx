@@ -1,5 +1,11 @@
-import { ChevronDownIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import {
+  ChevronDownIcon,
+  PlusIcon,
+  Settings2Icon,
+  Trash2Icon,
+} from "lucide-react"
 import { toast } from "sonner"
+import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -7,7 +13,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import {
   Popover,
@@ -36,21 +41,14 @@ export function addMissingColumn(database: Database, view: View) {
   if (column) updateDatabase(database.id, addColumn(column))
 }
 
-export function ViewTabs({
-  database,
-  active,
-  onSelect,
-}: {
+type TabsProps = {
   database: Database
   active: View
   onSelect: (id: string) => void
-}) {
-  const add = (type: ViewType) => {
-    const view = newView(type, database)
-    addMissingColumn(database, view)
-    updateDatabase(database.id, addView(view))
-    onSelect(view.id)
-  }
+}
+
+export function ViewTabs(props: TabsProps) {
+  const { database, active, onSelect } = props
   return (
     <div
       role="group"
@@ -61,7 +59,7 @@ export function ViewTabs({
         const Icon = viewTypes[view.type].icon
         const name = view.name || viewTypes[view.type].label
         if (view.id === active.id) {
-          return <ActiveTab key={view.id} database={database} view={view} />
+          return <ViewSettings key={view.id} database={database} view={view} />
         }
         return (
           <Button
@@ -75,35 +73,64 @@ export function ViewTabs({
           </Button>
         )
       })}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Tambah tampilan"
-              title="Tambah tampilan"
-            />
-          }
-        >
-          <PlusIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-40">
-          {(Object.keys(viewTypes) as ViewType[]).map((type) => {
-            const { label, icon: Icon } = viewTypes[type]
-            return (
-              <DropdownMenuItem key={type} onClick={() => add(type)}>
-                <Icon /> {label}
-              </DropdownMenuItem>
-            )
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <AddView {...props} />
     </div>
   )
 }
 
-function ActiveTab({ database, view }: { database: Database; view: View }) {
+/** Pengganti tab bila tampilannya hanya satu: cukup dua ikon. */
+export const SingleView = (props: TabsProps) => (
+  <>
+    <AddView {...props} />
+    <ViewSettings icon database={props.database} view={props.active} />
+  </>
+)
+
+function AddView({ database, onSelect }: TabsProps) {
+  const add = (type: ViewType) => {
+    const view = newView(type, database)
+    addMissingColumn(database, view)
+    updateDatabase(database.id, addView(view))
+    onSelect(view.id)
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Tambah tampilan"
+            title="Tambah tampilan"
+          />
+        }
+      >
+        <PlusIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-40">
+        {(Object.keys(viewTypes) as ViewType[]).map((type) => {
+          const { label, icon: Icon } = viewTypes[type]
+          return (
+            <DropdownMenuItem key={type} onClick={() => add(type)}>
+              <Icon /> {label}
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** Tab yang sedang dibuka, atau ikon saja. Menekannya membuka pengaturannya. */
+function ViewSettings({
+  database,
+  view,
+  icon = false,
+}: {
+  database: Database
+  view: View
+  icon?: boolean
+}) {
   const { label, icon: Icon } = viewTypes[view.type]
   const choices = viewColumns(view, database.columns)
   const update = (patch: Partial<View>) =>
@@ -122,26 +149,41 @@ function ActiveTab({ database, view }: { database: Database; view: View }) {
   }
   return (
     <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-current="true"
-            title="Atur tampilan"
-            className="max-w-48"
-          />
-        }
-      >
-        <Icon /> <span className="truncate">{view.name || label}</span>
-        <ChevronDownIcon className="text-muted-foreground" />
-      </PopoverTrigger>
+      {icon ? (
+        <PopoverTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Atur tampilan"
+              title="Atur tampilan"
+            />
+          }
+        >
+          <Settings2Icon />
+        </PopoverTrigger>
+      ) : (
+        <PopoverTrigger
+          render={
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-current="true"
+              title="Atur tampilan"
+              className="max-w-48"
+            />
+          }
+        >
+          <Icon /> <span className="truncate">{view.name || label}</span>
+          <ChevronDownIcon className="text-muted-foreground" />
+        </PopoverTrigger>
+      )}
       <PopoverContent align="start" className="w-60 gap-2 p-2">
-        <Input
+        <LiveInput
           aria-label="Nama tampilan"
           maxLength={100}
           value={view.name}
-          onChange={(event) => update({ name: event.target.value })}
+          onType={(name) => update({ name })}
         />
         {choices.length > 0 && (
           <label className="flex items-center justify-between gap-2 text-muted-foreground">

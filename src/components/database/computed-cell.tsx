@@ -1,6 +1,7 @@
 import { Checkbox } from "@/components/ui/checkbox"
 import { formatValue, valueType } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { readOnlyClass } from "./cell-class"
 import type { CellProps } from "./cells"
 
 /** Hasil rumus atau ringkasan: hanya untuk dibaca. */
@@ -15,8 +16,10 @@ export function ComputedCell({
   if (column.error) {
     return (
       <p
+        data-cell
+        tabIndex={-1}
         title={column.error}
-        className="flex min-h-9 items-center px-2 text-sm text-muted-foreground"
+        className={cn(readOnlyClass, "text-muted-foreground")}
       >
         {wrap ? column.error : "–"}
       </p>
@@ -24,7 +27,7 @@ export function ComputedCell({
   }
   if (type === "checkbox") {
     return (
-      <div className="flex h-9 items-center px-2">
+      <div data-cell tabIndex={-1} className={readOnlyClass}>
         <Checkbox disabled aria-label={label} checked={value === true} />
       </div>
     )
@@ -32,11 +35,14 @@ export function ComputedCell({
   const text = formatValue(column, value)
   return (
     <div
+      data-cell
+      tabIndex={-1}
       role="group"
       aria-label={label}
       title={text || undefined}
       className={cn(
-        "flex min-h-9 items-center gap-2 px-2 text-sm",
+        readOnlyClass,
+        "gap-2",
         type === "number" && "tabular-nums"
       )}
     >

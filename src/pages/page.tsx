@@ -7,12 +7,17 @@ import {
   useSyncExternalStore,
 } from "react"
 import { Link, Navigate, useParams } from "@tanstack/react-router"
-import { EllipsisIcon, HistoryIcon } from "lucide-react"
+import {
+  ChevronsRightIcon,
+  EllipsisIcon,
+  HistoryIcon,
+  Maximize2Icon,
+} from "lucide-react"
 import { Backlinks } from "@/components/backlinks"
 import { PageActions } from "@/components/page-actions"
 import { PageEmoji } from "@/components/page-icon"
 import { PageCover, PageLook } from "@/components/page-look"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +31,7 @@ import { trackSaver } from "@/lib/documents"
 import { useEditStatus } from "@/lib/edits"
 import { restorePage, saveTitle, typeTitle, usePages } from "@/lib/pages"
 import { ancestors, isInTrash, type Page } from "@/lib/page-tree"
+import { CurrentPageContext, useCloseRow, useOpenedRow } from "@/lib/row-panel"
 import { cn } from "@/lib/utils"
 
 const PageEditor = lazy(() => import("@/components/page-editor"))
@@ -67,13 +73,62 @@ export function HomePage() {
   )
 }
 
+/** Baris yang dibuka dari sebuah tabel, di samping halaman tabelnya. */
+export function RowPanel() {
+  const { pageId } = useParams({ strict: false })
+  const row = useOpenedRow()
+  const pages = usePages().data ?? []
+  const close = useCloseRow()
+  const page = pages.find((p) => p.id === row)
+  const shown =
+    page !== undefined && page.id !== pageId && !isInTrash(pages, page.id)
+
+  useEffect(() => {
+    if (!shown) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      // Di dalam tulisan, Escape milik editor dan menunya.
+      const { target } = event
+      if (target instanceof HTMLElement && target.isContentEditable) return
+      void close()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [shown, close])
+
+  if (!shown) return null
+  return (
+    <aside
+      aria-label="Baris yang dibuka"
+      className="fixed inset-y-0 right-0 z-20 w-full overflow-y-auto border-l bg-background lg:static lg:w-[45%] lg:max-w-3xl lg:shrink-0"
+    >
+      <PageView
+        key={page.id}
+        page={page}
+        pages={pages}
+        onClose={() => void close()}
+      />
+    </aside>
+  )
+}
+
 const Centered = ({ children }: { children: React.ReactNode }) => (
   <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm">
     {children}
   </div>
 )
 
-function PageView({ page, pages }: { page: Page; pages: Page[] }) {
+function PageView({
+  page,
+  pages,
+  onClose,
+}: {
+  page: Page
+  pages: Page[]
+  /** Hanya di panel samping. */
+  onClose?: () => void
+}) {
+  const isPanel = onClose !== undefined
   const trashed = isInTrash(pages, page.id)
   const databases = useDatabases().data ?? []
   const database = databases.find((d) => d.id === page.id)
@@ -105,44 +160,79 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
   }
 
   useEffect(() => {
-    localStorage.setItem(LAST_PAGE_KEY, page.id)
-  }, [page.id])
+    if (!isPanel) localStorage.setItem(LAST_PAGE_KEY, page.id)
+  }, [page.id, isPanel])
   useEffect(() => {
+    if (isPanel) return
     document.title = `${title || "Tanpa judul"} · WekanzSpace`
     return () => {
       document.title = "WekanzSpace"
     }
-  }, [title])
+  }, [title, isPanel])
 
   const path = ancestors(pages, page.id).slice(1).reverse()
 
   return (
-    <>
-      <header className="sticky top-0 z-10 flex h-11 items-center gap-1.5 bg-background/95 px-4 text-xs text-muted-foreground group-data-[sidebar=closed]/main:pl-12">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          {path.map((parent) => (
-            <span key={parent.id} className="flex min-w-0 items-center gap-1.5">
-              <Link
-                to="/p/$pageId"
-                params={{ pageId: parent.id }}
-                className="flex min-w-0 items-center gap-1 hover:text-foreground"
+    <CurrentPageContext value={page.id}>
+      <header
+        className={cn(
+          "sticky top-0 z-10 flex h-11 items-center gap-1.5 bg-background/95 px-4 text-xs text-muted-foreground group-data-[sidebar=closed]/main:pl-12",
+          isPanel && "px-2"
+        )}
+      >
+        {isPanel ? (
+          <div className="flex flex-1 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Tutup panel"
+              title="Tutup"
+              onClick={onClose}
+            >
+              <ChevronsRightIcon />
+            </Button>
+            <Link
+              to="/p/$pageId"
+              params={{ pageId: page.id }}
+              aria-label="Buka sebagai halaman penuh"
+              title="Buka sebagai halaman penuh"
+              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            >
+              <Maximize2Icon />
+            </Link>
+            {page.template && (
+              <span className="bg-muted px-1.5 py-0.5">Template</span>
+            )}
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            {path.map((parent) => (
+              <span
+                key={parent.id}
+                className="flex min-w-0 items-center gap-1.5"
               >
-                <PageEmoji page={parent} />
-                <span className="truncate">
-                  {parent.title || "Tanpa judul"}
-                </span>
-              </Link>
-              <span>/</span>
+                <Link
+                  to="/p/$pageId"
+                  params={{ pageId: parent.id }}
+                  className="flex min-w-0 items-center gap-1 hover:text-foreground"
+                >
+                  <PageEmoji page={parent} />
+                  <span className="truncate">
+                    {parent.title || "Tanpa judul"}
+                  </span>
+                </Link>
+                <span>/</span>
+              </span>
+            ))}
+            <PageEmoji page={page} />
+            <span className="truncate text-foreground">
+              {title || "Tanpa judul"}
             </span>
-          ))}
-          <PageEmoji page={page} />
-          <span className="truncate text-foreground">
-            {title || "Tanpa judul"}
-          </span>
-          {page.template && (
-            <span className="shrink-0 bg-muted px-1.5 py-0.5">Template</span>
-          )}
-        </div>
+            {page.template && (
+              <span className="shrink-0 bg-muted px-1.5 py-0.5">Template</span>
+            )}
+          </div>
+        )}
         <SaveIndicator statuses={[contentStatus, titleStatus, editStatus]} />
         {!trashed && !database && (
           <Button
@@ -212,6 +302,8 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
               event.preventDefault()
               editor.current?.focus()
             }}
+            // Selnya di tabel sebelah bisa segera diubah, jadi jangan menunggu.
+            onBlur={() => void titleSaver.flush()}
             className="mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
           />
         </div>
@@ -234,7 +326,7 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
         )}
         <Backlinks pageId={page.id} pages={pages} />
       </article>
-    </>
+    </CurrentPageContext>
   )
 }
 
