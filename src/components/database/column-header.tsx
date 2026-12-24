@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { toast } from "sonner"
 import {
   ArrowDownIcon,
   ArrowLeftIcon,
@@ -7,8 +8,10 @@ import {
   CalendarIcon,
   CircleChevronDownIcon,
   HashIcon,
+  LinkIcon,
   PlusIcon,
   SquareCheckIcon,
+  TagsIcon,
   Trash2Icon,
   TypeIcon,
   XIcon,
@@ -32,12 +35,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { updateDatabase } from "@/lib/databases"
+import { errorMessage } from "@/lib/baseforge"
+import {
+  applyConversion,
+  planConversion,
+  updateDatabase,
+} from "@/lib/databases"
 import {
   OPTION_COLORS,
   addColumn,
@@ -46,13 +55,16 @@ import {
   changeOption,
   changeView,
   createOption,
+  isChoice,
   newId,
   placeColumn,
   removeColumn,
   removeOption,
+  replaceColumn,
   uniqueName,
   type Column,
   type ColumnType,
+  type Conversion,
   type Sort,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
@@ -62,10 +74,15 @@ const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
   title: { label: "Nama", icon: TypeIcon },
   text: { label: "Teks", icon: TypeIcon },
   number: { label: "Angka", icon: HashIcon },
-  date: { label: "Tanggal", icon: CalendarIcon },
   select: { label: "Pilihan", icon: CircleChevronDownIcon },
+  multi: { label: "Pilihan ganda", icon: TagsIcon },
+  date: { label: "Tanggal", icon: CalendarIcon },
   checkbox: { label: "Centang", icon: SquareCheckIcon },
+  url: { label: "Tautan", icon: LinkIcon },
 }
+const newColumnTypes = (Object.keys(columnTypes) as ColumnType[]).filter(
+  (type) => type !== "title"
+)
 
 export function ColumnIcon({ type }: { type: ColumnType }) {
   const Icon = columnTypes[type].icon
@@ -96,13 +113,11 @@ export function AddColumnButton({
         <PlusIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-40">
-        {(Object.keys(columnTypes) as ColumnType[])
-          .filter((type) => type !== "title")
-          .map((type) => (
-            <DropdownMenuItem key={type} onClick={() => add(type)}>
-              <ColumnIcon type={type} /> {columnTypes[type].label}
-            </DropdownMenuItem>
-          ))}
+        {newColumnTypes.map((type) => (
+          <DropdownMenuItem key={type} onClick={() => add(type)}>
+            <ColumnIcon type={type} /> {columnTypes[type].label}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -126,6 +141,7 @@ export function ColumnHeader({
   onOpenChange: (open: boolean) => void
 }) {
   const [deleting, setDeleting] = useState(false)
+  const [risky, setRisky] = useState<Conversion | null>(null)
   const index = columns.indexOf(column)
   const isTitle = column.type === "title"
   const update = (change: Parameters<typeof updateDatabase>[1]) =>
@@ -135,6 +151,34 @@ export function ColumnHeader({
       changeView(viewId, () => ({ sorts: [{ column: column.id, direction }] }))
     )
     onOpenChange(false)
+  }
+  const convert = async (conversion: Conversion) => {
+    const id = toast.loading("Mengganti jenis kolom…")
+    try {
+      await applyConversion(databaseId, column.id, conversion)
+      toast.success(
+        `“${column.name}” sekarang berjenis ${columnTypes[conversion.column.type].label}.`,
+        {
+          id,
+          action: {
+            label: "Urungkan",
+            // Isi lamanya masih ada di barisnya, di bawah ID kolom yang lama.
+            onClick: () => update(replaceColumn(conversion.column.id, column)),
+          },
+        }
+      )
+    } catch (error) {
+      toast.error(errorMessage(error), { id })
+    }
+  }
+  const onConvert = async (type: ColumnType) => {
+    try {
+      const conversion = await planConversion(databaseId, column, type)
+      if (conversion.lost > 0) setRisky(conversion)
+      else await convert(conversion)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
   }
   const place = (before: string | null) => {
     update(placeColumn(column.id, before))
@@ -172,7 +216,28 @@ export function ColumnHeader({
             }}
             className="mb-1"
           />
-          {column.type === "select" && (
+          {!isTitle && (
+            <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
+              Jenis
+              <NativeSelect
+                size="sm"
+                aria-label="Jenis kolom"
+                className="w-36 text-foreground"
+                value={column.type}
+                onChange={(event) => {
+                  onOpenChange(false)
+                  void onConvert(event.target.value as ColumnType)
+                }}
+              >
+                {newColumnTypes.map((type) => (
+                  <NativeSelectOption key={type} value={type}>
+                    {columnTypes[type].label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </label>
+          )}
+          {isChoice(column.type) && (
             <Options databaseId={databaseId} column={column} />
           )}
           <Item onClick={() => sortBy("asc")}>
@@ -227,6 +292,34 @@ export function ColumnHeader({
               }}
             >
               Hapus kolom
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={risky !== null}
+        onOpenChange={(next) => !next && setRisky(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Ganti jenis kolom “{column.name}”?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {risky?.lost} sel berisi tulisan yang tidak bisa diubah seluruhnya
+              menjadi jenis {risky && columnTypes[risky.column.type].label},
+              jadi isinya akan kosong atau berkurang.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (risky) void convert(risky)
+                setRisky(null)
+              }}
+            >
+              Ganti jenis
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

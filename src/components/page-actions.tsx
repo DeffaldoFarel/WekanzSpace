@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { errorMessage } from "@/lib/baseforge"
 import { duplicatePage } from "@/lib/copy-pages"
+import { useDatabaseIds } from "@/lib/databases"
 import { setFavorite, useFavorites } from "@/lib/favorites"
 import type { Page } from "@/lib/page-tree"
 import { updatePage } from "@/lib/pages"
@@ -41,6 +42,8 @@ export function PageActions({ page }: { page: Page }) {
   const pageId = page.id
   const navigate = useNavigate()
   const favorite = useFavorites().includes(pageId)
+  const databases = useDatabaseIds()
+  const isRow = page.parent !== null && databases.has(page.parent)
 
   const duplicate = async () => {
     const id = toast.loading("Menduplikat halaman…")
@@ -58,8 +61,12 @@ export function PageActions({ page }: { page: Page }) {
     if (!(await updatePage(pageId, { template }))) return
     toast.success(
       template
-        ? "Halaman ini sekarang ada di “Dari template”."
-        : "Halaman ini bukan template lagi."
+        ? isRow
+          ? "Baris ini sekarang template. Pakai lewat panah di samping “Baris baru”."
+          : "Halaman ini sekarang ada di “Dari template”."
+        : isRow
+          ? "Template ini kembali menjadi baris biasa."
+          : "Halaman ini bukan template lagi."
     )
   }
 

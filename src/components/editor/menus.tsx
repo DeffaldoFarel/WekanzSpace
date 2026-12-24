@@ -21,6 +21,8 @@ const views: Record<ViewType, { title: string; aliases: string[] }> = {
   table: { title: "Tabel data", aliases: ["database", "table view"] },
   board: { title: "Kanban", aliases: ["board", "papan", "database"] },
   calendar: { title: "Kalender", aliases: ["calendar", "database"] },
+  list: { title: "Daftar baris", aliases: ["list view", "database"] },
+  gallery: { title: "Galeri", aliases: ["gallery", "database"] },
 }
 
 function slashItems(editor: Editor): DefaultReactSuggestionItem[] {

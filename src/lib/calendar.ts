@@ -34,3 +34,109 @@ export function monthDays(month: string): string[] {
   }
   return days
 }
+
+// ── Isi sel tanggal ──────────────────────────────────────────────────────────
+// Satu hari "2026-12-24", dengan jam "2026-12-24T09:00", atau rentang keduanya
+// yang dipisah garis miring. Jamnya jam dinding: tidak bergeser bila perangkat
+// berpindah zona waktu.
+
+export type DateRange = { start: string; end: string | null }
+
+export const dayOf = (moment: string) => moment.slice(0, 10)
+export const timeOf = (moment: string) => moment.slice(11)
+
+const isMoment = (text: string) =>
+  isDay(dayOf(text)) &&
+  (text.length === 10 || /^T([01]\d|2[0-3]):[0-5]\d$/.test(text.slice(10)))
+
+export function parseRange(value: unknown): DateRange | null {
+  if (typeof value !== "string") return null
+  const [start, end = null, ...rest] = value.split("/")
+  const valid =
+    rest.length === 0 && isMoment(start) && (end === null || isMoment(end))
+  return valid ? { start, end } : null
+}
+
+/** Ujung yang terbalik ditukar, dan rentang kosong menjadi satu waktu. */
+export function joinRange({ start, end }: DateRange): string {
+  if (!end || end === start) return start
+  return start < end ? `${start}/${end}` : `${end}/${start}`
+}
+
+const toDate = (moment: string) =>
+  new Date(`${dayOf(moment)}T${timeOf(moment) || "00:00"}:00Z`)
+const dateOnly = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+})
+const dateAndTime = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+})
+
+export function formatRange(value: string): string {
+  const range = parseRange(value)
+  if (!range) return ""
+  const { start, end } = range
+  const format = timeOf(start) || (end && timeOf(end)) ? dateAndTime : dateOnly
+  return end
+    ? format.formatRange(toDate(start), toDate(end))
+    : format.format(toDate(start))
+}
+
+export const daysBetween = (from: string, to: string) =>
+  Math.round((parse(to).getTime() - parse(from).getTime()) / DAY)
+
+/** Geser seluruh rentang; jam dan panjangnya tetap. */
+export function shiftRange(value: string, days: number): string {
+  const range = parseRange(value)
+  if (!range) return value
+  const shift = (moment: string) =>
+    format(parse(dayOf(moment)).getTime() + days * DAY) + moment.slice(10)
+  return joinRange({
+    start: shift(range.start),
+    end: range.end && shift(range.end),
+  })
+}
+
+const MONTHS =
+  "jan feb mar apr mei jun jul agu sep okt nov des may aug ags oct dec".split(
+    " "
+  )
+const MONTH_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 8, 8, 10, 12]
+
+function readMoment(text: string): string | null {
+  const [, date = "", hour, minute] =
+    text.trim().match(/^(.*?)(?:[T,\s]+(\d{1,2})[:.](\d{2}))?$/) ?? []
+  const iso = date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  const short = date.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)
+  const long = date.match(/^(\d{1,2})\s+([a-z]{3,})\.?\s+(\d{4})$/i)
+  const month = long
+    ? MONTH_NUMBERS[MONTHS.indexOf(long[2].slice(0, 3).toLowerCase())]
+    : undefined
+  const parts = iso
+    ? [iso[1], iso[2], iso[3]]
+    : short
+      ? [short[3], short[2], short[1]]
+      : long && month
+        ? [long[3], String(month), long[1]]
+        : null
+  if (!parts) return null
+  const day = parts.map((part) => part.padStart(2, "0")).join("-")
+  const moment = hour ? `${day}T${hour.padStart(2, "0")}:${minute}` : day
+  return isMoment(moment) ? moment : null
+}
+
+/**
+ * Tanggal dari tulisan bebas, misalnya "24/12/2026" atau "24 Des 2026 09.00".
+ * Hari selalu di depan bulan. Rentang ditulis dengan "→".
+ */
+export function readRange(text: string): string | null {
+  const [first, second, ...rest] = text.split("→")
+  const start = readMoment(first)
+  if (!start || rest.length > 0) return null
+  if (second === undefined) return start
+  const end = readMoment(second)
+  return end && joinRange({ start, end })
+}

@@ -125,6 +125,8 @@ async function copyTree(
             title: text(node.title ?? ""),
             parent: copies.get(node.parent!),
             position: node.position,
+            // Template baris tetap template di salinan tabelnya.
+            template: Boolean(node.template && databases.has(node.parent!)),
           }),
     })
     await copyCover(node, page)

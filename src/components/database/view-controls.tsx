@@ -1,4 +1,11 @@
-import { ArrowUpDownIcon, ListFilterIcon, PlusIcon, XIcon } from "lucide-react"
+import { useState } from "react"
+import {
+  ArrowUpDownIcon,
+  ListFilterIcon,
+  PlusIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
@@ -12,6 +19,7 @@ import {
   OPERATORS,
   activeFilters,
   changeView,
+  isChoice,
   needsValue,
   newFilter,
   type Column,
@@ -85,6 +93,27 @@ export function FilterControl({ databaseId, view, columns }: Props) {
           <p className="text-muted-foreground">
             Tampilkan hanya baris yang memenuhi syarat.
           </p>
+        )}
+        {view.filters.length > 1 && (
+          <label className="flex items-center gap-2 text-muted-foreground">
+            Tampilkan baris yang memenuhi
+            <NativeSelect
+              size="sm"
+              aria-label="Kecocokan filter"
+              className="text-foreground"
+              value={view.match ?? "all"}
+              onChange={(event) => {
+                const match = event.target.value as View["match"]
+                updateDatabase(
+                  databaseId,
+                  changeView(view.id, () => ({ match }))
+                )
+              }}
+            >
+              <NativeSelectOption value="all">semua syarat</NativeSelectOption>
+              <NativeSelectOption value="any">salah satu</NativeSelectOption>
+            </NativeSelect>
+          </label>
         )}
         {view.filters.map((filter) => {
           const column = columns.find((c) => c.id === filter.column)
@@ -163,9 +192,9 @@ function FilterValue({
   filter: Filter
   onChange: (value: Filter["value"]) => void
 }) {
-  if (column.type === "select" || column.type === "checkbox") {
+  if (isChoice(column.type) || column.type === "checkbox") {
     const choices =
-      column.type === "select"
+      column.type !== "checkbox"
         ? (column.options ?? []).map((o) => [o.id, o.name])
         : [
             ["true", "tercentang"],
@@ -182,7 +211,7 @@ function FilterValue({
           onChange(column.type === "checkbox" ? value === "true" : value)
         }}
       >
-        {column.type === "select" && (
+        {column.type !== "checkbox" && (
           <NativeSelectOption value="">Pilih…</NativeSelectOption>
         )}
         {choices.map(([value, label]) => (
@@ -238,8 +267,7 @@ export function SortControl({ databaseId, view, columns }: Props) {
       <PopoverContent align="end" className="w-80 max-w-[95vw]">
         {view.sorts.length === 0 && (
           <p className="text-muted-foreground">
-            Tanpa urutan, baris tampil sesuai urutan dibuat, atau sesuai susunan
-            kartu di kanban.
+            Tanpa urutan, baris bisa digeser sendiri dengan menariknya.
           </p>
         )}
         {view.sorts.map((sort) => {
@@ -304,5 +332,66 @@ export function SortControl({ databaseId, view, columns }: Props) {
         )}
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** Mencari di semua sel. Tidak ikut tersimpan di tampilannya. */
+export function SearchControl({
+  query,
+  onChange,
+}: {
+  query: string
+  onChange: (query: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const close = () => {
+    onChange("")
+    setOpen(false)
+  }
+  if (!open && !query) {
+    return (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Telusuri isi tabel"
+        title="Telusuri isi tabel"
+        onClick={() => setOpen(true)}
+      >
+        <SearchIcon />
+      </Button>
+    )
+  }
+  return (
+    <div className="relative">
+      <SearchIcon className="pointer-events-none absolute top-1.5 left-2 size-4 text-muted-foreground" />
+      <Input
+        autoFocus
+        aria-label="Telusuri isi tabel"
+        placeholder="Telusuri…"
+        maxLength={200}
+        className="h-7 w-44 px-7"
+        value={query}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={() => {
+          if (!query.trim()) close()
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return
+          event.preventDefault()
+          close()
+        }}
+      />
+      {query && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Hapus penelusuran"
+          className="absolute top-0.5 right-0.5"
+          onClick={close}
+        >
+          <XIcon />
+        </Button>
+      )}
+    </div>
   )
 }

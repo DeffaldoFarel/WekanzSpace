@@ -4,10 +4,16 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import type { Stored } from "./auto-saver"
 import { bf, errorMessage, saveVersioned } from "./baseforge"
+import { saveEverything } from "./documents"
 import { edit, pendingValue } from "./edits"
 import { createPage, deletePage, queryClient } from "./pages"
 import {
+  convertColumn,
   defaultDatabase,
+  replaceColumn,
+  type Column,
+  type ColumnType,
+  type Conversion,
   type DatabaseConfig,
   type Value,
   type Values,
@@ -228,4 +234,41 @@ export async function createRow(database: string, values: Values, title = "") {
     setValues(database, page.id, values)
   }
   return page
+}
+
+// ── Mengganti jenis kolom ────────────────────────────────────────────────────
+
+/** Hitung dulu hasilnya, supaya isi yang akan hilang bisa ditanyakan. */
+export async function planConversion(
+  database: string,
+  column: Column,
+  type: ColumnType
+): Promise<Conversion> {
+  // Dibaca ulang dari server: tab lain mungkin sudah mengubah isinya.
+  await saveEverything()
+  const rows = await fetchRowValues(database)
+  return convertColumn(
+    column,
+    type,
+    Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, row.value]))
+  )
+}
+
+/**
+ * Isi baru ditulis ke semua baris lebih dulu, baru kolomnya diganti. Bila
+ * terputus di tengah jalan, tabelnya masih memakai kolom lama yang utuh.
+ */
+export async function applyConversion(
+  database: string,
+  id: string,
+  { column, values }: Conversion
+) {
+  const entries = Object.entries(values)
+  for (let i = 0; i < entries.length; i += 20) {
+    for (const [row, value] of entries.slice(i, i + 20)) {
+      setValue(database, row, column.id, value)
+    }
+    await saveEverything()
+  }
+  updateDatabase(database, replaceColumn(id, column))
 }

@@ -4,14 +4,19 @@ import {
   addOption,
   addView,
   applyView,
+  convertColumn,
   formatValue,
   groupRows,
+  linkTarget,
   missingColumn,
   newView,
   parseNumber,
+  plainValue,
   placeColumn,
   removeColumn,
   removeView,
+  replaceColumn,
+  searchRows,
   valuesFromFilters,
   viewColumn,
   type Column,
@@ -238,5 +243,189 @@ describe("kanban dan kalender", () => {
     const one = removeView("v")(two)
     expect(one.views).toEqual([board])
     expect(removeView(board.id)(one).views).toEqual([board])
+  })
+})
+
+describe("pilihan ganda, tautan, dan rentang tanggal", () => {
+  const tags: Column = {
+    id: "label",
+    name: "Label",
+    type: "multi",
+    options: [
+      { id: "u", name: "Urgen", color: "red" },
+      { id: "r", name: "Rumah", color: "blue" },
+      { id: "k", name: "Kantor", color: "green" },
+    ],
+  }
+  const time: Column = { id: "waktu", name: "Waktu", type: "date" }
+  const all = [columns[0], tags, time]
+  const list = [
+    row("A", { label: ["r", "u"], waktu: "2026-12-24T09:00" }),
+    row("B", { label: ["k", "hilang"], waktu: "2026-12-20/2026-12-26" }),
+    row("C", { label: ["hilang"], waktu: "2026-13-40" }),
+  ]
+  const show = (v: View) => applyView(list, v, all).map((r) => r.page.id)
+  const find = (column: string, operator: Operator, value: Value = null) =>
+    show(view([{ column, operator, value }]))
+
+  test("filter", () => {
+    expect(find("label", "contains", "u")).toEqual(["A"])
+    expect(find("label", "notContains", "u")).toEqual(["B", "C"])
+    expect(find("label", "empty")).toEqual(["C"])
+    expect(find("waktu", "is", "2026-12-24")).toEqual(["A", "B"])
+    expect(find("waktu", "lt", "2026-12-24")).toEqual(["B"])
+    expect(find("waktu", "gt", "2026-12-23")).toEqual(["A"])
+    expect(find("waktu", "empty")).toEqual(["C"])
+  })
+
+  test("urutan mengikuti pilihan dan waktu mulainya", () => {
+    expect(show(view([], [{ column: "label", direction: "asc" }]))).toEqual([
+      "A",
+      "B",
+      "C",
+    ])
+    expect(show(view([], [{ column: "waktu", direction: "asc" }]))).toEqual([
+      "B",
+      "A",
+      "C",
+    ])
+  })
+
+  test("cukup satu syarat yang cocok", () => {
+    const either = {
+      ...view([
+        { column: "label", operator: "contains", value: "u" },
+        { column: "label", operator: "contains", value: "k" },
+        { column: "title", operator: "contains", value: null },
+      ]),
+      match: "any" as const,
+    }
+    expect(show(either)).toEqual(["A", "B"])
+    expect(valuesFromFilters(either, all)).toEqual({ label: ["u"] })
+    expect(valuesFromFilters({ ...either, match: "all" }, all)).toEqual({
+      label: ["u", "k"],
+    })
+    expect(show({ ...view(), match: "any" })).toHaveLength(3)
+  })
+
+  test("pencarian mencocokkan setiap kata di sel mana pun", () => {
+    const search = (query: string, keep?: Set<string>) =>
+      searchRows(list, query, all, keep).map((r) => r.page.id)
+    expect(search("urgen")).toEqual(["A"])
+    expect(search("  URGEN rumah ")).toEqual(["A"])
+    expect(search("urgen kantor")).toEqual([])
+    expect(search("24 des")).toEqual(["A"])
+    expect(search("2026-12-24")).toEqual(["A"])
+    expect(search(" ")).toHaveLength(3)
+    expect(search("urgen", new Set(["C"]))).toEqual(["A", "C"])
+  })
+
+  test("teks untuk ekspor", () => {
+    expect(plainValue(tags, ["r", "u"])).toBe("Rumah, Urgen")
+    expect(plainValue(time, "2026-12-24T09:00/2026-12-25T10:30")).toBe(
+      "2026-12-24 09:00 → 2026-12-25 10:30"
+    )
+  })
+
+  test("hanya tautan yang aman yang bisa dibuka", () => {
+    expect(linkTarget("contoh.com/a")).toBe("https://contoh.com/a")
+    expect(linkTarget("http://contoh.com")).toBe("http://contoh.com")
+    expect(linkTarget("mailto:a@example.com")).toBe("mailto:a@example.com")
+    expect(linkTarget("javascript:alert(1)")).toBeUndefined()
+    expect(linkTarget("data:text/html,x")).toBeUndefined()
+    expect(linkTarget("dua kata")).toBeUndefined()
+  })
+})
+
+describe("mengganti jenis kolom", () => {
+  const text: Column = { id: "t", name: "T", type: "text", width: 90 }
+  const convert = (
+    column: Column,
+    type: Column["type"],
+    ...values: Value[]
+  ) => {
+    const result = convertColumn(
+      column,
+      type,
+      Object.fromEntries(values.map((v, i) => [i, { [column.id]: v }]))
+    )
+    return {
+      ...result,
+      shown: values.map((_, i) =>
+        formatValue(result.column, result.values[i] ?? null)
+      ),
+    }
+  }
+
+  test("teks menjadi angka, tanggal, dan centang", () => {
+    const number = convert(text, "number", "1.500", "2,5", "abc", null)
+    expect(number.values).toEqual({ 0: 1500, 1: 2.5 })
+    expect(number.lost).toBe(1)
+    expect(number.column).toMatchObject({ name: "T", width: 90 })
+    expect(number.column.id).not.toBe("t")
+    expect(
+      convert(
+        text,
+        "date",
+        "24/12/2026",
+        "1 Des 2026 09.30",
+        "2026-12-24 → 2026-12-20",
+        "31/02/2026",
+        "besok\nlusa"
+      )
+    ).toMatchObject({
+      values: {
+        0: "2026-12-24",
+        1: "2026-12-01T09:30",
+        2: "2026-12-20/2026-12-24",
+      },
+      lost: 2,
+    })
+    expect(convert(text, "checkbox", "Ya", "tidak", "mungkin")).toMatchObject({
+      values: { 0: true, 1: false },
+      lost: 1,
+    })
+  })
+
+  test("teks menjadi pilihan tanpa pilihan kembar", () => {
+    const select = convert(text, "select", "Rumah", "rumah", "x".repeat(101))
+    expect(select.column.options).toHaveLength(1)
+    expect(select.shown).toEqual(["Rumah", "Rumah", ""])
+    expect(select.lost).toBe(1)
+    const multi = convert(text, "multi", "a, b", "b,, b", ",")
+    expect(multi.shown).toEqual(["a, b", "b", ""])
+    expect(multi.lost).toBe(1)
+  })
+
+  test("pilihan tetap memakai pilihan yang sama", () => {
+    const status = columns[3]
+    const multi = convert(status, "multi", "a", "sudah-dihapus")
+    expect(multi.values).toEqual({ 0: ["a"] })
+    expect(multi.lost).toBe(0)
+    const single = convert(multi.column, "select", ["z", "a"], ["a"])
+    expect(single.values).toEqual({ 0: "z", 1: "a" })
+    expect(single.lost).toBe(1)
+    expect(convert(status, "text", "a").values).toEqual({ 0: "Selesai" })
+  })
+
+  test("angka bolak-balik lewat teks tidak berubah", () => {
+    const numbers = [1.234, 1500, -0.5]
+    const asText = convert(columns[1], "text", ...numbers)
+    const back = convert(
+      asText.column,
+      "number",
+      ...Object.values(asText.values)
+    )
+    expect(Object.values(back.values)).toEqual(numbers)
+  })
+
+  test("kolom diganti di tempatnya, dan bisa dikembalikan", () => {
+    const sorts: Sort[] = [{ column: "harga", direction: "asc" }]
+    const config: DatabaseConfig = { columns, views: [view([], sorts)] }
+    const next: Column = { id: "baru", name: "Harga", type: "text" }
+    const changed = replaceColumn("harga", next)(config)
+    expect(changed.columns[1]).toBe(next)
+    expect(changed.views[0].sorts[0].column).toBe("baru")
+    expect(replaceColumn("baru", columns[1])(changed)).toEqual(config)
   })
 })

@@ -201,3 +201,42 @@ test("ikon ada di judul, dan sampul ikut sebagai lampiran", () => {
   expect(files["Liburan/laut_x1.png"]).toBe(cover)
   expect(files["Polos.md"]).toBe("# Polos\n")
 })
+
+test("template baris menjadi file sendiri, bukan baris data", () => {
+  const pages = [
+    page("t", "Acara"),
+    page("r1", "Pameran", "t"),
+    { ...page("r2", "Pola", "t"), template: true },
+  ]
+  const data = snapshot(pages, {})
+  data.databases.set("t", {
+    id: "t",
+    version: "",
+    views: [],
+    columns: [
+      { id: "title", name: "Nama", type: "title" },
+      {
+        id: "l",
+        name: "Label",
+        type: "multi",
+        options: [
+          { id: "x", name: "Seni", color: "red" },
+          { id: "y", name: "Kota", color: "blue" },
+        ],
+      },
+      { id: "d", name: "Waktu", type: "date" },
+      { id: "u", name: "Situs", type: "url" },
+    ],
+  })
+  data.values.set("r1", {
+    l: ["x", "y"],
+    d: "2026-12-24T09:00/2026-12-25T10:00",
+    u: "contoh.com",
+  })
+  data.values.set("r2", { l: ["x"] })
+  const files = byPath(exportFiles(data, markdown))
+  expect(files["Acara.csv"]).toBe(
+    '\ufeffNama,Label,Waktu,Situs\r\nPameran,"Seni, Kota",2026-12-24 09:00 → 2026-12-25 10:00,contoh.com\r\n'
+  )
+  expect(files["Acara/Pola.md"]).toBe("# Pola\n\n- Label: Seni\n")
+})

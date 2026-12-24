@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import {
+  addColumn,
   addRow,
   cell,
   createTable,
@@ -11,14 +12,6 @@ import {
   sidebar,
   titleBox,
 } from "./helpers"
-
-async function addColumn(page: Page, type: string, name: string) {
-  await page.getByRole("button", { name: "Tambah kolom" }).click()
-  await page.getByRole("menuitem", { name: type }).click()
-  await page.getByLabel("Nama kolom").fill(name)
-  await page.keyboard.press("Enter")
-  await expect(page.getByLabel("Nama kolom")).toHaveCount(0)
-}
 
 const rowNames = (page: Page) =>
   page.locator("tbody tr td:first-child button[aria-label^='Nama,']")

@@ -109,8 +109,11 @@ export async function emailLink(
   return link
 }
 
+/** Isi sel yang tampil, bukan kotak tanggal yang sedang terbuka untuknya. */
 export const cell = (page: Page, column: string, row: string) =>
-  page.getByLabel(new RegExp(`^${column}, ${row}(:|$)`))
+  page
+    .getByLabel(new RegExp(`^${column}, ${row.replace(/[{}]/g, "\\$&")}(:|$)`))
+    .and(page.locator(":not(input[type=date])"))
 
 export async function createTable(page: Page, title: string) {
   const before = page.url()
@@ -139,7 +142,18 @@ export async function addRow(page: Page, name: string) {
   await expect(cell(page, "Nama", name)).toBeVisible()
 }
 
-export async function addView(page: Page, type: "Kanban" | "Kalender") {
+export async function addColumn(page: Page, type: string, name: string) {
+  await page.getByRole("button", { name: "Tambah kolom" }).click()
+  await page.getByRole("menuitem", { name: type, exact: true }).click()
+  await page.getByLabel("Nama kolom").fill(name)
+  await page.keyboard.press("Enter")
+  await expect(page.getByLabel("Nama kolom")).toHaveCount(0)
+}
+
+export async function addView(
+  page: Page,
+  type: "Kanban" | "Kalender" | "Daftar" | "Galeri"
+) {
   await page.getByRole("button", { name: "Tambah tampilan" }).click()
   await page.getByRole("menuitem", { name: type }).click()
 }
@@ -154,7 +168,7 @@ export async function drag(
   await from.scrollIntoViewIfNeeded()
   const start = (await from.boundingBox())!
   const end = (await to.boundingBox())!
-  const x = start.x + 20
+  const x = start.x + Math.min(20, start.width / 2)
   const y = start.y + start.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()

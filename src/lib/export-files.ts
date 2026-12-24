@@ -3,7 +3,7 @@ import { isCoverFile } from "./covers"
 import type { Blocks } from "./documents"
 import type { Page, PageNode } from "./page-tree"
 import type { Snapshot } from "./snapshot"
-import { getValue, type Column, type Row } from "./table"
+import { getValue, plainValue, type Column, type Row } from "./table"
 
 export type ExportFile =
   { path: string; text: string } | { path: string; url: string }
@@ -61,14 +61,8 @@ export function relativeLink(from: string, to: string): string {
 
 // ── Isi ──────────────────────────────────────────────────────────────────────
 
-function cellText(row: Row, column: Column): string {
-  const value = getValue(row, column)
-  if (column.type === "checkbox") return value ? "Ya" : "Tidak"
-  if (column.type === "select") {
-    return column.options?.find((o) => o.id === value)?.name ?? ""
-  }
-  return value === null ? "" : String(value)
-}
+const cellText = (row: Row, column: Column) =>
+  plainValue(column, getValue(row, column))
 
 export function toCsv(rows: string[][]): string {
   const quote = (text: string) =>
@@ -103,7 +97,8 @@ export function exportFiles(
     for (const node of nodes) {
       const isTable = databases.has(node.id)
       const table = node.parent ? paths.get(node.parent) : undefined
-      const isRow = node.parent !== null && databases.has(node.parent)
+      const isRow =
+        node.parent !== null && databases.has(node.parent) && !node.template
       const cover = isCoverFile(node.cover) ? node.cover : null
       if (
         isRow &&
@@ -142,11 +137,14 @@ export function exportFiles(
     const database = databases.get(node.id)
     if (database) {
       const { columns } = database
-      const rows = node.children.map((page) =>
-        columns.map((column) =>
-          cellText({ page, values: values.get(page.id) ?? {} }, column)
+      // Template baris diekspor sebagai file sendiri, bukan baris data.
+      const rows = node.children
+        .filter((page) => !page.template)
+        .map((page) =>
+          columns.map((column) =>
+            cellText({ page, values: values.get(page.id) ?? {} }, column)
+          )
         )
-      )
       files.push({ path, text: toCsv([columns.map((c) => c.name), ...rows]) })
       continue
     }

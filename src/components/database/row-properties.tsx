@@ -48,6 +48,7 @@ export function RowProperties({
           </div>
           <div className="min-w-0 flex-1 hover:bg-muted/40">
             <Cell
+              wrap
               column={column}
               value={getValue({ page, values }, column)}
               rowName={page.title || "Tanpa judul"}

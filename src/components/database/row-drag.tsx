@@ -1,0 +1,219 @@
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
+import {
+  DndContext,
+  DragOverlay,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  type CollisionDetection,
+  type DragMoveEvent,
+} from "@dnd-kit/core"
+import { GripVerticalIcon } from "lucide-react"
+import { gentleScroll, useDragSensors } from "@/lib/drag"
+import { movePage } from "@/lib/pages"
+import { resolveDrop, type Page } from "@/lib/page-tree"
+import type { Row } from "@/lib/table"
+import { cn } from "@/lib/utils"
+import { RowTitle, rowName } from "./cards"
+
+type Drop = { id: string; after: boolean }
+type RowOrder = {
+  /** Null bila urutannya ditentukan oleh "Urutkan". */
+  move: ((id: string, by: -1 | 1) => void) | null
+  dragged: string | null
+  drop: Drop | null
+}
+const RowOrderContext = createContext<RowOrder>({
+  move: null,
+  dragged: null,
+  drop: null,
+})
+
+/** Sejauh ini di luar daftar masih dianggap menunjuk baris terdekat. */
+const REACH = 60
+
+/** Baris selebar daftar cukup dicocokkan tingginya; pegangannya di luar baris. */
+const detectRow: CollisionDetection = ({
+  droppableContainers,
+  droppableRects,
+  pointerCoordinates,
+}) => {
+  if (!pointerCoordinates) return []
+  const { y } = pointerCoordinates
+  return droppableContainers
+    .flatMap(({ id }) => {
+      const rect = droppableRects.get(id)
+      if (!rect) return []
+      const distance = Math.max(rect.top - y, y - rect.bottom, 0)
+      const after = y > rect.top + rect.height / 2
+      return distance > REACH ? [] : [{ id, data: { distance, after } }]
+    })
+    .sort((a, b) => a.data.distance - b.data.distance)
+    .slice(0, 1)
+}
+
+const detectTile: CollisionDetection = (args) => {
+  const [hit] = pointerWithin(args)
+  const rect = hit && args.droppableRects.get(hit.id)
+  if (!rect) return []
+  const after = args.pointerCoordinates!.x > rect.left + rect.width / 2
+  return [{ id: hit.id, data: { after } }]
+}
+
+/** Baris di dalamnya bisa digeser, selama tidak sedang diurutkan. */
+export function RowOrderArea({
+  pages,
+  rows,
+  sorted,
+  tiles = false,
+  children,
+}: {
+  pages: Page[]
+  rows: Row[]
+  sorted: boolean
+  /** Tersusun menyamping seperti galeri, bukan ke bawah. */
+  tiles?: boolean
+  children: React.ReactNode
+}) {
+  const sensors = useDragSensors()
+  const [dragged, setDragged] = useState<Row | null>(null)
+  const [drop, setDrop] = useState<Drop | null>(null)
+
+  const indexOf = (id: string) => rows.findIndex((r) => r.page.id === id)
+  const place = (id: string, { id: target, after }: Drop) => {
+    const neighbor = rows[indexOf(target) + (after ? 1 : -1)]
+    if (target === id || neighbor?.page.id === id) return
+    const position = resolveDrop(pages, id, target, after ? "after" : "before")
+    if (position) void movePage(id, position)
+  }
+  const dropFrom = ({ active, collisions }: DragMoveEvent): Drop | null => {
+    const hit = collisions?.[0]
+    if (!hit || hit.id === active.id) return null
+    return { id: String(hit.id), after: Boolean(hit.data?.after) }
+  }
+  const reset = () => {
+    setDragged(null)
+    setDrop(null)
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={tiles ? detectTile : detectRow}
+      autoScroll={gentleScroll}
+      onDragStart={({ active }) =>
+        setDragged(rows[indexOf(String(active.id))] ?? null)
+      }
+      onDragMove={(event) => {
+        const next = dropFrom(event)
+        setDrop((current) =>
+          current?.id === next?.id && current?.after === next?.after
+            ? current
+            : next
+        )
+      }}
+      onDragCancel={reset}
+      onDragEnd={(event) => {
+        const target = dropFrom(event)
+        if (dragged && target) place(dragged.page.id, target)
+        reset()
+      }}
+    >
+      <RowOrderContext
+        value={{
+          drop,
+          dragged: dragged?.page.id ?? null,
+          move: sorted
+            ? null
+            : (id, by) => {
+                const target = rows[indexOf(id) + by]
+                if (target) place(id, { id: target.page.id, after: by > 0 })
+              },
+        }}
+      >
+        {children}
+      </RowOrderContext>
+      <DragOverlay dropAnimation={null}>
+        {dragged && (
+          <div className="w-fit max-w-64 truncate border bg-popover px-2 py-1 text-sm shadow-md">
+            <RowTitle row={dragged} />
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  )
+}
+
+/** Baris sebagai tempat jatuh, di dalam RowOrderArea. */
+export function useRowDrop(id: string) {
+  const { dragged, drop } = useContext(RowOrderContext)
+  const { setNodeRef } = useDroppable({ id })
+  /** Sisi tempat baris yang ditarik akan jatuh. */
+  const side = drop?.id === id ? (drop.after ? "after" : "before") : null
+  return { setDropRef: setNodeRef, side, isDragging: dragged === id } as const
+}
+
+/** Bagian baris yang bisa ditarik. */
+export function useRowDrag(id: string) {
+  const { move } = useContext(RowOrderContext)
+  const { setNodeRef, listeners } = useDraggable({
+    id,
+    disabled: move === null,
+  })
+  return { setDragRef: setNodeRef, listeners, move }
+}
+
+export const RowDropLine = ({ side }: { side: "before" | "after" | null }) =>
+  side && (
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-ring",
+        side === "before" ? "-top-px" : "-bottom-px"
+      )}
+    />
+  )
+
+/** Pegangan di kiri baris: ditarik, atau digeser dengan panah atas dan bawah. */
+export function RowGrip({ row, className }: { row: Row; className?: string }) {
+  const { setDragRef, listeners, move } = useRowDrag(row.page.id)
+  const button = useRef<HTMLButtonElement>(null)
+  const { position } = row.page
+  const refocus = useRef(false)
+  // Elemen yang dipindahkan di halaman kehilangan fokusnya.
+  useLayoutEffect(() => {
+    if (refocus.current) button.current?.focus()
+    refocus.current = false
+  }, [position])
+
+  if (!move) return null
+  return (
+    <button
+      ref={(element) => {
+        button.current = element
+        setDragRef(element)
+      }}
+      type="button"
+      {...listeners}
+      aria-label={`Geser ${rowName(row)}`}
+      title="Tarik untuk menggeser, atau tekan panah atas dan bawah"
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+        event.preventDefault()
+        refocus.current = true
+        move(row.page.id, event.key === "ArrowUp" ? -1 : 1)
+      }}
+      className={cn(
+        "flex w-5 cursor-grab items-center justify-center text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:opacity-100",
+        className
+      )}
+    >
+      <GripVerticalIcon className="size-3.5" />
+    </button>
+  )
+}

@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 import { Cell, InputCell } from "./cells"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { trashRow } from "./cards"
+import { RowDropLine, RowGrip, RowOrderArea, useRowDrop } from "./row-drag"
 
 const PAGE_SIZE = 100
 const MIN_WIDTH = 80
@@ -28,18 +29,22 @@ const defaultWidths: Record<ColumnType, number> = {
   number: 120,
   date: 140,
   select: 150,
+  multi: 200,
   checkbox: 110,
+  url: 200,
 }
 
 const widthOf = (column: Column) => column.width ?? defaultWidths[column.type]
 
 export function TableView({
   databaseId,
+  pages,
   view,
   columns,
   rows,
 }: {
   databaseId: string
+  pages: Page[]
   view: View
   columns: Column[]
   rows: Row[]
@@ -47,8 +52,9 @@ export function TableView({
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [openColumn, setOpenColumn] = useState<string | null>(null)
   return (
-    <>
-      <div className="overflow-x-auto">
+    <RowOrderArea pages={pages} rows={rows} sorted={view.sorts.length > 0}>
+      {/* Pegangan baris ada di ruang kosong di kiri tabel. */}
+      <div className="-ml-5 overflow-x-auto pl-5">
         <table
           style={{ width: columns.reduce((sum, c) => sum + widthOf(c), 48) }}
           className="min-w-full table-fixed border-collapse text-left"
@@ -122,7 +128,7 @@ export function TableView({
           Tampilkan {Math.min(PAGE_SIZE, rows.length - limit)} baris lagi
         </Button>
       )}
-    </>
+    </RowOrderArea>
   )
 }
 
@@ -185,14 +191,25 @@ const TableRow = memo(function TableRow({
   values: Values
 }) {
   const name = page.title || "Tanpa judul"
+  const { setDropRef, side, isDragging } = useRowDrop(page.id)
   return (
-    <tr className="group/row hover:bg-muted/40">
+    <tr
+      ref={setDropRef}
+      className={cn(
+        "group/row relative hover:bg-muted/40",
+        isDragging && "opacity-40"
+      )}
+    >
       {columns.map((column) => {
         const value = getValue({ page, values }, column)
         return (
           <td key={column.id} className="border-r border-b p-0">
             {column.type === "title" ? (
               <div className="relative flex items-center">
+                <RowGrip
+                  row={{ page, values }}
+                  className="absolute inset-y-0 -left-5"
+                />
                 {page.icon && (
                   <span aria-hidden className="pl-2 text-sm">
                     {page.icon}
@@ -245,7 +262,9 @@ const TableRow = memo(function TableRow({
           </td>
         )
       })}
-      <td className="border-b" />
+      <td className="border-b">
+        <RowDropLine side={side} />
+      </td>
     </tr>
   )
 })

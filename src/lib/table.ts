@@ -1,7 +1,8 @@
+import { dayOf, formatRange, parseRange, readRange } from "./calendar"
 import { byPosition, type Page } from "./page-tree"
 
 export type ColumnType =
-  "title" | "text" | "number" | "date" | "select" | "checkbox"
+  "title" | "text" | "number" | "select" | "multi" | "date" | "checkbox" | "url"
 
 export const OPTION_COLORS = [
   "gray",
@@ -24,13 +25,17 @@ export type Column = {
   options?: SelectOption[]
 }
 
-/** Tanggal disimpan "YYYY-MM-DD", pilihan disimpan sebagai ID-nya. */
-export type Value = string | number | boolean | null
+/**
+ * Tanggal disimpan seperti di calendar.ts, pilihan sebagai ID-nya, dan pilihan
+ * ganda sebagai daftar ID.
+ */
+export type Value = string | number | boolean | string[] | null
 export type Values = Record<string, Value>
 export type Row = { page: Page; values: Values }
 
 export type Operator =
   | "contains"
+  | "notContains"
   | "is"
   | "isNot"
   | "gt"
@@ -46,7 +51,7 @@ export type Filter = {
   value: Value
 }
 export type Sort = { column: string; direction: "asc" | "desc" }
-export type ViewType = "table" | "board" | "calendar"
+export type ViewType = "table" | "board" | "calendar" | "list" | "gallery"
 export type View = {
   id: string
   name: string
@@ -54,6 +59,8 @@ export type View = {
   /** Kolom pilihan untuk kelompok kanban, atau kolom tanggal untuk kalender. */
   column?: string
   filters: Filter[]
+  /** "any": cukup satu filter yang cocok. Bawaannya semua harus cocok. */
+  match?: "all" | "any"
   sorts: Sort[]
 }
 export type DatabaseConfig = { columns: Column[]; views: View[] }
@@ -107,9 +114,13 @@ export function defaultDatabase(type: ViewType = "table"): DatabaseConfig {
 }
 
 /** Nilai sel yang sah untuk tipe kolomnya; selain itu dianggap kosong. */
-export function getValue(row: Row, column: Column): Value {
-  if (column.type === "title") return row.page.title || null
-  const value = row.values[column.id] ?? null
+export const getValue = (row: Row, column: Column): Value =>
+  column.type === "title"
+    ? row.page.title || null
+    : readValue(row.values, column)
+
+function readValue(values: Values, column: Column): Value {
+  const value = values[column.id] ?? null
   switch (column.type) {
     case "checkbox":
       return value === true
@@ -117,6 +128,15 @@ export function getValue(row: Row, column: Column): Value {
       return typeof value === "number" && Number.isFinite(value) ? value : null
     case "select":
       return column.options?.some((o) => o.id === value) ? value : null
+    case "multi": {
+      if (!Array.isArray(value)) return null
+      const known = value.filter((id) =>
+        column.options?.some((o) => o.id === id)
+      )
+      return known.length > 0 ? known : null
+    }
+    case "date":
+      return parseRange(value) ? value : null
     default:
       return typeof value === "string" && value !== "" ? value : null
   }
@@ -127,19 +147,46 @@ export function getValue(row: Row, column: Column): Value {
 const numberFormat = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 10,
 })
-const dateFormat = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-})
 
+export const isChoice = (type: ColumnType) =>
+  type === "select" || type === "multi"
+
+/** Pilihan yang terpasang di sebuah sel, untuk kolom tunggal maupun ganda. */
+export function selectedOptions(column: Column, value: Value): SelectOption[] {
+  const ids = Array.isArray(value) ? value : [value]
+  return ids.flatMap((id) => column.options?.find((o) => o.id === id) ?? [])
+}
+
+const optionNames = (column: Column, value: Value) =>
+  selectedOptions(column, value)
+    .map((option) => option.name)
+    .join(", ")
+
+/** Isi sel seperti yang tampil di layar. */
 export function formatValue(column: Column, value: Value): string {
   if (value === null) return ""
   if (column.type === "number") return numberFormat.format(value as number)
-  if (column.type === "date") {
-    const date = new Date(`${value}T00:00:00Z`)
-    return Number.isNaN(date.getTime()) ? "" : dateFormat.format(date)
-  }
+  if (column.type === "date") return formatRange(String(value))
+  if (isChoice(column.type)) return optionNames(column, value)
   return String(value)
+}
+
+/** Isi sel sebagai teks yang bisa dibaca program lain, untuk ekspor. */
+export function plainValue(column: Column, value: Value): string {
+  if (column.type === "checkbox") return value ? "Ya" : "Tidak"
+  if (value === null) return ""
+  if (column.type === "date") {
+    return String(value).replaceAll("T", " ").replace("/", " → ")
+  }
+  if (isChoice(column.type)) return optionNames(column, value)
+  return String(value)
+}
+
+/** Alamat yang aman dibuka, atau undefined bila bukan tautan. */
+export function linkTarget(text: string): string | undefined {
+  const url = /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`
+  if (!/^(https?:\/\/|mailto:|tel:)/i.test(url)) return undefined
+  return URL.canParse(url) ? url : undefined
 }
 
 /** Teks awal di kotak isian. */
@@ -168,19 +215,17 @@ export function parseNumber(text: string): number | undefined {
 
 // ── Filter ───────────────────────────────────────────────────────────────────
 
+const textOperators: [Operator, string][] = [
+  ["contains", "berisi"],
+  ["notContains", "tidak berisi"],
+  ["is", "sama dengan"],
+  ["empty", "kosong"],
+  ["notEmpty", "tidak kosong"],
+]
 export const OPERATORS: Record<ColumnType, [Operator, string][]> = {
-  title: [
-    ["contains", "berisi"],
-    ["is", "sama dengan"],
-    ["empty", "kosong"],
-    ["notEmpty", "tidak kosong"],
-  ],
-  text: [
-    ["contains", "berisi"],
-    ["is", "sama dengan"],
-    ["empty", "kosong"],
-    ["notEmpty", "tidak kosong"],
-  ],
+  title: textOperators,
+  text: textOperators,
+  url: textOperators,
   number: [
     ["is", "="],
     ["gt", ">"],
@@ -200,6 +245,12 @@ export const OPERATORS: Record<ColumnType, [Operator, string][]> = {
   select: [
     ["is", "adalah"],
     ["isNot", "bukan"],
+    ["empty", "kosong"],
+    ["notEmpty", "tidak kosong"],
+  ],
+  multi: [
+    ["contains", "berisi"],
+    ["notContains", "tidak berisi"],
     ["empty", "kosong"],
     ["notEmpty", "tidak kosong"],
   ],
@@ -227,18 +278,31 @@ const isActive = (filter: Filter, columns: Column[]) =>
 export const activeFilters = (view: View, columns: Column[]) =>
   view.filters.filter((f) => isActive(f, columns))
 
+const lower = (text: string) => text.toLocaleLowerCase("id")
+
 function matches(row: Row, filter: Filter, column: Column): boolean {
   const value = getValue(row, column)
   if (filter.operator === "empty") return value === null
   if (filter.operator === "notEmpty") return value !== null
   if (filter.operator === "isNot") return value !== filter.value
+  if (filter.operator === "notContains") {
+    return !matches(row, { ...filter, operator: "contains" }, column)
+  }
   if (value === null) return false
+  if (Array.isArray(value)) return value.includes(String(filter.value))
+  if (column.type === "date") {
+    const { start, end } = parseRange(value)!
+    const day = String(filter.value)
+    // Rentang cocok "pada" setiap hari yang dilewatinya.
+    if (filter.operator === "is") {
+      return dayOf(start) <= day && day <= dayOf(end ?? start)
+    }
+    return filter.operator === "lt" ? dayOf(start) < day : dayOf(start) > day
+  }
 
-  const text = column.type === "title" || column.type === "text"
-  const left = text ? String(value).toLocaleLowerCase("id") : value
-  const right = text
-    ? String(filter.value).toLocaleLowerCase("id")
-    : filter.value!
+  const isText = typeof value === "string" && column.type !== "select"
+  const left = isText ? lower(value) : value
+  const right = isText ? lower(String(filter.value)) : filter.value!
   switch (filter.operator) {
     case "contains":
       return String(left).includes(String(right))
@@ -269,10 +333,17 @@ function compare(a: Row, b: Row, { column, direction }: Sort, all: Column[]) {
     return Number(left === null) - Number(right === null)
   }
   let result: number
-  if (definition.type === "select") {
-    const order = (id: Value) =>
-      definition.options!.findIndex((o) => o.id === id)
-    result = order(left) - order(right)
+  if (isChoice(definition.type)) {
+    const order = (value: Value) =>
+      selectedOptions(definition, value).map((o) =>
+        definition.options!.indexOf(o)
+      )
+    const [a, b] = [order(left), order(right)]
+    const index = a.findIndex((n, i) => n !== b[i])
+    // Daftar yang menjadi awalan daftar lain didahulukan.
+    result = index < 0 ? a.length - b.length : a[index] - (b[index] ?? -1)
+  } else if (definition.type === "date") {
+    result = left < right ? -1 : left > right ? 1 : 0
   } else if (typeof left === "string") {
     result = collator.compare(left, String(right))
   } else {
@@ -292,11 +363,18 @@ export function applyView(
     filter,
     column: columns.find((c) => c.id === filter.column)!,
   }))
+  const test =
+    (row: Row) =>
+    ({ filter, column }: (typeof filters)[number]) =>
+      matches(row, filter, column)
   return rows
     .filter(
       (row) =>
         keep.has(row.page.id) ||
-        filters.every(({ filter, column }) => matches(row, filter, column))
+        filters.length === 0 ||
+        (view.match === "any"
+          ? filters.some(test(row))
+          : filters.every(test(row)))
     )
     .sort((a, b) => {
       for (const sort of view.sorts) {
@@ -307,20 +385,52 @@ export function applyView(
     })
 }
 
+/** Baris yang memuat setiap kata yang dicari, di sel mana pun. */
+export function searchRows(
+  rows: Row[],
+  query: string,
+  columns: Column[],
+  keep: ReadonlySet<string> = new Set()
+): Row[] {
+  const words = lower(query).split(/\s+/).filter(Boolean)
+  if (words.length === 0) return rows
+  return rows.filter((row) => {
+    if (keep.has(row.page.id)) return true
+    const text = columns
+      .map((column) => {
+        const value = getValue(row, column)
+        // Centang dicari lewat filter; "true" bukan tulisan pengguna.
+        if (value === null || typeof value === "boolean") return ""
+        return `${formatValue(column, value)} ${plainValue(column, value)}`
+      })
+      .join("\n")
+    return words.every((word) => lower(text).includes(word))
+  })
+}
+
 /** Nilai awal baris baru supaya cocok dengan filter yang sedang aktif. */
 export function valuesFromFilters(view: View, columns: Column[]): Values {
   const values: Values = {}
   for (const filter of activeFilters(view, columns)) {
     const column = columns.find((c) => c.id === filter.column)!
-    if (filter.operator !== "is" || column.type === "title") continue
-    values[column.id] = filter.value
+    if (column.type === "multi" && filter.operator === "contains") {
+      const chosen = (values[column.id] ?? []) as string[]
+      values[column.id] = [...chosen, String(filter.value)]
+    } else if (filter.operator === "is" && column.type !== "title") {
+      values[column.id] = filter.value
+    } else continue
+    // Satu syarat sudah cukup.
+    if (view.match === "any") break
   }
   return values
 }
 
 // ── Kanban dan kalender ──────────────────────────────────────────────────────
 
-const VIEW_COLUMN = { table: null, board: "select", calendar: "date" } as const
+const VIEW_COLUMN: Partial<Record<ViewType, ColumnType>> = {
+  board: "select",
+  calendar: "date",
+}
 
 /** Kolom yang bisa dipakai tampilan ini untuk menyusun barisnya. */
 export const viewColumns = (view: View, columns: Column[]) =>
@@ -345,7 +455,13 @@ export function groupRows(rows: Row[], column: Column): Map<Value, Row[]> {
 }
 
 export function newView(type: ViewType, { views }: DatabaseConfig): View {
-  const names = { table: "Tabel", board: "Kanban", calendar: "Kalender" }
+  const names: Record<ViewType, string> = {
+    table: "Tabel",
+    board: "Kanban",
+    calendar: "Kalender",
+    list: "Daftar",
+    gallery: "Galeri",
+  }
   return {
     id: newId(),
     name: uniqueName(names[type], views),
@@ -357,7 +473,7 @@ export function newView(type: ViewType, { views }: DatabaseConfig): View {
 
 /** Kolom baru bila tabelnya belum punya kolom yang dibutuhkan tampilan ini. */
 export function missingColumn(view: View, columns: Column[]) {
-  if (view.type === "table" || viewColumn(view, columns)) return undefined
+  if (!VIEW_COLUMN[view.type] || viewColumn(view, columns)) return undefined
   return view.type === "board" ? statusColumn() : dateColumn()
 }
 
@@ -415,6 +531,19 @@ export const placeColumn =
     return { ...config, columns }
   }
 
+/** Ganti kolom `id` di tempatnya; urutan yang memakainya ikut berpindah. */
+export const replaceColumn =
+  (id: string, column: Column): Change =>
+  (config) => ({
+    columns: config.columns.map((c) => (c.id === id ? column : c)),
+    views: config.views.map((view) => ({
+      ...view,
+      sorts: view.sorts.map((s) =>
+        s.column === id ? { ...s, column: column.id } : s
+      ),
+    })),
+  })
+
 export const removeColumn =
   (id: string): Change =>
   (config) => ({
@@ -447,3 +576,88 @@ export const changeView =
     ...config,
     views: config.views.map((v) => (v.id === id ? { ...v, ...change(v) } : v)),
   })
+
+// ── Mengganti jenis kolom ────────────────────────────────────────────────────
+
+const MAX_OPTIONS = 200
+const MAX_OPTION_NAME = 100
+
+export type Conversion = {
+  /** Kolom pengganti. ID-nya baru, jadi isi lama tetap ada di barisnya. */
+  column: Column
+  /** Nilai baru per baris yang terisi. */
+  values: Record<string, Value>
+  /** Banyaknya sel yang isinya hilang atau berkurang. */
+  lost: number
+}
+
+/** Isi sel menurut jenis kolom yang baru. Tidak mengubah apa pun. */
+export function convertColumn(
+  column: Column,
+  type: ColumnType,
+  rows: Record<string, Values>
+): Conversion {
+  const options = [...(column.options ?? [])]
+  const byName = new Map(options.map((o) => [lower(o.name), o.id]))
+  const optionFor = (name: string): string | null => {
+    const known = byName.get(lower(name))
+    if (known) return known
+    if (name.length > MAX_OPTION_NAME || options.length >= MAX_OPTIONS) {
+      return null
+    }
+    const option = createOption(name, options)
+    options.push(option)
+    byName.set(lower(name), option.id)
+    return option.id
+  }
+
+  /** Hasil null berarti tidak bisa diubah. */
+  const convert = (value: Value): { value: Value; partial?: boolean } => {
+    if (isChoice(column.type) && isChoice(type)) {
+      const ids = selectedOptions(column, value).map((o) => o.id)
+      return type === "multi"
+        ? { value: ids }
+        : { value: ids[0], partial: ids.length > 1 }
+    }
+    // Angka memakai koma desimal supaya terbaca lagi sebagai angka yang sama.
+    const text =
+      column.type === "number"
+        ? editText(column, value)
+        : plainValue(column, value).trim()
+    switch (type) {
+      case "number":
+        return { value: parseNumber(text) ?? null }
+      case "date":
+        return { value: readRange(text) }
+      case "checkbox":
+        if (/^(ya|yes|true|1|x|✓|✅)$/i.test(text)) return { value: true }
+        return { value: /^(tidak|no|false|0)$/i.test(text) ? false : null }
+      case "select":
+        return { value: optionFor(text) }
+      case "multi": {
+        const names = text.split(",").flatMap((name) => name.trim() || [])
+        const ids = names.map(optionFor)
+        const known = [...new Set(ids.filter((id) => id !== null))]
+        return {
+          value: known.length > 0 ? known : null,
+          partial: ids.includes(null),
+        }
+      }
+      default:
+        return { value: text || null }
+    }
+  }
+
+  const values: Record<string, Value> = {}
+  let lost = 0
+  for (const [row, stored] of Object.entries(rows)) {
+    const value = readValue(stored, column)
+    if (value === null || value === false) continue
+    const result = convert(value)
+    if (result.value === null || result.partial) lost++
+    if (result.value !== null) values[row] = result.value
+  }
+  const next: Column = { ...column, id: newId(), type }
+  if (options.length > 0) next.options = options
+  return { column: next, values, lost }
+}

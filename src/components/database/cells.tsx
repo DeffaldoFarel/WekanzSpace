@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
-import { CheckIcon, PlusIcon, XIcon } from "lucide-react"
+import { CheckIcon, ExternalLinkIcon, PlusIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
+import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Command,
@@ -17,13 +18,16 @@ import {
   createOption,
   editText,
   formatValue,
+  linkTarget,
   parseNumber,
+  selectedOptions,
   type Column,
   type OptionColor,
   type SelectOption,
   type Value,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { DateCell } from "./date-cell"
 
 export const optionColors: Record<OptionColor, string> = {
   gray: "bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100",
@@ -39,11 +43,18 @@ export const optionColors: Record<OptionColor, string> = {
   pink: "bg-pink-100 text-pink-900 dark:bg-pink-900 dark:text-pink-100",
 }
 
-export const OptionTag = ({ option }: { option: SelectOption }) => (
+export const OptionTag = ({
+  option,
+  className,
+}: {
+  option: SelectOption
+  className?: string
+}) => (
   <span
     className={cn(
       "inline-block max-w-full truncate px-1.5 py-0.5 text-xs",
-      optionColors[option.color]
+      optionColors[option.color],
+      className
     )}
   >
     {option.name || "Tanpa nama"}
@@ -55,6 +66,8 @@ type CellProps = {
   value: Value
   /** Nama baris, supaya pembaca layar tahu sel mana yang dibuka. */
   rowName: string
+  /** Pilihan ganda boleh memakai beberapa baris; di tabel cukup satu. */
+  wrap?: boolean
   onChange: (value: Value) => void
   onCreateOption: (option: SelectOption) => void
 }
@@ -72,7 +85,21 @@ export function Cell(props: CellProps) {
       </div>
     )
   }
-  if (column.type === "select") return <SelectCell {...props} />
+  if (column.type === "select" || column.type === "multi") {
+    return <SelectCell {...props} />
+  }
+  if (column.type === "date") {
+    return (
+      <DateCell
+        name={`${column.name}, ${rowName}`}
+        text={formatValue(column, value)}
+        value={value}
+        className={cellClass}
+        onChange={onChange}
+      />
+    )
+  }
+  if (column.type === "url") return <LinkCell {...props} />
   return <InputCell {...props} />
 }
 
@@ -84,7 +111,7 @@ export function InputCell({
   value,
   rowName,
   onChange,
-}: Omit<CellProps, "onCreateOption">) {
+}: Omit<CellProps, "onCreateOption" | "wrap">) {
   const [editing, setEditing] = useState(false)
   const display = useRef<HTMLButtonElement>(null)
   // Enter dan Escape menutup kotak isian, yang juga memicu onBlur.
@@ -104,7 +131,8 @@ export function InputCell({
         className={cn(
           cellClass,
           column.type === "title" && "font-medium",
-          column.type === "number" && "tabular-nums"
+          column.type === "number" && "tabular-nums",
+          column.type === "url" && "underline underline-offset-2"
         )}
       >
         <span className="truncate">{text}</span>
@@ -134,14 +162,18 @@ export function InputCell({
   return (
     <input
       autoFocus
-      type={column.type === "date" ? "date" : "text"}
-      inputMode={column.type === "number" ? "decimal" : undefined}
+      type="text"
+      inputMode={
+        column.type === "number"
+          ? "decimal"
+          : column.type === "url"
+            ? "url"
+            : undefined
+      }
       aria-label={`${column.name}, ${rowName}`}
       maxLength={column.type === "title" ? 500 : 5000}
       defaultValue={editText(column, value)}
-      onFocus={(event) => {
-        if (column.type !== "date") event.currentTarget.select()
-      }}
+      onFocus={(event) => event.currentTarget.select()}
       onBlur={(event) => finish(event.currentTarget.value, false)}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return
@@ -153,30 +185,64 @@ export function InputCell({
           finish(null, true)
         }
       }}
-      className={cn(
-        cellClass,
-        "bg-background ring-1 ring-ring ring-inset dark:scheme-dark"
-      )}
+      className={cn(cellClass, "bg-background ring-1 ring-ring ring-inset")}
     />
   )
 }
 
+/** Klik mengubah isinya, tombol di kanannya membuka tautannya. */
+function LinkCell(props: CellProps) {
+  const url = props.value === null ? undefined : linkTarget(String(props.value))
+  return (
+    <div className="group/link relative">
+      <InputCell {...props} />
+      {url && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Buka tautan ${props.value}`}
+          title="Buka tautan"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "icon-xs" }),
+            "absolute top-1.5 right-1 bg-background opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 dark:bg-background pointer-coarse:opacity-100"
+          )}
+        >
+          <ExternalLinkIcon />
+        </a>
+      )}
+    </div>
+  )
+}
+
+/** Pilihan tunggal menutup daftarnya setelah dipilih, yang ganda tidak. */
 function SelectCell({
   column,
   value,
   rowName,
+  wrap,
   onChange,
   onCreateOption,
 }: CellProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
   const options = column.options ?? []
-  const selected = options.find((o) => o.id === value)
+  const multiple = column.type === "multi"
+  const selected = selectedOptions(column, value)
   const name = search.trim()
   const exists = options.some(
     (o) => o.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
   )
   const choose = (id: string | null) => {
+    if (multiple && id !== null) {
+      const ids = selected.map((o) => o.id)
+      const next = ids.includes(id)
+        ? ids.filter((other) => other !== id)
+        : [...ids, id]
+      onChange(next.length > 0 ? next : null)
+      setSearch("")
+      return
+    }
     setOpen(false)
     if (id !== value) onChange(id)
   }
@@ -190,10 +256,20 @@ function SelectCell({
       }}
     >
       <PopoverTrigger
-        aria-label={`${column.name}, ${rowName}: ${selected?.name ?? "kosong"}`}
-        className={cellClass}
+        aria-label={`${column.name}, ${rowName}: ${formatValue(column, value) || "kosong"}`}
+        className={cn(
+          cellClass,
+          "gap-1",
+          wrap ? "h-auto min-h-9 flex-wrap py-1" : "overflow-hidden"
+        )}
       >
-        {selected && <OptionTag option={selected} />}
+        {selected.map((option) => (
+          <OptionTag
+            key={option.id}
+            option={option}
+            className={multiple && !wrap ? "shrink-0" : undefined}
+          />
+        ))}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-0">
         <Command
@@ -221,7 +297,7 @@ function SelectCell({
                 onSelect={() => choose(option.id)}
               >
                 <OptionTag option={option} />
-                {option.id === value && <CheckIcon className="ml-auto" />}
+                {selected.includes(option) && <CheckIcon className="ml-auto" />}
               </CommandItem>
             ))}
             {name && !exists && (
@@ -237,7 +313,7 @@ function SelectCell({
                 <PlusIcon /> Buat “{name}”
               </CommandItem>
             )}
-            {selected && !name && (
+            {selected.length > 0 && !name && (
               <CommandItem value="kosongkan" onSelect={() => choose(null)}>
                 <XIcon /> Kosongkan
               </CommandItem>

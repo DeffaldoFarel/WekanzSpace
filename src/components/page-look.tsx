@@ -29,15 +29,36 @@ import { cn } from "@/lib/utils"
 
 type Props = { page: Page; editable: boolean }
 
-/** Sampul selebar halaman. Tidak tampil bila halamannya tidak punya. */
-export function PageCover({ page, editable }: Props) {
-  const cover = page.cover
+/** Warna atau gambar sampul, memenuhi wadahnya. */
+export function CoverImage({ cover }: { cover: string }) {
   const image = useQuery({
     queryKey: ["cover", cover],
-    queryFn: () => resolveFileUrl(cover!),
+    queryFn: () => resolveFileUrl(cover),
     enabled: isCoverFile(cover),
     staleTime: Infinity,
   })
+  return (
+    <span className="block size-full" style={{ background: coverColor(cover) }}>
+      {image.data && (
+        <img
+          src={image.data}
+          alt=""
+          draggable={false}
+          className="size-full object-cover"
+        />
+      )}
+      {image.isError && (
+        <span className="flex h-full items-center justify-center text-xs text-muted-foreground">
+          Gambar sampul gagal dimuat.
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Sampul selebar halaman. Tidak tampil bila halamannya tidak punya. */
+export function PageCover({ page, editable }: Props) {
+  const cover = page.cover
   if (!cover) return null
   const remove = async () => {
     if (!(await updatePage(page.id, { cover: null }))) return
@@ -52,16 +73,8 @@ export function PageCover({ page, editable }: Props) {
     <div
       data-testid="cover"
       className="group/cover relative h-36 w-full bg-muted sm:h-48"
-      style={{ background: coverColor(cover) }}
     >
-      {image.data && (
-        <img src={image.data} alt="" className="size-full object-cover" />
-      )}
-      {image.isError && (
-        <p className="flex h-full items-center justify-center text-xs text-muted-foreground">
-          Gambar sampul gagal dimuat.
-        </p>
-      )}
+      <CoverImage cover={cover} />
       {editable && (
         <div className="absolute right-4 bottom-3 flex gap-1 opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
           <CoverPicker

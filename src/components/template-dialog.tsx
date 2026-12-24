@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog"
 import { PageIcon } from "@/components/page-icon"
 import { errorMessage } from "@/lib/baseforge"
+import { useDatabaseIds } from "@/lib/databases"
 import { isInTrash, type Page } from "@/lib/page-tree"
 import {
   builtInTemplates,
@@ -55,7 +56,14 @@ function Choices({
 }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
-  const own = pages.filter((p) => p.template && !isInTrash(pages, p.id))
+  const databases = useDatabaseIds()
+  // Template baris hanya dipakai di tabelnya sendiri.
+  const own = pages.filter(
+    (p) =>
+      p.template &&
+      !isInTrash(pages, p.id) &&
+      !(p.parent && databases.has(p.parent))
+  )
 
   const create = async (make: () => Promise<string | undefined>) => {
     setBusy(true)

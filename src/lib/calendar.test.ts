@@ -1,5 +1,15 @@
 import { expect, test } from "vitest"
-import { isDay, monthDays, shiftMonth, today } from "./calendar"
+import {
+  daysBetween,
+  formatRange,
+  isDay,
+  joinRange,
+  monthDays,
+  parseRange,
+  shiftMonth,
+  shiftRange,
+  today,
+} from "./calendar"
 
 test("bulan disusun dalam minggu penuh mulai hari Minggu", () => {
   const december = monthDays("2026-12")
@@ -27,4 +37,26 @@ test("tanggal yang tidak ada dianggap tidak sah", () => {
   for (const value of ["2026-02-30", "2026-13-01", "besok", null, 5]) {
     expect(isDay(value), String(value)).toBe(false)
   }
+})
+
+test("rentang tanggal dan jam", () => {
+  expect(parseRange("2026-12-24")).toEqual({ start: "2026-12-24", end: null })
+  for (const bad of ["", "2026-02-30", "2026-12-24T25:00", "a/b", null, 5]) {
+    expect(parseRange(bad)).toBeNull()
+  }
+  expect(parseRange("2026-12-24/2026-12-25/2026-12-26")).toBeNull()
+  expect(joinRange({ start: "2026-12-24", end: "2026-12-20" })).toBe(
+    "2026-12-20/2026-12-24"
+  )
+  expect(joinRange({ start: "2026-12-24", end: "2026-12-24" })).toBe(
+    "2026-12-24"
+  )
+  expect(shiftRange("2026-12-30T09:00/2027-01-02T10:00", 3)).toBe(
+    "2027-01-02T09:00/2027-01-05T10:00"
+  )
+  expect(daysBetween("2026-12-30", "2027-01-02")).toBe(3)
+  // Pemisahnya bisa berupa spasi khusus, tergantung versi ICU.
+  const shown = (value: string) => formatRange(value).replace(/\s/g, " ")
+  expect(shown("2026-12-24T09:05")).toMatch(/^24 Des 2026,? 09\.05$/)
+  expect(shown("2026-12-24/2026-12-26")).toMatch(/^24 ?[–-] ?26 Des 2026$/)
 })

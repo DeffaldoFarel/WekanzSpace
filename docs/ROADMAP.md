@@ -16,8 +16,8 @@ Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Co
 | Favorit | ✅ | ✅ | ✅ | 3 |
 | Template | ✅ | ✅ | ✅ | 4 |
 | Relasi antar tabel | ✅ | ✅ ¹ | ❌ | 6 |
-| Filter "dan" / "atau" | ✅ bertingkat | ❔ | 🟡 hanya "dan" | 5 |
-| Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | ❌ | 5 dan 8 |
+| Filter "dan" / "atau" | ✅ bertingkat | ❔ | 🟡 salah satu, tanpa tingkat | 5 |
+| Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | 🟡 daftar, galeri | 5 dan 8 |
 | Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
 | Offline | 🟡 per halaman, hanya di aplikasi | ❔ | ❌ | ditunda |
 | Rumus | ✅ | ✅ | ❌ | 6 |
@@ -53,13 +53,10 @@ Ekspor ke Markdown dan CSV, tautan `@` dengan daftar tautan balik, favorit, dupl
 ### 4. Menulis lebih kaya: selesai
 Ikon dan sampul, template bawaan dan buatan sendiri, blok sorotan, daftar isi otomatis, serta tabel, kanban, dan kalender di tengah tulisan.
 
-### 5. Tabel lebih kuat (ukuran: sedang)
-1. Kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang.
-2. Mengganti jenis kolom, dan menggeser urutan baris.
-3. Filter "atau", dan pencarian isi sel.
-4. Tampilan daftar dan galeri.
-5. Template baris.
-6. Impor dari ekspor Notion (Markdown dan CSV).
+### 5. Tabel lebih kuat (sisa: impor)
+Sudah ada: kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang; mengganti jenis kolom; menggeser baris; filter "atau"; pencarian isi sel; tampilan daftar dan galeri; dan template baris.
+
+Belum: impor dari ekspor Notion (Markdown dan CSV).
 
 Selesai bila: tabel Notion yang tidak memakai relasi atau rumus bisa dipindahkan ke sini.
 

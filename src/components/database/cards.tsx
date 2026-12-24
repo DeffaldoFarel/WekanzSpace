@@ -4,13 +4,20 @@ import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { restorePage, trashPage } from "@/lib/pages"
 import type { Page } from "@/lib/page-tree"
-import { formatValue, getValue, type Column, type Row } from "@/lib/table"
+import {
+  formatValue,
+  getValue,
+  isChoice,
+  selectedOptions,
+  type Column,
+  type Row,
+} from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { OptionTag } from "./cells"
 
-export async function trashRow(page: Page) {
+export async function trashRow(page: Page, kind = "Baris") {
   if (!(await trashPage(page.id))) return
-  toast("Baris dipindahkan ke sampah.", {
+  toast(`${kind} dipindahkan ke sampah.`, {
     action: { label: "Urungkan", onClick: () => void restorePage(page) },
   })
 }
@@ -25,22 +32,37 @@ export const RowTitle = ({ row }: { row: Row }) => (
   </>
 )
 
-/** Isi kolom yang terisi, di bawah judul kartu. */
-export function CardValues({ row, columns }: { row: Row; columns: Column[] }) {
+/** Isi kolom yang terisi: di bawah judul kartu, atau berderet di sampingnya. */
+export function CardValues({
+  row,
+  columns,
+  inline = false,
+}: {
+  row: Row
+  columns: Column[]
+  inline?: boolean
+}) {
   const filled = columns
     .map((column) => ({ column, value: getValue(row, column) }))
     .filter(({ value }) => value !== null && value !== false)
   if (filled.length === 0) return null
   return (
-    <dl className="mt-1.5 flex flex-col items-start gap-1 text-xs text-muted-foreground">
+    <dl
+      className={cn(
+        "flex text-xs text-muted-foreground",
+        inline
+          ? "min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end"
+          : "mt-1.5 flex-col items-start gap-1"
+      )}
+    >
       {filled.map(({ column, value }) => (
         <div key={column.id} title={column.name} className="flex max-w-full">
           <dt className="sr-only">{column.name}</dt>
-          <dd className="flex min-w-0 items-center gap-1">
-            {column.type === "select" ? (
-              <OptionTag
-                option={column.options!.find((o) => o.id === value)!}
-              />
+          <dd className="flex min-w-0 flex-wrap items-center gap-1">
+            {isChoice(column.type) ? (
+              selectedOptions(column, value).map((option) => (
+                <OptionTag key={option.id} option={option} />
+              ))
             ) : column.type === "checkbox" ? (
               <>
                 <SquareCheckIcon className="size-3.5 shrink-0" />

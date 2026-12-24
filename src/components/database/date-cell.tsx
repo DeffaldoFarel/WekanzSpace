@@ -1,0 +1,189 @@
+import { useRef, useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { dayOf, joinRange, parseRange, timeOf } from "@/lib/calendar"
+import type { Value } from "@/lib/table"
+
+type Draft = {
+  day: string
+  time: string
+  endDay: string
+  endTime: string
+  withTime: boolean
+  withEnd: boolean
+}
+
+function toDraft(value: Value): Draft {
+  const range = parseRange(value)
+  const start = range?.start ?? ""
+  const end = range?.end ?? ""
+  return {
+    day: dayOf(start),
+    time: timeOf(start),
+    endDay: dayOf(end),
+    endTime: timeOf(end),
+    withTime: timeOf(start) !== "" || timeOf(end) !== "",
+    withEnd: end !== "",
+  }
+}
+
+function fromDraft(draft: Draft): string | null {
+  const { day, time, endDay, endTime, withTime, withEnd } = draft
+  if (!day) return null
+  const moment = (day: string, time: string) =>
+    withTime && time ? `${day}T${time}` : day
+  return joinRange({
+    start: moment(day, time),
+    end: withEnd && endDay ? moment(endDay, endTime) : null,
+  })
+}
+
+/** Sel tanggal. Isiannya disimpan saat ditutup, kecuali lewat Escape. */
+export function DateCell({
+  name,
+  text,
+  value,
+  className,
+  onChange,
+}: {
+  name: string
+  text: string
+  value: Value
+  className: string
+  onChange: (value: Value) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(() => toDraft(value))
+  const form = useRef<HTMLFormElement>(null)
+  const patch = (change: Partial<Draft>) =>
+    setDraft((current) => ({ ...current, ...change }))
+
+  const save = () => {
+    // Tanggal yang baru terisi sebagian terbaca kosong oleh browser.
+    if (form.current?.querySelector("input:invalid")) {
+      toast.error("Tanggalnya belum lengkap, jadi tidak disimpan.")
+      return
+    }
+    const next = fromDraft(draft)
+    if (next !== value) onChange(next)
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next, { reason }) => {
+        if (next) setDraft(toDraft(value))
+        else if (reason !== "escape-key") save()
+        setOpen(next)
+      }}
+    >
+      <PopoverTrigger
+        aria-label={`${name}: ${text || "kosong"}`}
+        title={text}
+        className={className}
+      >
+        <span className="truncate">{text}</span>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64">
+        <form
+          ref={form}
+          noValidate
+          className="flex flex-col gap-2 dark:scheme-dark"
+          onSubmit={(event) => {
+            event.preventDefault()
+            save()
+            setOpen(false)
+          }}
+        >
+          <div className="flex gap-1.5">
+            <Input
+              type="date"
+              aria-label={name}
+              max="9999-12-31"
+              value={draft.day}
+              onChange={(event) => patch({ day: event.target.value })}
+            />
+            {draft.withTime && (
+              <Input
+                type="time"
+                aria-label="Jam mulai"
+                className="w-24 shrink-0"
+                value={draft.time}
+                onChange={(event) => patch({ time: event.target.value })}
+              />
+            )}
+          </div>
+          {draft.withEnd && (
+            <div className="flex gap-1.5">
+              <Input
+                type="date"
+                aria-label="Tanggal selesai"
+                max="9999-12-31"
+                value={draft.endDay}
+                onChange={(event) => patch({ endDay: event.target.value })}
+              />
+              {draft.withTime && (
+                <Input
+                  type="time"
+                  aria-label="Jam selesai"
+                  className="w-24 shrink-0"
+                  value={draft.endTime}
+                  onChange={(event) => patch({ endTime: event.target.value })}
+                />
+              )}
+            </div>
+          )}
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={draft.withEnd}
+              onCheckedChange={(withEnd) =>
+                patch({
+                  withEnd,
+                  endDay: draft.endDay || draft.day,
+                  endTime: draft.endTime || draft.time,
+                })
+              }
+            />
+            Sampai tanggal
+          </label>
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={draft.withTime}
+              onCheckedChange={(withTime) =>
+                patch({
+                  withTime,
+                  time: draft.time || "09:00",
+                  endTime: draft.endTime || "10:00",
+                })
+              }
+            />
+            Dengan jam
+          </label>
+          <div className="flex justify-between">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={value === null}
+              onClick={() => {
+                setOpen(false)
+                onChange(null)
+              }}
+            >
+              Kosongkan
+            </Button>
+            <Button type="submit" size="sm">
+              Simpan
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  )
+}

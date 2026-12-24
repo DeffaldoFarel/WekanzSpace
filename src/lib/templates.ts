@@ -1,8 +1,10 @@
 import { CALLOUT, TOC, rewriteBlocks } from "./blocks"
 import { copyTemplate } from "./copy-pages"
+import { fetchRowValues, setValues } from "./databases"
 import { saveContent, type Blocks } from "./documents"
 import { createPage, deletePage } from "./pages"
 import type { Page } from "./page-tree"
+import type { Values } from "./table"
 
 const dayFormat = new Intl.DateTimeFormat("id-ID", { weekday: "long" })
 const dateFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "long" })
@@ -137,3 +139,21 @@ export async function createFromBuiltIn(
 /** Salin halaman template beserta isinya. Mengembalikan ID halaman baru. */
 export const createFromPage = (parent: string | null, template: string) =>
   copyTemplate(template, parent, fillDates)
+
+/**
+ * Baris baru dari template baris. `defaults` hanya mengisi kolom yang kosong di
+ * templatenya. Mengembalikan ID halaman baru.
+ */
+export async function createRowFromTemplate(
+  database: string,
+  template: string,
+  defaults: Values
+): Promise<string> {
+  const id = await createFromPage(database, template)
+  const filled = (await fetchRowValues(database))[id]?.value ?? {}
+  const missing = Object.entries(defaults).filter(
+    ([column]) => (filled[column] ?? null) === null
+  )
+  if (missing.length > 0) setValues(database, id, Object.fromEntries(missing))
+  return id
+}

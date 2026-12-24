@@ -172,7 +172,10 @@ export const databaseBlock = createReactBlockSpec(
       databaseId: { default: "" },
       viewId: { default: "" },
       // Jenis tampilan yang diminta, dipakai sampai tabelnya dipilih.
-      viewType: { default: "table", values: ["table", "board", "calendar"] },
+      viewType: {
+        default: "table",
+        values: ["table", "board", "calendar", "list", "gallery"],
+      },
     },
     content: "none",
   },

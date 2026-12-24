@@ -9,7 +9,16 @@ import {
 import { Link } from "@tanstack/react-router"
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { isDay, monthDays, shiftMonth, today } from "@/lib/calendar"
+import {
+  dayOf,
+  daysBetween,
+  monthDays,
+  parseRange,
+  shiftMonth,
+  shiftRange,
+  timeOf,
+  today,
+} from "@/lib/calendar"
 import { setValue } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
 import { getValue, type Column, type Row, type Values } from "@/lib/table"
@@ -54,38 +63,58 @@ export function CalendarView({
     setMonth(next)
   }
   const sensors = useDragSensors()
-  const [dragged, setDragged] = useState<Row | null>(null)
+  // Hari tempat baris itu dipegang; kosong bila dari daftar tanpa tanggal.
+  const [dragged, setDragged] = useState<{ row: Row; day: string } | null>(null)
 
   const days = useMemo(() => monthDays(month), [month])
-  // Kunci "" untuk baris tanpa tanggal, termasuk yang isinya bukan tanggal.
+  // Kunci "" untuk baris tanpa tanggal. Rentang tampil di setiap harinya.
   const byDay = useMemo(() => {
-    const result = new Map<string, Row[]>()
+    const result = new Map<string, Row[]>([["", []]])
+    for (const day of days) result.set(day, [])
     for (const row of rows) {
-      const value = getValue(row, column)
-      const key = isDay(value) ? value : ""
-      const list = result.get(key)
-      if (list) list.push(row)
-      else result.set(key, [row])
+      const range = parseRange(getValue(row, column))
+      if (!range) {
+        result.get("")!.push(row)
+        continue
+      }
+      const first = dayOf(range.start)
+      const last = dayOf(range.end ?? range.start)
+      for (const day of days) {
+        if (first <= day && day <= last) result.get(day)!.push(row)
+      }
+    }
+    // Yang tanpa jam didahulukan, lalu menurut jamnya.
+    for (const day of days) {
+      const time = (row: Row) => startTime(row, column, day)
+      result
+        .get(day)!
+        .sort((a, b) => (time(a) < time(b) ? -1 : time(a) > time(b) ? 1 : 0))
     }
     return result
-  }, [rows, column])
+  }, [rows, column, days])
 
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={pointerWithin}
       autoScroll={gentleScroll}
-      onDragStart={({ active }) =>
-        setDragged(rows.find((r) => r.page.id === active.id) ?? null)
-      }
+      onDragStart={({ active }) => {
+        const [id, day] = String(active.id).split("@")
+        const row = rows.find((r) => r.page.id === id)
+        setDragged(row ? { row, day } : null)
+      }}
       onDragCancel={() => setDragged(null)}
       onDragEnd={({ over }) => {
         setDragged(null)
         if (!dragged || !over) return
-        const day = String(over.id).slice("day:".length) || null
-        if (day !== getValue(dragged, column)) {
-          setValue(databaseId, dragged.page.id, column.id, day)
-        }
+        const day = String(over.id).slice("day:".length)
+        if (day === dragged.day) return
+        const value = getValue(dragged.row, column)
+        const next =
+          day && dragged.day
+            ? shiftRange(String(value), daysBetween(dragged.day, day))
+            : day || null
+        setValue(databaseId, dragged.row.page.id, column.id, next)
       }}
     >
       <div className="flex items-center gap-1 py-2">
@@ -126,6 +155,7 @@ export function CalendarView({
             <Day
               key={day}
               day={day}
+              column={column}
               rows={byDay.get(day) ?? NONE}
               isToday={day === now}
               outside={!day.startsWith(month)}
@@ -138,7 +168,7 @@ export function CalendarView({
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div className="w-fit max-w-48 truncate border bg-popover px-1.5 py-1 text-xs shadow-md">
-            <RowTitle row={dragged} />
+            <RowTitle row={dragged.row} />
           </div>
         )}
       </DragOverlay>
@@ -146,14 +176,22 @@ export function CalendarView({
   )
 }
 
+/** Jam mulai, hanya di hari pertama sebuah rentang. */
+function startTime(row: Row, column: Column, day: string): string {
+  const start = parseRange(getValue(row, column))?.start ?? ""
+  return dayOf(start) === day ? timeOf(start) : ""
+}
+
 function Day({
   day,
+  column,
   rows,
   isToday,
   outside,
   onAdd,
 }: {
   day: string
+  column: Column
   rows: Row[]
   isToday: boolean
   outside: boolean
@@ -196,7 +234,12 @@ function Day({
       </div>
       <ul className="flex flex-col gap-1">
         {visible.map((row) => (
-          <Entry key={row.page.id} row={row} />
+          <Entry
+            key={row.page.id}
+            row={row}
+            day={day}
+            time={startTime(row, column, day)}
+          />
         ))}
       </ul>
       {rows.length > PER_DAY && (
@@ -238,7 +281,7 @@ function Undated({ column, rows }: { column: Column; rows: Row[] }) {
       ) : (
         <ul className="flex flex-wrap gap-1 pt-1.5">
           {rows.slice(0, limit).map((row) => (
-            <Entry key={row.page.id} row={row} />
+            <Entry key={row.page.id} row={row} day="" time="" />
           ))}
         </ul>
       )}
@@ -256,9 +299,17 @@ function Undated({ column, rows }: { column: Column; rows: Row[] }) {
   )
 }
 
-const Entry = memo(function Entry({ row }: { row: Row }) {
+const Entry = memo(function Entry({
+  row,
+  day,
+  time,
+}: {
+  row: Row
+  day: string
+  time: string
+}) {
   const { setNodeRef, listeners, isDragging } = useDraggable({
-    id: row.page.id,
+    id: `${row.page.id}@${day}`,
   })
   const name = rowName(row)
   return (
@@ -274,6 +325,11 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
         title={name}
         className="block truncate border bg-background px-1.5 py-0.5 text-xs outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring"
       >
+        {time && (
+          <span className="mr-1 text-muted-foreground tabular-nums">
+            {time.replace(":", ".")}
+          </span>
+        )}
         <RowTitle row={row} />
       </Link>
     </li>

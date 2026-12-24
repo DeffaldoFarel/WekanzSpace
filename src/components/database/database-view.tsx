@@ -1,23 +1,28 @@
 import { useMemo, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
 import { createRow, useRowValues, type Database } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
+import { createRowFromTemplate } from "@/lib/templates"
 import {
   activeFilters,
   applyView,
+  searchRows,
   valuesFromFilters,
   viewColumn,
   type Values,
 } from "@/lib/table"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
+import { ListView } from "./list-view"
+import { RowTemplates } from "./row-templates"
 import { TableView } from "./table-view"
-import { FilterControl, SortControl } from "./view-controls"
+import { FilterControl, SearchControl, SortControl } from "./view-controls"
 import { ViewTabs, addMissingColumn } from "./view-tabs"
 
 const EMPTY: Values = {}
@@ -65,26 +70,37 @@ export function DatabaseView({
   const values = useRowValues(database.id)
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
+  const [query, setQuery] = useState("")
 
   // Baris yang baru dibuat tidak langsung lenyap karena belum cocok dengan
   // filter; begitu filternya diubah, aturan biasa berlaku lagi.
-  const filterKey = view.id + JSON.stringify(view.filters)
+  const filterKey = JSON.stringify([view.id, view.filters, view.match, query])
   const [fresh, setFresh] = useState({ filterKey, ids: new Set<string>() })
   if (fresh.filterKey !== filterKey) setFresh({ filterKey, ids: new Set() })
 
+  const children = useMemo(
+    () => pages.filter((p) => p.parent === database.id && !p.trashedAt),
+    [pages, database.id]
+  )
   const rows = useMemo(
     () =>
-      pages
-        .filter((p) => p.parent === database.id && !p.trashedAt)
+      children
+        .filter((p) => !p.template)
         .map((page) => ({
           page,
           values: values.data?.[page.id]?.value ?? EMPTY,
         })),
-    [pages, database.id, values.data]
+    [children, values.data]
   )
   const shown = useMemo(
-    () => applyView(rows, view, columns, fresh.ids),
-    [rows, view, columns, fresh]
+    () =>
+      searchRows(
+        applyView(rows, view, columns, fresh.ids),
+        query,
+        columns,
+        fresh.ids
+      ),
+    [rows, view, columns, fresh, query]
   )
 
   if (!values.data) {
@@ -104,52 +120,78 @@ export function DatabaseView({
     )
   }
 
-  const add = async (extra: Values = {}, title = "") => {
-    const page = await createRow(
-      database.id,
-      { ...valuesFromFilters(view, columns), ...extra },
-      title
-    )
-    if (!page) return null
-    setFresh((current) => ({
-      ...current,
-      ids: new Set([...current.ids, page.id]),
-    }))
-    return page
-  }
-  const addRow = async () => {
-    setAdding(true)
-    const page = await add(
+  const defaults = valuesFromFilters(view, columns)
+  const keepShown = (id: string) =>
+    setFresh((current) => ({ ...current, ids: new Set([...current.ids, id]) }))
+  const addRow = async (template?: Page) => {
+    const extra =
       view.type === "calendar" && column ? { [column.id]: today() } : {}
-    )
-    setAdding(false)
-    // Di luar tabel, nama dan kolomnya diisi di halaman barisnya.
-    if (page && view.type !== "table") {
-      void navigate({ to: "/p/$pageId", params: { pageId: page.id } })
+    setAdding(true)
+    try {
+      const id = template
+        ? await createRowFromTemplate(database.id, template.id, {
+            ...defaults,
+            ...extra,
+          })
+        : (await createRow(database.id, { ...defaults, ...extra }))?.id
+      if (!id) return
+      keepShown(id)
+      // Di luar tabel, nama dan kolomnya diisi di halaman barisnya.
+      if (view.type !== "table") {
+        await navigate({ to: "/p/$pageId", params: { pageId: id } })
+      }
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setAdding(false)
     }
   }
-  const addCard = async (extra: Values, title: string) =>
-    (await add(extra, title)) !== null
+  const addCard = async (extra: Values, title: string) => {
+    const page = await createRow(database.id, { ...defaults, ...extra }, title)
+    if (page) keepShown(page.id)
+    return page !== null
+  }
 
-  const filtered = activeFilters(view, columns).length > 0
+  const filtered =
+    query.trim() !== "" || activeFilters(view, columns).length > 0
+  const sorted = view.sorts.length > 0
 
   return (
     <div inert={!editable} className={className}>
       <div className="flex flex-wrap items-center justify-end gap-1 border-b pb-1.5">
         <ViewTabs database={database} active={view} onSelect={onSelectView} />
+        <SearchControl query={query} onChange={setQuery} />
         <FilterControl databaseId={database.id} view={view} columns={columns} />
         <SortControl databaseId={database.id} view={view} columns={columns} />
-        <Button size="sm" disabled={adding} onClick={() => void addRow()}>
-          <PlusIcon /> Baris baru
-        </Button>
+        <div className="flex">
+          <Button size="sm" disabled={adding} onClick={() => void addRow()}>
+            <PlusIcon /> Baris baru
+          </Button>
+          <RowTemplates
+            databaseId={database.id}
+            templates={children.filter((p) => p.template)}
+            disabled={adding}
+            onUse={(template) => void addRow(template)}
+          />
+        </div>
       </div>
       {view.type === "table" ? (
         <TableView
           key={view.id}
           databaseId={database.id}
+          pages={pages}
           view={view}
           columns={columns}
           rows={shown}
+        />
+      ) : view.type === "list" || view.type === "gallery" ? (
+        <ListView
+          key={view.id}
+          tiles={view.type === "gallery"}
+          pages={pages}
+          columns={columns}
+          rows={shown}
+          sorted={sorted}
         />
       ) : !column ? (
         <div className="flex flex-col items-start gap-3 py-6 text-sm">
@@ -182,7 +224,7 @@ export function DatabaseView({
           column={column}
           columns={columns}
           rows={shown}
-          sorted={view.sorts.length > 0}
+          sorted={sorted}
           onAdd={addCard}
         />
       )}

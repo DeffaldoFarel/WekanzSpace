@@ -62,7 +62,10 @@ test("ikon dan sampul: pasang, ganti, hapus, dan urungkan", async ({
   await page.getByRole("button", { name: "Sampul Senja" }).click()
   await expect(cover(page)).toBeVisible()
   await page.reload()
-  await expect(cover(page)).toHaveCSS("background-image", /gradient/)
+  await expect(cover(page).locator("span").first()).toHaveCSS(
+    "background-image",
+    /gradient/
+  )
   await expect(link(page, "Rumah")).toContainText("🏠")
 
   await cover(page).hover()
