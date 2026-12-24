@@ -92,6 +92,7 @@ test("baris baru mulai dengan isi awal kolomnya", async ({ page }) => {
     label: "Not started",
   })
   await page.keyboard.press("Escape")
+  await expect(start).toHaveCount(0)
   await page.getByRole("button", { name: "Jumlah column" }).click()
   await start.selectOption("filled")
   await settings.getByLabel("Value", { exact: true }).fill("5")

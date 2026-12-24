@@ -17,7 +17,13 @@ import {
 } from "@/lib/cell-blocks"
 import { changeCells, setCell, updateDatabase } from "@/lib/databases"
 import { cachedPages, trashPage } from "@/lib/pages"
-import { addOption, type Column, type Row, type Values } from "@/lib/table"
+import {
+  addOption,
+  newId,
+  type Column,
+  type Row,
+  type Values,
+} from "@/lib/table"
 import { plural } from "@/lib/utils"
 import { inTurns } from "./cards"
 
@@ -36,7 +42,6 @@ export type RowPick = {
 }
 const NO_PICK: RowPick = { pickFrom: -1, pickTo: -1, handle: -1 }
 
-const TOAST = "blok-sel"
 /** Tempelan lebih dari ini lebih mungkin salah salin. */
 const MAX_ROWS = 5000
 /** Di atas ini penyimpanannya terasa, jadi diberi tanda. */
@@ -93,6 +98,7 @@ export function useCellRange({
   const [fillTo, setFillTo] = useState<number | null>(null)
   const busy = useRef(false)
   const undo = useRef<(() => void) | null>(null)
+  const notice = useRef("")
 
   const rowIndex = (id: string) => rows.findIndex((r) => r.page.id === id)
   const columnIndex = (id: string) => columns.findIndex((c) => c.id === id)
@@ -154,11 +160,16 @@ export function useCellRange({
       .filter(Boolean)
       .join(" ")
     if (count === 0) {
-      if (skipped) toast.error(skipped, { id: TOAST })
+      if (skipped) toast.error(skipped)
       return
     }
     busy.current = true
-    if (count > SLOW) toast.loading("Saving cells…", { id: TOAST })
+    // ID baru tiap kali: pemberitahuan yang sedang menutup akan membawa serta
+    // penggantinya bila ID-nya sama.
+    if (notice.current) toast.dismiss(notice.current)
+    const id = newId()
+    notice.current = id
+    if (count > SLOW) toast.loading("Saving cells…", { id })
     try {
       for (const { column, option } of options) {
         updateDatabase(databaseId, addOption(column, option))
@@ -175,7 +186,7 @@ export function useCellRange({
       }
       const revert = () => {
         undo.current = null
-        toast.dismiss(TOAST)
+        toast.dismiss(id)
         const back = (edits ?? []).map((change): CellEdit => ({
           ...change,
           value: change.before,
@@ -187,18 +198,18 @@ export function useCellRange({
             await changeCells(databaseId, back)
             await inTurns(pages, (page) => trashPage(page.id))
           } catch (error) {
-            toast.error(errorMessage(error), { id: TOAST })
+            toast.error(errorMessage(error), { id })
           }
         })()
       }
       undo.current = revert
       toast(done, {
-        id: TOAST,
+        id,
         description: skipped || undefined,
         action: { label: "Undo", onClick: revert },
       })
     } catch (error) {
-      toast.error(errorMessage(error), { id: TOAST })
+      toast.error(errorMessage(error), { id })
     } finally {
       busy.current = false
     }

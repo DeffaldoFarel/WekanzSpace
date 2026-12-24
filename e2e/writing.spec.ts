@@ -259,11 +259,12 @@ test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async
   await expect(block).toBeVisible()
   await addRow(page, "Bayar listrik")
   await expect(titleBox(page)).toHaveValue("Beranda")
-  // Tombol di dalam tabel tidak boleh menghapus atau mengubah tulisan.
+  // Tombol di dalam tabel mengubah selnya, bukan tulisan di sekitarnya.
   await cell(page, "Name", "Bayar listrik").focus()
   await page.keyboard.press("Backspace")
-  await page.keyboard.press("Delete")
-  await page.keyboard.type("x")
+  await expect(cell(page, "Name", "Untitled")).toBeVisible()
+  await page.keyboard.press("Control+z")
+  await expect(cell(page, "Name", "Bayar listrik")).toBeVisible()
   await expect(block).toBeVisible()
   await expect(editor(page)).toContainText("Sebelum tabel")
   await expectSaved(page)
