@@ -49,6 +49,34 @@ test("menu / mengubah jenis, warna, menyalin, dan menghapus blok", async ({
   await expectSaved(page)
 })
 
+test("aksi blok di menu / hanya muncul bila barisnya berisi", async ({
+  page,
+}) => {
+  await writingPage(page, "Baris kosong")
+  const list = page.getByRole("option")
+  const actions = list.filter({ hasText: /^(Duplicate|Move to|Delete)/ })
+
+  await page.keyboard.type("/")
+  await expect(option(page, /^Paragraph/)).toBeVisible()
+  await expect(actions).toHaveCount(0)
+  await page.keyboard.type("heading 2")
+  await expect(list.filter({ hasText: "Heading 2" })).toHaveCount(2)
+  await expect(list.filter({ hasText: "Turn into" })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  // Lewat tombol "+", yang membuka menunya tanpa menulis "/".
+  await page.keyboard.press("Control+A")
+  await page.keyboard.press("Backspace")
+  await blocks(page, "paragraph").first().hover()
+  await page.getByRole("button", { name: "Add block" }).click()
+  await expect(option(page, /^Paragraph/)).toBeVisible()
+  await expect(actions).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  await page.keyboard.type("Isi /")
+  await expect(actions).toHaveCount(3)
+})
+
 test("menu / memindahkan blok dan menautkan halaman", async ({ page }) => {
   await signIn(page)
   const target = await createPage(page, "Tujuan pindah")

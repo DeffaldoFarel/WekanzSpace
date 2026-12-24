@@ -147,24 +147,35 @@ const simple = (
   },
 })
 
+/** Apakah baris ini hanya berisi "/" dan kata yang dicari? */
+function isBareLine(editor: Editor, query: string) {
+  const { content, children } = editor.getTextCursorPosition().block
+  if (!Array.isArray(content) || children.length > 0) return false
+  if (content.some(({ type }) => type !== "text")) return false
+  const text = content.map((part) => ("text" in part ? part.text : "")).join("")
+  // Tombol "+" membuka menu ini tanpa menulis "/".
+  return text === query || text.replace(`/${query}`, "").trim() === ""
+}
+
 /** "Turn into" dan warna: hanya muncul bila dicari, supaya menunya ringkas. */
-function styleItems(editor: Editor): Item[] {
+function styleItems(editor: Editor, bare: boolean): Item[] {
   const { block } = editor.getTextCursorPosition()
-  const turn: Item[] = Array.isArray(block.content)
-    ? turnIntoItems(editor)
-        .filter(({ type, props }) => !isKind(block, type, props))
-        .map(({ name, type, props, icon: Icon }) => ({
-          title: `Turn into ${name}`,
-          group: "Turn into",
-          icon: <Icon size={18} />,
-          onItemClick: () => {
-            editor.updateBlock(block.id, {
-              type,
-              props,
-            } as Parameters<typeof editor.updateBlock>[1])
-          },
-        }))
-    : []
+  const turn: Item[] =
+    !bare && Array.isArray(block.content)
+      ? turnIntoItems(editor)
+          .filter(({ type, props }) => !isKind(block, type, props))
+          .map(({ name, type, props, icon: Icon }) => ({
+            title: `Turn into ${name}`,
+            group: "Turn into",
+            icon: <Icon size={18} />,
+            onItemClick: () => {
+              editor.updateBlock(block.id, {
+                type,
+                props,
+              } as Parameters<typeof editor.updateBlock>[1])
+            },
+          }))
+      : []
   const { propSchema } = editor.schema.blockSchema[block.type]
   const colors = (
     [
@@ -402,6 +413,7 @@ export function slashItems(
     },
   ]
 
+  const bare = isBareLine(editor, query)
   const items = [
     ...group("Basic blocks", basic),
     ...group("Media", media),
@@ -410,8 +422,9 @@ export function slashItems(
     ...group("Advanced", [...advanced, ...defaults.values()]),
     ...group("Inline", inline),
     ...group("Templates", templates),
-    ...actionItems(editor, actions),
-    ...(query.trim() ? styleItems(editor) : []),
+    // Di baris kosong tidak ada yang bisa disalin, dipindah, atau diubah.
+    ...(bare ? [] : actionItems(editor, actions)),
+    ...(query.trim() ? styleItems(editor, bare) : []),
   ]
   // "/table" lalu Enter membuat tabel data, bukan tabel sederhana.
   if (!/^tab/i.test(query)) return items
