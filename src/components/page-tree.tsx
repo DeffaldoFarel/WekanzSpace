@@ -14,7 +14,6 @@ import {
   EllipsisIcon,
   LayoutTemplateIcon,
   PlusIcon,
-  TableIcon,
   Trash2Icon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -98,7 +97,6 @@ function dropFrom(event: DragMoveEvent): Drop {
 type Actions = {
   activeId?: string
   databases: ReadonlySet<string>
-  onCreateTable: (parent: string) => void
   onUseTemplate: (parent: string) => void
   onCreate: (parent: string) => void
   onTrash: (page: Page) => void
@@ -173,7 +171,6 @@ function TreeItem({
   activeId,
   databases,
   onCreate,
-  onCreateTable,
   onUseTemplate,
   onTrash,
 }: Actions & {
@@ -253,17 +250,6 @@ function TreeItem({
               <PageActions page={node} />
               <DropdownMenuSeparator />
               {!isTable && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    onToggle(node.id, true)
-                    onCreateTable(node.id)
-                  }}
-                >
-                  <TableIcon />
-                  Tambah tabel di dalam
-                </DropdownMenuItem>
-              )}
-              {!isTable && (
                 <DropdownMenuItem onClick={() => onUseTemplate(node.id)}>
                   <LayoutTemplateIcon />
                   Tambah dari template
@@ -303,7 +289,6 @@ function TreeItem({
               drop={drop}
               activeId={activeId}
               databases={databases}
-              onCreateTable={onCreateTable}
               onUseTemplate={onUseTemplate}
               onCreate={onCreate}
               onTrash={onTrash}

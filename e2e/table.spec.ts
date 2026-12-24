@@ -92,7 +92,7 @@ test("baris dibuka sebagai halaman lengkap dan tidak memenuhi sidebar", async ({
   await register(page)
   const table = await createTable(page, "Buku")
   await addRow(page, "Laskar Pelangi")
-  await expect(sidebar(page).getByRole("link")).toHaveText(["Buku"])
+  await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah", "Buku"])
 
   await cell(page, "Nama", "Laskar Pelangi").hover()
   await page.getByRole("link", { name: "Buka Laskar Pelangi" }).click()

@@ -211,7 +211,8 @@ test("tampilan daftar dan galeri", async ({ page }) => {
   await page.getByRole("option", { name: "Selesai" }).click()
 
   await addView(page, "Daftar")
-  const items = page.locator("article li")
+  // Tautan balik ke "Rumah" di bawah tabel bukan barisnya.
+  const items = page.locator("article li").filter({ hasNotText: "Rumah" })
   await expect(items).toHaveText([/^Satu/, /^Dua.*Selesai/, /^Tiga/])
   await items.nth(2).hover()
   await drag(
@@ -292,5 +293,9 @@ test("template baris mengisi kolom dan tulisan baris baru", async ({
   await page.getByRole("button", { name: "Template baris" }).click()
   await page.getByRole("button", { name: /^Hapus template/ }).click()
   await expect(page.getByText("Template dipindahkan ke sampah.")).toBeVisible()
-  await expect(sidebar(page).getByRole("link")).toHaveCount(2)
+  await expect(sidebar(page).getByRole("link")).toHaveText([
+    "Rumah",
+    "Bug",
+    "Bug (salinan)",
+  ])
 })

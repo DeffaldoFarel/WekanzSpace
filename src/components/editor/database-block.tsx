@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { createReactBlockSpec } from "@blocknote/react"
-import { Link, useParams } from "@tanstack/react-router"
+import { useParams } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 import {
   DatabaseView,
@@ -54,25 +54,17 @@ function Embedded({
   if (!databases) return null
   if (!database || !page) return <Note>Tabel ini sudah dihapus.</Note>
   const title = page.title || "Tanpa judul"
-  const link = (
-    <Link
-      to="/p/$pageId"
-      params={{ pageId: page.id }}
-      draggable={false}
-      title="Buka tabel sebagai halaman"
-      className="flex w-fit max-w-full items-center gap-1.5 py-1 text-base font-semibold hover:underline"
-    >
-      <PageIcon page={page} />
-      <span className="truncate">{title}</span>
-    </Link>
-  )
   if (isInTrash(pages, page.id)) {
     return <Note>Tabel “{title}” ada di sampah.</Note>
   }
   return (
     <section aria-label={`Tabel ${title}`} className="w-full min-w-0 text-sm">
-      {link}
+      <p className="flex items-center gap-1.5 py-1 text-base font-semibold">
+        <PageIcon page={page} />
+        <span className="truncate">{title}</span>
+      </p>
       <DatabaseView
+        embedded
         database={database}
         pages={pages}
         className="w-full"

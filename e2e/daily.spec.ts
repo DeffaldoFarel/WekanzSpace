@@ -8,6 +8,7 @@ import {
   cell,
   createPage,
   createTable,
+  insertTable,
   editor,
   expectSaved,
   register,
@@ -155,11 +156,9 @@ test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async (
   await uploadImage(page)
   await addSubPage(page, "Induk", "Anak")
   await writeMention(page, "Induk")
-  await link(page, "Induk").hover()
-  await page.getByRole("button", { name: "Menu Induk" }).click()
-  await page.getByRole("menuitem", { name: "Tambah tabel di dalam" }).click()
-  await expect(titleBox(page)).toHaveValue("")
-  await titleBox(page).fill("Tugas")
+  await link(page, "Induk").click()
+  await expect(editor(page)).toContainText("tulisan induk")
+  await insertTable(page, "Tugas")
   await addRow(page, "Bayar listrik")
   await cell(page, "Status", "Bayar listrik").click()
   await page.getByRole("option", { name: "Selesai" }).click()
@@ -241,12 +240,13 @@ test("ekspor semua: halaman, tabel, lampiran, dan tautan antar file", async ({
     "Induk.md",
     "Induk/Anak.md",
     "Induk/titik.png",
-    "Tugas.csv",
+    "Rumah.md",
+    "Rumah/Tugas.csv",
   ])
   expect(Buffer.from(files["Induk/titik.png"])).toEqual(PNG)
   expect(strFromU8(files["Induk.md"])).toContain("](Induk/titik.png)")
   expect(strFromU8(files["Induk/Anak.md"])).toContain("[Induk](../Induk.md)")
-  expect(strFromU8(files["Tugas.csv"])).toContain('"Bayar, listrik",,')
+  expect(strFromU8(files["Rumah/Tugas.csv"])).toContain('"Bayar, listrik",,')
 })
 
 test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {

@@ -267,9 +267,17 @@ test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async
   // Tabelnya menjadi sub-halaman, jadi tidak hilang bila bloknya dihapus.
   await page.getByRole("button", { name: "Buka Beranda", exact: true }).click()
   await expect(link(page, "Tugas")).toBeVisible()
-  await block.getByRole("link", { name: "Tugas" }).click()
+  // Layar penuh dibuka lewat toolbarnya, dengan tampilan yang sama.
+  await block.getByRole("button", { name: "Tambah tampilan" }).click()
+  await page.getByRole("menuitem", { name: "Daftar" }).click()
+  await expectSaved(page)
+  await block.getByRole("link", { name: "Buka layar penuh" }).click()
   await expect(titleBox(page)).toHaveValue("Tugas")
-  await expect(cell(page, "Nama", "Bayar listrik")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Daftar" })).toBeVisible()
+  await expect(page.getByRole("table")).toHaveCount(0)
+  await expect(
+    page.getByRole("link", { name: "Buka layar penuh" })
+  ).toHaveCount(0)
 })
 
 test("kanban dan kalender dari tabel yang ada; pilihannya diingat halaman", async ({
@@ -386,7 +394,7 @@ test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async (
   await expect(cell(page, "Nama", "Satu")).toBeVisible()
 
   // Blok bisa dihapus lewat menunya; tabelnya sendiri tetap ada.
-  await block.getByRole("link", { name: "Tugas" }).hover()
+  await block.getByText("Tugas", { exact: true }).hover()
   await page.getByRole("button", { name: "Buka menu blok" }).click()
   await page.getByRole("menuitem", { name: "Hapus" }).click()
   await expect(block).toHaveCount(0)

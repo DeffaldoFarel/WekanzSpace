@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react"
-import { useNavigate } from "@tanstack/react-router"
-import { PlusIcon } from "lucide-react"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { Maximize2Icon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
@@ -31,11 +31,13 @@ import { FilterControl, SearchControl, SortControl } from "./view-controls"
 import { ViewTabs, addMissingColumn } from "./view-tabs"
 import { viewTypes } from "./view-types"
 
+const lastViewKey = (databaseId: string) => `wekanzspace_view:${databaseId}`
+
 /** Tabel sebagai halamannya sendiri. Tampilan terakhir diingat di perangkat. */
 export function DatabasePage(
   props: Pick<DatabaseViewProps, "database" | "pages" | "editable">
 ) {
-  const key = `wekanzspace_view:${props.database.id}`
+  const key = lastViewKey(props.database.id)
   const [viewId, setViewId] = useState(() => localStorage.getItem(key))
   return (
     <DatabaseView
@@ -60,6 +62,8 @@ export type DatabaseViewProps = {
   className: string
   /** Isinya saja, untuk kartu di halaman ringkasan. */
   bare?: boolean
+  /** Di tengah tulisan: toolbarnya bisa membuka tabel selayar penuh. */
+  embedded?: boolean
 }
 
 export function DatabaseView({
@@ -70,6 +74,7 @@ export function DatabaseView({
   onSelectView,
   className,
   bare = false,
+  embedded = false,
 }: DatabaseViewProps) {
   const { views } = database
   const {
@@ -183,6 +188,22 @@ export function DatabaseView({
             columns={dataColumns(columns)}
           />
           <RulesControl database={database} />
+          {embedded && (
+            <Link
+              to="/p/$pageId"
+              params={{ pageId: database.id }}
+              draggable={false}
+              aria-label="Buka layar penuh"
+              title="Buka layar penuh"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              // Tampilan yang sedang dilihat ikut terbuka di sana.
+              onClick={() =>
+                localStorage.setItem(lastViewKey(database.id), view.id)
+              }
+            >
+              <Maximize2Icon />
+            </Link>
+          )}
           <div className="flex">
             <Button size="sm" disabled={adding} onClick={() => void addRow()}>
               <PlusIcon /> Baris baru

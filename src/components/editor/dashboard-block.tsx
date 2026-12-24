@@ -272,7 +272,8 @@ function AddCard({
       <PopoverContent align="start" className="w-72 gap-2.5">
         {available.length === 0 ? (
           <p className="text-muted-foreground">
-            Belum ada tabel. Buat dulu lewat “Tabel baru” di sidebar.
+            Belum ada tabel. Buat dulu dengan mengetik “/tabel” di sebuah
+            halaman.
           </p>
         ) : (
           <>

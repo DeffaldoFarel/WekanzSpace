@@ -115,13 +115,29 @@ export const cell = (page: Page, column: string, row: string) =>
     .getByLabel(new RegExp(`^${column}, ${row.replace(/[{}]/g, "\\$&")}(:|$)`))
     .and(page.locator(":not(input[type=date])"))
 
-export async function createTable(page: Page, title: string) {
-  const before = page.url()
-  await page.getByRole("button", { name: "Tabel baru" }).click()
-  await expect(page).not.toHaveURL(before)
-  await titleBox(page).fill(title)
+/** Buat tabel di akhir halaman yang terbuka, lalu buka selayar penuh. */
+export async function insertTable(page: Page, title: string) {
+  await editor(page).locator(".bn-block-outer").last().click()
+  // Editor memasang kursornya sesaat setelah diklik.
+  await page.waitForTimeout(150)
+  await page.keyboard.press("Control+End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("/tabel data")
+  await page.getByRole("option", { name: /^Tabel data/ }).click()
+  await page.getByRole("combobox", { name: "Cari atau buat tabel" }).fill(title)
+  await page.getByRole("option", { name: /^Buat tabel/ }).click()
+  const block = page.getByRole("region", { name: `Tabel ${title}` })
+  await expect(block).toBeVisible()
   await expectSaved(page)
+  await block.getByRole("link", { name: "Buka layar penuh" }).click()
+  await expect(titleBox(page)).toHaveValue(title)
   return page.url()
+}
+
+/** Tabel di dalam halaman baru, terbuka selayar penuh. */
+export async function createTable(page: Page, title: string) {
+  await createPage(page, "Rumah")
+  return insertTable(page, title)
 }
 
 export async function fill(

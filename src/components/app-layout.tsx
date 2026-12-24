@@ -19,7 +19,6 @@ import {
   SearchIcon,
   SettingsIcon,
   SunIcon,
-  TableIcon,
   Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -46,7 +45,7 @@ import {
   useCurrentUser,
 } from "@/lib/baseforge"
 import { useToday } from "@/lib/clock"
-import { createDatabase, useDatabaseIds, useDatabases } from "@/lib/databases"
+import { useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
@@ -114,11 +113,8 @@ function Workspace() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  const create = async (
-    parent: string | null,
-    make: (parent: string | null) => Promise<Page | null> = createPage
-  ) => {
-    const page = await make(parent)
+  const create = async (parent: string | null) => {
+    const page = await createPage(parent)
     if (page) {
       await navigate({ to: "/p/$pageId", params: { pageId: page.id } })
     }
@@ -162,9 +158,6 @@ function Workspace() {
               <SidebarButton onClick={() => void create(null)}>
                 <PlusIcon /> Halaman baru
               </SidebarButton>
-              <SidebarButton onClick={() => void create(null, createDatabase)}>
-                <TableIcon /> Tabel baru
-              </SidebarButton>
               <SidebarButton onClick={() => setTemplate({ parent: null })}>
                 <LayoutTemplateIcon /> Dari template
               </SidebarButton>
@@ -183,9 +176,6 @@ function Workspace() {
                   <PageTree
                     pages={pages.data}
                     databases={databaseIds}
-                    onCreateTable={(parent) =>
-                      void create(parent, createDatabase)
-                    }
                     onUseTemplate={(parent) => setTemplate({ parent })}
                     activeId={pageId}
                     onCreate={(parent) => void create(parent)}
