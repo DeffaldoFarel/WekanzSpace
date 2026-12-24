@@ -12,6 +12,11 @@ import { LinkedBlock } from "@/components/editor/linked-block"
 import { MentionMenu } from "@/components/editor/mention-menu"
 import { SlashMenu, TextToolbar } from "@/components/editor/menus"
 import { Outline } from "@/components/editor/outline"
+import {
+  offerAfterPaste,
+  PastedLinkMenu,
+  type PastedLink,
+} from "@/components/editor/paste-link"
 import { initialContent, schema } from "@/components/editor/schema"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
@@ -120,12 +125,14 @@ function LoadedEditor({
   const theme = useResolvedTheme()
   const { width, hideOutline } = layoutOf(page)
   const status = useSyncExternalStore(saver.subscribe, saver.getStatus)
+  const [pasted, setPasted] = useState<PastedLink>()
   const editor = useCreateBlockNote({
     schema,
     initialContent: initialContent(blocks),
     dictionary,
     uploadFile: (file) => uploadFile(page.id, file),
     resolveFileUrl,
+    pasteHandler: offerAfterPaste(setPasted),
   })
 
   useEffect(() => onStatus(status), [status, onStatus])
@@ -181,6 +188,11 @@ function LoadedEditor({
         <TextToolbar editor={editor} />
         <MentionMenu editor={editor} pageId={page.id} />
         <BlockMenu editor={editor} />
+        <PastedLinkMenu
+          editor={editor}
+          pasted={pasted}
+          onClose={() => setPasted(undefined)}
+        />
       </BlockNoteView>
       {!isPanel && <LinkedBlock editor={editor} />}
       {!hideOutline && (

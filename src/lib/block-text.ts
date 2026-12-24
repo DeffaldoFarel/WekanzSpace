@@ -1,4 +1,4 @@
-import { DATE } from "./blocks"
+import { BOOKMARK, DATE } from "./blocks"
 import { formatRange } from "./calendar"
 
 /** Teks polos dari isi editor, untuk pencarian. */
@@ -28,7 +28,8 @@ export function blocksToText(blocks: unknown): string {
     if (!Array.isArray(list)) return
     for (const block of list as Record<string, unknown>[]) {
       const props = (block.props ?? {}) as Record<string, unknown>
-      const line = [inline(block.content), props.name, props.caption]
+      const title = block.type === BOOKMARK && props.title
+      const line = [inline(block.content), props.name, props.caption, title]
         .filter((part) => typeof part === "string" && part.trim())
         .join(" ")
       if (line) lines.push(line)

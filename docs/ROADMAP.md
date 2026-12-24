@@ -18,6 +18,7 @@ Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Co
 | Kolom berdampingan | ✅ 2–5 | ✅ | ✅ 2–4 | 4 |
 | Tanggal dan pengingat di tulisan | ✅ | ❔ | ✅ | 4 |
 | Lebar dan huruf per halaman | ✅ | ✅ | ✅ | 4 |
+| Kartu pratinjau dan sematan tautan | ✅ | ✅ | ✅ | 4 |
 | Kunci halaman | ✅ | ❔ | ✅ | 4 |
 | Relasi antar tabel | ✅ | ✅ ¹ | ✅ | 6 |
 | Filter "dan" / "atau" | ✅ bertingkat | ❔ | 🟡 salah satu, tanpa tingkat | 5 |
@@ -59,7 +60,9 @@ Ikon dan sampul, template bawaan dan buatan sendiri, blok sorotan, daftar isi ot
 
 Tiap blok punya menu untuk mengubah jenisnya, menduplikat, memindahkannya ke halaman lain, dan menyalin tautannya. Menu `@` juga menyisipkan tanggal, pengingat, dan halaman baru. Tulisan bisa dibagi menjadi 2–4 kolom, dan tiap halaman punya lebar, huruf, kerangka judul, serta kunci sendiri.
 
-Belum: kartu pratinjau dan sematan tautan, cetak atau PDF, tab, blok yang sama di beberapa halaman, rumus matematika, diagram Mermaid, dan mode presentasi.
+Tautan yang ditempel bisa menjadi kartu pratinjau atau menampilkan isinya langsung, misalnya video YouTube, Google Maps, dan Spotify.
+
+Belum: cetak atau PDF, tab, blok yang sama di beberapa halaman, rumus matematika, diagram Mermaid, dan mode presentasi.
 
 ### 5. Tabel lebih kuat (sisa: impor)
 Sudah ada: kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang; mengganti jenis kolom; menggeser baris; filter "atau"; pencarian isi sel; tampilan daftar dan galeri; dan template baris.

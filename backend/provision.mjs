@@ -1,9 +1,10 @@
-// Menyiapkan proyek dan koleksi WekanzSpace di sebuah server BaseForge.
+// Menyiapkan proyek, koleksi, dan fungsi WekanzSpace di sebuah server BaseForge.
 // Aman dijalankan berulang: yang sudah ada tidak dibuat ulang.
 //
 //   BASEFORGE_URL=... BASEFORGE_ADMIN_TOKEN=... npm run provision
 
 import { pathToFileURL } from "node:url"
+import { linkPreviewFunction } from "./link-preview.mjs"
 import { PROJECT_NAME, collections } from "./schema.mjs"
 
 export async function provision(url, adminToken) {
@@ -59,6 +60,13 @@ export async function provision(url, adminToken) {
     console.log(
       `Kolom baru di ${def.name}: ${missing.map((f) => f.name).join(", ")}`
     )
+  }
+  const { functions } = await call("GET", `/${project.id}/functions`)
+  for (const def of [linkPreviewFunction]) {
+    // PATCH juga memulihkan pengaturan yang diubah di luar berkas ini.
+    if (functions.some((f) => f.name === def.name)) {
+      await call("PATCH", `/${project.id}/functions/${def.name}`, def)
+    } else await call("POST", `/${project.id}/functions`, def)
   }
   return project.id
 }

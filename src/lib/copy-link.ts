@@ -1,8 +1,10 @@
 import { toast } from "sonner"
 
 /** Salin alamat halaman, atau satu blok di dalamnya. */
-export async function copyLink(page: string, block?: string) {
-  const url = `${location.origin}/p/${page}${block ? `#${block}` : ""}`
+export const copyLink = (page: string, block?: string) =>
+  copyUrl(`${location.origin}/p/${page}${block ? `#${block}` : ""}`)
+
+export async function copyUrl(url: string) {
   try {
     await navigator.clipboard.writeText(url)
     toast.success("Tautan disalin.")

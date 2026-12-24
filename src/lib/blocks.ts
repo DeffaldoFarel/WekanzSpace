@@ -17,6 +17,9 @@ export const TOC = "toc"
 export const DATABASE = "database"
 export const BUTTON = "actionButton"
 export const DASHBOARD = "dashboard"
+/** Kartu pratinjau sebuah tautan, dan isi tautan yang tampil langsung. */
+export const BOOKMARK = "bookmark"
+export const EMBED = "embed"
 /** Kolom berdampingan: sebuah deret berisi dua kolom atau lebih. */
 export const COLUMNS = "columnList"
 export const COLUMN = "column"
@@ -35,7 +38,7 @@ function visit(value: unknown, callback: (node: Node) => void) {
 }
 
 /** ID halaman dari tautan biasa ke aplikasi ini, misalnya hasil menempel URL. */
-function linkedPage(href: unknown): string | undefined {
+export function linkedPage(href: unknown): string | undefined {
   if (typeof href !== "string") return undefined
   const origin = globalThis.location?.origin
   const path = origin && href.startsWith(origin + "/")
@@ -73,7 +76,8 @@ export const isBlank = (blocks: Blocks) =>
 /**
  * Ubah blok buatan sendiri menjadi blok biasa, untuk dibaca di luar aplikasi.
  * Daftar isi dan tombol dihilangkan, tabel dan ringkasan menjadi tautan ke
- * tabelnya, dan isi kolom ditulis berurutan.
+ * tabelnya, kartu dan sematan menjadi tautan biasa, dan isi kolom ditulis
+ * berurutan.
  */
 export function plainBlocks(blocks: Blocks): Blocks {
   return (blocks as Node[]).flatMap((original): Node[] => {
@@ -99,6 +103,12 @@ export function plainBlocks(blocks: Blocks): Blocks {
         content: [{ type: PAGE_LINK, props: { pageId } }],
         children: [],
       }))
+    }
+    if (block.type === BOOKMARK || block.type === EMBED) {
+      if (!props.url) return []
+      const text = { type: "text", text: props.title || props.url, styles: {} }
+      const link = { type: "link", href: props.url, content: [text] }
+      return [{ type: "paragraph", props: {}, content: [link], children }]
     }
     if (block.type === CALLOUT) {
       const content = Array.isArray(block.content) ? block.content : []

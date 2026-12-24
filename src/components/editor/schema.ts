@@ -4,6 +4,7 @@ import {
   defaultInlineContentSpecs,
 } from "@blocknote/core"
 import {
+  BOOKMARK,
   BUTTON,
   CALLOUT,
   COLUMN,
@@ -11,6 +12,7 @@ import {
   DASHBOARD,
   DATABASE,
   DATE,
+  EMBED,
   PAGE_LINK,
   TOC,
 } from "@/lib/blocks"
@@ -21,6 +23,7 @@ import { column, columns } from "./columns"
 import { dashboardBlock } from "./dashboard-block"
 import { databaseBlock } from "./database-block"
 import { dateMention } from "./date-mention"
+import { bookmarkBlock, embedBlock } from "./link-block"
 import { pageLink } from "./page-link"
 import { toc } from "./toc"
 
@@ -33,6 +36,8 @@ export const schema = BlockNoteSchema.create({
     [DATABASE]: databaseBlock(),
     [DASHBOARD]: dashboardBlock(),
     [BUTTON]: actionButton(),
+    [BOOKMARK]: bookmarkBlock(),
+    [EMBED]: embedBlock(),
     [COLUMNS]: columns(),
     [COLUMN]: column(),
   },

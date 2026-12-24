@@ -30,7 +30,7 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 
 ## Menyiapkan BaseForge yang online
 
-1. `BASEFORGE_URL=... BASEFORGE_ADMIN_TOKEN=... npm run provision` membuat proyek dan koleksinya,
+1. `BASEFORGE_URL=... BASEFORGE_ADMIN_TOKEN=... npm run provision` membuat proyek, koleksi, dan fungsinya,
    lalu mencetak ID proyek.
 2. Isi `.env.production.local` mengikuti `.env.example`, lalu `npm run build`. Hasilnya di `dist/`;
    semua alamat yang tidak dikenal harus diarahkan ke `index.html`.
@@ -64,7 +64,9 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/text-dates.ts`, `text-reminders.ts` | Tanggal `@` di tengah tulisan, dan pengingatnya yang disalin ke halamannya |
 | `src/lib/move-blocks.ts` | Memindahkan blok ke halaman lain beserta file dan tabelnya |
 | `src/lib/page-layout.ts` | Lebar, huruf, dan kerangka satu halaman |
-| `src/components/editor/` | Skema editor dan blok sendiri: menu `@`, menu blok, kolom berdampingan, sorotan, daftar isi, tabel di tengah tulisan |
+| `backend/link-preview.mjs`, `src/lib/link-preview.ts` | Judul dan gambar sebuah tautan, diambilkan oleh fungsi `link_preview` di BaseForge |
+| `src/lib/embeds.ts` | Alamat sematan YouTube, Google Maps, dan layanan lain |
+| `src/components/editor/` | Skema editor dan blok sendiri: menu `@`, menu blok, kartu tautan dan sematan, kolom berdampingan, sorotan, daftar isi, tabel di tengah tulisan |
 | `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
 | `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, dan kolom di halaman baris |

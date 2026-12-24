@@ -151,7 +151,9 @@
 .page-font {
   font-family: var(--page-font, var(--font-sans));
 }
-.page-editor .bn-editor :is(.database-block, .dashboard-block, .action-button) {
+.page-editor
+  .bn-editor
+  :is(.database-block, .dashboard-block, .action-button, .link-block) {
   font-family: var(--font-sans);
 }
 .page-font[data-font="serif"] {
@@ -297,12 +299,14 @@
 }
 /* Tabel, ringkasan, dan tombol di tengah tulisan memakai gaya aplikasi, bukan gaya teks editor.
    Gaya aplikasi ada di dalam @layer, sedangkan gaya editor tidak. */
-.page-editor .bn-editor :is(.database-block, .dashboard-block, .action-button) {
+.page-editor
+  .bn-editor
+  :is(.database-block, .dashboard-block, .action-button, .link-block) {
   white-space: normal;
 }
 .page-editor
   .bn-editor
-  :is(.database-block, .dashboard-block, .action-button)
+  :is(.database-block, .dashboard-block, .action-button, .link-block)
   * {
   &,
   &::before,

@@ -16,6 +16,7 @@ import {
 } from "@blocknote/react"
 import { useNavigate, useParams } from "@tanstack/react-router"
 import {
+  AppWindowIcon,
   CheckIcon,
   Columns2Icon,
   Columns3Icon,
@@ -23,6 +24,7 @@ import {
   CornerUpRightIcon,
   LinkIcon,
   PaletteIcon,
+  PanelTopIcon,
   RefreshCwIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -45,6 +47,7 @@ import { findPages, type Page } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import { useCurrentPage, useOpenedRow } from "@/lib/row-panel"
 import { isInColumn } from "./columns"
+import { onlyLink, showLink } from "./link-actions"
 import { turnIntoItems } from "./menus"
 import type { Editor } from "./schema"
 
@@ -156,6 +159,7 @@ function TurnInto({
   const { Root, Trigger, Dropdown, Item } = useComponentsContext()!.Generic.Menu
   const portalElement = usePortalElement()
   const hasText = Array.isArray(block.content)
+  const link = onlyLink(block)
   const canSplit = block.type !== COLUMNS && !isInColumn(editor, block.id)
   if (!hasText && !canSplit) return null
 
@@ -202,6 +206,24 @@ function TurnInto({
               {isKind(block, type, props) && <CheckIcon className="ml-auto" />}
             </Item>
           ))}
+        {link && (
+          <>
+            <Item
+              className="bn-menu-item"
+              icon={<PanelTopIcon size={16} />}
+              onClick={() => void showLink(editor, block.id, "card", link)}
+            >
+              Kartu tautan
+            </Item>
+            <Item
+              className="bn-menu-item"
+              icon={<AppWindowIcon size={16} />}
+              onClick={() => void showLink(editor, block.id, "embed", link)}
+            >
+              Sematan
+            </Item>
+          </>
+        )}
         {canSplit && (
           <>
             <Item

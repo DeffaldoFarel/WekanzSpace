@@ -14,6 +14,7 @@ import {
 import { SuggestionMenu } from "@blocknote/core/extensions"
 import { useNavigate } from "@tanstack/react-router"
 import {
+  AppWindowIcon,
   AtSignIcon,
   Columns2Icon,
   Columns3Icon,
@@ -23,16 +24,19 @@ import {
   LightbulbIcon,
   ListTreeIcon,
   MousePointerClickIcon,
+  PanelTopIcon,
   TablePropertiesIcon,
 } from "lucide-react"
 import { viewTypes } from "@/components/database/view-types"
 import {
+  BOOKMARK,
   BUTTON,
   CALLOUT,
   COLUMN,
   COLUMNS,
   DASHBOARD,
   DATABASE,
+  EMBED,
   PAGE_LINK,
   TOC,
 } from "@/lib/blocks"
@@ -145,6 +149,39 @@ function slashItems(
       icon: <MousePointerClickIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: BUTTON })
+      },
+    },
+  ])
+  insert("Media", [
+    {
+      title: "Kartu tautan",
+      subtext: "Judul, keterangan, dan gambar sebuah situs",
+      aliases: ["bookmark", "web", "link", "pratinjau", "url"],
+      icon: <PanelTopIcon size={18} />,
+      onItemClick: () => {
+        insertOrUpdateBlockForSlashMenu(editor, { type: BOOKMARK })
+      },
+    },
+    {
+      title: "Sematan",
+      subtext: "YouTube, Google Maps, Spotify, Figma, dan lainnya",
+      aliases: [
+        "embed",
+        "iframe",
+        "youtube",
+        "vimeo",
+        "peta",
+        "maps",
+        "google",
+        "spotify",
+        "figma",
+        "instagram",
+        "tiktok",
+        "twitter",
+      ],
+      icon: <AppWindowIcon size={18} />,
+      onItemClick: () => {
+        insertOrUpdateBlockForSlashMenu(editor, { type: EMBED })
       },
     },
   ])
