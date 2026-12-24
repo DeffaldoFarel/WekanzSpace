@@ -7,6 +7,7 @@ import {
   type Database,
 } from "./databases"
 import { loadContents, saveEverything, type Blocks } from "./documents"
+import { formulaNeeds, withFormulaTexts } from "./page-formulas"
 import { fetchPages } from "./pages"
 import { buildTree, type Page, type PageNode } from "./page-tree"
 import type { Column, Values } from "./table"
@@ -59,6 +60,31 @@ export async function withSynced(snapshot: Snapshot): Promise<Snapshot> {
       [...snapshot.contents].map(([id, blocks]) => [
         id,
         inlineSynced(blocks, found),
+      ])
+    ),
+  }
+}
+
+/** Dengan hasil rumus di tengah tulisannya; tabelnya bisa dari mana saja. */
+export async function withFormulas(snapshot: Snapshot): Promise<Snapshot> {
+  const tables = getTables(await fetchDatabases(), snapshot.pages)
+  const bodies = [...snapshot.contents]
+  const needs = [
+    ...new Set(bodies.flatMap(([, blocks]) => formulaNeeds(blocks, tables))),
+  ]
+  const rows = await Promise.all(needs.map((id) => fetchRowValues(id)))
+  const stored = new Map(needs.map((id, i) => [id, rows[i]]))
+  const reader = tables.reader(
+    (table, row) => stored.get(table)?.[row]?.value,
+    today(),
+    (table, row) => stored.get(table)?.[row]?.version
+  )
+  return {
+    ...snapshot,
+    contents: new Map(
+      bodies.map(([id, blocks]) => [
+        id,
+        withFormulaTexts(blocks, tables, reader),
       ])
     ),
   }

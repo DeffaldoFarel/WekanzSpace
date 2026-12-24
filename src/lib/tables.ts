@@ -3,6 +3,7 @@ import { fileName } from "./file-ref"
 import {
   FormulaError,
   compile,
+  moveFormula,
   type Formula,
   type FormulaType,
 } from "./formula"
@@ -93,6 +94,16 @@ export const reverseColumns = (
       .filter((column) => isReverseOf(column, table, id))
       .map((column) => ({ table: config.id, column }))
   )
+
+/** Penghitung isi sel dan rumus dari isi tersimpan tabel-tabelnya. */
+export type Reader = {
+  row: (table: string, page: Page) => Row
+  /** `read` memberi isi kolom yang disebut rumus tanpa nama tabel. */
+  run: (formula: Formula, read: (id: string) => Value) => Value
+}
+
+/** Rumus di tengah tulisan, atau alasan ia tidak bisa dihitung. */
+export type PageFormula = { formula?: Formula; error?: string; needs: string[] }
 
 export class Tables {
   private configs: Map<string, TableConfig>
@@ -266,34 +277,74 @@ export class Tables {
       }
     }
     if (column.type === "formula") {
-      const formula = compile(column.formula ?? "", (reference) => {
-        const [id, other] = reference.split("/").reverse()
-        if (other && !this.has(other)) {
-          throw new FormulaError(
-            "A table it reads has been deleted or is in the Trash."
-          )
-        }
-        if (other) needs.add(other)
-        const used = this.use(other ?? table, id, needs)
-        if (used.type === "button") {
-          throw new FormulaError(`The “${used.name}” button has no actions.`)
-        }
-        return formulaType(used)
-      })
+      const formula = this.compile(column.formula ?? "", needs, (id) =>
+        this.use(table, id, needs)
+      )
       return { column: { ...column, result: formula.type }, formula, needs }
     }
     return { column, needs }
+  }
+
+  /** `own` mencari kolom yang disebut tanpa nama tabel. */
+  private compile(
+    source: string,
+    needs: Set<string>,
+    own: (id: string) => Column
+  ): Formula {
+    return compile(source, (reference) => {
+      const [id, other] = reference.split("/").reverse()
+      if (other && !this.has(other)) {
+        throw new FormulaError(
+          "A table it reads has been deleted or is in the Trash."
+        )
+      }
+      if (other) needs.add(other)
+      const used = other ? this.use(other, id, needs) : own(id)
+      if (used.type === "button") {
+        throw new FormulaError(`The “${used.name}” button has no actions.`)
+      }
+      return formulaType(used)
+    })
+  }
+
+  /** Rumus yang sama, dengan ID terbaru untuk kolom yang jenisnya diganti. */
+  current(source: string): string {
+    return source.replace(
+      /\{([^{}/]+)\/([^{}]+)\}/g,
+      (match, table: string, id: string) => {
+        const columns = this.configs.get(table)?.columns ?? []
+        if (columns.some((c) => c.id === id)) return match
+        const next = columns.find((c) => c.was?.includes(id))
+        return next ? `{${table}/${next.id}}` : match
+      }
+    )
+  }
+
+  /** Rumus di tengah tulisan, yang membaca `controls` dan tabel mana pun. */
+  pageFormula(source: string, controls: Column[]): PageFormula {
+    const needs = new Set<string>()
+    try {
+      const formula = this.compile(this.current(source), needs, (id) => {
+        const control = controls.find((c) => c.id === id)
+        if (control) return control
+        throw new FormulaError("A control it uses has been deleted.")
+      })
+      return { formula, needs: [...needs] }
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error
+      return { error: error.message, needs: [] }
+    }
   }
 
   /**
    * Penghitung isi sel dari isi tersimpan tabel-tabel di `needs`.
    * Tiap sel dihitung sekali, walau dipakai banyak kolom.
    */
-  evaluator(
-    read: ReadStored,
-    today: string,
-    savedAt?: ReadSaved
-  ): (table: string, page: Page) => Row {
+  evaluator(...args: Parameters<Tables["reader"]>): Reader["row"] {
+    return this.reader(...args).row
+  }
+
+  reader(read: ReadStored, today: string, savedAt?: ReadSaved): Reader {
     const cells = new Map<string, Value>()
     const lists = new Map<string, Value[]>()
     const memo = new Map()
@@ -395,18 +446,15 @@ export class Tables {
           linked(page, table, link).map((row) => cell(target, row, source))
         )
       }
-      return this.resolve(table, column).formula!.run({
-        today,
-        list,
-        memo,
-        read: (id) => {
-          const used = find(table, id)
-          return formulaValue(used, cell(table, page, used))
-        },
+      return run(this.resolve(table, column).formula!, (id) => {
+        const used = find(table, id)
+        return formulaValue(used, cell(table, page, used))
       })
     }
+    const run: Reader["run"] = (formula, read) =>
+      formula.run({ today, list, memo, read })
 
-    return (table, page) => {
+    const row: Reader["row"] = (table, page) => {
       const values = valuesOf(table, page.id)
       const derived = this.columns(table).filter(
         (column) => column.type === "relation" || isComputed(column)
@@ -423,6 +471,7 @@ export class Tables {
         },
       }
     }
+    return { row, run }
   }
 }
 
@@ -474,10 +523,9 @@ export function copyRelations(
         return { ...column, action: { ...column.action, table } }
       }
       if (column.formula) {
-        const formula = column.formula.replace(
-          /\{([^{}/]+)\//g,
-          (match, table: string) =>
-            copies.has(table) ? `{${copies.get(table)}/` : match
+        const formula = moveFormula(
+          column.formula,
+          (table) => copies.get(table) ?? table
         )
         return { ...column, formula }
       }

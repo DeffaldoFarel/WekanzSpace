@@ -1,7 +1,9 @@
 import { formatRange } from "./calendar"
+import { CONTROL, controlText, readControl } from "./controls"
 import { parseCards } from "./dashboard"
 import type { Blocks } from "./documents"
 import { FILE_SCHEME, fileName, isFileUrl } from "./file-ref"
+import { moveFormula } from "./formula"
 
 export { FILE_SCHEME }
 
@@ -32,6 +34,9 @@ export const SYNCED = "syncedBlock"
 export const MATH_BLOCK = "mathBlock"
 export const MATH = "math"
 export const DIAGRAM = "diagram"
+/** Rumus seperti di kolom tabel, di tengah tulisan; dan isian untuknya. */
+export const FORMULA = "formula"
+export { CONTROL }
 
 type Node = Record<string, unknown>
 const isNode = (value: unknown): value is Node =>
@@ -44,6 +49,29 @@ function visit(value: unknown, callback: (node: Node) => void) {
     callback(value)
     Object.values(value).forEach((item) => visit(item, callback))
   }
+}
+
+export const visitNodes = (
+  blocks: Blocks,
+  callback: (node: Record<string, unknown>) => void
+) => visit(blocks, callback)
+
+/** Salinan `blocks`, dengan bagian yang diberi penggantinya oleh `replace`. */
+export function mapNodes(
+  blocks: Blocks,
+  replace: (node: Record<string, unknown>) => unknown
+): Blocks {
+  const map = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(map)
+    if (!isNode(value)) return value
+    return (
+      replace(value) ??
+      Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, map(item)])
+      )
+    )
+  }
+  return map(blocks) as Blocks
 }
 
 /** ID halaman dari tautan biasa ke aplikasi ini, misalnya hasil menempel URL. */
@@ -180,6 +208,11 @@ function plainDates(value: unknown): unknown {
     const { date } = value.props as Node
     return { type: "text", text: formatRange(String(date)), styles: {} }
   }
+  // Rumusnya sudah dihitung lebih dulu (page-formulas.ts) saat diekspor.
+  if (value.type === CONTROL || value.type === FORMULA) {
+    const text = value.type === CONTROL && controlText(readControl(value.props))
+    return { type: "text", text: text || "", styles: {} }
+  }
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [key, plainDates(item)])
   )
@@ -239,6 +272,11 @@ export function rewriteBlocks(
         id ? database(String(id)) : id
       )
       return { ...value, props: { ...props, target, source } }
+    }
+    if (database && value.type === FORMULA) {
+      const props = value.props as Node
+      const formula = moveFormula(String(props.formula ?? ""), database)
+      return { ...value, props: { ...props, formula } }
     }
     if (page && value.type === PAGE_LINK) {
       return page(String((value.props as Node).pageId), value)

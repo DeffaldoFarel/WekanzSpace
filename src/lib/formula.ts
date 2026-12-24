@@ -1541,6 +1541,10 @@ export function columnLabels(
   return labels
 }
 
+/** Rumus yang sama dengan ID tabel lain yang diganti. */
+export const moveFormula = (formula: string, table: (id: string) => string) =>
+  formula.replace(/\{([^{}/]+)\//g, (_, id: string) => `{${table(id)}/`)
+
 export const columnReference = (label: string) =>
   `[${label.replace(/[\\\]]/g, "\\$&")}]`
 

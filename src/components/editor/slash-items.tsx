@@ -26,6 +26,8 @@ import {
   PanelTopIcon,
   RefreshCwIcon,
   SigmaIcon,
+  SlidersHorizontalIcon,
+  SquareFunctionIcon,
   TablePropertiesIcon,
   Trash2Icon,
   WorkflowIcon,
@@ -37,17 +39,25 @@ import {
   CALLOUT,
   COLUMN,
   COLUMNS,
+  CONTROL,
   DASHBOARD,
   DATABASE,
   EMBED,
+  FORMULA,
   PAGE_LINK,
   TAB,
   TABS,
   TOC,
 } from "@/lib/blocks"
+import {
+  CONTROL_KINDS,
+  controlName,
+  readControl,
+  type ControlKind,
+} from "@/lib/controls"
 import { copyLink } from "@/lib/copy-link"
 import { createPage } from "@/lib/pages"
-import type { ViewType } from "@/lib/table"
+import { newId, uniqueName, type ViewType } from "@/lib/table"
 import {
   builtInContent,
   builtInTemplates,
@@ -59,6 +69,7 @@ import { insertSynced } from "./new-synced"
 import { insertNewTable } from "./new-table"
 import type { Editor } from "./schema"
 import { newTab } from "./tabs"
+import { NEW_FORMULA, controlsOf, openNext } from "./use-controls"
 
 type Item = DefaultReactSuggestionItem
 
@@ -141,6 +152,40 @@ function insertColumns(editor: Editor, count: number) {
   } as Parameters<typeof editor.updateBlock>[1])
   const first = editor.getBlock(id)?.children[0]?.children[0]
   if (first) editor.setTextCursorPosition(first)
+}
+
+function insertFormula(editor: Editor) {
+  openNext(NEW_FORMULA)
+  editor.insertInlineContent([
+    { type: FORMULA, props: { formula: "", format: "" } },
+    " ",
+  ])
+}
+
+function insertControl(editor: Editor, kind: ControlKind) {
+  const names = controlsOf(editor).map((c) => ({ name: controlName(c) }))
+  const id = newId()
+  openNext(id)
+  editor.insertInlineContent([
+    {
+      type: CONTROL,
+      props: readControl({
+        id,
+        kind,
+        name: uniqueName(CONTROL_KINDS[kind], names),
+      }),
+    },
+    " ",
+  ])
+}
+
+const controlAliases: Record<ControlKind, string[]> = {
+  number: ["number"],
+  slider: ["slider", "range"],
+  checkbox: ["checkbox", "toggle", "switch"],
+  select: ["select", "dropdown", "choice"],
+  date: ["date picker"],
+  text: ["input", "text box"],
 }
 
 /** Isi template bawaan di halaman ini, menggantikan baris bila kosong. */
@@ -454,6 +499,30 @@ export function slashItems(
       subtext: "LaTeX inside a sentence; or type $$x^2$$",
       icon: <SigmaIcon size={18} />,
     },
+    {
+      title: "Formula",
+      subtext: "A result from tables and controls, inside a sentence",
+      aliases: ["formula", "calculate", "sum", "="],
+      icon: <SquareFunctionIcon size={18} />,
+      onItemClick: () => insertFormula(editor),
+    },
+    {
+      title: "Control",
+      subtext: "A slider, checkbox, or input that formulas can read",
+      aliases: ["control", "input"],
+      icon: <SlidersHorizontalIcon size={18} />,
+      onItemClick: () => insertControl(editor, "slider"),
+    },
+    // Tiap jenisnya hanya muncul bila dicari, supaya menunya ringkas.
+    ...(query.trim()
+      ? (Object.keys(CONTROL_KINDS) as ControlKind[]).map((kind): Item => ({
+          title: `${CONTROL_KINDS[kind]} control`,
+          subtext: "Formulas on this page can read it",
+          aliases: controlAliases[kind],
+          icon: <SlidersHorizontalIcon size={18} />,
+          onItemClick: () => insertControl(editor, kind),
+        }))
+      : []),
     ...take("emoji"),
   ]
   const templates = [

@@ -223,6 +223,22 @@ export function getTables(databases: Database[], pages: Page[]): Tables {
 export const useTables = () =>
   getTables(useDatabases().data ?? NONE, usePages().data ?? NO_PAGES)
 
+/** Penghitung untuk `needs`; undefined sampai isinya dimuat. */
+export function useReader(tables: Tables, needs: string[]) {
+  const { data, error } = useStoredRows(needs)
+  const day = useToday()
+  const reader = useMemo(() => {
+    if (!data || data.length !== needs.length) return undefined
+    const byTable = new Map(needs.map((table, i) => [table, data[i]]))
+    return tables.reader(
+      (table, page) => byTable.get(table)?.[page]?.value,
+      day,
+      (table, page) => byTable.get(table)?.[page]?.version
+    )
+  }, [tables, needs, data, day])
+  return { reader, error }
+}
+
 /** Isi beberapa tabel sekaligus; undefined sampai semuanya dimuat. */
 export function useStoredRows(ids: string[]) {
   return useQueries({
@@ -244,18 +260,11 @@ const combineValues = (results: ValuesResult[]) => {
 export function useTable(id: string) {
   const tables = useTables()
   const needs = tables.needs(id)
-  const { data, error } = useStoredRows(needs)
-  const day = useToday()
-  const readRow = useMemo(() => {
-    if (!data || data.length !== needs.length) return undefined
-    const byTable = new Map(needs.map((table, i) => [table, data[i]]))
-    const row = tables.evaluator(
-      (table, page) => byTable.get(table)?.[page]?.value,
-      day,
-      (table, page) => byTable.get(table)?.[page]?.version
-    )
-    return (page: Page) => row(id, page)
-  }, [tables, needs, data, day, id])
+  const { reader, error } = useReader(tables, needs)
+  const readRow = useMemo(
+    () => reader && ((page: Page) => reader.row(id, page)),
+    [reader, id]
+  )
   return {
     columns: tables.columns(id),
     pages: tables.rowPages(id),

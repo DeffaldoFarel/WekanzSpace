@@ -433,7 +433,8 @@ describe("mengganti jenis kolom", () => {
     const config: DatabaseConfig = { columns, views: [view([], sorts)] }
     const next: Column = { id: "baru", name: "Harga", type: "text" }
     const changed = replaceColumn("harga", next)(config)
-    expect(changed.columns[1]).toBe(next)
+    // ID lamanya dicatat untuk rumus di tengah tulisan.
+    expect(changed.columns[1]).toEqual({ ...next, was: ["harga"] })
     expect(changed.views[0].sorts[0].column).toBe("baru")
     expect(replaceColumn("baru", columns[1])(changed)).toEqual(config)
   })

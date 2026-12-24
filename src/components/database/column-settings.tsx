@@ -59,19 +59,37 @@ const Setting = ({
   </label>
 )
 
-/** Cara angkanya ditulis. Angkanya sendiri tidak berubah. */
-export function NumberSettings({
+export const NumberSettings = ({
   databaseId,
   column: { id, type, format },
 }: {
   databaseId: string
   column: Column
+}) => (
+  <FormatSettings
+    format={format}
+    // Ringkasan mengikuti kolom yang dihitungnya.
+    usual={type === "rollup" ? "Automatic" : "Plain number"}
+    onChange={(next) =>
+      updateDatabase(
+        databaseId,
+        changeColumn(id, () => ({ format: next }))
+      )
+    }
+  />
+)
+
+/** Cara angkanya ditulis. Angkanya sendiri tidak berubah. */
+export function FormatSettings({
+  format,
+  usual = "Plain number",
+  onChange: change,
+}: {
+  format?: NumberFormat
+  /** Sebutan untuk tanpa format. */
+  usual?: string
+  onChange: (format: NumberFormat | undefined) => void
 }) {
-  const change = (next: NumberFormat | undefined) =>
-    updateDatabase(
-      databaseId,
-      changeColumn(id, () => ({ format: next }))
-    )
   return (
     <>
       <Setting
@@ -82,10 +100,7 @@ export function NumberSettings({
           change(value ? newFormat(value as Style) : undefined)
         }}
       >
-        <NativeSelectOption value="">
-          {/* Ringkasan mengikuti kolom yang dihitungnya. */}
-          {type === "rollup" ? "Automatic" : "Plain number"}
-        </NativeSelectOption>
+        <NativeSelectOption value="">{usual}</NativeSelectOption>
         {Object.entries(formatStyles).map(([style, { label }]) => (
           <NativeSelectOption key={style} value={style}>
             {label}

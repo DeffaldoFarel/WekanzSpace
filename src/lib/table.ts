@@ -68,6 +68,11 @@ export type Column = {
   /** Awalan nomor otomatis, dan nomor untuk baris berikutnya. */
   prefix?: string
   next?: number
+  /**
+   * ID sebelum jenisnya diganti. Rumus di tengah tulisan masih menyebutnya,
+   * karena isi halaman tidak ikut diubah.
+   */
+  was?: string[]
 
   // Hanya diisi tables.ts, tidak pernah disimpan. Untuk relasi, `options` di
   // sana berisi baris tabel tujuannya.
@@ -1127,7 +1132,10 @@ export const replaceColumn =
       ...moved,
       columns: moved.columns.map((c) =>
         c.id === id
-          ? column
+          ? c.was?.includes(column.id)
+            ? // Penggantiannya diurungkan.
+              column
+            : { ...column, was: [...(c.was ?? []), id] }
           : c.formula
             ? {
                 ...c,

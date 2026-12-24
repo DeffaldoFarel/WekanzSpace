@@ -571,7 +571,7 @@ function GroupRow({
             style={style}
             className={cn(
               "border-b p-0",
-              group.within ? "bg-muted/30" : "pt-3",
+              !group.within && "pt-3",
               className
             )}
           >

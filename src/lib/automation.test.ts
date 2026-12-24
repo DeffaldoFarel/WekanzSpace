@@ -225,7 +225,7 @@ test("menghapus dan mengganti kolom ikut merapikan otomatisasinya", () => {
   const replaced = replaceColumn("s", next)(config)
   expect(replaced.automations!.rules![0].when.column).toBe("baru")
   expect(replaced.columns.at(-2)!.button![0].column).toBe("baru")
-  expect(replaced.columns[1]).toEqual(next)
+  expect(replaced.columns[1]).toEqual({ ...next, was: ["s"] })
   // Mengurungkannya mengembalikan semuanya.
   expect(replaceColumn("baru", columns[1])(replaced)).toEqual(config)
 })

@@ -1,5 +1,6 @@
-import { BOOKMARK, DATE, TAB } from "./blocks"
+import { BOOKMARK, CONTROL, DATE, TAB } from "./blocks"
 import { formatRange } from "./calendar"
+import { controlText, readControl } from "./controls"
 
 /** Teks polos dari isi editor, untuk pencarian. */
 export function blocksToText(blocks: unknown): string {
@@ -14,6 +15,7 @@ export function blocksToText(blocks: unknown): string {
     if (node.type === DATE) {
       return formatRange(String((node.props as { date: unknown }).date))
     }
+    if (node.type === CONTROL) return controlText(readControl(node.props))
     // Sel tabel dipisah spasi agar kata di sel yang bersebelahan tidak menyatu.
     if (Array.isArray(node.rows)) {
       return node.rows

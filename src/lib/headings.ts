@@ -1,5 +1,6 @@
-import { DATE, PAGE_LINK } from "./blocks"
+import { CONTROL, DATE, PAGE_LINK } from "./blocks"
 import { formatRange } from "./calendar"
+import { controlText, readControl } from "./controls"
 
 type Part =
   { type: "text"; text: string } | { type: "pageLink"; pageId: string }
@@ -17,6 +18,9 @@ function parts(content: unknown): Part[] {
     if (item.type === DATE) {
       const { date } = item.props as { date: string }
       return [{ type: "text", text: formatRange(date) }]
+    }
+    if (item.type === CONTROL) {
+      return [{ type: "text", text: controlText(readControl(item.props)) }]
     }
     if (typeof item.text === "string")
       return [{ type: "text", text: item.text }]

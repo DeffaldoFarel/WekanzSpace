@@ -23,18 +23,18 @@ Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan 
 | Relasi antar tabel | ✅ | ✅ ¹ | ✅ | 6 |
 | Filter "dan" / "atau" | ✅ bertingkat | ❔ | ✅ bertingkat | 5 |
 | Impor | ✅ CSV, Word, Google Docs, Evernote, dan lain-lain | ✅ Excel, Notion | ❌ hanya tempel ke tabel | 5 |
-| Kelompok baris | ✅ dua tingkat | ✅ ke bawah dan ke samping | 🟡 satu tingkat | 5 |
+| Kelompok baris | ✅ dua tingkat | ✅ ke bawah dan ke samping | ✅ dua tingkat | 5 |
 | Subtotal per kelompok | ❔ | ✅ | ✅ | 5 |
 | Warna otomatis | ✅ baris atau sel | ✅ | ✅ baris atau sel | 5 |
 | Memilih banyak sel dan mengisinya sekaligus | ✅ Ctrl+D, Ctrl+R | 🟡 salin lalu tempel | ✅ juga ditarik dan ditempel dari Excel | 5 |
 | Sub-baris | ✅ | ✅ | ✅ | 5 |
-| Ketergantungan antar tugas di linimasa | ✅ ¹ | ✅ | ❌ | usulan |
+| Ketergantungan antar tugas di linimasa | ✅ ¹ | ✅ | ✅ | 8 |
 | Kolom gambar dan file | ✅ | ✅ | ✅ | 5 |
-| Kolom waktu dibuat, waktu diubah, dan nomor otomatis | ✅ | ✅ ¹ | ❌ | usulan |
+| Kolom waktu dibuat, waktu diubah, dan nomor otomatis | ✅ | ✅ ¹ | ✅ | 5 |
 | Tabel pivot dengan total baris dan kolom | ❔ | ❌ hanya kelompok | ✅ | 8 |
 | Rumus yang membaca tabel lain langsung ¹ | 🟡 lewat relasi | ✅ | ✅ | 6 |
-| Rumus dan kontrol di tengah tulisan | ❔ | ✅ kontrol; rumus ¹ | ❌ | usulan |
-| Fungsi daftar (map, filter) dan regex di rumus | ✅ | ✅ ¹ | ❌ | usulan |
+| Rumus dan kontrol di tengah tulisan | ❔ | ✅ kontrol; rumus ¹ | ✅ | 6 |
+| Fungsi daftar (map, filter) dan regex di rumus | ✅ | ✅ ¹ | ✅ | 6 |
 | Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta, feed | ✅ kartu, detail, linimasa, grafik, awan kata | ✅ daftar, galeri, linimasa, grafik, pivot | 5 dan 8 |
 | Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
 | Offline | 🟡 per halaman, hanya di aplikasi | 🟡 aplikasi macOS dan mobile | ❌ | ditunda |
@@ -43,7 +43,7 @@ Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan 
 | Otomatisasi terjadwal tanpa aplikasi terbuka | ✅ harian, mingguan | ✅ per jam, harian, mingguan | ❌ | usulan |
 | Formulir | ✅ | ✅ pertanyaan bersyarat (berbayar) | 🟡 hanya untuk diisi sendiri | 5 |
 | Tab, blok tersinkron, rumus matematika, Mermaid | ✅ ¹ | ❔ | ✅ | 4 |
-| Jumlah kata | ✅ | ❔ | ❌ | usulan |
+| Jumlah kata | ✅ | ❔ | ✅ juga untuk teks yang dipilih | 4 |
 | AI | ✅ agen otomatis | ✅ | ❌ | 9 |
 | Sambungan ke layanan lain | ✅ | ✅ ratusan Packs | ❌ | 9 |
 | Terbitkan halaman ke publik | ✅ ¹ | ✅ | ❌ | pilihan |
@@ -87,9 +87,9 @@ Sudah ada: kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang; m
 
 Tabel langsung jadi saat dipilih dari menu "/", namanya diketik di judulnya, dan barisnya terbuka di panel samping. Sel bisa dipindahi dengan panah, banyak baris bisa diubah atau dihapus sekaligus, dan kolom bisa disembunyikan, dibekukan, diduplikat, atau disisipkan.
 
-Angka bisa ditulis sebagai mata uang, persen, kemajuan, bintang, atau durasi, dan baris baru bisa mulai dengan nilai bawaan. Baris bisa dikelompokkan dengan subtotal, diwarnai otomatis, disaring bertingkat, dan disusun sebagai sub-baris. Tinggi baris bisa diatur.
+Angka bisa ditulis sebagai mata uang, persen, kemajuan, bintang, atau durasi, dan baris baru bisa mulai dengan nilai bawaan. Baris bisa dikelompokkan sampai dua tingkat dengan subtotal, diwarnai otomatis, disaring bertingkat, dan disusun sebagai sub-baris. Tinggi baris bisa diatur.
 
-Blok sel bisa dipilih, disalin ke dan dari Excel, ditarik untuk mengisi, dan diurungkan. Ada kolom gambar dan file, serta tampilan formulir untuk mengisi tabel sendiri.
+Blok sel bisa dipilih, disalin ke dan dari Excel, ditarik untuk mengisi, dan diurungkan. Ada kolom gambar dan file, kolom waktu dibuat, waktu diubah, dan nomor otomatis, serta tampilan formulir untuk mengisi tabel sendiri.
 
 Belum: impor dari ekspor Notion (Markdown dan CSV).
 
@@ -98,7 +98,9 @@ Selesai bila: tabel Notion yang tidak memakai relasi atau rumus bisa dipindahkan
 ### 6. Relasi dan rumus: selesai
 Relasi dua arah antar tabel, ringkasan dari baris yang terhubung (misalnya persentase tugas selesai di tiap proyek), hitungan di bawah kolom, dan kolom rumus.
 
-Rumus juga bisa membaca tabel lain tanpa relasi, misalnya `sumif([Belanja.Harga], [Belanja.Pos] = [Name])`.
+Rumus juga bisa membaca tabel lain tanpa relasi, misalnya `sumif([Belanja.Harga], [Belanja.Pos] = [Name])`. Daftar bisa disaring, diurutkan, dan diolah per isinya, dan teks bisa dicari dengan pola (regex).
+
+Di tengah tulisan, rumus bisa membaca tabel mana pun dan kontrol di halaman yang sama: penggeser, centang, pilihan, tanggal, angka, dan teks.
 
 ### 7. Tombol dan otomatisasi: selesai
 Tombol di baris dan di halaman (mengisi kolom, menambah, menduplikat, atau menghapus baris, dan membuka tautan), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom.
@@ -106,7 +108,7 @@ Tombol di baris dan di halaman (mengisi kolom, menambah, menduplikat, atau mengh
 Semuanya berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada, dengan fungsi terjadwal BaseForge.
 
 ### 8. Melihat gambaran besar: selesai
-Tampilan linimasa, grafik batang, garis, lingkaran, dan angka tunggal dari isi tabel, tabel pivot, serta halaman ringkasan yang menyandingkan semuanya.
+Tampilan linimasa dengan ketergantungan antar tugas, grafik batang, garis, lingkaran, dan angka tunggal dari isi tabel, tabel pivot, serta halaman ringkasan yang menyandingkan semuanya.
 
 ### 9. AI (ukuran: sedang)
 1. Merangkum dan memperbaiki tulisan di editor.

@@ -13,11 +13,13 @@ import {
   CALLOUT,
   COLUMN,
   COLUMNS,
+  CONTROL,
   DASHBOARD,
   DATABASE,
   DATE,
   DIAGRAM,
   EMBED,
+  FORMULA,
   MATH,
   MATH_BLOCK,
   PAGE_LINK,
@@ -30,11 +32,13 @@ import type { Blocks } from "@/lib/documents"
 import { actionButton } from "./action-button"
 import { callout } from "./callout"
 import { column, columns } from "./columns"
+import { inlineControl } from "./control"
 import { dashboardBlock } from "./dashboard-block"
 import { databaseBlock } from "./database-block"
 import { dateMention } from "./date-mention"
 import { bookmarkBlock, embedBlock } from "./link-block"
 import { inlineMath } from "./math"
+import { pageFormula } from "./page-formula"
 import { pageLink } from "./page-link"
 import { syncedBlock } from "./synced-block"
 import { tab, tabs } from "./tabs"
@@ -69,6 +73,8 @@ export const schema = BlockNoteSchema.create({
     [PAGE_LINK]: pageLink,
     [DATE]: dateMention,
     [MATH]: inlineMath,
+    [FORMULA]: pageFormula,
+    [CONTROL]: inlineControl,
   },
 })
 

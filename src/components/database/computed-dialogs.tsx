@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { Textarea } from "@/components/ui/textarea"
 import { today } from "@/lib/calendar"
 import {
   addRelation,
@@ -20,14 +19,6 @@ import {
   useStoredRows,
   useTables,
 } from "@/lib/databases"
-import {
-  FUNCTIONS,
-  FormulaError,
-  columnLabels,
-  columnReference,
-  toEditable,
-  toStored,
-} from "@/lib/formula"
 import { usePages } from "@/lib/pages"
 import { calculationsFor, showCalculation } from "@/lib/summary"
 import {
@@ -40,8 +31,10 @@ import {
   valueType,
   type Column,
 } from "@/lib/table"
-import { relatedColumns, tryColumn, type Tables } from "@/lib/tables"
+import { relatedColumns, tryColumn } from "@/lib/tables"
 import { AssignmentList } from "./assignment-list"
+import { FormulaEditor } from "./formula-editor"
+import { useFormulaDraft } from "./use-formula-draft"
 
 /** Jenis kolom yang harus diatur dulu sebelum ada gunanya. */
 export type ConfiguredType = "relation" | "rollup" | "formula" | "button"
@@ -311,96 +304,37 @@ function FormulaForm(props: Props) {
   const { databaseId, column, onClose } = props
   const configs = useDatabases().data
   const pages = usePages().data
-  const tables = useTables()
   const columns = useOwnColumns(databaseId)
   const save = useSave(props)
-  const input = useRef<HTMLTextAreaElement>(null)
-  const labels = useMemo(
-    () =>
-      columnLabels(
-        columns,
-        tables.available().map((id) => ({
-          id,
-          name: tables.title(id),
-          columns: configs?.find((d) => d.id === id)?.columns ?? [],
-        }))
-      ),
-    [columns, tables, configs]
-  )
-  const [text, setText] = useState(() =>
-    toEditable(column?.formula ?? "", labels)
-  )
-  const [other, setOther] = useState("")
+  const draft = useFormulaDraft(columns, column?.formula)
+  const { formula } = draft
 
-  const result = useMemo((): {
-    error?: string
-    formula?: string
-    column?: Column
-    tables?: Tables
-  } => {
-    if (!text.trim()) return {}
-    try {
-      const formula = toStored(text, labels)
-      const stored = columns.find((c) => c.id === column?.id)
-      const draft: Column = {
-        ...(stored ?? { id: "new", name: "Formula", type: "formula" }),
-        formula,
-      }
-      const tried = tryColumn(configs ?? [], pages ?? [], databaseId, draft)
-      if (tried.column.error) return { error: tried.column.error }
-      return { formula, ...tried }
-    } catch (error) {
-      if (error instanceof FormulaError) return { error: error.message }
-      throw error
-    }
-  }, [text, column, columns, labels, configs, pages, databaseId])
+  const tried = useMemo(() => {
+    if (!formula) return undefined
+    const stored = columns.find((c) => c.id === column?.id)
+    return tryColumn(configs ?? [], pages ?? [], databaseId, {
+      ...(stored ?? { id: "new", name: "Formula", type: "formula" }),
+      formula,
+    })
+  }, [formula, column, columns, configs, pages, databaseId])
+  const error = draft.error ?? tried?.column.error
 
   // Contohnya menunggu isi tabel lain yang dibaca rumusnya.
-  const stored = useStoredRows(result.tables?.needs(databaseId) ?? []).data
+  const stored = useStoredRows(tried?.tables.needs(databaseId) ?? []).data
   const example = useMemo(() => {
-    const first = result.tables?.rowPages(databaseId)[0]
+    const first = tried?.tables.rowPages(databaseId)[0]
     if (!first || !stored) return ""
-    const row = result.tables!.evaluator(cachedValues, today())(
+    const row = tried!.tables.evaluator(cachedValues, today())(
       databaseId,
       first
     )
-    const value = row.values[result.column!.id]
-    return ` For “${first.title || "Untitled"}”: ${formatValue(result.column!, value) || "empty"}`
-  }, [result, stored, databaseId])
+    const value = row.values[tried!.column.id]
+    return ` For “${first.title || "Untitled"}”: ${formatValue(tried!.column, value) || "empty"}`
+  }, [tried, stored, databaseId])
 
-  /** Sisipkan di kursor; kursor berhenti `back` huruf sebelum akhirnya. */
-  const insert = (part: string, back = 0) => {
-    const element = input.current!
-    const { selectionStart: start, selectionEnd: end } = element
-    setText(text.slice(0, start) + part + text.slice(end))
-    requestAnimationFrame(() => {
-      const cursor = start + part.length - back
-      element.focus()
-      element.setSelectionRange(cursor, cursor)
-    })
-  }
   const submit = () => {
-    if (result.formula) {
-      save("Formula", { type: "formula", formula: result.formula })
-    }
+    if (formula && !error) save("Formula", { type: "formula", formula })
   }
-
-  const chips = (list: Column[], prefix = "") =>
-    list
-      .filter((c) => c.type !== "button" && prefix + c.id !== column?.id)
-      .map((c) => {
-        const label = labels.get(prefix + c.id)
-        return label === undefined ? null : (
-          <Button
-            key={c.id}
-            variant="secondary"
-            size="xs"
-            onClick={() => insert(columnReference(label))}
-          >
-            {prefix ? c.name || "Untitled" : label}
-          </Button>
-        )
-      })
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
@@ -412,99 +346,20 @@ function FormulaForm(props: Props) {
           minutes.
         </DialogDescription>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Textarea
-          ref={input}
-          autoFocus
-          aria-label="Formula"
-          aria-invalid={result.error !== undefined}
-          spellCheck={false}
-          autoCapitalize="off"
-          maxLength={2000}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault()
-              submit()
-            }
-          }}
-          className="max-h-48 font-mono"
-        />
-        <p
-          role="status"
-          className={
-            result.error
-              ? "min-h-4 text-xs text-destructive"
-              : "min-h-4 text-xs text-muted-foreground"
-          }
-        >
-          {result.error ??
-            (result.column && `Result: ${valueType(result.column)}.${example}`)}
-        </p>
-      </div>
-      <div
-        role="group"
-        aria-label="Insert column"
-        className="flex max-h-24 flex-wrap gap-1 overflow-y-auto"
+      <FormulaEditor
+        draft={draft}
+        columns={columns}
+        databaseId={databaseId}
+        self={column?.id}
+        error={error}
+        status={tried && `Result: ${valueType(tried.column)}.${example}`}
+        onSubmit={submit}
+      />
+      <Actions
+        onClose={onClose}
+        disabled={!formula || error !== undefined}
+        onClick={submit}
       >
-        {chips(columns)}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <NativeSelect
-          size="sm"
-          aria-label="From another table"
-          className="w-full"
-          value={other}
-          onChange={(event) => setOther(event.target.value)}
-        >
-          <NativeSelectOption value="">
-            Columns from another table…
-          </NativeSelectOption>
-          {tables.available().map((id) => (
-            <NativeSelectOption key={id} value={id}>
-              {tables.title(id)}
-              {id === databaseId && " (all rows of this table)"}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        {other && (
-          <div
-            role="group"
-            aria-label="Insert column from another table"
-            className="flex max-h-24 flex-wrap gap-1 overflow-y-auto"
-          >
-            {chips(
-              configs?.find((d) => d.id === other)?.columns ?? [],
-              `${other}/`
-            )}
-          </div>
-        )}
-      </div>
-      <div
-        role="group"
-        aria-label="Insert function"
-        className="max-h-44 overflow-y-auto border"
-      >
-        {FUNCTIONS.map(({ names: [name], usage, help }) => (
-          <button
-            key={name}
-            type="button"
-            className="flex w-full flex-wrap items-baseline gap-x-2 px-2 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:bg-muted"
-            onClick={() => insert(`${name}()`, usage ? 1 : 0)}
-          >
-            <code>
-              {name}({usage})
-            </code>
-            <span className="text-muted-foreground">{help}</span>
-          </button>
-        ))}
-        <p className="px-2 py-1 text-xs text-muted-foreground">
-          Also: + - * / % ^, comparisons = != &lt; &gt;, and and, or, not, true,
-          false, empty.
-        </p>
-      </div>
-      <Actions onClose={onClose} disabled={!result.formula} onClick={submit}>
         Save
       </Actions>
     </>
