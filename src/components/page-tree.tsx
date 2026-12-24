@@ -2,21 +2,19 @@ import { useEffect, useRef, useState } from "react"
 import {
   DndContext,
   DragOverlay,
-  MouseSensor,
-  TouchSensor,
   pointerWithin,
   useDraggable,
   useDroppable,
-  useSensor,
-  useSensors,
   type DragMoveEvent,
 } from "@dnd-kit/core"
 import { Link } from "@tanstack/react-router"
+import { useDragSensors } from "@/lib/drag"
 import {
   ChevronRightIcon,
   EllipsisIcon,
   FileTextIcon,
   PlusIcon,
+  TableIcon,
   Trash2Icon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -96,6 +94,8 @@ function dropFrom(event: DragMoveEvent): Drop {
 
 type Actions = {
   activeId?: string
+  databases: ReadonlySet<string>
+  onCreateTable: (parent: string) => void
   onCreate: (parent: string) => void
   onTrash: (page: Page) => void
 }
@@ -104,13 +104,7 @@ export function PageTree({ pages, ...actions }: Actions & { pages: Page[] }) {
   const { expanded, toggle } = useExpanded(pages, actions.activeId)
   const [dragged, setDragged] = useState<Page | null>(null)
   const [drop, setDrop] = useState<Drop>(null)
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    // Tahan sebentar, supaya sapuan jari tetap menggulir daftar.
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 6 },
-    })
-  )
+  const sensors = useDragSensors()
   const reset = () => {
     setDragged(null)
     setDrop(null)
@@ -142,7 +136,7 @@ export function PageTree({ pages, ...actions }: Actions & { pages: Page[] }) {
       }}
     >
       <ul>
-        {buildTree(pages).map((node) => (
+        {buildTree(pages, actions.databases).map((node) => (
           <TreeItem
             key={node.id}
             node={node}
@@ -173,7 +167,9 @@ function TreeItem({
   onToggle,
   drop,
   activeId,
+  databases,
   onCreate,
+  onCreateTable,
   onTrash,
 }: Actions & {
   node: PageNode
@@ -189,6 +185,8 @@ function TreeItem({
   const active = activeId === node.id
   const zone = drop?.id === node.id ? drop.zone : null
   const title = node.title || "Tanpa judul"
+  const isTable = databases.has(node.id)
+  const Icon = isTable ? TableIcon : FileTextIcon
 
   useEffect(() => {
     if (active) row.current?.scrollIntoView({ block: "nearest" })
@@ -236,7 +234,7 @@ function TreeItem({
           draggable={false}
           className="flex h-full min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline"
         >
-          <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <Icon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">{title}</span>
         </Link>
         <div className="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
@@ -248,6 +246,17 @@ function TreeItem({
               <EllipsisIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-48">
+              {!isTable && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    onToggle(node.id, true)
+                    onCreateTable(node.id)
+                  }}
+                >
+                  <TableIcon />
+                  Tambah tabel di dalam
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 variant="destructive"
                 onClick={() => onTrash(node)}
@@ -260,7 +269,7 @@ function TreeItem({
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={`Tambah sub-halaman di ${title}`}
+            aria-label={`${isTable ? "Tambah baris" : "Tambah sub-halaman"} di ${title}`}
             onClick={() => {
               onToggle(node.id, true)
               onCreate(node.id)
@@ -281,6 +290,8 @@ function TreeItem({
               onToggle={onToggle}
               drop={drop}
               activeId={activeId}
+              databases={databases}
+              onCreateTable={onCreateTable}
               onCreate={onCreate}
               onTrash={onTrash}
             />

@@ -1,0 +1,383 @@
+import { memo, useMemo, useState } from "react"
+import {
+  DndContext,
+  DragOverlay,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  type CollisionDetection,
+  type DragMoveEvent,
+} from "@dnd-kit/core"
+import { Link } from "@tanstack/react-router"
+import { EllipsisIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { setValue, updateDatabase } from "@/lib/databases"
+import { gentleScroll, useDragSensors } from "@/lib/drag"
+import { movePage } from "@/lib/pages"
+import { resolveDrop, type Page } from "@/lib/page-tree"
+import {
+  addOption,
+  createOption,
+  groupRows,
+  type Column,
+  type Row,
+  type SelectOption,
+  type Values,
+} from "@/lib/table"
+import { cn } from "@/lib/utils"
+import { CardValues, QuickAdd, rowName, trashRow } from "./cards"
+import { OptionTag } from "./cells"
+
+const PAGE_SIZE = 50
+const NONE: Row[] = []
+
+/** Tempat jatuh: sebelum kartu `before`, atau di akhir kelompok. */
+type Drop = { group: string | null; before: string | null }
+
+/** Celah antar kelompok dan ruang di bawahnya ikut kelompok terdekat. */
+function nearestGroup({
+  droppableContainers,
+  droppableRects,
+  pointerCoordinates,
+}: Parameters<CollisionDetection>[0]) {
+  if (!pointerCoordinates) return []
+  const { x } = pointerCoordinates
+  return droppableContainers
+    .filter(({ id }) => String(id).startsWith("group:"))
+    .flatMap(({ id }) => {
+      const rect = droppableRects.get(id)
+      if (!rect) return []
+      return [{ id, distance: Math.max(rect.left - x, x - rect.right, 0) }]
+    })
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, 1)
+}
+
+/** Kartu didahulukan dari kelompoknya, beserta sisi yang ditunjuk. */
+const detectCard: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  const card = hits.find((hit) => String(hit.id).startsWith("card:"))
+  if (!card) return hits.length > 0 ? hits : nearestGroup(args)
+  const rect = args.droppableRects.get(card.id)
+  const y = args.pointerCoordinates?.y ?? 0
+  const lower = rect ? y > rect.top + rect.height / 2 : false
+  return [{ ...card, data: { ...card.data, lower } }]
+}
+
+export function BoardView({
+  databaseId,
+  pages,
+  column,
+  columns,
+  rows,
+  sorted,
+  onAdd,
+}: {
+  databaseId: string
+  pages: Page[]
+  column: Column
+  columns: Column[]
+  rows: Row[]
+  /** Urutan kartu ditentukan oleh "Urutkan", jadi tidak bisa digeser. */
+  sorted: boolean
+  onAdd: (values: Values, title: string) => Promise<boolean>
+}) {
+  const sensors = useDragSensors()
+  const [dragged, setDragged] = useState<Row | null>(null)
+  const [drop, setDrop] = useState<Drop | null>(null)
+  const groups = useMemo(() => groupRows(rows, column), [rows, column])
+  const shownColumns = useMemo(
+    () => columns.filter((c) => c.type !== "title" && c.id !== column.id),
+    [columns, column.id]
+  )
+  const options = column.options ?? []
+  const rowsIn = (group: string | null) => groups.get(group) ?? NONE
+  const groupOf = (id: string) =>
+    [null, ...options.map((o) => o.id)].find((group) =>
+      rowsIn(group).some((r) => r.page.id === id)
+    )
+
+  const dropFrom = ({ over, collisions }: DragMoveEvent): Drop | null => {
+    if (!over) return null
+    const [kind, id] = String(over.id).split(":")
+    if (kind === "group") return { group: id || null, before: null }
+    const group = groupOf(id)
+    if (group === undefined) return null
+    if (sorted) return { group, before: null }
+    const list = rowsIn(group)
+    const index = list.findIndex((r) => r.page.id === id)
+    const lower = Boolean(collisions?.[0]?.data?.lower)
+    return { group, before: list[index + Number(lower)]?.page.id ?? null }
+  }
+
+  const reset = () => {
+    setDragged(null)
+    setDrop(null)
+  }
+
+  const place = (id: string, { group, before }: Drop) => {
+    const from = groupOf(id)
+    if (from === undefined) return
+    if (from !== group) setValue(databaseId, id, column.id, group)
+    if (sorted || before === id) return
+    const list = rowsIn(group)
+    const others = list.filter((r) => r.page.id !== id)
+    const found = others.findIndex((r) => r.page.id === before)
+    const index = found < 0 ? others.length : found
+    if (from === group && list[index]?.page.id === id) return
+    const target =
+      found >= 0
+        ? resolveDrop(pages, id, others[found].page.id, "before")
+        : others.length > 0
+          ? resolveDrop(pages, id, others.at(-1)!.page.id, "after")
+          : null
+    if (target) void movePage(id, target)
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={detectCard}
+      autoScroll={gentleScroll}
+      onDragStart={({ active }) =>
+        setDragged(rows.find((r) => `card:${r.page.id}` === active.id) ?? null)
+      }
+      onDragMove={(event) => {
+        const next = dropFrom(event)
+        setDrop((current) =>
+          current?.group === next?.group && current?.before === next?.before
+            ? current
+            : next
+        )
+      }}
+      onDragCancel={reset}
+      onDragEnd={(event) => {
+        const target = dropFrom(event)
+        if (dragged && target) place(dragged.page.id, target)
+        reset()
+      }}
+    >
+      <div className="flex min-h-64 gap-3 overflow-x-auto py-3">
+        {[null, ...options].map((option) => (
+          <Group
+            key={option?.id ?? ""}
+            databaseId={databaseId}
+            column={column}
+            option={option}
+            rows={rowsIn(option?.id ?? null)}
+            shownColumns={shownColumns}
+            drop={drop?.group === (option?.id ?? null) ? drop : null}
+            showLine={!sorted}
+            onAdd={(title) => onAdd({ [column.id]: option?.id ?? null }, title)}
+          />
+        ))}
+        <div className="w-44 shrink-0">
+          <QuickAdd
+            label="Tambah kelompok"
+            className="h-8 w-full px-2"
+            onAdd={(name) => {
+              updateDatabase(
+                databaseId,
+                addOption(column.id, createOption(name, options))
+              )
+              return Promise.resolve(true)
+            }}
+          >
+            <PlusIcon className="size-3.5" /> Tambah kelompok
+          </QuickAdd>
+        </div>
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {dragged && (
+          <div className="w-64 border bg-popover p-2.5 shadow-md">
+            <p className="text-sm font-medium wrap-break-word">
+              {rowName(dragged)}
+            </p>
+            <CardValues row={dragged} columns={shownColumns} />
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  )
+}
+
+function Group({
+  databaseId,
+  column,
+  option,
+  rows,
+  shownColumns,
+  drop,
+  showLine,
+  onAdd,
+}: {
+  databaseId: string
+  column: Column
+  option: SelectOption | null
+  rows: Row[]
+  shownColumns: Column[]
+  drop: Drop | null
+  showLine: boolean
+  onAdd: (title: string) => Promise<boolean>
+}) {
+  const [limit, setLimit] = useState(PAGE_SIZE)
+  const { setNodeRef } = useDroppable({ id: `group:${option?.id ?? ""}` })
+  const name = option
+    ? option.name || "Tanpa nama"
+    : `Tanpa ${column.name || "kelompok"}`
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={name}
+      className={cn(
+        "flex w-68 shrink-0 flex-col bg-muted/40 p-2",
+        drop && "ring-1 ring-ring ring-inset"
+      )}
+    >
+      <h2 className="flex h-6 items-center gap-2 px-0.5 text-xs">
+        {option ? (
+          <OptionTag option={option} />
+        ) : (
+          <span className="truncate text-muted-foreground">{name}</span>
+        )}
+        <span className="text-muted-foreground tabular-nums">
+          {rows.length}
+        </span>
+      </h2>
+      <ul>
+        {rows.slice(0, limit).map((row) => (
+          <Card
+            key={row.page.id}
+            databaseId={databaseId}
+            column={column}
+            row={row}
+            shownColumns={shownColumns}
+            line={showLine && drop?.before === row.page.id}
+          />
+        ))}
+      </ul>
+      <div className="relative pt-2">
+        {drop && showLine && drop.before === null && <DropLine />}
+        {rows.length > limit && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mb-1 w-full"
+            onClick={() => setLimit((n) => n + PAGE_SIZE)}
+          >
+            Tampilkan {Math.min(PAGE_SIZE, rows.length - limit)} kartu lagi
+          </Button>
+        )}
+        <QuickAdd
+          label={`Tambah kartu di ${name}`}
+          className="h-7 w-full px-1.5"
+          onAdd={onAdd}
+        >
+          <PlusIcon className="size-3.5" /> Kartu baru
+        </QuickAdd>
+      </div>
+    </section>
+  )
+}
+
+const DropLine = () => (
+  <div className="pointer-events-none absolute inset-x-0 top-[3px] h-0.5 bg-ring" />
+)
+
+const Card = memo(function Card({
+  databaseId,
+  column,
+  row,
+  shownColumns,
+  line,
+}: {
+  databaseId: string
+  column: Column
+  row: Row
+  shownColumns: Column[]
+  line: boolean
+}) {
+  const id = `card:${row.page.id}`
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id })
+  const { setNodeRef: setDropRef } = useDroppable({ id })
+  const name = rowName(row)
+  const current = column.options?.find((o) => o.id === row.values[column.id])
+  const moveTo = (option: string | null) =>
+    setValue(databaseId, row.page.id, column.id, option)
+  return (
+    // Jaraknya bagian dari kartu, supaya tidak ada celah saat menjatuhkan.
+    <li ref={setDropRef} className="group/card relative pt-2">
+      {line && <DropLine />}
+      <div
+        ref={setNodeRef}
+        {...listeners}
+        className={cn(
+          "relative border bg-background hover:border-ring/60",
+          isDragging && "opacity-40"
+        )}
+      >
+        <Link
+          to="/p/$pageId"
+          params={{ pageId: row.page.id }}
+          draggable={false}
+          className="block p-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <span className="block pr-5 text-sm font-medium wrap-break-word">
+            {name}
+          </span>
+          <CardValues row={row} columns={shownColumns} />
+        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Menu ${name}`}
+                className="absolute top-1.5 right-1.5 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+              />
+            }
+          >
+            <EllipsisIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Pindahkan ke</DropdownMenuLabel>
+              {(column.options ?? [])
+                .filter((option) => option !== current)
+                .map((option) => (
+                  <DropdownMenuItem
+                    key={option.id}
+                    onClick={() => moveTo(option.id)}
+                  >
+                    <OptionTag option={option} />
+                  </DropdownMenuItem>
+                ))}
+              {current && (
+                <DropdownMenuItem onClick={() => moveTo(null)}>
+                  Tanpa {column.name || "kelompok"}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => void trashRow(row.page)}
+            >
+              <Trash2Icon /> Pindahkan ke sampah
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </li>
+  )
+})

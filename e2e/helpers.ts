@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
-import { expect, type APIRequestContext, type Page } from "@playwright/test"
+import {
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test"
 
 export const PASSWORD = "rahasia-123"
 
@@ -76,4 +81,60 @@ export async function emailLink(
   const link = links.find((l) => l.includes("redirect_to"))
   if (!link) throw new Error(`Tidak ada tautan ${action} untuk ${email}`)
   return link
+}
+
+export const cell = (page: Page, column: string, row: string) =>
+  page.getByLabel(new RegExp(`^${column}, ${row}(:|$)`))
+
+export async function createTable(page: Page, title: string) {
+  const before = page.url()
+  await page.getByRole("button", { name: "Tabel baru" }).click()
+  await expect(page).not.toHaveURL(before)
+  await titleBox(page).fill(title)
+  await expectSaved(page)
+  return page.url()
+}
+
+export async function fill(
+  page: Page,
+  column: string,
+  row: string,
+  value: string
+) {
+  await cell(page, column, row).click()
+  const input = page.locator(`input[aria-label="${column}, ${row}"]`)
+  await input.fill(value)
+  await input.press("Enter")
+}
+
+export async function addRow(page: Page, name: string) {
+  await page.getByRole("button", { name: "Baris baru" }).click()
+  await fill(page, "Nama", "Tanpa judul", name)
+  await expect(cell(page, "Nama", name)).toBeVisible()
+}
+
+export async function addView(page: Page, type: "Kanban" | "Kalender") {
+  await page.getByRole("button", { name: "Tambah tampilan" }).click()
+  await page.getByRole("menuitem", { name: type }).click()
+}
+
+/** Tarik `from` lalu jatuhkan di `ratio` tinggi `to` (0 atas, 1 bawah). */
+export async function drag(
+  page: Page,
+  from: Locator,
+  to: Locator,
+  ratio = 0.5
+) {
+  await from.scrollIntoViewIfNeeded()
+  const start = (await from.boundingBox())!
+  const end = (await to.boundingBox())!
+  const x = start.x + 20
+  const y = start.y + start.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 10, y + 10)
+  await page.mouse.move(end.x + 40, end.y + end.height * ratio, { steps: 8 })
+  // Orang juga berhenti sejenak sebelum melepas.
+  await page.waitForTimeout(150)
+  await page.mouse.up()
 }

@@ -1,0 +1,328 @@
+import { useState } from "react"
+import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CalendarIcon,
+  CircleChevronDownIcon,
+  HashIcon,
+  PlusIcon,
+  SquareCheckIcon,
+  Trash2Icon,
+  TypeIcon,
+  XIcon,
+  type LucideIcon,
+} from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { updateDatabase } from "@/lib/databases"
+import {
+  OPTION_COLORS,
+  addColumn,
+  addOption,
+  changeColumn,
+  changeOption,
+  changeView,
+  createOption,
+  newId,
+  placeColumn,
+  removeColumn,
+  removeOption,
+  uniqueName,
+  type Column,
+  type ColumnType,
+  type Sort,
+} from "@/lib/table"
+import { cn } from "@/lib/utils"
+import { optionColors } from "./cells"
+
+const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
+  title: { label: "Nama", icon: TypeIcon },
+  text: { label: "Teks", icon: TypeIcon },
+  number: { label: "Angka", icon: HashIcon },
+  date: { label: "Tanggal", icon: CalendarIcon },
+  select: { label: "Pilihan", icon: CircleChevronDownIcon },
+  checkbox: { label: "Centang", icon: SquareCheckIcon },
+}
+
+export function ColumnIcon({ type }: { type: ColumnType }) {
+  const Icon = columnTypes[type].icon
+  return <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+}
+
+export function AddColumnButton({
+  databaseId,
+  columns,
+  onAdded,
+}: {
+  databaseId: string
+  columns: Column[]
+  onAdded: (id: string) => void
+}) {
+  const add = (type: ColumnType) => {
+    const name = uniqueName(columnTypes[type].label, columns)
+    const column: Column = { id: newId(), name, type }
+    updateDatabase(databaseId, addColumn(column))
+    onAdded(column.id)
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Tambah kolom"
+        className="flex h-8 w-full items-center px-2 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <PlusIcon className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-40">
+        {(Object.keys(columnTypes) as ColumnType[])
+          .filter((type) => type !== "title")
+          .map((type) => (
+            <DropdownMenuItem key={type} onClick={() => add(type)}>
+              <ColumnIcon type={type} /> {columnTypes[type].label}
+            </DropdownMenuItem>
+          ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+export function ColumnHeader({
+  databaseId,
+  viewId,
+  column,
+  columns,
+  sort,
+  open,
+  onOpenChange,
+}: {
+  databaseId: string
+  viewId: string
+  column: Column
+  columns: Column[]
+  sort?: Sort
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [deleting, setDeleting] = useState(false)
+  const index = columns.indexOf(column)
+  const isTitle = column.type === "title"
+  const update = (change: Parameters<typeof updateDatabase>[1]) =>
+    updateDatabase(databaseId, change)
+  const sortBy = (direction: Sort["direction"]) => {
+    update(
+      changeView(viewId, () => ({ sorts: [{ column: column.id, direction }] }))
+    )
+    onOpenChange(false)
+  }
+  const place = (before: string | null) => {
+    update(placeColumn(column.id, before))
+    onOpenChange(false)
+  }
+
+  return (
+    <>
+      <Popover open={open} onOpenChange={onOpenChange}>
+        <PopoverTrigger
+          aria-label={`Kolom ${column.name}`}
+          className="flex h-8 w-full items-center gap-1.5 px-2 text-xs font-normal text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <ColumnIcon type={column.type} />
+          <span className="truncate">{column.name || "Tanpa nama"}</span>
+          {sort &&
+            (sort.direction === "asc" ? (
+              <ArrowUpIcon className="size-3 shrink-0" />
+            ) : (
+              <ArrowDownIcon className="size-3 shrink-0" />
+            ))}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-60 gap-1 p-2">
+          <Input
+            aria-label="Nama kolom"
+            maxLength={100}
+            value={column.name}
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => {
+              const name = event.target.value
+              update(changeColumn(column.id, () => ({ name })))
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") onOpenChange(false)
+            }}
+            className="mb-1"
+          />
+          {column.type === "select" && (
+            <Options databaseId={databaseId} column={column} />
+          )}
+          <Item onClick={() => sortBy("asc")}>
+            <ArrowUpIcon /> Urutkan naik
+          </Item>
+          <Item onClick={() => sortBy("desc")}>
+            <ArrowDownIcon /> Urutkan turun
+          </Item>
+          {!isTitle && (
+            <>
+              <Item
+                disabled={index <= 1}
+                onClick={() => place(columns[index - 1].id)}
+              >
+                <ArrowLeftIcon /> Geser ke kiri
+              </Item>
+              <Item
+                disabled={index === columns.length - 1}
+                onClick={() => place(columns[index + 2]?.id ?? null)}
+              >
+                <ArrowRightIcon /> Geser ke kanan
+              </Item>
+              <Item
+                className="text-destructive"
+                onClick={() => {
+                  onOpenChange(false)
+                  setDeleting(true)
+                }}
+              >
+                <Trash2Icon /> Hapus kolom
+              </Item>
+            </>
+          )}
+        </PopoverContent>
+      </Popover>
+      <AlertDialog open={deleting} onOpenChange={setDeleting}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus kolom “{column.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Isi kolom ini di semua baris ikut hilang. Tindakan ini tidak bisa
+              dibatalkan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setDeleting(false)
+                update(removeColumn(column.id))
+              }}
+            >
+              Hapus kolom
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}
+
+const Item = ({ className, ...props }: React.ComponentProps<typeof Button>) => (
+  <Button
+    variant="ghost"
+    size="sm"
+    className={cn("w-full justify-start gap-2 font-normal", className)}
+    {...props}
+  />
+)
+
+function Options({
+  databaseId,
+  column,
+}: {
+  databaseId: string
+  column: Column
+}) {
+  const [name, setName] = useState("")
+  const options = column.options ?? []
+  return (
+    <div className="mb-1 flex flex-col gap-1 border-y py-2">
+      <p className="px-1 text-muted-foreground">Pilihan</p>
+      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+        {options.map((option) => (
+          <div key={option.id} className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={`Ganti warna ${option.name}`}
+              title="Ganti warna"
+              className={cn("size-6 shrink-0", optionColors[option.color])}
+              onClick={() => {
+                const next =
+                  (OPTION_COLORS.indexOf(option.color) + 1) %
+                  OPTION_COLORS.length
+                updateDatabase(
+                  databaseId,
+                  changeOption(column.id, option.id, {
+                    color: OPTION_COLORS[next],
+                  })
+                )
+              }}
+            />
+            <Input
+              aria-label={`Nama pilihan ${option.name}`}
+              maxLength={100}
+              value={option.name}
+              onChange={(event) =>
+                updateDatabase(
+                  databaseId,
+                  changeOption(column.id, option.id, {
+                    name: event.target.value,
+                  })
+                )
+              }
+              className="h-6"
+            />
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Hapus pilihan ${option.name}`}
+              onClick={() =>
+                updateDatabase(databaseId, removeOption(column.id, option.id))
+              }
+            >
+              <XIcon />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!name.trim()) return
+          updateDatabase(
+            databaseId,
+            addOption(column.id, createOption(name.trim(), options))
+          )
+          setName("")
+        }}
+      >
+        <Input
+          aria-label="Pilihan baru"
+          placeholder="Tambah pilihan, lalu Enter"
+          maxLength={100}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          className="h-6"
+        />
+      </form>
+    </div>
+  )
+}

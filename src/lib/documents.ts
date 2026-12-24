@@ -1,7 +1,7 @@
 import type { Block, PartialBlock } from "@blocknote/core"
 import { ClientResponseError } from "@wekanz/baseforge"
-import { AutoSaver, ConflictError, type Stored } from "./auto-saver"
-import { bf, fetchPrivateFile, onUserChange } from "./baseforge"
+import { AutoSaver, type Stored } from "./auto-saver"
+import { bf, fetchPrivateFile, onUserChange, saveVersioned } from "./baseforge"
 import { blocksToText } from "./block-text"
 import { recordIfDue, recordVersion, type SavedContent } from "./history"
 
@@ -13,17 +13,23 @@ const userId = () => bf.auth.user?.id ?? ""
 
 // ── Simpanan yang sedang berjalan ────────────────────────────────────────────
 
+type Savable = {
+  readonly unsaved: boolean
+  subscribe: (listener: () => void) => () => void
+  flush: () => Promise<void>
+  dispose: () => void
+}
+
 /** Yang belum tersimpan, termasuk milik halaman yang sudah ditutup. */
-const unsaved = new Set<AutoSaver<unknown>>()
+const unsaved = new Set<Savable>()
 const documents = new Map<string, AutoSaver<Blocks>>()
 const opening = new Map<string, Promise<OpenedDocument>>()
 
 /** Ikutkan `saver` dalam peringatan tutup tab dan penyimpanan saat keluar. */
-export function trackSaver<T>(saver: AutoSaver<T>): AutoSaver<T> {
-  const entry = saver as unknown as AutoSaver<unknown>
+export function trackSaver<T extends Savable>(saver: T): T {
   saver.subscribe(() => {
-    if (saver.unsaved) unsaved.add(entry)
-    else unsaved.delete(entry)
+    if (saver.unsaved) unsaved.add(saver)
+    else unsaved.delete(saver)
   })
   return saver
 }
@@ -130,20 +136,12 @@ export async function saveContent(
   version: string
 ): Promise<string> {
   const data = { content: value, text: blocksToText(value) }
-  try {
-    const record = version
-      ? await contents().update(page, data, { expectedUpdated: version })
-      : await contents().createWithId(page, { ...data, userId: userId(), page })
-    return record.updated
-  } catch (error) {
-    if (
-      error instanceof ClientResponseError &&
-      (error.code === "VERSION_CONFLICT" || error.code === "DOCUMENT_ID_TAKEN")
-    ) {
-      throw new ConflictError()
-    }
-    throw error
-  }
+  const record = await saveVersioned(() =>
+    version
+      ? contents().update(page, data, { expectedUpdated: version })
+      : contents().createWithId(page, { ...data, userId: userId(), page })
+  )
+  return record.updated
 }
 
 async function open(page: string): Promise<OpenedDocument> {
@@ -211,7 +209,7 @@ export function openDocument(page: string): Promise<OpenedDocument> {
 
 function closeDocument(page: string, saver: AutoSaver<Blocks>) {
   saver.dispose()
-  unsaved.delete(saver as unknown as AutoSaver<unknown>)
+  unsaved.delete(saver)
   if (documents.get(page) === saver) documents.delete(page)
 }
 

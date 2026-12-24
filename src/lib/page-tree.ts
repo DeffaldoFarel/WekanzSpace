@@ -13,7 +13,7 @@ export type Page = {
 export type PageNode = Page & { children: PageNode[] }
 export type DropZone = "before" | "inside" | "after"
 
-const byPosition = (a: Page, b: Page) =>
+export const byPosition = (a: Page, b: Page) =>
   a.position < b.position
     ? -1
     : a.position > b.position
@@ -36,41 +36,86 @@ export function ancestors(pages: Page[], id: string): Page[] {
   return path
 }
 
-export const isInTrash = (pages: Page[], id: string) =>
-  ancestors(pages, id).some((p) => p.trashedAt)
+/** ID halaman yang dirinya atau salah satu induknya memenuhi `test`. */
+function withMarkedAncestor(
+  pages: Page[],
+  test: (page: Page) => boolean
+): Set<string> {
+  const map = new Map(pages.map((p) => [p.id, p]))
+  const known = new Map<string, boolean>()
+  for (const page of pages) {
+    const path: string[] = []
+    let current: Page | undefined = page
+    let marked = false
+    while (current && !marked && !path.includes(current.id)) {
+      path.push(current.id)
+      marked = known.get(current.id) ?? test(current)
+      if (known.has(current.id)) break
+      current = current.parent ? map.get(current.parent) : undefined
+    }
+    for (const id of path) known.set(id, marked)
+  }
+  return new Set(pages.filter((p) => known.get(p.id)).map((p) => p.id))
+}
+
+const trashCache = new WeakMap<Page[], Set<string>>()
+
+export function isInTrash(pages: Page[], id: string): boolean {
+  let trashed = trashCache.get(pages)
+  if (!trashed) {
+    trashed = withMarkedAncestor(pages, (p) => Boolean(p.trashedAt))
+    trashCache.set(pages, trashed)
+  }
+  return trashed.has(id)
+}
 
 /**
  * Menyusun halaman aktif menjadi pohon. Halaman yang induknya hilang, atau yang
  * saling menjadi induk (dua perangkat memindahkan bersamaan), tetap ditampilkan
  * di tingkat teratas supaya tidak pernah lenyap dari sidebar.
+ *
+ * Isi halaman di `databases` adalah baris tabel, jadi tidak ikut ditampilkan.
  */
-export function buildTree(pages: Page[]): PageNode[] {
-  const visible = pages.filter((p) => !isInTrash(pages, p.id)).sort(byPosition)
+export function buildTree(
+  pages: Page[],
+  databases: ReadonlySet<string> = new Set()
+): PageNode[] {
+  const rows = withMarkedAncestor(
+    pages,
+    (p) => p.parent !== null && databases.has(p.parent)
+  )
+  const visible = pages
+    .filter((p) => !isInTrash(pages, p.id) && !rows.has(p.id))
+    .sort(byPosition)
   const nodes = new Map<string, PageNode>(
     visible.map((p) => [p.id, { ...p, children: [] }])
   )
+  const byParent = new Map<string, Page[]>()
+  for (const p of visible) {
+    if (!p.parent) continue
+    const siblings = byParent.get(p.parent)
+    if (siblings) siblings.push(p)
+    else byParent.set(p.parent, [p])
+  }
   const roots: PageNode[] = []
   const placed = new Set<string>()
   const attach = (node: PageNode) => {
-    if (placed.has(node.id)) return
     placed.add(node.id)
-    for (const p of visible) {
-      if (p.parent !== node.id || placed.has(p.id)) continue
+    for (const p of byParent.get(node.id) ?? []) {
+      if (placed.has(p.id)) continue
       const child = nodes.get(p.id)!
       node.children.push(child)
       attach(child)
     }
   }
-  for (const p of visible) {
-    if (p.parent && nodes.has(p.parent)) continue
+  const addRoot = (p: Page) => {
+    if (placed.has(p.id)) return
     roots.push(nodes.get(p.id)!)
     attach(nodes.get(p.id)!)
   }
-  for (const p of visible) {
-    if (placed.has(p.id)) continue
-    roots.push(nodes.get(p.id)!)
-    attach(nodes.get(p.id)!)
-  }
+  visible.filter((p) => !p.parent || !nodes.has(p.parent)).forEach(addRoot)
+  // Sisanya hanya yang induknya melingkar.
+  visible.forEach(addRoot)
   return roots
 }
 

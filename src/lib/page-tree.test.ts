@@ -64,6 +64,23 @@ describe("buildTree", () => {
   })
 })
 
+test("baris tabel dan isinya tidak muncul di sidebar", () => {
+  const list = [...pages, page("row", "b", "a0"), page("sub", "row", "a0")]
+  expect(shape(buildTree(list, new Set(["b"])))).toEqual([
+    ["a", [["a1", ["deep"]], "a2"]],
+    "b",
+  ])
+})
+
+test("ribuan halaman tetap cepat", () => {
+  const list = Array.from({ length: 5000 }, (_, i) =>
+    page(`p${i}`, i % 50 ? `p${i - 1}` : null, "a0")
+  )
+  const start = performance.now()
+  expect(buildTree(list)).toHaveLength(100)
+  expect(performance.now() - start).toBeLessThan(500)
+})
+
 describe("resolveDrop", () => {
   test("memindahkan ke sebelum, ke dalam, dan ke sesudah", () => {
     expect(shape(buildTree(move(pages, "b", "a", "before")!))).toEqual([

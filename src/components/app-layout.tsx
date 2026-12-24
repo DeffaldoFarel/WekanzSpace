@@ -17,6 +17,7 @@ import {
   PlusIcon,
   SearchIcon,
   SunIcon,
+  TableIcon,
   Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -39,6 +40,7 @@ import {
   signOut,
   useCurrentUser,
 } from "@/lib/baseforge"
+import { createDatabase, useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
@@ -54,6 +56,10 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 function Workspace() {
   const pages = usePages()
+  const databases = useDatabases()
+  const databaseIds = useDatabaseIds()
+  const loaded = pages.data && databases.data
+  const error = pages.error ?? databases.error
   const navigate = useNavigate()
   const { pageId } = useParams({ strict: false })
   const [sidebar, setSidebar] = useState(() => !narrow())
@@ -81,8 +87,8 @@ function Workspace() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  const create = async (parent: string | null) => {
-    const page = await createPage(parent)
+  const create = async (parent: string | null, make = createPage) => {
+    const page = await make(parent)
     if (page) {
       await navigate({ to: "/p/$pageId", params: { pageId: page.id } })
     }
@@ -126,20 +132,27 @@ function Workspace() {
               <SidebarButton onClick={() => void create(null)}>
                 <PlusIcon /> Halaman baru
               </SidebarButton>
+              <SidebarButton onClick={() => void create(null, createDatabase)}>
+                <TableIcon /> Tabel baru
+              </SidebarButton>
             </div>
             <nav
               aria-label="Halaman"
               className="min-h-0 flex-1 overflow-y-auto px-2 pb-4"
             >
-              {pages.isPending ? (
+              {!loaded && !error ? (
                 <div className="flex flex-col gap-2 p-1">
                   <Skeleton className="h-5 w-4/5" />
                   <Skeleton className="h-5 w-3/5" />
                   <Skeleton className="h-5 w-2/3" />
                 </div>
-              ) : pages.data ? (
+              ) : loaded ? (
                 <PageTree
                   pages={pages.data}
+                  databases={databaseIds}
+                  onCreateTable={(parent) =>
+                    void create(parent, createDatabase)
+                  }
                   activeId={pageId}
                   onCreate={(parent) => void create(parent)}
                   onTrash={(page) => void trash(page)}
@@ -174,12 +187,18 @@ function Workspace() {
           </Button>
         )}
         <div className="h-full overflow-y-auto">
-          {pages.data ? (
+          {loaded ? (
             <Outlet />
-          ) : pages.isError ? (
+          ) : error ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-sm">
-              <p>{errorMessage(pages.error)}</p>
-              <Button variant="outline" onClick={() => void pages.refetch()}>
+              <p>{errorMessage(error)}</p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void pages.refetch()
+                  void databases.refetch()
+                }}
+              >
                 Coba lagi
               </Button>
             </div>

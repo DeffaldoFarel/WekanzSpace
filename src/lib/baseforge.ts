@@ -5,6 +5,22 @@ import {
   LocalStorageAuthStore,
   type AuthUser,
 } from "@wekanz/baseforge"
+import { ConflictError } from "./auto-saver"
+
+/** Menjalankan simpanan ber-versi; versi usang menjadi ConflictError. */
+export async function saveVersioned<T>(save: () => Promise<T>): Promise<T> {
+  try {
+    return await save()
+  } catch (error) {
+    if (
+      error instanceof ClientResponseError &&
+      (error.code === "VERSION_CONFLICT" || error.code === "DOCUMENT_ID_TAKEN")
+    ) {
+      throw new ConflictError()
+    }
+    throw error
+  }
+}
 
 const STORAGE_KEY = "wekanzspace_auth"
 

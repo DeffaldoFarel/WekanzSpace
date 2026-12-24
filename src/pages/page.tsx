@@ -9,10 +9,15 @@ import {
 import { Link, Navigate, useParams } from "@tanstack/react-router"
 import { HistoryIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { DatabaseView } from "@/components/database/database-view"
+import { RowProperties } from "@/components/database/row-properties"
 import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
+import { useDatabases } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
+import { useEditStatus } from "@/lib/edits"
 import { patchCachedPage, restorePage, saveTitle, usePages } from "@/lib/pages"
 import { ancestors, isInTrash, type Page } from "@/lib/page-tree"
+import { cn } from "@/lib/utils"
 
 const PageEditor = lazy(() => import("@/components/page-editor"))
 const LAST_PAGE_KEY = "ws-last-page"
@@ -61,6 +66,10 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
 
 function PageView({ page, pages }: { page: Page; pages: Page[] }) {
   const trashed = isInTrash(pages, page.id)
+  const databases = useDatabases().data ?? []
+  const database = databases.find((d) => d.id === page.id)
+  const table = databases.find((d) => d.id === page.parent)
+  const editStatus = useEditStatus()
   const editor = useRef<{ focus: () => void }>(null)
   const [contentStatus, setContentStatus] = useState<SaveStatus>("saved")
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -118,8 +127,8 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
             {title || "Tanpa judul"}
           </span>
         </div>
-        <SaveIndicator statuses={[contentStatus, titleStatus]} />
-        {!trashed && (
+        <SaveIndicator statuses={[contentStatus, titleStatus, editStatus]} />
+        {!trashed && !database && (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -149,7 +158,12 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
           )}
         </div>
       )}
-      <article className="mx-auto w-full max-w-4xl pt-10 pb-40 sm:pt-16">
+      <article
+        className={cn(
+          "mx-auto w-full pt-10 pb-40 sm:pt-16",
+          !database && "max-w-4xl"
+        )}
+      >
         <textarea
           aria-label="Judul halaman"
           placeholder="Tanpa judul"
@@ -172,16 +186,23 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
           }}
           className="mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
         />
-        <Suspense>
-          <PageEditor
-            page={page}
-            editable={!trashed}
-            editorRef={editor}
-            onStatus={setContentStatus}
-            historyOpen={historyOpen}
-            onHistoryOpenChange={setHistoryOpen}
-          />
-        </Suspense>
+        {table && (
+          <RowProperties database={table} page={page} editable={!trashed} />
+        )}
+        {database ? (
+          <DatabaseView database={database} pages={pages} editable={!trashed} />
+        ) : (
+          <Suspense>
+            <PageEditor
+              page={page}
+              editable={!trashed}
+              editorRef={editor}
+              onStatus={setContentStatus}
+              historyOpen={historyOpen}
+              onHistoryOpenChange={setHistoryOpen}
+            />
+          </Suspense>
+        )}
       </article>
     </>
   )

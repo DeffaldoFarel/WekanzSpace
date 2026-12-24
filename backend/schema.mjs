@@ -86,6 +86,35 @@ export const collections = [
     rules: readOnly,
   },
   {
+    // Halaman yang berupa database. ID sama dengan ID halamannya.
+    // Barisnya adalah halaman biasa yang induknya halaman ini.
+    name: "databases",
+    fields: [
+      userId,
+      page,
+      { name: "columns", type: "json" },
+      { name: "views", type: "json" },
+    ],
+    indexes: [{ name: "idx_databases_page", fields: ["page"] }],
+    rules,
+  },
+  {
+    // Isi kolom satu baris. ID sama dengan ID halaman barisnya; dibuat saat
+    // sel pertamanya diisi.
+    name: "page_properties",
+    fields: [
+      userId,
+      page,
+      { ...page, name: "database" },
+      { name: "properties", type: "json" },
+    ],
+    indexes: [
+      { name: "idx_page_properties_page", fields: ["page"] },
+      { name: "idx_page_properties_database", fields: ["database"] },
+    ],
+    rules,
+  },
+  {
     name: "page_files",
     fields: [
       userId,

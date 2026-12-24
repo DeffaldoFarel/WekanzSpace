@@ -3,6 +3,7 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import { bf, errorMessage, onUserChange } from "./baseforge"
 import { saveContent, type Blocks } from "./documents"
+import { edit, pendingValue } from "./edits"
 import { isInTrash, lastPosition, type Page } from "./page-tree"
 
 export const queryClient = new QueryClient({
@@ -23,10 +24,20 @@ onUserChange(() => queryClient.clear())
 const collection = () => bf.collection("pages")
 const userId = () => bf.auth.user?.id ?? ""
 
+const titleKey = (id: string) => `title:${id}`
+
 const pagesQuery = () =>
   queryOptions({
     queryKey: ["pages", userId()],
-    queryFn: () => collection().getFullList<Page>(500, { sort: "created" }),
+    queryFn: async () => {
+      const pages = await collection().getFullList<Page>(500, {
+        sort: "created",
+      })
+      return pages.map((page) => ({
+        ...page,
+        title: pendingValue<string>(titleKey(page.id)) ?? page.title,
+      }))
+    },
   })
 
 export const usePages = () => useQuery(pagesQuery())
@@ -61,6 +72,26 @@ async function updatePage(id: string, patch: Partial<Page>) {
 
 export const saveTitle = async (id: string, title: string) =>
   (await collection().update<Page>(id, { title })).updated
+
+/** Ganti judul dari luar halamannya, misalnya dari sel tabel. */
+export function renamePage(id: string, title: string) {
+  void queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+  const current = cachedPages().find((p) => p.id === id)?.title ?? ""
+  edit<string>(
+    titleKey(id),
+    () => ({
+      value: current,
+      version: "",
+      save: (value) => saveTitle(id, value),
+      load: async () => ({
+        value: (await collection().getOne<Page>(id)).title ?? "",
+        version: "",
+      }),
+      onChange: ({ value }) => patchCachedPage(id, { title: value }),
+    }),
+    () => title
+  )
+}
 
 export async function createPage(
   parent: string | null,
