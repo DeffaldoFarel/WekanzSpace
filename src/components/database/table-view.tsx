@@ -17,6 +17,7 @@ import {
   type View,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { ButtonCell } from "./button-cell"
 import { Cell, InputCell } from "./cells"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { trashRow } from "./cards"
@@ -37,6 +38,7 @@ const defaultWidths: Record<ColumnType, number> = {
   relation: 200,
   rollup: 150,
   formula: 150,
+  button: 150,
 }
 
 const widthOf = (column: Column) => column.width ?? defaultWidths[column.type]
@@ -277,6 +279,13 @@ const TableRow = memo(function TableRow({
                   </Button>
                 </div>
               </div>
+            ) : column.type === "button" ? (
+              <ButtonCell
+                databaseId={databaseId}
+                row={page.id}
+                column={column}
+                rowName={name}
+              />
             ) : (
               <Cell
                 column={column}

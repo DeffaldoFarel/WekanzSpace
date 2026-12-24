@@ -11,9 +11,13 @@ import {
   type BlockTypeSelectItem,
   type DefaultReactSuggestionItem,
 } from "@blocknote/react"
-import { LightbulbIcon, ListTreeIcon } from "lucide-react"
+import {
+  LightbulbIcon,
+  ListTreeIcon,
+  MousePointerClickIcon,
+} from "lucide-react"
 import { viewTypes } from "@/components/database/view-types"
-import { CALLOUT, DATABASE, TOC } from "@/lib/blocks"
+import { BUTTON, CALLOUT, DATABASE, TOC } from "@/lib/blocks"
 import type { ViewType } from "@/lib/table"
 import type { Editor } from "./schema"
 
@@ -53,6 +57,15 @@ function slashItems(editor: Editor): DefaultReactSuggestionItem[] {
       icon: <ListTreeIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: TOC })
+      },
+    },
+    {
+      title: "Tombol",
+      subtext: "Buat halaman atau baris baru sekali tekan",
+      aliases: ["button", "aksi"],
+      icon: <MousePointerClickIcon size={18} />,
+      onItemClick: () => {
+        insertOrUpdateBlockForSlashMenu(editor, { type: BUTTON })
       },
     },
   ])

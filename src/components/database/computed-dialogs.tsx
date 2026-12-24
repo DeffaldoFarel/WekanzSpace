@@ -38,9 +38,10 @@ import {
   type Column,
 } from "@/lib/table"
 import { relatedColumns, tryColumn } from "@/lib/tables"
+import { AssignmentList } from "./assignment-list"
 
 /** Jenis kolom yang harus diatur dulu sebelum ada gunanya. */
-export type ConfiguredType = "relation" | "rollup" | "formula"
+export type ConfiguredType = "relation" | "rollup" | "formula" | "button"
 
 type Props = {
   databaseId: string
@@ -54,19 +55,14 @@ export function ColumnDialog({
   type,
   ...props
 }: Props & { type: ConfiguredType | null }) {
-  const Form =
-    type === "relation"
-      ? RelationForm
-      : type === "rollup"
-        ? RollupForm
-        : FormulaForm
+  const Form = type && FORMS[type]
   return (
     <Dialog
       open={type !== null}
       onOpenChange={(open) => !open && props.onClose()}
     >
       <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
-        {type && <Form {...props} />}
+        {Form && <Form {...props} />}
       </DialogContent>
     </Dialog>
   )
@@ -216,7 +212,12 @@ function RollupForm(props: Props) {
   const target = relation.relation!.table
   const sources = tables
     .columns(target)
-    .filter((c) => !c.error && !(target === databaseId && c.id === column?.id))
+    .filter(
+      (c) =>
+        !c.error &&
+        c.type !== "button" &&
+        !(target === databaseId && c.id === column?.id)
+    )
   const source = sources.find((c) => c.id === chosen.column) ?? sources[0]
   const calculations = [...calculationsFor(source), showCalculation]
   const calculation = calculations.some(([id]) => id === chosen.calculation)
@@ -421,7 +422,7 @@ function FormulaForm(props: Props) {
         className="flex max-h-24 flex-wrap gap-1 overflow-y-auto"
       >
         {columns
-          .filter((c) => c.id !== column?.id)
+          .filter((c) => c.id !== column?.id && c.type !== "button")
           .map((c) => (
             <Button
               key={c.id}
@@ -461,4 +462,43 @@ function FormulaForm(props: Props) {
       </Actions>
     </>
   )
+}
+
+// ── Tombol ───────────────────────────────────────────────────────────────────
+
+function ButtonForm(props: Props) {
+  const { databaseId, column, onClose } = props
+  const columns = useOwnColumns(databaseId)
+  const save = useSave(props)
+  const [assignments, setAssignments] = useState(column?.button ?? [])
+  return (
+    <>
+      <div className="flex flex-col gap-1 pr-6">
+        <DialogTitle>Tombol</DialogTitle>
+        <DialogDescription>
+          Saat ditekan, tombol mengisi kolom lain di barisnya. Tulisan di
+          tombolnya mengikuti nama kolomnya.
+        </DialogDescription>
+      </div>
+      <AssignmentList
+        columns={columns}
+        assignments={assignments}
+        onChange={setAssignments}
+      />
+      <Actions
+        onClose={onClose}
+        disabled={assignments.length === 0}
+        onClick={() => save("Tombol", { type: "button", button: assignments })}
+      >
+        Simpan
+      </Actions>
+    </>
+  )
+}
+
+const FORMS: Record<ConfiguredType, React.ComponentType<Props>> = {
+  relation: RelationForm,
+  rollup: RollupForm,
+  formula: FormulaForm,
+  button: ButtonForm,
 }

@@ -180,12 +180,12 @@
     display: none;
   }
 }
-/* Tabel di tengah tulisan memakai gaya aplikasi, bukan gaya teks editor.
+/* Tabel dan tombol di tengah tulisan memakai gaya aplikasi, bukan gaya teks editor.
    Gaya aplikasi ada di dalam @layer, sedangkan gaya editor tidak. */
-.page-editor .bn-editor .database-block {
+.page-editor .bn-editor :is(.database-block, .action-button) {
   white-space: normal;
 }
-.page-editor .bn-editor .database-block * {
+.page-editor .bn-editor :is(.database-block, .action-button) * {
   &,
   &::before,
   &::after {

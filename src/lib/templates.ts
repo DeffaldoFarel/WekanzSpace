@@ -1,10 +1,19 @@
+import { ClientResponseError } from "@wekanz/baseforge"
+import { dueDay, repeatId } from "./automation"
 import { CALLOUT, TOC, rewriteBlocks } from "./blocks"
+import { today } from "./calendar"
 import { copyTemplate } from "./copy-pages"
-import { fetchRowValues, setValues } from "./databases"
+import {
+  cachedDatabases,
+  createRow,
+  fetchRowValues,
+  setValues,
+  updateDatabase,
+} from "./databases"
 import { saveContent, type Blocks } from "./documents"
-import { createPage, deletePage } from "./pages"
-import type { Page } from "./page-tree"
-import type { Values } from "./table"
+import { cachedPages, createPage, deletePage } from "./pages"
+import { isInTrash, type Page } from "./page-tree"
+import { changeRepeats, type Values } from "./table"
 
 const dayFormat = new Intl.DateTimeFormat("id-ID", { weekday: "long" })
 const dateFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "long" })
@@ -137,8 +146,11 @@ export async function createFromBuiltIn(
 }
 
 /** Salin halaman template beserta isinya. Mengembalikan ID halaman baru. */
-export const createFromPage = (parent: string | null, template: string) =>
-  copyTemplate(template, parent, fillDates)
+export const createFromPage = (
+  parent: string | null,
+  template: string,
+  { now, id }: { now?: Date; id?: string } = {}
+) => copyTemplate(template, parent, (text) => fillDates(text, now), id)
 
 /**
  * Baris baru dari template baris. `defaults` hanya mengisi kolom yang kosong di
@@ -147,13 +159,124 @@ export const createFromPage = (parent: string | null, template: string) =>
 export async function createRowFromTemplate(
   database: string,
   template: string,
-  defaults: Values
+  defaults: Values,
+  options?: { now?: Date; id?: string }
 ): Promise<string> {
-  const id = await createFromPage(database, template)
+  const id = await createFromPage(database, template, options)
   const filled = (await fetchRowValues(database))[id]?.value ?? {}
   const missing = Object.entries(defaults).filter(
     ([column]) => (filled[column] ?? null) === null
   )
   if (missing.length > 0) setValues(database, id, Object.fromEntries(missing))
   return id
+}
+
+// ── Baris berulang ───────────────────────────────────────────────────────────
+
+let creating = false
+
+/**
+ * Buat baris berulang yang sudah waktunya, di semua tabel. Mengembalikan nama
+ * tabel yang mendapat baris baru.
+ */
+export async function createDueRows(): Promise<string[]> {
+  if (creating) return []
+  creating = true
+  const filled: string[] = []
+  try {
+    const pages = cachedPages()
+    const usable = (id: string) =>
+      pages.some((p) => p.id === id) && !isInTrash(pages, id)
+    for (const { id: database, automations } of cachedDatabases()) {
+      if (!usable(database)) continue
+      for (const repeat of automations?.repeats ?? []) {
+        const { template, column } = repeat
+        const day = usable(template) ? dueDay(repeat, today()) : null
+        if (!day) continue
+        try {
+          const id = await createRowFromTemplate(
+            database,
+            template,
+            {},
+            { now: new Date(`${day}T12:00`), id: repeatId(template, day) }
+          )
+          if (column) setValues(database, id, { [column]: day })
+          filled.push(
+            pages.find((p) => p.id === database)!.title || "Tanpa judul"
+          )
+        } catch (error) {
+          // Perangkat lain sudah membuatnya lebih dulu.
+          const done =
+            error instanceof ClientResponseError &&
+            error.code === "DOCUMENT_ID_TAKEN"
+          if (!done) throw error
+        }
+        updateDatabase(
+          database,
+          changeRepeats((repeats) =>
+            repeats.map((r) =>
+              r.template === template && r.last < day ? { ...r, last: day } : r
+            )
+          )
+        )
+      }
+    }
+    return filled
+  } finally {
+    creating = false
+  }
+}
+
+// ── Tombol di halaman ────────────────────────────────────────────────────────
+
+export type PageButton = {
+  /** "page" membuat halaman, "row" menambah baris ke tabel `target`. */
+  action: string
+  /** ID template bawaan atau template sendiri; kosong berarti tanpa template. */
+  source: string
+  /** Induk halaman baru, atau tabelnya. Kosong berarti tingkat teratas. */
+  target: string
+}
+
+/** Jalankan tombol. Mengembalikan ID halaman yang perlu dibuka. */
+export async function runPageButton({
+  action,
+  source,
+  target,
+}: PageButton): Promise<string | undefined> {
+  const pages = cachedPages()
+  const builtIn = builtInTemplates.find((t) => t.id === source)
+  const template = pages.find((p) => p.id === source)
+  if (source && !builtIn && (!template || isInTrash(pages, source))) {
+    throw new Error("Template tombol ini sudah dihapus. Atur ulang tombolnya.")
+  }
+  if (
+    target &&
+    (!pages.some((p) => p.id === target) || isInTrash(pages, target))
+  ) {
+    throw new Error("Tujuan tombol ini sudah dihapus. Atur ulang tombolnya.")
+  }
+  if (action === "row") {
+    return template
+      ? createRowFromTemplate(target, source, {})
+      : (await createRow(target, {}))?.id
+  }
+
+  const parent = target || null
+  // Halaman untuk hari ini cukup satu; menekan lagi membukanya kembali.
+  const pattern = builtIn?.title ?? template?.title ?? ""
+  if (/\{tanggal\}/i.test(pattern)) {
+    const title = fillDates(pattern)
+    const existing = pages.find(
+      (p) =>
+        p.parent === parent &&
+        p.title === title &&
+        !p.template &&
+        !isInTrash(pages, p.id)
+    )
+    if (existing) return existing.id
+  }
+  if (builtIn) return (await createFromBuiltIn(parent, builtIn))?.id
+  if (template) return createFromPage(parent, source)
+  return (await createPage(parent))?.id
 }

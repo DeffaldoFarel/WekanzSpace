@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner"
 import { Favorites } from "@/components/favorites"
 import { PageTree } from "@/components/page-tree"
+import { Reminders, useReminders } from "@/components/reminders"
 import { SearchDialog } from "@/components/search-dialog"
 import { TemplateDialog } from "@/components/template-dialog"
 import { useTheme } from "@/components/theme-provider"
@@ -44,10 +45,12 @@ import {
   signOut,
   useCurrentUser,
 } from "@/lib/baseforge"
+import { useToday } from "@/lib/clock"
 import { createDatabase, useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
+import { createDueRows } from "@/lib/templates"
 
 export function AppLayout() {
   const user = useCurrentUser()
@@ -71,6 +74,23 @@ function Workspace() {
   const [template, setTemplate] = useState<{ parent: string | null } | null>(
     null
   )
+
+  const reminders = useReminders()
+  const day = useToday()
+  useEffect(() => {
+    if (!loaded) return
+    createDueRows().then(
+      (tables) => {
+        if (tables.length > 0) {
+          toast.info(
+            `Baris berulang ditambahkan di ${[...new Set(tables)].join(", ")}.`
+          )
+        }
+      },
+      (error) => toast.error(errorMessage(error))
+    )
+    // Jadwal yang baru disimpan langsung diperiksa.
+  }, [day, loaded, databases.data])
 
   // Di layar kecil sidebar menutupi halaman, jadi tutup setelah berpindah.
   const [shownPage, setShownPage] = useState(pageId)
@@ -148,6 +168,7 @@ function Workspace() {
               <SidebarButton onClick={() => setTemplate({ parent: null })}>
                 <LayoutTemplateIcon /> Dari template
               </SidebarButton>
+              <Reminders items={reminders} trigger={<SidebarButton />} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
               {loaded && <Favorites pages={pages.data} />}
@@ -198,6 +219,12 @@ function Workspace() {
             onClick={() => setSidebar(true)}
           >
             <PanelLeftIcon />
+            {reminders.length > 0 && (
+              <span
+                title={`${reminders.length} pengingat`}
+                className="absolute top-1 right-1 size-1.5 bg-primary"
+              />
+            )}
           </Button>
         )}
         <div className="h-full overflow-y-auto">

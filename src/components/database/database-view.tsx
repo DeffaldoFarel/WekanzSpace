@@ -12,6 +12,7 @@ import { createRowFromTemplate } from "@/lib/templates"
 import {
   activeFilters,
   applyView,
+  dataColumns,
   searchRows,
   valuesFromFilters,
   viewColumn,
@@ -21,6 +22,7 @@ import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
 import { ListView } from "./list-view"
 import { RowTemplates } from "./row-templates"
+import { RulesControl } from "./rules-dialog"
 import { TableView } from "./table-view"
 import { FilterControl, SearchControl, SortControl } from "./view-controls"
 import { ViewTabs, addMissingColumn } from "./view-tabs"
@@ -162,14 +164,23 @@ export function DatabaseView({
       <div className="flex flex-wrap items-center justify-end gap-1 border-b pb-1.5">
         <ViewTabs database={database} active={view} onSelect={onSelectView} />
         <SearchControl query={query} onChange={setQuery} />
-        <FilterControl databaseId={database.id} view={view} columns={columns} />
-        <SortControl databaseId={database.id} view={view} columns={columns} />
+        <FilterControl
+          databaseId={database.id}
+          view={view}
+          columns={dataColumns(columns)}
+        />
+        <SortControl
+          databaseId={database.id}
+          view={view}
+          columns={dataColumns(columns)}
+        />
+        <RulesControl database={database} />
         <div className="flex">
           <Button size="sm" disabled={adding} onClick={() => void addRow()}>
             <PlusIcon /> Baris baru
           </Button>
           <RowTemplates
-            databaseId={database.id}
+            database={database}
             templates={templates}
             disabled={adding}
             onUse={(template) => void addRow(template)}

@@ -4,10 +4,18 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import type { Stored } from "./auto-saver"
 import { bf, errorMessage, saveVersioned } from "./baseforge"
+import { applyRules, assign, seenKey } from "./automation"
 import { today } from "./calendar"
+import { useToday } from "./clock"
 import { saveEverything } from "./documents"
 import { edit, pendingValue } from "./edits"
-import { createPage, deletePage, queryClient, usePages } from "./pages"
+import {
+  cachedPages,
+  createPage,
+  deletePage,
+  queryClient,
+  usePages,
+} from "./pages"
 import type { Page } from "./page-tree"
 import {
   addColumn,
@@ -39,7 +47,19 @@ const toDatabase = (record: DatabaseRecord): Database => ({
   id: record.id,
   columns: record.columns ?? [],
   views: record.views ?? [],
+  ...(record.automations && { automations: record.automations }),
   version: record.updated,
+})
+
+const toConfig = ({
+  columns,
+  views,
+  automations,
+}: Database): DatabaseConfig => ({
+  columns,
+  views,
+  // Tanpa isi tidak dikirim, supaya server lama tetap bisa menyimpan.
+  ...(automations && { automations }),
 })
 
 // ── Database ─────────────────────────────────────────────────────────────────
@@ -70,7 +90,7 @@ export function useDatabaseIds(): ReadonlySet<string> {
   return useMemo(() => new Set(list.map((d) => d.id)), [list])
 }
 
-const cachedDatabases = () =>
+export const cachedDatabases = () =>
   queryClient.getQueryData(databasesQuery().queryKey) ?? NONE
 
 const setDatabases = (update: (list: Database[]) => Database[]) =>
@@ -110,10 +130,9 @@ export function updateDatabase(
     () => {
       const current = cachedDatabases().find((d) => d.id === id)
       if (!current) throw new Error("Tabel ini belum dimuat.")
-      const { columns, views, version } = current
       return {
-        value: { columns, views },
-        version,
+        value: toConfig(current),
+        version: current.version,
         save: async (value, expected) =>
           (
             await saveVersioned(() =>
@@ -121,13 +140,10 @@ export function updateDatabase(
             )
           ).updated,
         load: async () => {
-          const { version, ...value } = toDatabase(
+          const database = toDatabase(
             await databases().getOne<DatabaseRecord>(id)
           )
-          return {
-            value: { columns: value.columns, views: value.views },
-            version,
-          }
+          return { value: toConfig(database), version: database.version }
         },
         onChange: ({ value, version }) =>
           setDatabases((list) =>
@@ -197,6 +213,14 @@ export function getTables(databases: Database[], pages: Page[]): Tables {
 export const useTables = () =>
   getTables(useDatabases().data ?? NONE, usePages().data ?? NO_PAGES)
 
+/** Isi beberapa tabel sekaligus; undefined sampai semuanya dimuat. */
+export function useStoredRows(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => valuesQuery(id)),
+    combine: combineValues,
+  })
+}
+
 type ValuesResult = { data?: RowValues; error: Error | null }
 const combineValues = (results: ValuesResult[]) => {
   const data = results.flatMap((r) => (r.data ? [r.data] : []))
@@ -210,11 +234,8 @@ const combineValues = (results: ValuesResult[]) => {
 export function useTable(id: string) {
   const tables = useTables()
   const needs = tables.needs(id)
-  const { data, error } = useQueries({
-    queries: needs.map(valuesQuery),
-    combine: combineValues,
-  })
-  const day = today()
+  const { data, error } = useStoredRows(needs)
+  const day = useToday()
   const readRow = useMemo(() => {
     if (!data || data.length !== needs.length) return undefined
     const byTable = new Map(needs.map((table, i) => [table, data[i]]))
@@ -256,7 +277,20 @@ async function loadValues(
   }
 }
 
-export function setValues(database: string, row: string, patch: Values) {
+/** Perubahan beserta yang diisi oleh aturan tabelnya. */
+function withRules(database: string, row: string, patch: Values): Values {
+  const config = cachedDatabases().find((d) => d.id === database)
+  const rules = config?.automations?.rules
+  // Template hanya pola; aturannya berjalan di baris yang dibuat darinya.
+  if (!rules?.length || cachedPages().find((p) => p.id === row)?.template) {
+    return patch
+  }
+  const before = cachedValues(database, row) ?? {}
+  return applyRules(rules, config!.columns, before, patch, today())
+}
+
+export function setValues(database: string, row: string, change: Values) {
+  const patch = withRules(database, row, change)
   const { queryKey } = valuesQuery(database)
   void queryClient.cancelQueries({ queryKey })
   edit<Values>(
@@ -337,6 +371,22 @@ export function setCell(
     )
   }
 }
+
+/** Jalankan tombol `column` pada sebuah baris. */
+export function pressButton(database: string, row: string, column: Column) {
+  const columns = cachedDatabases().find((d) => d.id === database)?.columns
+  const values = cachedValues(database, row) ?? {}
+  const patch = assign(column.button ?? [], columns ?? [], values, today())
+  if (Object.keys(patch).length > 0) setValues(database, row, patch)
+}
+
+/** Jangan ingatkan lagi untuk tanggal ini. */
+export const dismissReminder = (
+  database: string,
+  row: string,
+  column: string,
+  value: string
+) => setValue(database, row, seenKey(column), value)
 
 export async function createRow(database: string, values: Values, title = "") {
   const page = await createPage(database, title)

@@ -1,4 +1,5 @@
 import {
+  dayInMonth,
   dayOf,
   daysBetween,
   formatRange,
@@ -73,9 +74,7 @@ const valid = (value: string) => (parseRange(value) ? value : null)
 function addMonths(value: string, by: number): string | null {
   const move = (moment: string) => {
     const month = shiftMonth(moment.slice(0, 7), by)
-    const last = daysBetween(`${month}-01`, `${shiftMonth(month, 1)}-01`)
-    const day = Math.min(Number(moment.slice(8, 10)), last)
-    return `${month}-${String(day).padStart(2, "0")}${moment.slice(10)}`
+    return dayInMonth(month, Number(moment.slice(8, 10))) + moment.slice(10)
   }
   const { start, end } = parseRange(value)!
   return valid(joinRange({ start: move(start), end: end && move(end) }))

@@ -7,6 +7,7 @@ import {
 } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
 import { addOption, getValue } from "@/lib/table"
+import { ButtonCell } from "./button-cell"
 import { Cell } from "./cells"
 import { ColumnIcon } from "./column-header"
 
@@ -33,8 +34,9 @@ export function RowProperties({
   const columns = table.columns.filter(
     (column) =>
       column.type !== "title" &&
-      // Isi sisi balik ada di baris lain, jadi tidak bisa menjadi pola.
-      !(page.template && column.relation?.column)
+      // Isi sisi balik ada di baris lain, jadi tidak bisa menjadi pola, dan
+      // tombol baru berguna di baris yang dibuat dari template.
+      !(page.template && (column.relation?.column || column.type === "button"))
   )
   if (columns.length === 0) return null
 
@@ -52,16 +54,25 @@ export function RowProperties({
             <span className="truncate">{column.name || "Tanpa nama"}</span>
           </div>
           <div className="min-w-0 flex-1 hover:bg-muted/40">
-            <Cell
-              wrap
-              column={column}
-              value={getValue(row, column)}
-              rowName={page.title || "Tanpa judul"}
-              onChange={(next) => setCell(database.id, page.id, column, next)}
-              onCreateOption={(option) =>
-                updateDatabase(database.id, addOption(column.id, option))
-              }
-            />
+            {column.type === "button" ? (
+              <ButtonCell
+                databaseId={database.id}
+                row={page.id}
+                column={column}
+                rowName={page.title || "Tanpa judul"}
+              />
+            ) : (
+              <Cell
+                wrap
+                column={column}
+                value={getValue(row, column)}
+                rowName={page.title || "Tanpa judul"}
+                onChange={(next) => setCell(database.id, page.id, column, next)}
+                onCreateOption={(option) =>
+                  updateDatabase(database.id, addOption(column.id, option))
+                }
+              />
+            )}
           </div>
         </div>
       ))}

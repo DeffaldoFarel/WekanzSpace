@@ -1,0 +1,259 @@
+import { expect, test, type Page } from "@playwright/test"
+import {
+  addColumn,
+  addRow,
+  cell,
+  createPage,
+  createTable,
+  editor,
+  expectSaved,
+  register,
+  sidebar,
+  titleBox,
+} from "./helpers"
+
+const open = async (page: Page, name: string) => {
+  await sidebar(page).getByRole("link", { name, exact: true }).click()
+  await expect(titleBox(page)).toHaveValue(name)
+}
+const setStatus = async (page: Page, row: string, name: string) => {
+  await cell(page, "Status", row).click()
+  await page.getByRole("option", { name, exact: true }).click()
+}
+
+test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
+  await register(page)
+  const table = await createTable(page, "Tugas")
+  await addColumn(page, "Tanggal", "Selesai pada")
+  await addColumn(page, "Angka", "Kali")
+  await addRow(page, "Cat")
+
+  // Aturan: saat Status menjadi Selesai, isi tanggalnya.
+  await page.getByRole("button", { name: "Aturan otomatis" }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Tambah aturan" }).click()
+  const rule = dialog.getByRole("region", { name: "Aturan 1" })
+  await rule.getByLabel("Kolom pemicu").selectOption({ label: "Status" })
+  const save = dialog.getByRole("button", { name: "Simpan" })
+  await expect(save).toBeDisabled()
+  await rule.getByLabel(/^Nilai/).selectOption({ label: "Selesai" })
+  await rule.getByRole("button", { name: "Isi kolom" }).click()
+  await rule
+    .getByLabel("Kolom yang diisi")
+    .selectOption({ label: "Selesai pada" })
+  await save.click()
+  await expect(dialog).toHaveCount(0)
+
+  // Tombol: tandai selesai dan tambah hitungannya. Aturannya ikut berjalan.
+  await page.getByRole("button", { name: "Tambah kolom" }).click()
+  await page.getByRole("menuitem", { name: "Tombol", exact: true }).click()
+  await dialog.getByRole("button", { name: "Isi kolom" }).click()
+  const first = dialog.getByRole("group").first()
+  await first.getByLabel("Kolom yang diisi").selectOption({ label: "Status" })
+  await dialog.getByLabel("Isinya").selectOption({ label: "Selesai" })
+  await dialog.getByRole("button", { name: "Isi kolom" }).click()
+  const second = dialog.getByRole("group", { name: "Isi Kali" })
+  await dialog
+    .getByLabel("Kolom yang diisi")
+    .nth(1)
+    .selectOption({ label: "Kali" })
+  await second.getByLabel("Cara mengisi").selectOption({ label: "ditambah" })
+  await second.getByLabel("Isinya").fill("1")
+  await dialog.getByRole("button", { name: "Simpan" }).click()
+  await page.getByLabel("Nama kolom").fill("Beres")
+  await page.keyboard.press("Enter")
+
+  await page.getByRole("button", { name: "Beres, Cat" }).click()
+  await expect(cell(page, "Status", "Cat")).toHaveText("Selesai")
+  await expect(cell(page, "Selesai pada", "Cat")).not.toHaveText("")
+  await page.getByRole("button", { name: "Beres, Cat" }).click()
+  await expect(cell(page, "Kali", "Cat")).toHaveText("2")
+  await addRow(page, "Atap")
+  await setStatus(page, "Atap", "Dikerjakan")
+  await expect(cell(page, "Selesai pada", "Atap")).toHaveText("")
+  await setStatus(page, "Atap", "Selesai")
+  await expect(cell(page, "Selesai pada", "Atap")).not.toHaveText("")
+  await expectSaved(page)
+
+  // Tersimpan di server, dan tombolnya juga ada di halaman barisnya.
+  await page.reload()
+  await expect(cell(page, "Selesai pada", "Atap")).not.toHaveText("")
+  await cell(page, "Nama", "Cat").hover()
+  await page.getByRole("link", { name: "Buka Cat" }).click()
+  await page.getByRole("button", { name: "Beres, Cat" }).click()
+  await expect(cell(page, "Kali", "Cat")).toHaveText("3")
+  await expectSaved(page)
+
+  // Menghapus kolomnya ikut merapikan aturannya.
+  await page.goto(table)
+  await expect(
+    page.getByRole("button", { name: "Aturan otomatis" })
+  ).toContainText("(1)")
+  await page.getByRole("button", { name: "Kolom Selesai pada" }).click()
+  await page.getByRole("button", { name: "Hapus kolom" }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Hapus kolom" })
+    .click()
+  await expect(
+    page.getByRole("button", { name: "Aturan otomatis" })
+  ).not.toContainText("(1)")
+})
+
+test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {
+  await register(page)
+  const table = await createTable(page, "Rutin")
+  await addColumn(page, "Tanggal", "Tenggat")
+  await expectSaved(page)
+  await page.getByRole("button", { name: "Template baris" }).click()
+  await page.getByRole("button", { name: "Buat template" }).click()
+  await titleBox(page).fill("Siram tanaman")
+  await setStatus(page, "Siram tanaman", "Dikerjakan")
+  await editor(page).click()
+  await page.keyboard.type("Jangan lupa kaktusnya.")
+  await expectSaved(page)
+
+  await page.goto(table)
+  await page.getByRole("button", { name: "Template baris" }).click()
+  await page
+    .getByRole("button", { name: "Ulangi template Siram tanaman" })
+    .click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Jadwal").selectOption({ label: "Setiap hari" })
+  await dialog
+    .getByLabel("Isi tanggalnya ke kolom")
+    .selectOption({ label: "Tenggat" })
+  await expect(dialog.getByRole("status")).toHaveText("Berikutnya: hari ini")
+  await dialog.getByRole("button", { name: "Simpan" }).click()
+
+  // Yang pertama langsung muncul, sekali saja.
+  const rows = page.getByRole("link", { name: "Buka Siram tanaman" })
+  await expect(rows).toHaveCount(1)
+  await expect(page.getByText("Baris berulang ditambahkan")).toBeVisible()
+  await expect(cell(page, "Status", "Siram tanaman")).toHaveText("Dikerjakan")
+  await expect(cell(page, "Tenggat", "Siram tanaman")).not.toHaveText("")
+  await expectSaved(page)
+  await page.reload()
+  await expect(rows).toHaveCount(1)
+
+  // Dua tab yang dibuka besok tidak membuatnya dua kali.
+  const tomorrow = Date.now() + 24 * 3600 * 1000
+  const other = await page.context().newPage()
+  await other.clock.setFixedTime(tomorrow)
+  await page.clock.setFixedTime(tomorrow)
+  await Promise.all([page.goto(table), other.goto(table)])
+  await expect(rows).toHaveCount(2)
+  await expectSaved(page)
+  await expectSaved(other)
+  await other.close()
+  await page.reload()
+  await expect(rows).toHaveCount(2)
+  await rows.first().focus()
+  await rows.first().press("Enter")
+  await expect(editor(page)).toContainText("kaktusnya")
+})
+
+test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {
+  await register(page)
+  await createTable(page, "Tagihan")
+  await addColumn(page, "Tanggal", "Tenggat")
+  await addRow(page, "Listrik")
+  await addRow(page, "Air")
+  const day = (offset: number) => {
+    const date = new Date(Date.now() + offset * 24 * 3600 * 1000)
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-")
+  }
+  const setDate = async (row: string, value: string) => {
+    await cell(page, "Tenggat", row).click()
+    await page.locator("input[type=date]").first().fill(value)
+    await page.keyboard.press("Enter")
+    await expect(page.locator("input[type=date]")).toHaveCount(0)
+  }
+  await setDate("Listrik", day(-1))
+  await setDate("Air", day(1))
+
+  await page.getByRole("button", { name: "Kolom Tenggat" }).click()
+  await page.getByLabel("Ingatkan").selectOption({ label: "Pada harinya" })
+  await page
+    .getByLabel("Kecuali bila")
+    .selectOption({ label: "Status: Selesai" })
+  const bell = page.getByRole("button", { name: /^Pengingat/ })
+  await expect(bell).toHaveText("Pengingat1")
+  await page.getByLabel("Ingatkan").selectOption({ label: "1 hari sebelumnya" })
+  await expect(bell).toHaveText("Pengingat2")
+  await page.keyboard.press("Escape")
+  await expect(page.getByLabel("Ingatkan")).toHaveCount(0)
+
+  // Yang selesai tidak lagi diingatkan; yang sudah dilihat juga tidak.
+  await setStatus(page, "Listrik", "Selesai")
+  await expect(bell).toHaveText("Pengingat1")
+  await expectSaved(page)
+  await page.reload()
+  await bell.click()
+  await page.getByRole("button", { name: "Jangan ingatkan lagi Air" }).click()
+  await expect(page.getByText("Tidak ada pengingat sekarang")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expectSaved(page)
+  await page.reload()
+  await expect(cell(page, "Status", "Air")).toBeVisible()
+  await expect(bell).toHaveText("Pengingat")
+
+  // Mengganti tanggalnya mengingatkan lagi, dan daftarnya membuka barisnya.
+  await setDate("Air", day(0))
+  await expect(bell).toHaveText("Pengingat1")
+  await bell.click()
+  await page.getByRole("link", { name: /Air/ }).last().click()
+  await expect(titleBox(page)).toHaveValue("Air")
+})
+
+test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
+  await register(page)
+  await createTable(page, "Ide")
+  const home = await createPage(page, "Beranda")
+  const insert = async () => {
+    await editor(page).locator("p").last().click()
+    await page.keyboard.type("/tombol")
+    await page.getByRole("option", { name: /^Tombol/ }).click()
+    await expect(page.getByLabel("Tulisan tombol")).toBeFocused()
+  }
+  await insert()
+  await page.getByLabel("Tulisan tombol").fill("Catatan hari ini")
+  await page.getByRole("combobox", { name: "Template" }).selectOption("jurnal")
+  await page.getByRole("button", { name: "Simpan", exact: true }).click()
+  await expectSaved(page)
+  await page.reload()
+
+  const button = page.getByRole("button", {
+    name: "Catatan hari ini",
+    exact: true,
+  })
+  await button.click()
+  await expect(page).not.toHaveURL(home)
+  const note = page.url()
+  await expect(titleBox(page)).toHaveValue(
+    new RegExp(String(new Date().getFullYear()))
+  )
+  // Menekannya lagi di hari yang sama membuka halaman yang sama.
+  await page.goto(home)
+  await button.click()
+  await expect(page).toHaveURL(note)
+
+  await page.goto(home)
+  await insert()
+  await page.getByLabel("Tulisan tombol").fill("Ide baru")
+  await page.getByLabel("Saat ditekan").selectOption("row")
+  await page
+    .getByRole("combobox", { name: "Tabel" })
+    .selectOption({ label: "Ide" })
+  await page.getByRole("button", { name: "Simpan", exact: true }).click()
+  await expectSaved(page)
+  await page.getByRole("button", { name: "Ide baru", exact: true }).click()
+  await expect(page).not.toHaveURL(home)
+  await expect(cell(page, "Status", "Tanpa judul")).toBeVisible()
+  await open(page, "Ide")
+  await expect(page.getByText("1 baris")).toBeVisible()
+})

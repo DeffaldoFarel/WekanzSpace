@@ -247,9 +247,13 @@ export class Tables {
       }
     }
     if (column.type === "formula") {
-      const formula = compile(column.formula ?? "", (id) =>
-        formulaType(this.use(table, id, needs))
-      )
+      const formula = compile(column.formula ?? "", (id) => {
+        const used = this.use(table, id, needs)
+        if (used.type === "button") {
+          throw new FormulaError(`Tombol “${used.name}” tidak punya isi.`)
+        }
+        return formulaType(used)
+      })
       return { column: { ...column, result: formula.type }, formula, needs }
     }
     return { column, needs }

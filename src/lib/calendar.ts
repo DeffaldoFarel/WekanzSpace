@@ -10,6 +10,24 @@ export function today(now = new Date()): string {
   return format(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
 }
 
+/** Saat ini sampai menitnya, seperti isi sel tanggal dengan jam. */
+export function thisMinute(now = new Date()): string {
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return `${today(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
+/** 0 = Minggu sampai 6 = Sabtu. */
+export const weekdayOf = (day: string) => parse(day).getUTCDay()
+
+export const shiftDay = (day: string, by: number) =>
+  format(parse(day).getTime() + by * DAY)
+
+/** Tanggal `date` di bulan ini, atau hari terakhirnya bila bulannya pendek. */
+export function dayInMonth(month: string, date: number): string {
+  const last = Number(shiftDay(`${shiftMonth(month, 1)}-01`, -1).slice(8))
+  return `${month}-${String(Math.min(date, last)).padStart(2, "0")}`
+}
+
 export const isDay = (value: unknown): value is string =>
   typeof value === "string" &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&

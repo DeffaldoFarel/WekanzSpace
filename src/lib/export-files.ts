@@ -3,7 +3,13 @@ import { isCoverFile } from "./covers"
 import type { Blocks } from "./documents"
 import type { Page, PageNode } from "./page-tree"
 import type { Snapshot } from "./snapshot"
-import { getValue, plainValue, type Column, type Row } from "./table"
+import {
+  dataColumns,
+  getValue,
+  plainValue,
+  type Column,
+  type Row,
+} from "./table"
 
 export type ExportFile =
   { path: string; text: string } | { path: string; url: string }
@@ -136,7 +142,7 @@ export function exportFiles(
     const path = paths.get(node.id)!
     const database = databases.get(node.id)
     if (database) {
-      const { columns } = database
+      const columns = dataColumns(database.columns)
       // Template baris diekspor sebagai file sendiri, bukan baris data.
       const rows = node.children
         .filter((page) => !page.template)
@@ -163,7 +169,7 @@ export function exportFiles(
       },
     })
     const table = node.parent ? databases.get(node.parent) : undefined
-    const properties = (table?.columns ?? [])
+    const properties = dataColumns(table?.columns ?? [])
       .filter((column) => column.type !== "title")
       .map((column) => ({
         name: column.name,

@@ -1,7 +1,7 @@
 # WekanzSpace
 
 Aplikasi catatan ala Notion: halaman bertingkat, editor blok, tabel (juga sebagai kanban, kalender, daftar, dan galeri),
-tautan antar halaman, pencarian, dan ekspor ke Markdown dan CSV.
+relasi, rumus, otomatisasi, tautan antar halaman, pencarian, dan ekspor ke Markdown dan CSV.
 Frontend React + Vite, backend [BaseForge](https://github.com/DeffaldoFarel/WekanzBaseForge).
 
 ## Menjalankan di komputer sendiri
@@ -50,12 +50,13 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/tables.ts` | Menghitung relasi, ringkasan, dan rumus sebelum tabelnya ditampilkan atau diekspor |
 | `src/lib/formula.ts` | Bahasa rumus: membaca, memeriksa jenis, dan daftar fungsinya |
 | `src/lib/summary.ts` | Hitungan atas satu kolom, untuk ringkasan dan bagian bawah tabel |
+| `src/lib/automation.ts` | Hitungan untuk tombol, aturan, baris berulang, dan pengingat |
 | `src/lib/calendar.ts` | Hitungan hari dan bulan, serta bentuk isi sel tanggal |
 | `src/lib/snapshot.ts` | Membaca halaman beserta seluruh isinya, untuk ekspor dan duplikat |
 | `src/lib/export-files.ts`, `export.ts` | Susunan file ekspor, lalu pembuatan ZIP |
 | `src/lib/copy-pages.ts` | Duplikat halaman, termasuk file dan tautan di dalamnya |
 | `src/lib/blocks.ts` | Mencari dan mengganti file, tautan, dan tabel di isi editor |
-| `src/lib/templates.ts` | Template bawaan, serta halaman dan baris baru dari template |
+| `src/lib/templates.ts` | Template bawaan, halaman dan baris baru dari template, baris berulang, dan tombol di halaman |
 | `src/components/editor/` | Skema editor dan blok sendiri: tautan `@`, sorotan, daftar isi, tabel di tengah tulisan |
 | `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |

@@ -21,7 +21,7 @@ Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Co
 | Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
 | Offline | 🟡 per halaman, hanya di aplikasi | ❔ | ❌ | ditunda |
 | Rumus | ✅ | ✅ | ✅ | 6 |
-| Tombol dan otomatisasi | ✅ | ✅ | ❌ | 7 |
+| Tombol dan otomatisasi | ✅ | ✅ | ✅ | 7 |
 | Formulir | ✅ | ✅ | ❌ | pilihan |
 | AI | ✅ agen otomatis | ✅ | ❌ | 9 |
 | Sambungan ke layanan lain | ✅ | ✅ ratusan Packs | ❌ | 9 |
@@ -63,14 +63,10 @@ Selesai bila: tabel Notion yang tidak memakai relasi atau rumus bisa dipindahkan
 ### 6. Relasi dan rumus: selesai
 Relasi dua arah antar tabel, ringkasan dari baris yang terhubung (misalnya persentase tugas selesai di tiap proyek), hitungan di bawah kolom, dan kolom rumus.
 
-### 7. Tombol dan otomatisasi (ukuran: besar)
-1. Tombol di baris dan di halaman, misalnya "Tandai selesai" atau "Buat catatan hari ini".
-2. Pengingat tanggal di dalam aplikasi. Pengingat lewat email menyusul setelah SMTP ada.
-3. Baris berulang, misalnya tugas mingguan.
-4. Aturan, misalnya "saat status menjadi Selesai, isi tanggalnya".
+### 7. Tombol dan otomatisasi: selesai
+Tombol di baris dan di halaman, pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom.
 
-BaseForge sudah punya fungsi terjadwal dan pemicu perubahan data yang bisa dipakai.
-Selesai bila: tugas rutin muncul sendiri tanpa diketik ulang.
+Semuanya berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada, dengan fungsi terjadwal BaseForge.
 
 ### 8. Melihat gambaran besar (ukuran: sedang)
 1. Tampilan linimasa untuk proyek dengan rentang tanggal.

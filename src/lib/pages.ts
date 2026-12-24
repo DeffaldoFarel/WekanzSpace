@@ -52,7 +52,8 @@ const pagesQuery = () =>
 export const usePages = () => useQuery(pagesQuery())
 export const fetchPages = () => queryClient.fetchQuery(pagesQuery())
 
-const cachedPages = () => queryClient.getQueryData(pagesQuery().queryKey) ?? []
+export const cachedPages = () =>
+  queryClient.getQueryData(pagesQuery().queryKey) ?? []
 function setPages(update: (pages: Page[]) => Page[]) {
   queryClient.setQueryData(pagesQuery().queryKey, (pages) =>
     pages ? update(pages) : pages

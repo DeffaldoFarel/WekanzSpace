@@ -6,10 +6,12 @@ import {
   ArrowRightIcon,
   ArrowUpIcon,
   CalendarIcon,
+  BellIcon,
   ChartPieIcon,
   CircleChevronDownIcon,
   HashIcon,
   LinkIcon,
+  MousePointerClickIcon,
   PlusIcon,
   SettingsIcon,
   SigmaIcon,
@@ -72,6 +74,7 @@ import {
   uniqueName,
   type Column,
   type ColumnType,
+  type Reminder,
   type Conversion,
   type Sort,
 } from "@/lib/table"
@@ -92,8 +95,19 @@ const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
   relation: { label: "Relasi", icon: SquareArrowOutUpRightIcon },
   rollup: { label: "Ringkasan", icon: ChartPieIcon },
   formula: { label: "Rumus", icon: SigmaIcon },
+  button: { label: "Tombol", icon: MousePointerClickIcon },
 }
-const configuredTypes: ConfiguredType[] = ["relation", "rollup", "formula"]
+const configuredTypes: ConfiguredType[] = [
+  "relation",
+  "rollup",
+  "formula",
+  "button",
+]
+const settingNames: Partial<Record<ColumnType, string>> = {
+  rollup: "Atur ringkasan",
+  formula: "Ubah rumus",
+  button: "Atur tombol",
+}
 const isConfigured = (type: ColumnType): type is ConfiguredType =>
   (configuredTypes as ColumnType[]).includes(type)
 /** Jenis yang isinya diketik, dan bisa diganti menjadi satu sama lain. */
@@ -262,7 +276,14 @@ export function ColumnHeader({
               Terhubung ke “{tables.title(column.relation!.table)}”
             </p>
           )}
-          {isComputed(column) && (
+          {column.type === "date" && (
+            <ReminderSettings
+              databaseId={databaseId}
+              column={column}
+              columns={columns}
+            />
+          )}
+          {settingNames[column.type] && (
             <Item
               onClick={() => {
                 onOpenChange(false)
@@ -270,7 +291,7 @@ export function ColumnHeader({
               }}
             >
               <SettingsIcon />
-              {column.type === "formula" ? "Ubah rumus" : "Atur ringkasan"}
+              {settingNames[column.type]}
             </Item>
           )}
           {!isTitle && !isConfigured(column.type) && (
@@ -297,12 +318,16 @@ export function ColumnHeader({
           {isChoice(column.type) && (
             <Options databaseId={databaseId} column={column} />
           )}
-          <Item onClick={() => sortBy("asc")}>
-            <ArrowUpIcon /> Urutkan naik
-          </Item>
-          <Item onClick={() => sortBy("desc")}>
-            <ArrowDownIcon /> Urutkan turun
-          </Item>
+          {column.type !== "button" && (
+            <>
+              <Item onClick={() => sortBy("asc")}>
+                <ArrowUpIcon /> Urutkan naik
+              </Item>
+              <Item onClick={() => sortBy("desc")}>
+                <ArrowDownIcon /> Urutkan turun
+              </Item>
+            </>
+          )}
           {!isTitle && (
             <>
               <Item
@@ -390,6 +415,99 @@ export function ColumnHeader({
   )
 }
 
+const REMINDERS: [number, string][] = [
+  [0, "Pada harinya"],
+  [1, "1 hari sebelumnya"],
+  [3, "3 hari sebelumnya"],
+  [7, "1 minggu sebelumnya"],
+]
+
+/** Kapan tanggal di kolom ini diingatkan, dan kapan tidak perlu lagi. */
+function ReminderSettings({
+  databaseId,
+  column,
+  columns,
+}: {
+  databaseId: string
+  column: Column
+  columns: Column[]
+}) {
+  const { reminder } = column
+  const change = (next: Column["reminder"]) =>
+    updateDatabase(
+      databaseId,
+      changeColumn(column.id, () => ({ reminder: next }))
+    )
+  // Tanda selesai: sebuah pilihan, atau kolom yang tercentang.
+  type Ending = { unless: Reminder["unless"]; label: string }
+  const endings = columns.flatMap((c): Ending[] =>
+    c.type === "checkbox"
+      ? [{ unless: { column: c.id, value: true }, label: c.name }]
+      : isChoice(c.type)
+        ? (c.options ?? []).map((o) => ({
+            unless: { column: c.id, value: o.id },
+            label: `${c.name}: ${o.name}`,
+          }))
+        : []
+  )
+  const key = (unless: Reminder["unless"]) =>
+    unless ? `${unless.column}/${unless.value}` : ""
+  return (
+    <div className="mb-1 flex flex-col gap-1 px-1 text-muted-foreground">
+      <label className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5">
+          <BellIcon className="size-3.5" /> Ingatkan
+        </span>
+        <NativeSelect
+          size="sm"
+          aria-label="Ingatkan"
+          className="w-36 text-foreground"
+          value={reminder ? String(reminder.days) : ""}
+          onChange={(event) => {
+            const { value } = event.target
+            change(
+              value === "" ? undefined : { ...reminder, days: Number(value) }
+            )
+          }}
+        >
+          <NativeSelectOption value="">Tidak</NativeSelectOption>
+          {REMINDERS.map(([days, label]) => (
+            <NativeSelectOption key={days} value={String(days)}>
+              {label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </label>
+      {reminder && endings.length > 0 && (
+        <label className="flex items-center justify-between gap-2">
+          Kecuali
+          <NativeSelect
+            size="sm"
+            aria-label="Kecuali bila"
+            className="w-36 text-foreground"
+            value={key(reminder.unless)}
+            onChange={(event) =>
+              change({
+                days: reminder.days,
+                unless: endings.find(
+                  ({ unless }) => key(unless) === event.target.value
+                )?.unless,
+              })
+            }
+          >
+            <NativeSelectOption value="">–</NativeSelectOption>
+            {endings.map(({ unless, label }) => (
+              <NativeSelectOption key={key(unless)} value={key(unless)}>
+                {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </label>
+      )}
+    </div>
+  )
+}
+
 function DeleteWarning({
   databaseId,
   column,
@@ -403,6 +521,9 @@ function DeleteWarning({
     databaseId,
     column.id
   )
+  if (column.type === "button") {
+    return "Isi kolom yang diubah tombol ini tidak ikut terhapus."
+  }
   if (isComputed(column)) {
     return "Hanya hitungannya yang hilang; kolom yang dihitung tidak berubah."
   }

@@ -52,6 +52,7 @@ export function TableFooter({
                   rows.map((row) => getValue(row, column))
                 )
               : null
+          if (column.type === "button") return <td key={column.id} />
           return (
             <td key={column.id} className="p-0">
               <DropdownMenu>

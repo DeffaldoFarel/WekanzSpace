@@ -104,7 +104,8 @@ type Place = Pick<Page, "title" | "parent" | "position">
 async function copyTree(
   id: string,
   place: (root: Page, pages: Page[], copy: string) => Place,
-  text: (text: string) => string = (value) => value
+  text: (text: string) => string = (value) => value,
+  rootCopy: string = crypto.randomUUID()
 ): Promise<string> {
   const { roots, pages, contents, databases, values, calculated } =
     await takeSnapshot(id)
@@ -112,9 +113,11 @@ async function copyTree(
   if (!root) throw new Error("Halaman ini tidak ditemukan.")
   const userId = bf.auth.user!.id
   const copies = new Map(
-    flatten(roots).map((node) => [node.id, crypto.randomUUID()])
+    flatten(roots).map((node) => [
+      node.id,
+      node === root ? rootCopy : crypto.randomUUID(),
+    ])
   )
-  const rootCopy = copies.get(id)!
   // Baris yang disalin sendirian tetap di tabelnya, jadi relasinya tidak berubah.
   const relations = new Map(
     [...databases.values()]
@@ -122,6 +125,7 @@ async function copyTree(
       .map(({ id, columns }) => [id, copyRelations(columns, copies)])
   )
 
+  let started = false
   const copy = async (node: PageNode) => {
     const page = copies.get(node.id)!
     await bf.collection("pages").createWithId(page, {
@@ -137,6 +141,7 @@ async function copyTree(
             template: Boolean(node.template && databases.has(node.parent!)),
           }),
     })
+    started = true
     await copyCover(node, page)
     const database = databases.get(node.id)
     if (database) {
@@ -145,6 +150,10 @@ async function copyTree(
         page,
         columns: relations.get(node.id)!.columns,
         views: database.views,
+        // Baris berulang tidak ikut, supaya tidak muncul di dua tabel.
+        ...(database.automations?.rules && {
+          automations: { rules: database.automations.rules },
+        }),
       })
     }
     const properties =
@@ -176,11 +185,14 @@ async function copyTree(
       level = level.flatMap((node) => node.children)
     }
   } catch (error) {
-    // Salinan setengah jadi ikut terhapus bersama induknya.
-    await bf
-      .collection("pages")
-      .delete(rootCopy)
-      .catch(() => {})
+    // Salinan setengah jadi ikut terhapus bersama induknya. Bila induknya pun
+    // gagal dibuat, ID itu bisa jadi milik halaman lain.
+    if (started) {
+      await bf
+        .collection("pages")
+        .delete(rootCopy)
+        .catch(() => {})
+    }
     throw error
   } finally {
     await Promise.all(
@@ -204,7 +216,8 @@ export const duplicatePage = (id: string) =>
 export const copyTemplate = (
   id: string,
   parent: string | null,
-  text: (text: string) => string
+  text: (text: string) => string,
+  copy?: string
 ) =>
   copyTree(
     id,
@@ -213,5 +226,6 @@ export const copyTemplate = (
       parent,
       position: lastPosition(pages, parent),
     }),
-    text
+    text,
+    copy
   )

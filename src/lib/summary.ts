@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
 
 /** Pasangan [hitungan, namanya] yang masuk akal untuk kolom ini. */
 export function calculationsFor(column: Column): [Calculation, string][] {
+  if (column.type === "button") return []
   const type = valueType(column)
   const named = (ids: string[]) =>
     ids.map((id): [string, string] => [id, LABELS[id]])

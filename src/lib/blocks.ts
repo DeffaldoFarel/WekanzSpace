@@ -10,6 +10,7 @@ export const PAGE_LINK = "pageLink"
 export const CALLOUT = "callout"
 export const TOC = "toc"
 export const DATABASE = "database"
+export const BUTTON = "actionButton"
 
 type Node = Record<string, unknown>
 const isNode = (value: unknown): value is Node =>
@@ -62,13 +63,14 @@ export const isBlank = (blocks: Blocks) =>
 
 /**
  * Ubah blok buatan sendiri menjadi blok biasa, untuk dibaca di luar aplikasi.
- * Daftar isi dihilangkan, dan tabel menjadi tautan ke tabelnya.
+ * Daftar isi dan tombol dihilangkan, dan tabel menjadi tautan ke tabelnya.
  */
 export function plainBlocks(blocks: Blocks): Blocks {
   return (blocks as Node[]).flatMap((block): Node[] => {
     const children = plainBlocks((block.children ?? []) as Blocks)
     const props = (block.props ?? {}) as Node
-    if (block.type === TOC) return children as Node[]
+    // Tombol tidak ada gunanya di luar aplikasi.
+    if (block.type === TOC || block.type === BUTTON) return children as Node[]
     if (block.type === DATABASE) {
       if (!props.databaseId) return []
       const link = { type: PAGE_LINK, props: { pageId: props.databaseId } }
@@ -89,7 +91,7 @@ export function plainBlocks(blocks: Blocks): Blocks {
 type Rewrite = {
   text?: (text: string) => string
   file?: (url: string) => string
-  /** Pengganti ID tabel yang ditampilkan di tengah tulisan. */
+  /** Pengganti ID tabel dan template yang dipakai blok tabel dan tombol. */
   database?: (id: string) => string
   /** Pengganti tautan ke halaman, baik `@` maupun tautan biasa. */
   page?: (id: string, original: Node) => Node
@@ -112,6 +114,13 @@ export function rewriteBlocks(
         ...value,
         props: { ...props, databaseId: database(String(props.databaseId)) },
       }
+    }
+    if (database && value.type === BUTTON) {
+      const props = value.props as Node
+      const [target, source] = [props.target, props.source].map((id) =>
+        id ? database(String(id)) : id
+      )
+      return { ...value, props: { ...props, target, source } }
     }
     if (page && value.type === PAGE_LINK) {
       return page(String((value.props as Node).pageId), value)

@@ -98,6 +98,8 @@ export const collections = [
       page,
       { name: "columns", type: "json" },
       { name: "views", type: "json" },
+      // Aturan otomatis dan baris berulang.
+      { name: "automations", type: "json" },
     ],
     indexes: [{ name: "idx_databases_page", fields: ["page"] }],
     rules,

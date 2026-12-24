@@ -13,6 +13,7 @@ export type ColumnType =
   | "relation"
   | "rollup"
   | "formula"
+  | "button"
 
 export const OPTION_COLORS = [
   "gray",
@@ -42,6 +43,10 @@ export type Column = {
   rollup?: { relation: string; column: string; calculation: Calculation }
   /** Kolom lain ditulis sebagai {ID}, supaya bisa berganti nama. */
   formula?: string
+  /** Yang diisi di barisnya saat tombol ditekan. */
+  button?: Assignment[]
+  /** Hanya untuk kolom tanggal. */
+  reminder?: Reminder
 
   // Hanya diisi tables.ts, tidak pernah disimpan. Untuk relasi, `options` di
   // sana berisi baris tabel tujuannya.
@@ -50,6 +55,40 @@ export type Column = {
   percent?: boolean
   /** Alasan kolom ini tidak bisa dihitung. */
   error?: string
+}
+
+/** Mengisi satu kolom, dari tombol atau aturan. */
+export type Assignment = {
+  column: string
+  /**
+   * "set" mengisi `value`, "today" mengisi tanggal hari ini ditambah `value`
+   * hari, dan "add" menambahkan `value` ke angka yang sudah ada.
+   */
+  kind: "set" | "today" | "add"
+  value: Value
+}
+
+/** Saat isi sebuah baris mulai memenuhi `when`, kolom lainnya ikut diisi. */
+export type Rule = { id: string; when: Filter; then: Assignment[] }
+
+/** Baris baru dari template menurut jadwal. */
+export type Repeat = {
+  template: string
+  every: "day" | "week" | "month"
+  /** Hari dalam minggu (0 = Minggu), atau satu tanggal dalam bulan. */
+  days: number[]
+  /** Kolom tanggal yang diisi dengan harinya. */
+  column?: string
+  /** Hari terakhir yang barisnya sudah dibuat. */
+  last: string
+}
+export type Automations = { rules?: Rule[]; repeats?: Repeat[] }
+
+export type Reminder = {
+  /** Sekian hari sebelum tanggalnya. */
+  days: number
+  /** Tidak perlu diingatkan lagi bila kolom ini berisi `value`. */
+  unless?: { column: string; value: Value }
 }
 
 /** Lihat summary.ts. Yang menyangkut satu pilihan ditulis "percentIs:ID". */
@@ -95,7 +134,11 @@ export type View = {
   /** Hitungan di bawah kolom, per ID kolom. */
   calculations?: Record<string, Calculation>
 }
-export type DatabaseConfig = { columns: Column[]; views: View[] }
+export type DatabaseConfig = {
+  columns: Column[]
+  views: View[]
+  automations?: Automations
+}
 
 /** Jenis isinya: hasil rumus diperlakukan seperti kolom biasa sejenisnya. */
 export const valueType = (column: Column): ColumnType =>
@@ -109,9 +152,21 @@ export const valueType = (column: Column): ColumnType =>
 export const isComputed = ({ type }: Column) =>
   type === "formula" || type === "rollup"
 
+/** Kolom yang punya isi; tombol tidak. */
+export const dataColumns = (columns: Column[]) =>
+  columns.some((c) => c.type === "button")
+    ? columns.filter((c) => c.type !== "button")
+    : columns
+
 /** Isinya ada di barisnya sendiri, bukan hasil hitungan atau milik tabel lain. */
 const isStored = (column: Column) =>
-  !isComputed(column) && !column.relation?.column
+  !isComputed(column) && column.type !== "button" && !column.relation?.column
+
+/** Kolom biasa yang bisa diisi oleh tombol dan memicu aturan. */
+export const assignableColumns = (columns: Column[]) =>
+  columns.filter(
+    (c) => isStored(c) && c.type !== "title" && c.type !== "relation"
+  )
 
 export const TITLE_COLUMN = "title"
 export const newId = () => crypto.randomUUID().slice(0, 8)
@@ -340,7 +395,7 @@ export function newFilter(column: Column): Filter {
 }
 
 /** Filter yang belum lengkap atau kolomnya sudah dihapus tidak menyaring. */
-const isActive = (filter: Filter, columns: Column[]) =>
+export const isActive = (filter: Filter, columns: Column[]) =>
   columns.some((c) => c.id === filter.column) &&
   (!needsValue(filter.operator) ||
     (filter.value !== null && filter.value !== ""))
@@ -350,7 +405,7 @@ export const activeFilters = (view: View, columns: Column[]) =>
 
 const lower = (text: string) => text.toLocaleLowerCase("id")
 
-function matches(row: Row, filter: Filter, column: Column): boolean {
+export function matches(row: Row, filter: Filter, column: Column): boolean {
   const value = getValue(row, column)
   const type = valueType(column)
   if (filter.operator === "empty") return value === null
@@ -608,34 +663,103 @@ function moveCalculation(view: View, id: string, next?: string): View {
   return { ...view, calculations }
 }
 
+/**
+ * Kolom `id` di tombol, pengingat, aturan, dan baris berulang diarahkan ke
+ * `next`, atau dibuang bila kolomnya dihapus.
+ */
+function moveAutomation(
+  { columns, automations }: DatabaseConfig,
+  id: string,
+  next?: string
+): Pick<DatabaseConfig, "columns" | "automations"> {
+  const move = <T extends { column?: string }>(item: T): T[] =>
+    item.column !== id ? [item] : next ? [{ ...item, column: next }] : []
+  return {
+    columns: columns.map((column) => {
+      const { button, reminder } = column
+      if (button?.some((a) => a.column === id)) {
+        return { ...column, button: button.flatMap(move) }
+      }
+      if (reminder?.unless?.column === id) {
+        const [unless] = move(reminder.unless)
+        return { ...column, reminder: { ...reminder, unless } }
+      }
+      return column
+    }),
+    ...(automations && {
+      automations: {
+        rules: automations.rules?.flatMap((rule) => {
+          const [when] = move(rule.when)
+          const then = rule.then.flatMap(move)
+          return when && then.length > 0 ? [{ ...rule, when, then }] : []
+        }),
+        repeats: automations.repeats?.map((repeat) =>
+          repeat.column === id ? { ...repeat, column: next } : repeat
+        ),
+      },
+    }),
+  }
+}
+
 /** Ganti kolom `id` di tempatnya; yang memakainya di tabel ini ikut berpindah. */
 export const replaceColumn =
   (id: string, column: Column): Change =>
-  (config) => ({
-    columns: config.columns.map((c) =>
-      c.id === id
-        ? column
-        : c.formula
-          ? { ...c, formula: c.formula.replaceAll(`{${id}}`, `{${column.id}}`) }
-          : c
-    ),
-    views: config.views.map((view) => ({
-      ...moveCalculation(view, id, column.id),
-      sorts: view.sorts.map((s) =>
-        s.column === id ? { ...s, column: column.id } : s
+  (config) => {
+    const moved = moveAutomation(config, id, column.id)
+    return {
+      ...moved,
+      columns: moved.columns.map((c) =>
+        c.id === id
+          ? column
+          : c.formula
+            ? {
+                ...c,
+                formula: c.formula.replaceAll(`{${id}}`, `{${column.id}}`),
+              }
+            : c
       ),
-    })),
-  })
+      views: config.views.map((view) => ({
+        ...moveCalculation(view, id, column.id),
+        sorts: view.sorts.map((s) =>
+          s.column === id ? { ...s, column: column.id } : s
+        ),
+      })),
+    }
+  }
 
 export const removeColumn =
   (id: string): Change =>
+  (config) => {
+    const moved = moveAutomation(config, id)
+    return {
+      ...moved,
+      columns: moved.columns.filter((c) => c.id !== id || c.type === "title"),
+      views: config.views.map((view) => ({
+        ...moveCalculation(view, id),
+        filters: view.filters.filter((f) => f.column !== id),
+        sorts: view.sorts.filter((s) => s.column !== id),
+      })),
+    }
+  }
+
+export const changeRules =
+  (change: (rules: Rule[]) => Rule[]): Change =>
   (config) => ({
-    columns: config.columns.filter((c) => c.id !== id || c.type === "title"),
-    views: config.views.map((view) => ({
-      ...moveCalculation(view, id),
-      filters: view.filters.filter((f) => f.column !== id),
-      sorts: view.sorts.filter((s) => s.column !== id),
-    })),
+    ...config,
+    automations: {
+      ...config.automations,
+      rules: change(config.automations?.rules ?? []),
+    },
+  })
+
+export const changeRepeats =
+  (change: (repeats: Repeat[]) => Repeat[]): Change =>
+  (config) => ({
+    ...config,
+    automations: {
+      ...config.automations,
+      repeats: change(config.automations?.repeats ?? []),
+    },
   })
 
 export const addView =

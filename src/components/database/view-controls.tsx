@@ -184,7 +184,7 @@ export function FilterControl({ databaseId, view, columns }: Props) {
   )
 }
 
-function FilterValue({
+export function FilterValue({
   column,
   filter,
   onChange,
