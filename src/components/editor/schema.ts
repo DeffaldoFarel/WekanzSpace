@@ -1,4 +1,6 @@
 import { codeBlockOptions } from "@blocknote/code-block"
+import { createReactDiagramBlockSpec } from "@blocknote/diagram-block"
+import { createReactMathBlockSpec } from "@blocknote/math-block"
 import {
   BlockNoteSchema,
   createCodeBlockSpec,
@@ -14,7 +16,10 @@ import {
   DASHBOARD,
   DATABASE,
   DATE,
+  DIAGRAM,
   EMBED,
+  MATH,
+  MATH_BLOCK,
   PAGE_LINK,
   TOC,
 } from "@/lib/blocks"
@@ -26,6 +31,7 @@ import { dashboardBlock } from "./dashboard-block"
 import { databaseBlock } from "./database-block"
 import { dateMention } from "./date-mention"
 import { bookmarkBlock, embedBlock } from "./link-block"
+import { inlineMath } from "./math"
 import { pageLink } from "./page-link"
 import { toc } from "./toc"
 
@@ -47,11 +53,14 @@ export const schema = BlockNoteSchema.create({
     [EMBED]: embedBlock(),
     [COLUMNS]: columns(),
     [COLUMN]: column(),
+    [MATH_BLOCK]: createReactMathBlockSpec(),
+    [DIAGRAM]: createReactDiagramBlockSpec(),
   },
   inlineContentSpecs: {
     ...defaultInlineContentSpecs,
     [PAGE_LINK]: pageLink,
     [DATE]: dateMention,
+    [MATH]: inlineMath,
   },
 })
 

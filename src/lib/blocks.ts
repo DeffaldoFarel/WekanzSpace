@@ -23,6 +23,10 @@ export const EMBED = "embed"
 /** Kolom berdampingan: sebuah deret berisi dua kolom atau lebih. */
 export const COLUMNS = "columnList"
 export const COLUMN = "column"
+/** Rumus LaTeX sebagai blok dan di tengah kalimat, serta diagram Mermaid. */
+export const MATH_BLOCK = "mathBlock"
+export const MATH = "math"
+export const DIAGRAM = "diagram"
 
 type Node = Record<string, unknown>
 const isNode = (value: unknown): value is Node =>
@@ -76,8 +80,8 @@ export const isBlank = (blocks: Blocks) =>
 /**
  * Ubah blok buatan sendiri menjadi blok biasa, untuk dibaca di luar aplikasi.
  * Daftar isi dan tombol dihilangkan, tabel dan ringkasan menjadi tautan ke
- * tabelnya, kartu dan sematan menjadi tautan biasa, dan isi kolom ditulis
- * berurutan.
+ * tabelnya, kartu dan sematan menjadi tautan biasa, diagram menjadi kode
+ * Mermaid, dan isi kolom ditulis berurutan. Rumus dibiarkan (markdown-math.ts).
  */
 export function plainBlocks(blocks: Blocks): Blocks {
   return (blocks as Node[]).flatMap((original): Node[] => {
@@ -109,6 +113,10 @@ export function plainBlocks(blocks: Blocks): Blocks {
       const text = { type: "text", text: props.title || props.url, styles: {} }
       const link = { type: "link", href: props.url, content: [text] }
       return [{ type: "paragraph", props: {}, content: [link], children }]
+    }
+    if (block.type === DIAGRAM) {
+      const code = { type: "codeBlock", props: { language: "mermaid" } }
+      return [{ ...block, ...code, children }]
     }
     if (block.type === CALLOUT) {
       const content = Array.isArray(block.content) ? block.content : []
@@ -151,6 +159,11 @@ export function rewriteBlocks(
   const rewrite = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(rewrite)
     if (!isNode(value)) return value
+    // "{day}" di rumus dan diagram adalah kodenya, bukan isian template.
+    if (value.type === MATH) return value
+    if (value.type === MATH_BLOCK || value.type === DIAGRAM) {
+      return { ...value, children: rewrite(value.children) }
+    }
     if (text && value.type === "text" && typeof value.text === "string") {
       return { ...value, text: text(value.text) }
     }

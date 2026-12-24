@@ -1,5 +1,7 @@
 import { insertOrUpdateBlockForSlashMenu } from "@blocknote/core"
 import { SuggestionMenu } from "@blocknote/core/extensions"
+import { getDiagramSlashMenuItems } from "@blocknote/diagram-block"
+import { getMathSlashMenuItems } from "@blocknote/math-block"
 import {
   getDefaultReactSlashMenuItems,
   type DefaultReactSuggestionItem,
@@ -21,8 +23,10 @@ import {
   ListTreeIcon,
   MousePointerClickIcon,
   PanelTopIcon,
+  SigmaIcon,
   TablePropertiesIcon,
   Trash2Icon,
+  WorkflowIcon,
 } from "lucide-react"
 import { viewTypes } from "@/components/database/view-types"
 import {
@@ -70,7 +74,7 @@ const views: Record<ViewType, { title: string; aliases: string[] }> = {
     title: "Timeline view",
     aliases: ["timeline", "gantt", "database"],
   },
-  chart: { title: "Chart view", aliases: ["chart", "diagram", "database"] },
+  chart: { title: "Chart view", aliases: ["chart", "database"] },
 }
 
 const COLUMN_ICONS = [Columns2Icon, Columns3Icon, Columns4Icon]
@@ -268,6 +272,14 @@ export function slashItems(
   const group = (name: string, items: Item[]) =>
     items.map((item) => ({ ...item, group: name }))
 
+  const [blockMath, inlineMath] = getMathSlashMenuItems(editor)
+  const diagrams = getDiagramSlashMenuItems(editor).map((item) => ({
+    ...item,
+    icon: <WorkflowIcon size={18} />,
+    title: "Mermaid diagram",
+    subtext: "Flowchart, sequence, Gantt, and more from text",
+  }))
+
   const basic = [
     ...take("paragraph", "heading", "heading_2", "heading_3", "heading_4"),
     ...take("bullet_list", "numbered_list", "check_list", "toggle_list"),
@@ -372,6 +384,13 @@ export function slashItems(
       icon: <LayoutDashboardIcon size={18} />,
     }),
     ...columns,
+    {
+      ...blockMath,
+      title: "Block equation",
+      subtext: "A LaTeX equation on its own line",
+      icon: <SigmaIcon size={18} />,
+    },
+    ...diagrams,
     ...take("toggle_heading", "toggle_heading_2", "toggle_heading_3"),
     ...take("heading_5", "heading_6"),
   ]
@@ -383,6 +402,12 @@ export function slashItems(
       icon: <AtSignIcon size={18} />,
       onItemClick: () =>
         editor.getExtension(SuggestionMenu)?.openSuggestionMenu("@"),
+    },
+    {
+      ...inlineMath,
+      title: "Inline equation",
+      subtext: "LaTeX inside a sentence; or type $$x^2$$",
+      icon: <SigmaIcon size={18} />,
     },
     ...take("emoji"),
   ]

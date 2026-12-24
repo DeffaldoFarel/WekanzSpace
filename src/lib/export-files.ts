@@ -1,6 +1,7 @@
 import { fileRefs, isBlank, plainBlocks, rewriteBlocks } from "./blocks"
 import { isCoverFile } from "./covers"
 import type { Blocks } from "./documents"
+import { withMath } from "./markdown-math"
 import type { Page, PageNode } from "./page-tree"
 import type { Snapshot } from "./snapshot"
 import {
@@ -186,7 +187,7 @@ export function exportFiles(
         `![Cover](${relativeLink(path, attachments.get(node.cover)!)})`,
       `# ${node.icon ? `${node.icon} ` : ""}${titleOf(node)}`,
       properties,
-      isBlank(blocks) ? "" : toMarkdown(blocks).trim(),
+      isBlank(blocks) ? "" : withMath(blocks, toMarkdown).trim(),
     ]
     files.push({ path, text: parts.filter(Boolean).join("\n\n") + "\n" })
   }

@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "@blocknote/shadcn/style.css";
+@import "@blocknote/math-block/style.css";
 
 @source "../node_modules/@blocknote/shadcn";
 
