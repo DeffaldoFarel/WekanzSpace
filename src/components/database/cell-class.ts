@@ -29,6 +29,21 @@ export const tagLines = (lines: number) =>
         lines === 4 && "max-h-28 overflow-hidden"
       )
 
+/** Warna otomatis baris dan sel, lebih pucat dari label pilihannya. */
+export const tintColors: Record<OptionColor, string> = {
+  gray: "[--tint:var(--color-neutral-200)] dark:[--tint:var(--color-neutral-800)]",
+  blue: "[--tint:var(--color-blue-100)] dark:[--tint:var(--color-blue-950)]",
+  green: "[--tint:var(--color-green-100)] dark:[--tint:var(--color-green-950)]",
+  yellow:
+    "[--tint:var(--color-yellow-100)] dark:[--tint:var(--color-yellow-950)]",
+  red: "[--tint:var(--color-red-100)] dark:[--tint:var(--color-red-950)]",
+  purple:
+    "[--tint:var(--color-purple-100)] dark:[--tint:var(--color-purple-950)]",
+  orange:
+    "[--tint:var(--color-orange-100)] dark:[--tint:var(--color-orange-950)]",
+  pink: "[--tint:var(--color-pink-100)] dark:[--tint:var(--color-pink-950)]",
+}
+
 export const optionColors: Record<OptionColor, string> = {
   gray: "bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100",
   blue: "bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-100",

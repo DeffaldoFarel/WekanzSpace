@@ -37,8 +37,11 @@ export function moveInGrid(event: React.KeyboardEvent<HTMLElement>) {
     ? key === "Tab" && ([0, shiftKey ? -1 : 1] as const)
     : !shiftKey && STEPS[key]
   if (!step) return
-  const rows = row.parentElement as HTMLTableSectionElement
-  const { cells } = rows.rows[row.sectionRowIndex + step[0]] ?? { cells: [] }
+  const { rows } = row.parentElement as HTMLTableSectionElement
+  let at = row.sectionRowIndex + step[0]
+  // Judul kelompok bukan baris; dibuka dan dilipat lewat Tab.
+  while (step[0] && rows[at]?.hasAttribute("data-group")) at += step[0]
+  const { cells } = rows[at] ?? { cells: [] }
   const index = Math.max(
     0,
     Math.min(cells.length - 1, cell.cellIndex + step[1])

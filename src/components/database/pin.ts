@@ -6,6 +6,13 @@ export const GRIP = 20
 /** Lebar kolom centang. */
 export const GUTTER = 28
 
+/**
+ * Lapisan warna sel, dari atas: pilihan sel, sorotan barisnya, lalu warna
+ * otomatis.
+ */
+export const cellLayers =
+  "bg-[linear-gradient(var(--pick,transparent),var(--pick,transparent)),linear-gradient(var(--row,transparent),var(--row,transparent)),linear-gradient(var(--tint,transparent),var(--tint,transparent))]"
+
 export type Pin = { className?: string; style?: CSSProperties }
 
 /**
@@ -16,7 +23,8 @@ export const pinned = (left: number, last: boolean): Pin => ({
   style: { left },
   className: cn(
     // Tidak tembus pandang, karena sel lain lewat di bawahnya.
-    "sticky z-5 bg-background bg-[linear-gradient(var(--row,transparent),var(--row,transparent))]",
+    "sticky z-5 bg-background",
+    cellLayers,
     last && "border-r-ring/60"
   ),
 })

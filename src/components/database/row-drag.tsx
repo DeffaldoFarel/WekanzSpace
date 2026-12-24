@@ -72,6 +72,7 @@ export function RowOrderArea({
   rows,
   sorted,
   tiles = false,
+  onPlace,
   children,
 }: {
   pages: Page[]
@@ -79,6 +80,8 @@ export function RowOrderArea({
   sorted: boolean
   /** Tersusun menyamping seperti galeri, bukan ke bawah. */
   tiles?: boolean
+  /** Baris `id` dijatuhkan di sebelah baris `target`. */
+  onPlace?: (id: string, target: string) => void
   children: React.ReactNode
 }) {
   const sensors = useDragSensors()
@@ -87,8 +90,10 @@ export function RowOrderArea({
 
   const indexOf = (id: string) => rows.findIndex((r) => r.page.id === id)
   const place = (id: string, { id: target, after }: Drop) => {
+    if (target === id) return
+    onPlace?.(id, target)
     const neighbor = rows[indexOf(target) + (after ? 1 : -1)]
-    if (target === id || neighbor?.page.id === id) return
+    if (neighbor?.page.id === id) return
     const position = resolveDrop(pages, id, target, after ? "after" : "before")
     if (position) void movePage(id, position)
   }

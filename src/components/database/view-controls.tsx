@@ -4,6 +4,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   ListFilterIcon,
+  PaintBucketIcon,
   PlusIcon,
   Rows3Icon,
   SearchIcon,
@@ -19,21 +20,34 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { updateDatabase } from "@/lib/databases"
+import { INTERVALS, groupColumn, groupColumns } from "@/lib/groups"
 import {
+  OPTION_COLORS,
   activeFilters,
+  addFilter,
   changeView,
+  dataColumns,
+  editFilters,
   hideColumn,
   isChoice,
+  isFilterGroup,
   needsValue,
   newFilter,
+  newId,
   operatorsFor,
   valueType,
+  type ColorRule,
   type Column,
   type Filter,
+  type FilterGroup,
+  type FilterItem,
   type Operator,
+  type OptionColor,
   type Sort,
   type View,
 } from "@/lib/table"
+import { cn } from "@/lib/utils"
+import { optionColors } from "./cell-class"
 
 type Props = { databaseId: string; view: View; columns: Column[] }
 
@@ -103,96 +117,313 @@ const ToolbarTrigger = ({
 
 export function FilterControl({ databaseId, view, columns }: Props) {
   const active = activeFilters(view, columns).length
-  const update = (change: (filters: Filter[]) => Filter[]) =>
-    updateDatabase(
-      databaseId,
-      changeView(view.id, ({ filters }) => ({ filters: change(filters) }))
-    )
-  const patch = (id: string, change: Partial<Filter>) =>
-    update((filters) =>
-      filters.map((f) => (f.id === id ? { ...f, ...change } : f))
-    )
-
   return (
     <Popover>
       <ToolbarTrigger label="Filter" count={active}>
         <ListFilterIcon />
       </ToolbarTrigger>
-      <PopoverContent align="end" className="w-[26rem] max-w-[95vw]">
+      <PopoverContent
+        align="end"
+        className="max-h-(--available-height) w-[27rem] max-w-[95vw] overflow-y-auto"
+      >
         {view.filters.length === 0 && (
           <p className="text-muted-foreground">
             Show only rows that match the conditions.
           </p>
         )}
-        {view.filters.length > 1 && (
-          <label className="flex items-center gap-2 text-muted-foreground">
-            Show rows that match
-            <NativeSelect
-              size="sm"
-              aria-label="Filter matching"
-              className="text-foreground"
-              value={view.match ?? "all"}
-              onChange={(event) => {
-                const match = event.target.value as View["match"]
-                updateDatabase(
-                  databaseId,
-                  changeView(view.id, () => ({ match }))
-                )
-              }}
-            >
-              <NativeSelectOption value="all">
-                all conditions
-              </NativeSelectOption>
-              <NativeSelectOption value="any">any condition</NativeSelectOption>
-            </NativeSelect>
-          </label>
-        )}
-        {view.filters.map((filter) => {
-          const column = columns.find((c) => c.id === filter.column)
-          if (!column) return null
+        <FilterList
+          columns={columns}
+          filters={view.filters}
+          match={view.match ?? "all"}
+          onMatch={(match) =>
+            updateDatabase(
+              databaseId,
+              changeView(view.id, () => ({ match }))
+            )
+          }
+          onChange={(change) =>
+            updateDatabase(
+              databaseId,
+              changeView(view.id, ({ filters }) => ({
+                filters: change(filters),
+              }))
+            )
+          }
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Kelompok di dalam kelompok lebih dari ini hanya membingungkan. */
+const MAX_DEPTH = 3
+
+/** Syarat satu kelompok, beserta kelompok-kelompok di dalamnya. */
+function FilterList({
+  columns,
+  filters,
+  match,
+  group = null,
+  depth = 1,
+  onMatch,
+  onChange,
+}: {
+  columns: Column[]
+  filters: FilterItem[]
+  match: FilterGroup["match"]
+  /** ID kelompoknya; null untuk tingkat teratas. */
+  group?: string | null
+  depth?: number
+  onMatch: (match: FilterGroup["match"]) => void
+  /** Selalu mengubah seluruh syarat tampilannya, bukan hanya kelompok ini. */
+  onChange: (change: (filters: FilterItem[]) => FilterItem[]) => void
+}) {
+  const replace = (next: FilterItem) =>
+    onChange((all) => editFilters(all, next.id, () => next))
+  const remove = (id: string) =>
+    onChange((all) => editFilters(all, id, () => null))
+  const add = (item: FilterItem) =>
+    onChange((all) => addFilter(all, group, item))
+  return (
+    <>
+      {(filters.length > 1 || group !== null) && (
+        <label className="flex items-center gap-2 text-muted-foreground">
+          {group === null ? "Show rows that match" : "Match"}
+          <NativeSelect
+            size="sm"
+            aria-label={group === null ? "Filter matching" : "Group matching"}
+            className="text-foreground"
+            value={match}
+            onChange={(event) =>
+              onMatch(event.target.value as FilterGroup["match"])
+            }
+          >
+            <NativeSelectOption value="all">all conditions</NativeSelectOption>
+            <NativeSelectOption value="any">any condition</NativeSelectOption>
+          </NativeSelect>
+          {group !== null && (
+            <RemoveButton
+              label="Remove filter group"
+              onClick={() => remove(group)}
+            />
+          )}
+        </label>
+      )}
+      {filters.map((item) => {
+        if (isFilterGroup(item)) {
           return (
             <div
-              key={filter.id}
+              key={item.id}
               role="group"
-              aria-label={`${column.name} filter`}
-              className="flex items-center gap-1.5"
+              aria-label="Filter group"
+              className="flex flex-col gap-2.5 border bg-muted/30 p-2"
             >
-              <ColumnSelect
+              <FilterList
                 columns={columns}
-                value={column.id}
-                onChange={(next) =>
-                  patch(filter.id, { ...newFilter(next), id: filter.id })
+                filters={item.filters}
+                match={item.match}
+                group={item.id}
+                depth={depth + 1}
+                onMatch={(match) =>
+                  onChange((all) =>
+                    editFilters(all, item.id, (current) => ({
+                      ...current,
+                      match,
+                    }))
+                  )
                 }
-              />
-              <NativeSelect
-                size="sm"
-                aria-label="Condition"
-                className="shrink-0"
-                value={filter.operator}
-                onChange={(event) =>
-                  patch(filter.id, { operator: event.target.value as Operator })
-                }
-              >
-                {operatorsFor(column).map(([operator, label]) => (
-                  <NativeSelectOption key={operator} value={operator}>
-                    {label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              {needsValue(filter.operator) && (
-                <FilterValue
-                  column={column}
-                  filter={filter}
-                  onChange={(value) => patch(filter.id, { value })}
-                />
-              )}
-              <RemoveButton
-                label={`Remove ${column.name} filter`}
-                onClick={() =>
-                  update((filters) => filters.filter((f) => f.id !== filter.id))
-                }
+                onChange={onChange}
               />
             </div>
+          )
+        }
+        const column = columns.find((c) => c.id === item.column)
+        if (!column) return null
+        return (
+          <div
+            key={item.id}
+            role="group"
+            aria-label={`${column.name} filter`}
+            className="flex items-center gap-1.5"
+          >
+            <Condition
+              columns={columns}
+              column={column}
+              filter={item}
+              onChange={replace}
+            />
+            <RemoveButton
+              label={`Remove ${column.name} filter`}
+              onClick={() => remove(item.id)}
+            />
+          </div>
+        )
+      })}
+      <div className="flex gap-1.5">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => add(newFilter(columns[0]))}
+        >
+          <PlusIcon /> Add filter
+        </Button>
+        {depth < MAX_DEPTH && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              add({
+                id: newId(),
+                // Kelompok baru berguna karena aturannya berbeda dari luarnya.
+                match: match === "all" ? "any" : "all",
+                filters: [newFilter(columns[0])],
+              })
+            }
+          >
+            <PlusIcon /> Add group
+          </Button>
+        )}
+      </div>
+    </>
+  )
+}
+
+/** Satu syarat: kolom, perbandingan, dan nilainya. */
+function Condition({
+  columns,
+  column,
+  filter,
+  onChange,
+}: {
+  columns: Column[]
+  column: Column
+  filter: Filter
+  onChange: (filter: Filter) => void
+}) {
+  return (
+    <>
+      <ColumnSelect
+        columns={columns}
+        value={column.id}
+        onChange={(next) => onChange({ ...newFilter(next), id: filter.id })}
+      />
+      <NativeSelect
+        size="sm"
+        aria-label="Condition"
+        className="shrink-0"
+        value={filter.operator}
+        onChange={(event) =>
+          onChange({ ...filter, operator: event.target.value as Operator })
+        }
+      >
+        {operatorsFor(column).map(([operator, label]) => (
+          <NativeSelectOption key={operator} value={operator}>
+            {label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {needsValue(filter.operator) && (
+        <FilterValue
+          column={column}
+          filter={filter}
+          onChange={(value) => onChange({ ...filter, value })}
+        />
+      )}
+    </>
+  )
+}
+
+const colorName = (color: string) => color[0].toUpperCase() + color.slice(1)
+
+/** Aturan yang mewarnai baris atau satu selnya. */
+export function ColorControl({ databaseId, view, columns }: Props) {
+  const { colors = [] } = view
+  const data = dataColumns(columns)
+  const update = (change: (rules: ColorRule[]) => ColorRule[]) =>
+    updateDatabase(
+      databaseId,
+      changeView(view.id, ({ colors = [] }) => ({ colors: change(colors) }))
+    )
+  const patch = (id: string, change: Partial<ColorRule>) =>
+    update((rules) => rules.map((r) => (r.id === id ? { ...r, ...change } : r)))
+  return (
+    <Popover>
+      <ToolbarTrigger label="Conditional colors" count={colors.length}>
+        <PaintBucketIcon />
+      </ToolbarTrigger>
+      <PopoverContent
+        align="end"
+        className="max-h-(--available-height) w-[27rem] max-w-[95vw] overflow-y-auto"
+      >
+        <p className="text-muted-foreground">
+          {colors.length === 0
+            ? "Color rows or cells that match a condition."
+            : "When several match, the first one wins."}
+        </p>
+        {colors.map((rule, index) => {
+          const column = data.find((c) => c.id === rule.when.column)
+          if (!column) return null
+          return (
+            <section
+              key={rule.id}
+              aria-label={`Color rule ${index + 1}`}
+              className="flex flex-col gap-1.5 border p-2"
+            >
+              <div className="flex items-center gap-1.5">
+                <Condition
+                  columns={data}
+                  column={column}
+                  filter={rule.when}
+                  onChange={(when) => patch(rule.id, { when })}
+                />
+                <RemoveButton
+                  label={`Remove color rule ${index + 1}`}
+                  onClick={() =>
+                    update((rules) => rules.filter((r) => r.id !== rule.id))
+                  }
+                />
+              </div>
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <span
+                  aria-hidden
+                  className={cn("size-5 shrink-0", optionColors[rule.color])}
+                />
+                <NativeSelect
+                  size="sm"
+                  aria-label="Color"
+                  className="w-26 text-foreground"
+                  value={rule.color}
+                  onChange={(event) =>
+                    patch(rule.id, { color: event.target.value as OptionColor })
+                  }
+                >
+                  {OPTION_COLORS.map((color) => (
+                    <NativeSelectOption key={color} value={color}>
+                      {colorName(color)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                on
+                <NativeSelect
+                  size="sm"
+                  aria-label="Apply to"
+                  className="w-36 text-foreground"
+                  value={rule.column ?? ""}
+                  onChange={(event) =>
+                    patch(rule.id, { column: event.target.value || undefined })
+                  }
+                >
+                  <NativeSelectOption value="">
+                    the whole row
+                  </NativeSelectOption>
+                  {data.map((c) => (
+                    <NativeSelectOption key={c.id} value={c.id}>
+                      {c.name || "Untitled"}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+            </section>
           )
         })}
         <Button
@@ -200,15 +431,19 @@ export function FilterControl({ databaseId, view, columns }: Props) {
           size="sm"
           className="w-fit"
           onClick={() => {
-            const filter = newFilter(columns[0])
-            update((filters) =>
-              filters.some((f) => f.id === filter.id)
-                ? filters
-                : [...filters, filter]
+            const first = data.find((c) => c.type === "select") ?? data[0]
+            const when = newFilter(first)
+            const rule: ColorRule = {
+              id: when.id,
+              when,
+              color: OPTION_COLORS[(colors.length % 7) + 1],
+            }
+            update((rules) =>
+              rules.some((r) => r.id === rule.id) ? rules : [...rules, rule]
             )
           }}
         >
-          <PlusIcon /> Add filter
+          <PlusIcon /> Add color
         </Button>
       </PopoverContent>
     </Popover>
@@ -372,7 +607,8 @@ const ROW_HEIGHTS: [lines: number, label: string][] = [
 ]
 
 /** Susunan baris di tampilan tabel. */
-export function LayoutControl({ databaseId, view }: Props) {
+export function LayoutControl({ databaseId, view, columns }: Props) {
+  const group = groupColumn(view, columns)
   const update = (patch: Partial<View>) =>
     updateDatabase(
       databaseId,
@@ -380,7 +616,7 @@ export function LayoutControl({ databaseId, view }: Props) {
     )
   return (
     <Popover>
-      <ToolbarTrigger label="Table layout" count={0}>
+      <ToolbarTrigger label="Table layout" count={group ? 1 : 0}>
         <Rows3Icon />
       </ToolbarTrigger>
       <PopoverContent align="end" className="w-72 gap-2 p-2.5">
@@ -390,6 +626,28 @@ export function LayoutControl({ databaseId, view }: Props) {
           options={ROW_HEIGHTS.map(([lines, label]) => [String(lines), label])}
           onChange={(value) => update({ lines: Number(value) })}
         />
+        <LayoutChoice
+          label="Group by"
+          value={group?.id ?? ""}
+          options={[
+            ["", "No grouping"],
+            ...groupColumns(columns).map((c): [string, string] => [
+              c.id,
+              c.name || "Untitled",
+            ]),
+          ]}
+          onChange={(column) => update({ column, collapsed: [] })}
+        />
+        {group && valueType(group) === "date" && (
+          <LayoutChoice
+            label="Dates by"
+            value={view.interval ?? "month"}
+            options={Object.entries(INTERVALS)}
+            onChange={(value) =>
+              update({ interval: value as View["interval"], collapsed: [] })
+            }
+          />
+        )}
       </PopoverContent>
     </Popover>
   )

@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { setValue, updateDatabase } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
+import type { Painter } from "@/lib/groups"
 import { movePage } from "@/lib/pages"
 import { resolveDrop, type Page } from "@/lib/page-tree"
 import {
@@ -29,11 +30,13 @@ import {
   createOption,
   groupRows,
   type Column,
+  type OptionColor,
   type Row,
   type SelectOption,
   type Values,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { tintColors } from "./cell-class"
 import { CardValues, QuickAdd, RowTitle, rowName, trashRow } from "./cards"
 import { OptionTag } from "./option-tag"
 
@@ -80,6 +83,7 @@ export function BoardView({
   columns,
   rows,
   sorted,
+  paint,
   onAdd,
 }: {
   databaseId: string
@@ -89,6 +93,7 @@ export function BoardView({
   rows: Row[]
   /** Urutan kartu ditentukan oleh "Urutkan", jadi tidak bisa digeser. */
   sorted: boolean
+  paint: Painter
   onAdd: (values: Values, title: string) => Promise<boolean>
 }) {
   const sensors = useDragSensors()
@@ -177,6 +182,7 @@ export function BoardView({
             shownColumns={shownColumns}
             drop={drop?.group === (option?.id ?? null) ? drop : null}
             showLine={!sorted}
+            paint={paint}
             onAdd={(title) => onAdd({ [column.id]: option?.id ?? null }, title)}
           />
         ))}
@@ -218,6 +224,7 @@ function Group({
   shownColumns,
   drop,
   showLine,
+  paint,
   onAdd,
 }: {
   databaseId: string
@@ -227,6 +234,7 @@ function Group({
   shownColumns: Column[]
   drop: Drop | null
   showLine: boolean
+  paint: Painter
   onAdd: (title: string) => Promise<boolean>
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE)
@@ -261,6 +269,7 @@ function Group({
             column={column}
             row={row}
             shownColumns={shownColumns}
+            tint={paint(row)?.[""]}
             line={showLine && drop?.before === row.page.id}
           />
         ))}
@@ -298,12 +307,14 @@ const Card = memo(function Card({
   column,
   row,
   shownColumns,
+  tint,
   line,
 }: {
   databaseId: string
   column: Column
   row: Row
   shownColumns: Column[]
+  tint?: OptionColor
   line: boolean
 }) {
   const id = `card:${row.page.id}`
@@ -322,6 +333,7 @@ const Card = memo(function Card({
         {...listeners}
         className={cn(
           "relative border bg-background hover:border-ring/60",
+          tint && cn("bg-(--tint)", tintColors[tint]),
           isDragging && "opacity-40"
         )}
       >

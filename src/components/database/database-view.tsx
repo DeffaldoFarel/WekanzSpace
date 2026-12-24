@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
 import { createRow, startRow, useTable, type Database } from "@/lib/databases"
+import { painter } from "@/lib/groups"
 import type { Page } from "@/lib/page-tree"
 import { useOpenRow } from "@/lib/row-panel"
 import { createRowFromTemplate } from "@/lib/templates"
@@ -33,6 +34,7 @@ import { RulesControl } from "./rules-dialog"
 import { TableView } from "./table-view"
 import { TimelineView } from "./timeline-view"
 import {
+  ColorControl,
   ColumnsControl,
   FilterControl,
   LayoutControl,
@@ -137,15 +139,17 @@ export function DatabaseView({
     [columns, view.hidden]
   )
 
+  const paint = useMemo(() => painter(view, columns), [view, columns])
+
   const onNamed = useCallback(() => setNaming(null), [])
   const defaults = valuesFromFilters(view, columns)
   const keepShown = (id: string) =>
     setFresh((current) => ({ ...current, ids: new Set([...current.ids, id]) }))
-  const addRow = async (template?: Page) => {
+  const addRow = async (template?: Page, values: Values = {}) => {
     if (adding) return
     if (!template && view.type === "table") {
       // Ketikan pertama tidak boleh hilang karena menunggu server.
-      const id = startRow(database.id, defaults)
+      const id = startRow(database.id, { ...defaults, ...values })
       keepShown(id)
       return setNaming(id)
     }
@@ -187,7 +191,8 @@ export function DatabaseView({
     !filtered &&
     !sorted &&
     !view.filters.length &&
-    !view.hidden?.length
+    !view.hidden?.length &&
+    !view.colors?.length
 
   return (
     <div inert={!editable} className={cn("group/table", className)}>
@@ -235,6 +240,13 @@ export function DatabaseView({
                   )}
                   {showsColumns(view) && (
                     <ColumnsControl
+                      databaseId={database.id}
+                      view={view}
+                      columns={columns}
+                    />
+                  )}
+                  {showsColumns(view) && (
+                    <ColorControl
                       databaseId={database.id}
                       view={view}
                       columns={columns}
@@ -314,11 +326,12 @@ export function DatabaseView({
           columns={visible}
           allColumns={columns}
           rows={shown}
+          paint={paint}
           selectable={!bare}
           naming={naming}
           onNamed={onNamed}
           adding={adding}
-          onAdd={() => void addRow()}
+          onAdd={(values) => void addRow(undefined, values)}
         />
       ) : view.type === "list" || view.type === "gallery" ? (
         <ListView
@@ -328,6 +341,7 @@ export function DatabaseView({
           columns={visible}
           rows={shown}
           sorted={sorted}
+          paint={paint}
           onAdd={bare ? undefined : () => void addRow()}
         />
       ) : isForm ? (
@@ -387,6 +401,7 @@ export function DatabaseView({
           columns={visible}
           rows={shown}
           sorted={sorted}
+          paint={paint}
           onAdd={addCard}
         />
       )}

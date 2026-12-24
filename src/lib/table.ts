@@ -130,7 +130,21 @@ export type Filter = {
   operator: Operator
   value: Value
 }
+/** Beberapa syarat yang dinilai bersama. Boleh berisi kelompok lain. */
+export type FilterGroup = {
+  id: string
+  match: "all" | "any"
+  filters: FilterItem[]
+}
+export type FilterItem = Filter | FilterGroup
 export type Sort = { column: string; direction: "asc" | "desc" }
+/** Baris yang memenuhi `when` diwarnai: seluruhnya, atau satu selnya. */
+export type ColorRule = {
+  id: string
+  when: Filter
+  color: OptionColor
+  column?: string
+}
 export const VIEW_TYPES = [
   "table",
   "board",
@@ -161,15 +175,24 @@ export type View = {
   id: string
   name: string
   type: ViewType
-  /** Kolom kelompok kanban dan grafik, atau tanggal kalender dan linimasa. */
+  /**
+   * Kolom kelompok tabel, kanban, dan grafik, atau tanggal kalender dan
+   * linimasa.
+   */
   column?: string
+  /** Lebar kelompok tanggal di tabel. */
+  interval?: ChartSettings["interval"]
+  /** Kelompok dan baris tabel yang sedang dilipat; lihat groups.ts. */
+  collapsed?: string[]
+  /** Warna otomatis. Yang lebih atas didahulukan. */
+  colors?: ColorRule[]
   /** Kolom pilihan yang mewarnai linimasa; "" berarti tanpa warna. */
   color?: string
   /** Panjang waktu yang terlihat di linimasa. */
   scale?: "month" | "quarter" | "year"
   chart?: ChartSettings
   form?: FormSettings
-  filters: Filter[]
+  filters: FilterItem[]
   /** "any": cukup satu filter yang cocok. Bawaannya semua harus cocok. */
   match?: "all" | "any"
   sorts: Sort[]
@@ -207,7 +230,7 @@ export const dataColumns = (columns: Column[]) =>
     : columns
 
 /** Isinya ada di barisnya sendiri, bukan hasil hitungan atau milik tabel lain. */
-const isStored = (column: Column) =>
+export const isStored = (column: Column) =>
   !isComputed(column) && column.type !== "button" && !column.relation?.column
 
 /** Kolom yang isinya bisa diubah langsung, selain nama barisnya. */
@@ -470,8 +493,79 @@ export const isActive = (filter: Filter, columns: Column[]) =>
   (!needsValue(filter.operator) ||
     (filter.value !== null && filter.value !== ""))
 
+export const isFilterGroup = (item: FilterItem): item is FilterGroup =>
+  "filters" in item
+
+const allFilters = (items: FilterItem[]): Filter[] =>
+  items.flatMap((item) =>
+    isFilterGroup(item) ? allFilters(item.filters) : [item]
+  )
+
+/** Semua syarat yang berlaku, juga yang di dalam kelompok. */
 export const activeFilters = (view: View, columns: Column[]) =>
-  view.filters.filter((f) => isActive(f, columns))
+  allFilters(view.filters).filter((f) => isActive(f, columns))
+
+/** Ubah satu syarat atau kelompok di mana pun letaknya; null menghapusnya. */
+export const editFilters = (
+  items: FilterItem[],
+  id: string,
+  change: (item: FilterItem) => FilterItem | null
+): FilterItem[] =>
+  items.flatMap((item) => {
+    if (item.id === id) return change(item) ?? []
+    return isFilterGroup(item)
+      ? { ...item, filters: editFilters(item.filters, id, change) }
+      : item
+  })
+
+/** Tambahkan ke kelompok `group`, atau ke tingkat teratas. */
+export const addFilter = (
+  items: FilterItem[],
+  group: string | null,
+  added: FilterItem
+): FilterItem[] => {
+  const append = (list: FilterItem[]) =>
+    list.some((item) => item.id === added.id) ? list : [...list, added]
+  return group === null
+    ? append(items)
+    : editFilters(items, group, (item) =>
+        isFilterGroup(item) ? { ...item, filters: append(item.filters) } : item
+      )
+}
+
+/** Tanpa syarat atas kolom yang dihapus, dan tanpa kelompok yang jadi kosong. */
+const withoutColumn = (items: FilterItem[], id: string): FilterItem[] =>
+  items.flatMap((item) => {
+    if (!isFilterGroup(item)) return item.column === id ? [] : item
+    const filters = withoutColumn(item.filters, id)
+    return filters.length > 0 || item.filters.length === 0
+      ? { ...item, filters }
+      : []
+  })
+
+/** Semua syarat sebuah tampilan sebagai satu kelompok. */
+const rootFilter = ({ filters, match = "all" }: View): FilterGroup => ({
+  id: "",
+  match,
+  filters,
+})
+
+/** Penguji baris, atau null bila tidak ada syarat yang berlaku. */
+function filterTest(
+  item: FilterItem,
+  columns: Column[]
+): ((row: Row) => boolean) | null {
+  if (!isFilterGroup(item)) {
+    if (!isActive(item, columns)) return null
+    const column = columns.find((c) => c.id === item.column)!
+    return (row) => matches(row, item, column)
+  }
+  const tests = item.filters.flatMap((f) => filterTest(f, columns) ?? [])
+  if (tests.length === 0) return null
+  return item.match === "any"
+    ? (row) => tests.some((test) => test(row))
+    : (row) => tests.every((test) => test(row))
+}
 
 const lower = (text: string) => text.toLocaleLowerCase("en")
 
@@ -519,7 +613,12 @@ export function matches(row: Row, filter: Filter, column: Column): boolean {
 
 const collator = new Intl.Collator("en", { numeric: true })
 
-function compare(a: Row, b: Row, { column, direction }: Sort, all: Column[]) {
+export function compareRows(
+  a: Row,
+  b: Row,
+  { column, direction }: Sort,
+  all: Column[]
+) {
   const definition = all.find((c) => c.id === column)
   if (!definition) return 0
   const left = getValue(a, definition)
@@ -552,26 +651,12 @@ export function applyView(
   columns: Column[],
   keep: ReadonlySet<string> = new Set()
 ): Row[] {
-  const filters = activeFilters(view, columns).map((filter) => ({
-    filter,
-    column: columns.find((c) => c.id === filter.column)!,
-  }))
-  const test =
-    (row: Row) =>
-    ({ filter, column }: (typeof filters)[number]) =>
-      matches(row, filter, column)
+  const passes = filterTest(rootFilter(view), columns)
   return rows
-    .filter(
-      (row) =>
-        keep.has(row.page.id) ||
-        filters.length === 0 ||
-        (view.match === "any"
-          ? filters.some(test(row))
-          : filters.every(test(row)))
-    )
+    .filter((row) => keep.has(row.page.id) || !passes || passes(row))
     .sort((a, b) => {
       for (const sort of view.sorts) {
-        const result = compare(a, b, sort, columns)
+        const result = compareRows(a, b, sort, columns)
         if (result !== 0) return result
       }
       return byPosition(a.page, b.page)
@@ -604,18 +689,26 @@ export function searchRows(
 /** Nilai awal baris baru supaya cocok dengan filter yang sedang aktif. */
 export function valuesFromFilters(view: View, columns: Column[]): Values {
   const values: Values = {}
-  for (const filter of activeFilters(view, columns)) {
-    const column = columns.find((c) => c.id === filter.column)!
-    if (!isStored(column)) continue
-    if (valueType(column) === "multi" && filter.operator === "contains") {
+  /** Mengembalikan true bila ada kolom yang terisi. */
+  const fill = (item: FilterItem): boolean => {
+    if (isFilterGroup(item)) {
+      // Dari "salah satu", satu syarat sudah cukup.
+      return item.match === "any"
+        ? item.filters.some(fill)
+        : item.filters.map(fill).includes(true)
+    }
+    if (!isActive(item, columns)) return false
+    const column = columns.find((c) => c.id === item.column)!
+    if (!isStored(column)) return false
+    if (valueType(column) === "multi" && item.operator === "contains") {
       const chosen = (values[column.id] ?? []) as string[]
-      values[column.id] = [...chosen, String(filter.value)]
-    } else if (filter.operator === "is" && column.type !== "title") {
-      values[column.id] = filter.value
-    } else continue
-    // Satu syarat sudah cukup.
-    if (view.match === "any") break
+      values[column.id] = [...chosen, String(item.value)]
+    } else if (item.operator === "is" && column.type !== "title") {
+      values[column.id] = item.value
+    } else return false
+    return true
   }
+  fill(rootFilter(view))
   return values
 }
 
@@ -825,6 +918,11 @@ function moveView(view: View, id: string, next: string): View {
   const moved = moveCalculation(view, id, next)
   if (view.column === id) moved.column = next
   if (view.color === id) moved.color = next
+  moved.colors = view.colors?.map((rule) => ({
+    ...rule,
+    when: rule.when.column === id ? { ...rule.when, column: next } : rule.when,
+    column: rule.column === id ? next : rule.column,
+  }))
   if (view.chart?.measure === id) {
     moved.chart = { ...view.chart, measure: next }
   }
@@ -923,7 +1021,12 @@ export const removeColumn =
         }),
         ...(view.frozen === id && { frozen: left?.id }),
         ...(view.hidden && { hidden: view.hidden.filter((h) => h !== id) }),
-        filters: view.filters.filter((f) => f.column !== id),
+        ...(view.colors && {
+          colors: view.colors.filter(
+            (rule) => rule.when.column !== id && rule.column !== id
+          ),
+        }),
+        filters: withoutColumn(view.filters, id),
         sorts: view.sorts.filter((s) => s.column !== id),
       })),
     }

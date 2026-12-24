@@ -15,7 +15,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import {
-  INTERVALS,
   chartCalculations,
   chartColumns,
   chartData,
@@ -25,6 +24,7 @@ import {
   type Point,
 } from "@/lib/chart"
 import { updateDatabase } from "@/lib/databases"
+import { INTERVALS } from "@/lib/groups"
 import {
   changeView,
   valueType,

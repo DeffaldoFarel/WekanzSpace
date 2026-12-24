@@ -5,8 +5,10 @@ import { CoverImage } from "@/components/page-look"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import type { Page } from "@/lib/page-tree"
-import type { Column, Row } from "@/lib/table"
+import type { Painter } from "@/lib/groups"
+import type { Column, OptionColor, Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { tintColors } from "./cell-class"
 import { AddRowButton, CardValues, RowTitle, rowName, trashRow } from "./cards"
 import {
   RowDropLine,
@@ -23,6 +25,7 @@ type Props = {
   columns: Column[]
   rows: Row[]
   sorted: boolean
+  paint: Painter
   /** Kosong bila barisnya tidak ditambah dari sini. */
   onAdd?: () => void
 }
@@ -32,7 +35,7 @@ export function ListView({
   tiles = false,
   ...props
 }: Props & { tiles?: boolean }) {
-  const { columns, rows, onAdd } = props
+  const { columns, rows, paint, onAdd } = props
   const [limit, setLimit] = useState(PAGE_SIZE)
   const Item = tiles ? Tile : ListRow
   return (
@@ -46,7 +49,12 @@ export function ListView({
           )}
         >
           {rows.slice(0, limit).map((row) => (
-            <Item key={row.page.id} row={row} columns={columns} />
+            <Item
+              key={row.page.id}
+              row={row}
+              columns={columns}
+              tint={paint(row)?.[""]}
+            />
           ))}
         </ul>
       </RowOrderArea>
@@ -89,9 +97,9 @@ const TrashButton = ({ row, className }: { row: Row; className: string }) => (
   </Button>
 )
 
-type ItemProps = { row: Row; columns: Column[] }
+type ItemProps = { row: Row; columns: Column[]; tint?: OptionColor }
 
-const ListRow = memo(function ListRow({ row, columns }: ItemProps) {
+const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
   const { setDropRef, side, isDragging } = useRowDrop(row.page.id)
   return (
     <li
@@ -102,7 +110,10 @@ const ListRow = memo(function ListRow({ row, columns }: ItemProps) {
       <RowGrip row={row} className="absolute inset-y-0 -left-5" />
       <RowLink
         id={row.page.id}
-        className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-1.5 outline-none hover:bg-muted/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:pr-9"
+        className={cn(
+          "flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-1.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:pr-9",
+          tint ? cn("bg-(--tint)", tintColors[tint]) : "hover:bg-muted/60"
+        )}
       >
         <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
           <PageIcon page={row.page} />
@@ -115,7 +126,7 @@ const ListRow = memo(function ListRow({ row, columns }: ItemProps) {
   )
 })
 
-const Tile = memo(function Tile({ row, columns }: ItemProps) {
+const Tile = memo(function Tile({ row, columns, tint }: ItemProps) {
   const { setDropRef, side, isDragging } = useRowDrop(row.page.id)
   const { setDragRef, listeners } = useRowDrag(row.page.id)
   const { cover, icon } = row.page
@@ -136,7 +147,10 @@ const Tile = memo(function Tile({ row, columns }: ItemProps) {
         ref={setDragRef}
         {...listeners}
         id={row.page.id}
-        className="flex h-full flex-col border bg-background outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring"
+        className={cn(
+          "flex h-full flex-col border bg-background outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring",
+          tint && cn("bg-(--tint)", tintColors[tint])
+        )}
       >
         <span className="flex h-28 shrink-0 items-center justify-center border-b bg-muted/60 text-4xl">
           {cover ? <CoverImage cover={cover} /> : icon}

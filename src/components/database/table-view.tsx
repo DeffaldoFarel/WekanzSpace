@@ -1,9 +1,24 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react"
-import { PanelRightOpenIcon, Trash2Icon } from "lucide-react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  ChevronRightIcon,
+  PanelRightOpenIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react"
 import { RowLink } from "@/components/row-link"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { today } from "@/lib/calendar"
 import { setCell, updateDatabase } from "@/lib/databases"
+import {
+  groupColumn,
+  groupKey,
+  groupValue,
+  tableItems,
+  type Painter,
+  type RowGroup,
+  type Tints,
+} from "@/lib/groups"
 import { moveInGrid } from "@/lib/grid"
 import { renamePage } from "@/lib/pages"
 import type { Page } from "@/lib/page-tree"
@@ -11,7 +26,9 @@ import { useOpenedRow } from "@/lib/row-panel"
 import {
   addOption,
   changeColumn,
+  changeView,
   getValue,
+  isStored,
   type Column,
   type ColumnType,
   type Row,
@@ -20,14 +37,16 @@ import {
   type View,
 } from "@/lib/table"
 import { useWidth } from "@/lib/use-width"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
+import { tintColors } from "./cell-class"
 import { Cell, InputCell } from "./cells"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { AddRowButton, trashRow } from "./cards"
-import { GRIP, GUTTER, pinned, pinnedGutter, type Pin } from "./pin"
+import { OptionTag } from "./option-tag"
+import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
-import { TableFooter } from "./table-footer"
+import { TableFooter, columnTotal } from "./table-footer"
 import { RowDropLine, RowGrip, RowOrderArea, useRowDrop } from "./row-drag"
 
 const PAGE_SIZE = 100
@@ -73,6 +92,7 @@ export function TableView({
   columns,
   allColumns,
   rows,
+  paint,
   selectable,
   naming,
   onNamed,
@@ -85,7 +105,9 @@ export function TableView({
   /** Hanya yang tampil. */
   columns: Column[]
   allColumns: Column[]
+  /** Semua yang lolos filter, juga yang kelompoknya sedang dilipat. */
   rows: Row[]
+  paint: Painter
   /** Kartu di halaman ringkasan terlalu sempit untuk memilih baris. */
   selectable: boolean
   /** Baris baru yang namanya langsung siap diketik. */
@@ -93,7 +115,7 @@ export function TableView({
   onNamed: () => void
   /** Baris sebelumnya masih dibuat. */
   adding: boolean
-  onAdd: () => void
+  onAdd: (values?: Values) => void
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [openColumn, setOpenColumn] = useState<string | null>(null)
@@ -102,9 +124,45 @@ export function TableView({
   const table = useRef<HTMLTableElement>(null)
   const openedRow = useOpenedRow()
 
+  const items = useMemo(
+    () => tableItems(rows, view, allColumns),
+    [rows, view, allColumns]
+  )
+  const visible = useMemo(
+    () => items.flatMap((item) => ("row" in item ? [item.row] : [])),
+    [items]
+  )
+  const grouping = groupColumn(view, allColumns)
+  const fold = useCallback(
+    (key: string, closed: boolean) =>
+      updateDatabase(
+        databaseId,
+        changeView(view.id, ({ collapsed = [] }) => ({
+          collapsed: [
+            ...collapsed.filter((other) => other !== key),
+            ...(closed ? [key] : []),
+          ],
+        }))
+      ),
+    [databaseId, view.id]
+  )
+
   // Baris baru ada di urutan terakhir, yang mungkin belum ikut ditampilkan.
-  const newest = naming ? rows.findIndex((r) => r.page.id === naming) + 1 : 0
+  const newest = naming ? visible.findIndex((r) => r.page.id === naming) + 1 : 0
   if (newest > limit) setLimit(newest)
+  // Kelompoknya bisa sedang dilipat.
+  const folded =
+    naming && newest === 0
+      ? items.find(
+          (item) =>
+            "group" in item &&
+            item.group.rows.some((row) => row.page.id === naming)
+        )
+      : undefined
+  const unfold = folded && "group" in folded ? groupKey(folded.group) : null
+  useEffect(() => {
+    if (unfold) fold(unfold, false)
+  }, [unfold, fold])
   useEffect(() => {
     if (!naming) return
     const name = table.current?.querySelector<HTMLElement>(
@@ -113,7 +171,7 @@ export function TableView({
     if (!name) return
     name.click()
     onNamed()
-  }, [naming, onNamed, rows, limit])
+  }, [naming, onNamed, items, limit])
 
   // Yang sudah tidak tampil tidak ikut diubah atau dihapus.
   const selected =
@@ -137,8 +195,27 @@ export function TableView({
   const pin = (index: number) => pinOf(columns, frozen, index)
   const gutter = frozen > 0 ? pinnedGutter : {}
 
+  /** Baris yang dijatuhkan di kelompok lain mendapat isi kelompok itu. */
+  const onPlace = (id: string, target: string) => {
+    if (!grouping || !(isStored(grouping) || grouping.relation)) return
+    const groupOf = (row: string) =>
+      items.find(
+        (item) =>
+          "group" in item && item.group.rows.some((r) => r.page.id === row)
+      )
+    if (groupOf(id) === groupOf(target)) return
+    const row = rows.find((r) => r.page.id === target)
+    if (row) setCell(databaseId, id, grouping, getValue(row, grouping))
+  }
+  let shownRows = 0
+
   return (
-    <RowOrderArea pages={pages} rows={rows} sorted={view.sorts.length > 0}>
+    <RowOrderArea
+      pages={pages}
+      rows={visible}
+      sorted={view.sorts.length > 0}
+      onPlace={onPlace}
+    >
       <div
         onKeyDown={(event) => {
           if (event.key !== "Escape" || event.defaultPrevented) return
@@ -240,23 +317,61 @@ export function TableView({
               </tr>
             </thead>
             <tbody onKeyDown={moveInGrid}>
-              {rows.slice(0, limit).map((row) => (
-                <TableRow
-                  key={row.page.id}
-                  databaseId={databaseId}
-                  columns={columns}
-                  page={row.page}
-                  values={row.values}
-                  lines={view.lines ?? 1}
-                  frozen={frozen}
-                  selectable={selectable}
-                  selected={marked.has(row.page.id)}
-                  selecting={selected.length > 0}
-                  opened={openedRow === row.page.id}
-                  onSelect={select}
-                />
-              ))}
-              {selectable && rows.length <= limit && (
+              {items.map((item) => {
+                if (shownRows >= limit) return null
+                if ("group" in item) {
+                  const { group, open } = item
+                  return (
+                    <GroupRow
+                      key={groupKey(group)}
+                      group={group}
+                      open={open}
+                      view={view}
+                      columns={columns}
+                      pin={pin}
+                      gutter={
+                        selectable && (
+                          <td
+                            style={gutter.style}
+                            className={gutter.className}
+                          />
+                        )
+                      }
+                      onFold={() => fold(groupKey(group), open)}
+                      onAdd={
+                        selectable && grouping && isStored(grouping)
+                          ? () =>
+                              onAdd({
+                                [grouping.id]:
+                                  groupValue(group, view, grouping, today()) ??
+                                  null,
+                              })
+                          : undefined
+                      }
+                    />
+                  )
+                }
+                shownRows++
+                const { row } = item
+                return (
+                  <TableRow
+                    key={row.page.id}
+                    databaseId={databaseId}
+                    columns={columns}
+                    page={row.page}
+                    values={row.values}
+                    lines={view.lines ?? 1}
+                    frozen={frozen}
+                    selectable={selectable}
+                    selected={marked.has(row.page.id)}
+                    selecting={selected.length > 0}
+                    opened={openedRow === row.page.id}
+                    tints={paint(row)}
+                    onSelect={select}
+                  />
+                )
+              })}
+              {selectable && visible.length <= limit && (
                 <tr>
                   <td style={gutter.style} className={gutter.className} />
                   <td colSpan={columns.length + 1} className="border-b p-0">
@@ -268,7 +383,7 @@ export function TableView({
                       // Tetap terlihat walau tabelnya digulir ke samping.
                       className="sticky w-fit min-w-40"
                       style={{ left: GUTTER }}
-                      onClick={onAdd}
+                      onClick={() => onAdd()}
                     />
                   </td>
                 </tr>
@@ -298,17 +413,111 @@ export function TableView({
         )}
       </div>
 
-      {rows.length > limit && (
+      {visible.length > limit && (
         <Button
           variant="outline"
           size="sm"
           className="mt-2"
           onClick={() => setLimit((n) => n + PAGE_SIZE)}
         >
-          Show {Math.min(PAGE_SIZE, rows.length - limit)} more rows
+          Show {Math.min(PAGE_SIZE, visible.length - limit)} more rows
         </Button>
       )}
     </RowOrderArea>
+  )
+}
+
+/** Judul kelompok, dengan hitungan kolomnya untuk baris di dalamnya saja. */
+function GroupRow({
+  group,
+  open,
+  view,
+  columns,
+  pin,
+  gutter,
+  onFold,
+  onAdd,
+}: {
+  group: RowGroup
+  open: boolean
+  view: View
+  columns: Column[]
+  pin: (index: number) => Pin
+  gutter: React.ReactNode
+  onFold: () => void
+  /** Kosong bila isi kolom kelompoknya tidak bisa ditentukan. */
+  onAdd?: () => void
+}) {
+  const { label, options, rows } = group
+  return (
+    <tr data-group className="group/group">
+      {gutter}
+      {columns.map((column, index) => {
+        const { style, className } = pin(index)
+        const total = column.type !== "title" && columnTotal(view, column, rows)
+        return (
+          <td
+            key={column.id}
+            style={style}
+            className={cn("border-b p-0 pt-3", className)}
+          >
+            {column.type === "title" ? (
+              <div className="flex h-9 items-center gap-1 pr-1">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={`${label}, ${plural(rows.length, "row")}`}
+                  onClick={onFold}
+                  className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-1 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
+                  <ChevronRightIcon
+                    className={cn(
+                      "size-4 shrink-0 text-muted-foreground transition-transform",
+                      open && "rotate-90"
+                    )}
+                  />
+                  {options.length > 0 ? (
+                    options.map((option) => (
+                      <OptionTag key={option.id} option={option} />
+                    ))
+                  ) : (
+                    <span className="truncate">{label}</span>
+                  )}
+                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                    {rows.length}
+                  </span>
+                </button>
+                {onAdd && (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Add row to ${label}`}
+                    title="Add row"
+                    className="opacity-0 group-hover/group:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                    onClick={onAdd}
+                  >
+                    <PlusIcon />
+                  </Button>
+                )}
+              </div>
+            ) : (
+              total && (
+                <p
+                  aria-label={`${column.name} in ${label}: ${total.label} ${total.text}`}
+                  className="flex h-9 items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground"
+                >
+                  <span className="truncate">{total.label}</span>
+                  <span className="shrink-0 text-foreground tabular-nums">
+                    {total.text}
+                  </span>
+                </p>
+              )
+            )}
+          </td>
+        )
+      })}
+      <td className="border-b" />
+    </tr>
   )
 }
 
@@ -393,6 +602,10 @@ const sameValue = (a: Value | undefined, b: Value | undefined) =>
     a.length === b.length &&
     a.every((item, i) => item === b[i]))
 
+const sameTints = (a: Tints = {}, b: Tints = {}) =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([key, color]) => b[key] === color)
+
 /** Hasil hitungan selalu objek baru, jadi yang dibandingkan isinya. */
 function sameRow(a: RowProps, b: RowProps) {
   return (
@@ -405,6 +618,7 @@ function sameRow(a: RowProps, b: RowProps) {
     a.selected === b.selected &&
     a.selecting === b.selecting &&
     a.opened === b.opened &&
+    sameTints(a.tints, b.tints) &&
     (a.values === b.values ||
       a.columns.every(({ id }) => sameValue(a.values[id], b.values[id])))
   )
@@ -423,6 +637,7 @@ type RowProps = {
   selecting: boolean
   /** Sedang terbuka di panel samping. */
   opened: boolean
+  tints?: Tints
   onSelect: (id: string, selected: boolean) => void
 }
 
@@ -437,6 +652,7 @@ const TableRow = memo(function TableRow({
   selected,
   selecting,
   opened,
+  tints,
   onSelect,
 }: RowProps) {
   const name = page.title || "Untitled"
@@ -451,6 +667,7 @@ const TableRow = memo(function TableRow({
         selected || opened
           ? "[--row:color-mix(in_oklab,var(--ring)_18%,transparent)]"
           : "hover:[--row:color-mix(in_oklab,var(--muted)_45%,transparent)]",
+        tints?.[""] && tintColors[tints[""]],
         isDragging && "opacity-40"
       )}
     >
@@ -480,7 +697,8 @@ const TableRow = memo(function TableRow({
               "border-r border-b p-0",
               // Isi selnya hanya bisa setinggi barisnya bila tingginya ditulis.
               lines !== 1 && "h-px",
-              pin.className ?? "bg-(--row,transparent)"
+              pin.className ?? cellLayers,
+              tints?.[column.id] && tintColors[tints[column.id]]
             )}
           >
             {column.type === "title" ? (
@@ -558,7 +776,7 @@ const TableRow = memo(function TableRow({
           </td>
         )
       })}
-      <td className="border-b bg-(--row,transparent)">
+      <td className={cn("border-b", cellLayers)}>
         <RowDropLine side={side} />
       </td>
     </tr>

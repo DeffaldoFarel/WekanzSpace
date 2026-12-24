@@ -1,25 +1,23 @@
 import { plural } from "./utils"
+import { monthDays, shiftDay, shiftMonth, weekdayOf } from "./calendar"
 import {
-  dayOf,
-  formatRange,
-  monthDays,
-  parseRange,
-  shiftDay,
-  shiftMonth,
-  weekdayOf,
-} from "./calendar"
+  INTERVALS,
+  bucketLabels,
+  bucketsOf,
+  dateOf,
+  previousBucket,
+  type Bucket,
+} from "./groups"
 import { calculationsFor, resultOf, summarize } from "./summary"
 import {
   dataColumns,
   formatValue,
   getValue,
   isChoice,
-  selectedOptions,
   valueType,
   type Calculation,
   type ChartSettings,
   type Column,
-  type OptionColor,
   type Row,
   type Value,
   type View,
@@ -29,13 +27,6 @@ const DEFAULTS: ChartSettings = {
   kind: "bar",
   interval: "month",
   calculation: "count",
-}
-
-export const INTERVALS: Record<ChartSettings["interval"], string> = {
-  day: "day",
-  week: "week",
-  month: "month",
-  year: "year",
 }
 
 export type Chart = Omit<ChartSettings, "measure"> & {
@@ -106,72 +97,16 @@ export function chartOf(view: View, columns: Column[]): Chart {
   }
 }
 
-export type Point = {
-  key: string
-  label: string
-  /** Label yang lebih singkat untuk sumbu. */
-  short: string
-  value: number | null
-  color?: OptionColor
-}
+export type Point = Bucket & { value: number | null }
 export type ChartData = {
   points: Point[]
   /** Penjelasan tentang yang tidak ikut digambar. */
   notes: string[]
 }
 
-type Group = Omit<Point, "value"> & { values: Value[] }
+type Group = Bucket & { values: Value[] }
 
 const LIMITS = { bar: 30, line: 120, pie: 6, number: 0 }
-
-const utc = { timeZone: "UTC" } as const
-const shortDay = new Intl.DateTimeFormat("en-US", {
-  day: "numeric",
-  month: "short",
-  ...utc,
-})
-const shortMonth = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  ...utc,
-})
-const longMonth = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  year: "numeric",
-  ...utc,
-})
-const dateOf = (day: string) => new Date(`${day}T00:00:00Z`)
-
-/** Hari pertama kelompok waktu yang memuat `day`. */
-function bucketOf(day: string, interval: Chart["interval"]): string {
-  if (interval === "week") return shiftDay(day, -weekdayOf(day))
-  if (interval === "month") return `${day.slice(0, 7)}-01`
-  return interval === "year" ? `${day.slice(0, 4)}-01-01` : day
-}
-
-function previousBucket(bucket: string, interval: Chart["interval"]): string {
-  if (interval === "day") return shiftDay(bucket, -1)
-  if (interval === "week") return shiftDay(bucket, -7)
-  const months = interval === "month" ? -1 : -12
-  return `${shiftMonth(bucket.slice(0, 7), months)}-01`
-}
-
-function bucketLabels(bucket: string, interval: Chart["interval"]) {
-  const date = dateOf(bucket)
-  switch (interval) {
-    case "day":
-      return { label: formatRange(bucket), short: shortDay.format(date) }
-    case "week":
-      return {
-        label: formatRange(`${bucket}/${shiftDay(bucket, 6)}`),
-        short: shortDay.format(date),
-      }
-    case "month":
-      return { label: longMonth.format(date), short: shortMonth.format(date) }
-    case "year":
-      return { label: bucket.slice(0, 4), short: bucket.slice(0, 4) }
-  }
-}
 
 /** Isi grafiknya. `rows` sudah disaring dan diurutkan. */
 export function chartData(rows: Row[], chart: Chart): ChartData {
@@ -189,34 +124,19 @@ export function chartData(rows: Row[], chart: Chart): ChartData {
   }
 
   const groups = new Map<string, Group>()
-  const add = (
-    key: string,
-    row: Row,
-    make: () => Omit<Group, "key" | "values">
-  ) => {
-    let found = groups.get(key)
-    if (!found) groups.set(key, (found = { key, values: [], ...make() }))
-    found.values.push(valueOf(row))
-  }
   const type = valueType(group)
   const notes: string[] = []
   let missing = 0
   for (const row of rows) {
     const value = getValue(row, group)
-    if (value === null) {
-      if (type === "date") missing++
-      else add("", row, () => same(`No ${group.name}`))
-    } else if (type === "date") {
-      const day = dayOf(parseRange(value)!.start)
-      const key = bucketOf(day, interval)
-      add(key, row, () => bucketLabels(key, interval))
-    } else if (isChoice(type)) {
-      for (const { id, name, color } of selectedOptions(group, value)) {
-        add(id, row, () => ({ ...same(name || "Untitled"), color }))
-      }
-    } else {
-      const text = formatValue(group, value).trim()
-      add(`=${text}`, row, () => same(text))
+    if (value === null && type === "date") {
+      missing++
+      continue
+    }
+    for (const bucket of bucketsOf(group, value, interval)) {
+      const found = groups.get(bucket.key)
+      if (found) found.values.push(valueOf(row))
+      else groups.set(bucket.key, { ...bucket, values: [valueOf(row)] })
     }
   }
   if (missing > 0)

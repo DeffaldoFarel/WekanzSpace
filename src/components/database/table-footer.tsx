@@ -18,6 +18,17 @@ import {
 import { cn } from "@/lib/utils"
 import type { Pin } from "./pin"
 
+/** Hasil hitungan yang dipilih untuk kolom ini, atau null. */
+export function columnTotal(view: View, column: Column, rows: Row[]) {
+  const calculation = view.calculations?.[column.id]
+  if (!calculation || column.error) return null
+  return footerText(
+    calculation,
+    column,
+    rows.map((row) => getValue(row, column))
+  )
+}
+
 /** Hitungan di bawah tiap kolom, atas semua baris yang lolos filter. */
 export function TableFooter({
   databaseId,
@@ -53,14 +64,7 @@ export function TableFooter({
         {columns.map((column, index) => {
           const pinned = pin(index)
           const calculation = view.calculations?.[column.id]
-          const result =
-            calculation && !column.error
-              ? footerText(
-                  calculation,
-                  column,
-                  rows.map((row) => getValue(row, column))
-                )
-              : null
+          const result = columnTotal(view, column, rows)
           if (column.type === "button")
             return <td key={column.id} {...pinned} />
           return (
