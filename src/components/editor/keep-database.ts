@@ -1,5 +1,5 @@
 import { createExtension, type BlockNoteEditor } from "@blocknote/core"
-import { DASHBOARD, DATABASE } from "@/lib/blocks"
+import { DASHBOARD, DATABASE, SYNCED } from "@/lib/blocks"
 
 type AnyBlock = { type: string; children: AnyBlock[] }
 
@@ -11,8 +11,8 @@ function lastInside(block: AnyBlock): AnyBlock {
 
 /**
  * Bawaan editor menghapus blok tanpa teks saat Backspace atau Delete ditekan di
- * sebelahnya. Untuk tabel itu terlalu mudah terjadi tanpa sengaja, jadi tabel
- * hanya bisa dihapus lewat menu bloknya. Baris kosong di sebelahnya tetap
+ * sebelahnya. Untuk tabel dan synced block itu terlalu mudah terjadi tanpa
+ * sengaja, jadi keduanya hanya bisa dihapus lewat menu bloknya. Baris kosong di sebelahnya tetap
  * terhapus.
  */
 function guard(
@@ -28,7 +28,9 @@ function guard(
   const { block, prevBlock, nextBlock } = editor.getTextCursorPosition()
   const neighbor =
     side === "before" ? prevBlock && lastInside(prevBlock) : nextBlock
-  if (neighbor?.type !== DATABASE && neighbor?.type !== DASHBOARD) return false
+  if (!neighbor || ![DATABASE, DASHBOARD, SYNCED].includes(neighbor.type)) {
+    return false
+  }
   if (side === "after" && block.children.length > 0) return false
 
   const empty = parent.content.size === 0 && block.children.length === 0

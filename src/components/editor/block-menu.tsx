@@ -26,18 +26,19 @@ import {
   PaletteIcon,
   PanelTopIcon,
   RefreshCwIcon,
+  ReplaceIcon,
   Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
 import { errorMessage } from "@/lib/baseforge"
-import { COLUMN, COLUMNS } from "@/lib/blocks"
+import { COLUMN, COLUMNS, SYNCED } from "@/lib/blocks"
 import { copyLink } from "@/lib/copy-link"
 import { useDatabaseIds } from "@/lib/databases"
 import type { Blocks } from "@/lib/documents"
 import { moveTables, sendBlocks } from "@/lib/move-blocks"
 import type { Page } from "@/lib/page-tree"
 import { useCurrentPage, useOpenedRow } from "@/lib/row-panel"
-import { isInColumn } from "./columns"
+import { isInside } from "./columns"
 import {
   duplicateBlocks,
   isKind,
@@ -45,6 +46,7 @@ import {
   type Block,
 } from "./block-actions"
 import { onlyLink, showLink } from "./link-actions"
+import { turnIntoSynced } from "./new-synced"
 import { PagePickerDialog } from "./page-picker"
 import type { Editor } from "./schema"
 
@@ -124,7 +126,7 @@ function BlockMenuItems() {
   )
 }
 
-/** Mengubah jenis blok, atau menaruhnya di kolom pertama dari beberapa. */
+/** Mengubah jenis blok, atau menaruhnya di dalam kolom atau synced block. */
 function TurnInto({
   editor,
   block,
@@ -138,8 +140,9 @@ function TurnInto({
   const portalElement = usePortalElement()
   const hasText = Array.isArray(block.content)
   const link = onlyLink(block)
-  const canSplit = block.type !== COLUMNS && !isInColumn(editor, block.id)
-  if (!hasText && !canSplit) return null
+  const canSplit = block.type !== COLUMNS && !isInside(editor, block.id, COLUMN)
+  const canSync = block.type !== SYNCED
+  if (!hasText && !canSplit && !canSync) return null
 
   const splitInto = (count: number) => {
     const blocks = targets()
@@ -160,7 +163,7 @@ function TurnInto({
     <Root sub position="right" portalElement={portalElement}>
       <Trigger sub>
         <Item className="bn-menu-item" subTrigger>
-          <RefreshCwIcon /> Turn into
+          <ReplaceIcon /> Turn into
         </Item>
       </Trigger>
       <Dropdown sub className="bn-menu-dropdown">
@@ -219,6 +222,15 @@ function TurnInto({
               3 columns
             </Item>
           </>
+        )}
+        {canSync && (
+          <Item
+            className="bn-menu-item"
+            icon={<RefreshCwIcon size={16} />}
+            onClick={() => void turnIntoSynced(editor, targets())}
+          >
+            Synced block
+          </Item>
         )}
       </Dropdown>
     </Root>

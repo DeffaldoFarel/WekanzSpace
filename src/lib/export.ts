@@ -3,7 +3,7 @@ import { strToU8, zipSync, type Zippable } from "fflate"
 import { today } from "./calendar"
 import { downloadFile } from "./documents"
 import { exportFiles, safeName } from "./export-files"
-import { takeSnapshot, withResults } from "./snapshot"
+import { takeSnapshot, withResults, withSynced } from "./snapshot"
 
 function save(name: string, data: BlobPart) {
   const url = URL.createObjectURL(new Blob([data]))
@@ -19,9 +19,9 @@ function save(name: string, data: BlobPart) {
  * `pageId`. Satu file langsung diunduh; selebihnya dibungkus ZIP.
  */
 export async function exportPages(pageId?: string) {
-  const snapshot = await takeSnapshot(pageId)
+  const snapshot = await withSynced(withResults(await takeSnapshot(pageId)))
   const editor = BlockNoteEditor.create()
-  const files = exportFiles(withResults(snapshot), (blocks) =>
+  const files = exportFiles(snapshot, (blocks) =>
     editor.blocksToMarkdownLossy(blocks)
   )
   const [first] = files

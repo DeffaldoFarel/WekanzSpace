@@ -2,6 +2,7 @@ import {
   CalendarDaysIcon,
   ChartColumnIcon,
   ChartGanttIcon,
+  ClipboardListIcon,
   Columns3Icon,
   LayoutGridIcon,
   ListIcon,
@@ -19,4 +20,5 @@ export const viewTypes: Record<ViewType, { label: string; icon: LucideIcon }> =
     list: { label: "List", icon: ListIcon },
     gallery: { label: "Gallery", icon: LayoutGridIcon },
     chart: { label: "Chart", icon: ChartColumnIcon },
+    form: { label: "Form", icon: ClipboardListIcon },
   }

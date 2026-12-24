@@ -1,15 +1,10 @@
-import { ClientResponseError, type BatchRequest } from "@wekanz/baseforge"
+import type { BatchRequest } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import { bf, errorMessage, inTransactions } from "./baseforge"
 import { PAGE_LINK, fileRefs, isBlank, rewriteBlocks } from "./blocks"
+import { copyFile, copyFileRefs } from "./copy-files"
 import { isCoverFile } from "./covers"
-import {
-  downloadFile,
-  newContent,
-  saveContent,
-  uploadFile,
-  type Blocks,
-} from "./documents"
+import { newContent, saveContent, type Blocks } from "./documents"
 import { createPage, deletePage, queryClient } from "./pages"
 import {
   lastPosition,
@@ -23,21 +18,6 @@ import { copyRelations } from "./tables"
 
 const copyTitle = (page: Page) =>
   `${(page.title || "Untitled").slice(0, 480)} (copy)`
-
-/**
- * File ikut disalin, karena file asli terhapus bersama halaman asalnya.
- * Undefined bila file aslinya memang sudah hilang.
- */
-export async function copyFile(url: string, name: string, page: string) {
-  try {
-    const blob = await downloadFile(url)
-    return await uploadFile(page, new File([blob], name, { type: blob.type }))
-  } catch (error) {
-    // File yang sudah hilang tidak boleh menghalangi penyalinan.
-    if (error instanceof ClientResponseError && error.status === 404) return
-    throw error
-  }
-}
 
 /** Sampul berupa file baru bisa disalin setelah halamannya ada. */
 async function copyCover(source: Page, page: string) {
@@ -87,11 +67,7 @@ async function copyContent(
   page: string,
   options: ContentOptions = {}
 ) {
-  const files = new Map<string, string>()
-  for (const { url, name } of fileRefs(blocks)) {
-    const copy = await copyFile(url, name, page)
-    if (copy) files.set(url, copy)
-  }
+  const files = await copyFileRefs(blocks, page)
   await saveContent(page, relink(blocks, options, files), "")
 }
 

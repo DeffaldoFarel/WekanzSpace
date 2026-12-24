@@ -11,7 +11,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { errorMessage } from "@/lib/baseforge"
 import { snippet } from "@/lib/block-text"
-import { useContentSearch } from "@/lib/pages"
+import { useContentSearch } from "@/lib/backlinks"
 import { isInTrash, type Page } from "@/lib/page-tree"
 
 export function SearchDialog({

@@ -21,6 +21,9 @@ import {
   MATH,
   MATH_BLOCK,
   PAGE_LINK,
+  SYNCED,
+  TAB,
+  TABS,
   TOC,
 } from "@/lib/blocks"
 import type { Blocks } from "@/lib/documents"
@@ -33,6 +36,8 @@ import { dateMention } from "./date-mention"
 import { bookmarkBlock, embedBlock } from "./link-block"
 import { inlineMath } from "./math"
 import { pageLink } from "./page-link"
+import { syncedBlock } from "./synced-block"
+import { tab, tabs } from "./tabs"
 import { toc } from "./toc"
 
 /** Dipakai semua editor: isi dengan blok sendiri tidak terbaca tanpanya. */
@@ -53,6 +58,9 @@ export const schema = BlockNoteSchema.create({
     [EMBED]: embedBlock(),
     [COLUMNS]: columns(),
     [COLUMN]: column(),
+    [TABS]: tabs(),
+    [TAB]: tab(),
+    [SYNCED]: syncedBlock(),
     [MATH_BLOCK]: createReactMathBlockSpec(),
     [DIAGRAM]: createReactDiagramBlockSpec(),
   },

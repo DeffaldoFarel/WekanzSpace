@@ -67,14 +67,15 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/blocks.ts` | Mencari dan mengganti file, tautan, dan tabel di isi editor |
 | `src/lib/templates.ts` | Template bawaan, halaman dan baris baru dari template, baris berulang, dan tombol di halaman |
 | `src/lib/text-dates.ts`, `text-reminders.ts` | Tanggal `@` di tengah tulisan, dan pengingatnya yang disalin ke halamannya |
+| `src/lib/synced.ts` | Synced block: satu isi di halaman tersembunyi, dipakai bersama oleh semua tempatnya |
 | `src/lib/move-blocks.ts` | Memindahkan blok ke halaman lain beserta file dan tabelnya |
 | `src/lib/page-layout.ts` | Lebar, huruf, dan kerangka satu halaman |
 | `backend/link-preview.mjs`, `src/lib/link-preview.ts` | Judul dan gambar sebuah tautan, diambilkan oleh fungsi `link_preview` di BaseForge |
 | `src/lib/embeds.ts` | Alamat sematan YouTube, Google Maps, dan layanan lain |
-| `src/components/editor/` | Skema editor dan blok sendiri: menu `@`, menu blok, kartu tautan dan sematan, kolom berdampingan, sorotan, daftar isi, tabel di tengah tulisan |
+| `src/components/editor/` | Skema editor dan blok sendiri: menu `@`, menu blok, kartu tautan dan sematan, kolom berdampingan, tab, synced block, sorotan, daftar isi, tabel di tengah tulisan |
 | `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
-| `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, dan kolom di halaman baris |
+| `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, formulir, dan kolom di halaman baris |
 | `src/lib/baseforge.ts` | Sesi login dan perubahan banyak sekaligus dalam transaksi |
 
 SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya cek versi record,

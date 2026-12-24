@@ -37,8 +37,16 @@ export function useHeadings(editor: Editor) {
 export const blockElement = (editor: Editor, id: string) =>
   editor.domElement?.querySelector(`[data-id="${CSS.escape(id)}"]`)
 
-export const scrollToBlock = (editor: Editor, id: string) =>
-  blockElement(editor, id)?.scrollIntoView({
-    behavior: "smooth",
-    block: "start",
-  })
+/** Dikirim dari blok yang dituju, supaya tab yang memuatnya terbuka dulu. */
+export const REVEAL = "reveal-block"
+
+export function scrollToBlock(
+  editor: Editor,
+  id: string,
+  options: ScrollIntoViewOptions = { behavior: "smooth", block: "start" }
+) {
+  const element = blockElement(editor, id)
+  if (!element) return
+  element.dispatchEvent(new CustomEvent(REVEAL, { bubbles: true }))
+  requestAnimationFrame(() => element.scrollIntoView(options))
+}

@@ -26,6 +26,7 @@ import { cn, plural } from "@/lib/utils"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
 import { ChartView } from "./chart-view"
+import { FormControl, FormView } from "./form-view"
 import { ListView } from "./list-view"
 import { RowTemplates } from "./row-templates"
 import { RulesControl } from "./rules-dialog"
@@ -95,6 +96,7 @@ export function DatabaseView({
   } = useTable(database.id)
   const view = views.find((v) => v.id === viewId) ?? views[0]
   const column = viewColumn(view, columns)
+  const isForm = view.type === "form"
   const openRow = useOpenRow()
   const [adding, setAdding] = useState(false)
   /** Baris baru yang namanya langsung siap diketik. */
@@ -203,17 +205,27 @@ export function DatabaseView({
                   )}
                 >
                   {single && <SingleView {...tabs} />}
-                  <SearchControl query={query} onChange={setQuery} />
-                  <FilterControl
-                    databaseId={database.id}
-                    view={view}
-                    columns={dataColumns(columns)}
-                  />
-                  <SortControl
-                    databaseId={database.id}
-                    view={view}
-                    columns={dataColumns(columns)}
-                  />
+                  {isForm ? (
+                    <FormControl
+                      databaseId={database.id}
+                      view={view}
+                      columns={columns}
+                    />
+                  ) : (
+                    <>
+                      <SearchControl query={query} onChange={setQuery} />
+                      <FilterControl
+                        databaseId={database.id}
+                        view={view}
+                        columns={dataColumns(columns)}
+                      />
+                      <SortControl
+                        databaseId={database.id}
+                        view={view}
+                        columns={dataColumns(columns)}
+                      />
+                    </>
+                  )}
                   {showsColumns(view) && (
                     <ColumnsControl
                       databaseId={database.id}
@@ -242,25 +254,27 @@ export function DatabaseView({
                     </Link>
                   )}
                 </div>
-                <div className="flex">
-                  <Button
-                    size="sm"
-                    disabled={adding}
-                    // Fokus yang lepas direbut menu sel yang sedang menutup.
-                    focusableWhenDisabled
-                    className="data-disabled:opacity-50"
-                    title="Add row"
-                    onClick={() => void addRow()}
-                  >
-                    <PlusIcon /> New
-                  </Button>
-                  <RowTemplates
-                    database={database}
-                    templates={templates}
-                    disabled={adding}
-                    onUse={(template) => void addRow(template)}
-                  />
-                </div>
+                {!isForm && (
+                  <div className="flex">
+                    <Button
+                      size="sm"
+                      disabled={adding}
+                      // Fokus yang lepas direbut menu sel yang sedang menutup.
+                      focusableWhenDisabled
+                      className="data-disabled:opacity-50"
+                      title="Add row"
+                      onClick={() => void addRow()}
+                    >
+                      <PlusIcon /> New
+                    </Button>
+                    <RowTemplates
+                      database={database}
+                      templates={templates}
+                      disabled={adding}
+                      onUse={(template) => void addRow(template)}
+                    />
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -301,6 +315,13 @@ export function DatabaseView({
           rows={shown}
           sorted={sorted}
           onAdd={bare ? undefined : () => void addRow()}
+        />
+      ) : isForm ? (
+        <FormView
+          key={view.id}
+          databaseId={database.id}
+          view={view}
+          columns={columns}
         />
       ) : view.type === "chart" ? (
         <ChartView
@@ -355,7 +376,7 @@ export function DatabaseView({
           onAdd={addCard}
         />
       )}
-      {!bare && readRow && (
+      {!bare && readRow && !isForm && (
         <p className="py-2 text-xs text-muted-foreground">
           {filtered
             ? `${shown.length} of ${plural(rows.length, "row")}`

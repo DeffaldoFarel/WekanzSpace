@@ -33,6 +33,7 @@ import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
 import { useDatabases } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
 import { useEditStatus } from "@/lib/edits"
+import { useSyncedStatus } from "@/lib/synced"
 import { layoutOf } from "@/lib/page-layout"
 import {
   restorePage,
@@ -148,6 +149,7 @@ function PageView({
   const database = databases.find((d) => d.id === page.id)
   const table = databases.find((d) => d.id === page.parent)
   const editStatus = useEditStatus()
+  const syncedStatus = useSyncedStatus()
   const editor = useRef<EditorHandle>(null)
   const article = useRef<HTMLElement>(null)
   const [count, setCount] = useState<ReturnType<EditorHandle["count"]>>()
@@ -258,7 +260,9 @@ function PageView({
             <LockIcon /> Locked
           </Button>
         )}
-        <SaveIndicator statuses={[contentStatus, titleStatus, editStatus]} />
+        <SaveIndicator
+          statuses={[contentStatus, titleStatus, editStatus, syncedStatus]}
+        />
         {!trashed && !database && (
           <Button
             variant="ghost"

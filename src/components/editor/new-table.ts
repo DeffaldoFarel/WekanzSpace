@@ -4,9 +4,14 @@ import { createDatabase } from "@/lib/databases"
 import type { ViewType } from "@/lib/table"
 import type { Editor } from "./schema"
 
-/** ID blok yang tabelnya sedang dibuat di server. */
+/** ID blok yang tabel atau isinya sedang dibuat di server. */
 const creating = new Set<string>()
 export const isCreating = (block: string) => creating.has(block)
+/** Tandai `blocks`; hasilnya menghapus tandanya lagi. */
+export function markCreating(...blocks: string[]) {
+  blocks.forEach((block) => creating.add(block))
+  return () => blocks.forEach((block) => creating.delete(block))
+}
 
 /** Tabel baru yang namanya belum diketik. */
 const unnamed = new Set<string>()
@@ -22,15 +27,14 @@ export async function insertNewTable(
   // Baris kosong tempat kursor berubah menjadi blok ini; selain itu bloknya baru.
   // Ditandai lebih dulu, karena langsung digambar.
   const id = crypto.randomUUID()
-  const marks = [id, editor.getTextCursorPosition().block.id]
-  marks.forEach((mark) => creating.add(mark))
+  const done = markCreating(id, editor.getTextCursorPosition().block.id)
   const { id: block } = insertOrUpdateBlockForSlashMenu(editor, {
     id,
     type: DATABASE,
     props: { viewType },
   })
   const created = await createDatabase(pageId, { type: viewType })
-  marks.forEach((mark) => creating.delete(mark))
+  done()
   // Bloknya bisa saja sudah dihapus atau diurungkan sementara itu.
   if (!editor.getBlock(block)) return
   if (!created) {

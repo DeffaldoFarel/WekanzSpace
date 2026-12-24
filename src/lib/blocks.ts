@@ -23,6 +23,11 @@ export const EMBED = "embed"
 /** Kolom berdampingan: sebuah deret berisi dua kolom atau lebih. */
 export const COLUMNS = "columnList"
 export const COLUMN = "column"
+/** Deret tab dan isi masing-masing tabnya. */
+export const TABS = "tabs"
+export const TAB = "tab"
+/** Isi yang sama di beberapa tempat, disimpan di halaman tersembunyi. */
+export const SYNCED = "syncedBlock"
 /** Rumus LaTeX sebagai blok dan di tengah kalimat, serta diagram Mermaid. */
 export const MATH_BLOCK = "mathBlock"
 export const MATH = "math"
@@ -68,6 +73,38 @@ export function fileRefs(blocks: Blocks): FileRef[] {
   return [...found.values()]
 }
 
+/** ID synced block yang tampil di `blocks`, masing-masing sekali. */
+export function syncedRefs(blocks: Blocks): string[] {
+  const found = new Set<string>()
+  visit(blocks, ({ type, props }) => {
+    if (type !== SYNCED) return
+    const { syncedId } = props as Node
+    if (syncedId) found.add(String(syncedId))
+  })
+  return [...found]
+}
+
+/**
+ * Ganti tiap synced block dengan isinya. Yang isinya tidak ada, atau yang
+ * memuat dirinya sendiri, dihilangkan.
+ */
+export function inlineSynced(
+  blocks: Blocks,
+  contents: ReadonlyMap<string, Blocks>,
+  outer: string[] = []
+): Blocks {
+  return (blocks as Node[]).flatMap((block): Node[] => {
+    if (block.type !== SYNCED) {
+      const children = (block.children ?? []) as Blocks
+      return [{ ...block, children: inlineSynced(children, contents, outer) }]
+    }
+    const id = String((block.props as Node).syncedId)
+    if (outer.includes(id)) return []
+    const inside = contents.get(id) ?? []
+    return inlineSynced(inside, contents, [...outer, id]) as Node[]
+  }) as Blocks
+}
+
 /** Halaman yang belum ditulisi: hanya paragraf kosong. */
 export const isBlank = (blocks: Blocks) =>
   (blocks as Node[]).every(
@@ -81,7 +118,8 @@ export const isBlank = (blocks: Blocks) =>
  * Ubah blok buatan sendiri menjadi blok biasa, untuk dibaca di luar aplikasi.
  * Daftar isi dan tombol dihilangkan, tabel dan ringkasan menjadi tautan ke
  * tabelnya, kartu dan sematan menjadi tautan biasa, diagram menjadi kode
- * Mermaid, dan isi kolom ditulis berurutan. Rumus dibiarkan (markdown-math.ts).
+ * Mermaid, isi kolom ditulis berurutan, dan tab menjadi judul bagian. Rumus
+ * dibiarkan (markdown-math.ts), dan synced block sudah diganti lebih dulu.
  */
 export function plainBlocks(blocks: Blocks): Blocks {
   return (blocks as Node[]).flatMap((original): Node[] => {
@@ -91,8 +129,15 @@ export function plainBlocks(blocks: Blocks): Blocks {
     const children = plainBlocks((block.children ?? []) as Blocks)
     const props = (block.props ?? {}) as Node
     // Tombol tidak ada gunanya di luar aplikasi.
-    if ([TOC, BUTTON, COLUMNS, COLUMN].includes(String(block.type))) {
+    if (
+      [TOC, BUTTON, COLUMNS, COLUMN, TABS, SYNCED].includes(String(block.type))
+    ) {
       return children as Node[]
+    }
+    if (block.type === TAB) {
+      const text = { type: "text", text: props.title || "Untitled", styles: {} }
+      const heading = { type: "heading", props: { level: 3 }, content: [text] }
+      return [{ ...heading, children: [] }, ...(children as Node[])]
     }
     if (block.type === DATABASE) {
       if (!props.databaseId) return []
@@ -166,6 +211,14 @@ export function rewriteBlocks(
     }
     if (text && value.type === "text" && typeof value.text === "string") {
       return { ...value, text: text(value.text) }
+    }
+    if (text && value.type === TAB) {
+      const props = value.props as Node
+      return {
+        ...value,
+        props: { ...props, title: text(String(props.title ?? "")) },
+        children: rewrite(value.children),
+      }
     }
     if (database && value.type === DATABASE) {
       const props = value.props as Node

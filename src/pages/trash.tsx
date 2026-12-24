@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { deletePage, restorePage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
+import { removeUnusedSynced } from "@/lib/synced"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
@@ -94,7 +95,11 @@ export function TrashPage() {
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
-                if (deleting) void deletePage(deleting.id)
+                if (deleting) {
+                  void deletePage(deleting.id)
+                    .then(removeUnusedSynced)
+                    .catch(() => {})
+                }
                 setDeleting(null)
               }}
             >

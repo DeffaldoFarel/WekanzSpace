@@ -93,16 +93,17 @@ function resizeHandle(own: HTMLElement, id: string, editor: Resizable) {
   return handle
 }
 
-/** Kolom tidak bisa berada di dalam kolom lain. */
-export function isInColumn(
+/** Kolom tidak bisa berada di dalam kolom lain, begitu juga tab. */
+export function isInside(
   editor: {
     getParentBlock: (id: string) => { id: string; type: string } | undefined
   },
-  id: string
+  id: string,
+  type: string
 ): boolean {
   const parent = editor.getParentBlock(id)
   return parent
-    ? parent.type === COLUMN || isInColumn(editor, parent.id)
+    ? parent.type === type || isInside(editor, parent.id, type)
     : false
 }
 

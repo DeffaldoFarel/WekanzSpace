@@ -1,19 +1,77 @@
 import { useQuery } from "@tanstack/react-query"
 import { bf } from "./baseforge"
 import { flushAll } from "./documents"
+import { allCachedPages } from "./pages"
+
+const userId = () => bf.auth.user?.id ?? ""
+const isSynced = (id: string) =>
+  allCachedPages().some((page) => page.id === id && page.synced)
+
+/**
+ * ID halaman yang isinya memuat `id`, sebuah halaman atau synced block. Yang
+ * memuatnya lewat synced block juga terhitung.
+ */
+async function findUses(id: string, seen = new Set([id])): Promise<string[]> {
+  // ID halaman acak, jadi hanya muncul di isi halaman sebagai tautan.
+  const records = await bf.collection("page_contents").getFullList(50, {
+    filter: `content ~ "${id}"`,
+    sort: "created",
+  })
+  const found: string[] = []
+  for (const { id: page } of records) {
+    if (seen.has(page)) continue
+    seen.add(page)
+    if (isSynced(page)) found.push(...(await findUses(page, seen)))
+    else found.push(page)
+  }
+  return found
+}
 
 /** ID halaman yang isinya menautkan ke `page`. */
 export const useBacklinks = (page: string) =>
   useQuery({
-    queryKey: ["backlinks", bf.auth.user?.id, page],
+    queryKey: ["backlinks", userId(), page],
     queryFn: async () => {
       // Tautan yang baru ditulis di halaman sebelumnya mungkin belum terkirim.
       await flushAll()
-      // ID halaman acak, jadi hanya muncul di isi halaman sebagai tautan.
-      const records = await bf.collection("page_contents").getFullList(50, {
-        filter: `content ~ "${page}"`,
-        sort: "created",
-      })
-      return records.map((record) => record.id).filter((id) => id !== page)
+      return findUses(page)
+    },
+  })
+
+/** Halaman yang menampilkan tiap synced block di `ids`. */
+export const useSyncedHosts = (ids: string[]) =>
+  useQuery({
+    queryKey: ["synced-hosts", userId(), ids],
+    enabled: ids.length > 0,
+    queryFn: async () => {
+      await flushAll()
+      const hosts = await Promise.all(ids.map((id) => findUses(id)))
+      return new Map(ids.map((id, index) => [id, hosts[index]]))
+    },
+  })
+
+export type ContentMatch = { page: string; text: string }
+
+export const useContentSearch = (query: string) =>
+  useQuery({
+    queryKey: ["search", userId(), query],
+    enabled: query.length >= 2,
+    staleTime: 10_000,
+    queryFn: async () => {
+      const { items } = await bf
+        .collection("page_contents")
+        .getList<ContentMatch>(1, 20, { search: query })
+      const matches = await Promise.all(
+        items.map(async ({ page, text }) => {
+          const pages = isSynced(page) ? await findUses(page) : [page]
+          return pages.map((id) => ({ page: id, text: text ?? "" }))
+        })
+      )
+      // Halaman dan synced block di dalamnya bisa sama-sama cocok.
+      const first = new Map<string, ContentMatch>()
+      for (const match of matches.flat()) {
+        if (!first.has(match.page)) first.set(match.page, match)
+      }
+      return [...first.values()]
     },
   })

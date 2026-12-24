@@ -1,7 +1,7 @@
 import { ClientResponseError } from "@wekanz/baseforge"
 import { bf, inTransactions } from "./baseforge"
 import { clearDrafts } from "./documents"
-import { fetchPages } from "./pages"
+import { fetchAllPages } from "./pages"
 
 /**
  * Hapus akun beserta semua catatannya. Bila terhenti di tengah jalan, akunnya
@@ -17,7 +17,7 @@ export async function deleteAccount(password: string) {
     throw wrong ? new Error("Incorrect password.") : error
   })
   for (;;) {
-    const pages = await fetchPages()
+    const pages = await fetchAllPages()
     if (pages.length === 0) break
     const ids = new Set(pages.map((page) => page.id))
     const roots = pages.filter((page) => !page.parent || !ids.has(page.parent))

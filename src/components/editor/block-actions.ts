@@ -11,7 +11,12 @@ export type Block = Editor["document"][number]
 type NewBlock = Omit<Block, "id" | "children"> & { children: NewBlock[] }
 
 /** Tanpa ID, supaya tiap salinannya mendapat ID sendiri. */
-const withoutId = ({ type, props, content, children }: Block): NewBlock =>
+export const withoutId = ({
+  type,
+  props,
+  content,
+  children,
+}: Block): NewBlock =>
   ({
     type,
     props,

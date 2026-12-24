@@ -156,7 +156,14 @@
 }
 .page-editor
   .bn-editor
-  :is(.database-block, .dashboard-block, .action-button, .link-block) {
+  :is(
+    .database-block,
+    .dashboard-block,
+    .action-button,
+    .link-block,
+    .tab-bar,
+    .synced-ui
+  ) {
   font-family: var(--font-sans);
 }
 .page-font[data-font="serif"] {
@@ -276,6 +283,51 @@
     display: none;
   }
 }
+/* Synced block. Garisnya menandai isi yang tampil juga di tempat lain. */
+.synced-block {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--border);
+  &:focus-within {
+    border-color: var(--ring);
+  }
+}
+.page-editor .synced-body .bn-editor {
+  padding-inline: 0;
+  /* Isinya bukan anak dari blok di luarnya. */
+  > .bn-block-group {
+    margin-inline-start: 0;
+    > .bn-block-outer::before {
+      display: none;
+    }
+  }
+}
+.synced-tools {
+  opacity: 0;
+}
+.synced-block:is(:hover, :focus-within) > .synced-ui .synced-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .synced-tools {
+    opacity: 1;
+  }
+}
+/* Deret tab. Panel yang tertutup disembunyikan oleh bloknya. */
+.tabs,
+.tabs-body,
+.tab-panel {
+  width: 100%;
+}
+.tabs {
+  margin-block: 0.25rem;
+}
+.tab-panel {
+  padding-top: 0.5rem;
+}
+/* Sesaat sebelum deretnya digambar, semua panel akan terlihat sekaligus. */
+.node-tabs:not(:has(.tab-bar)) .tab-panel {
+  display: none;
+}
 .callout {
   display: flex;
   width: 100%;
@@ -308,12 +360,26 @@
    Gaya aplikasi ada di dalam @layer, sedangkan gaya editor tidak. */
 .page-editor
   .bn-editor
-  :is(.database-block, .dashboard-block, .action-button, .link-block) {
+  :is(
+    .database-block,
+    .dashboard-block,
+    .action-button,
+    .link-block,
+    .tab-bar,
+    .synced-ui
+  ) {
   white-space: normal;
 }
 .page-editor
   .bn-editor
-  :is(.database-block, .dashboard-block, .action-button, .link-block)
+  :is(
+    .database-block,
+    .dashboard-block,
+    .action-button,
+    .link-block,
+    .tab-bar,
+    .synced-ui
+  )
   * {
   &,
   &::before,

@@ -49,11 +49,21 @@ const pagesQuery = () =>
     },
   })
 
-export const usePages = () => useQuery(pagesQuery())
-export const fetchPages = () => queryClient.fetchQuery(pagesQuery())
+const visible = (pages: Page[]) => pages.filter((page) => !page.synced)
+const hidden = (pages: Page[]) => pages.filter((page) => page.synced)
 
-export const cachedPages = () =>
+export const usePages = () => useQuery({ ...pagesQuery(), select: visible })
+export const fetchPages = async () => visible(await fetchAllPages())
+export const cachedPages = () => visible(allCachedPages())
+
+/** Tempat isi synced block, yang tidak ikut di daftar-daftar di atas. */
+export const useSyncedPages = () =>
+  useQuery({ ...pagesQuery(), select: hidden }).data
+/** Termasuk tempat isi synced block. */
+export const fetchAllPages = () => queryClient.fetchQuery(pagesQuery())
+export const allCachedPages = () =>
   queryClient.getQueryData(pagesQuery().queryKey) ?? []
+
 function setPages(update: (pages: Page[]) => Page[]) {
   queryClient.setQueryData(pagesQuery().queryKey, (pages) =>
     pages ? update(pages) : pages
@@ -121,7 +131,7 @@ export function renamePage(id: string, title: string) {
 export async function createPage(
   parent: string | null,
   title = "",
-  look: Pick<Page, "icon" | "cover" | "template" | "layout"> = {}
+  look: Pick<Page, "icon" | "cover" | "template" | "layout" | "synced"> = {}
 ): Promise<Page | null> {
   try {
     const page = await collection().create<Page>({
@@ -169,18 +179,3 @@ export async function deletePage(id: string) {
   // Sub-halamannya ikut terhapus di server.
   await refreshPages()
 }
-
-export type ContentMatch = { page: string; text: string }
-
-export const useContentSearch = (query: string) =>
-  useQuery({
-    queryKey: ["search", userId(), query],
-    enabled: query.length >= 2,
-    staleTime: 10_000,
-    queryFn: async () => {
-      const result = await bf
-        .collection("page_contents")
-        .getList<ContentMatch>(1, 20, { search: query })
-      return result.items.map(({ page, text }) => ({ page, text: text ?? "" }))
-    },
-  })

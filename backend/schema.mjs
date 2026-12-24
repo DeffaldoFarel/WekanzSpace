@@ -47,6 +47,8 @@ export const collections = [
       { name: "cover", type: "text", options: { max: 2000 } },
       { name: "template", type: "bool" },
       { name: "locked", type: "bool" },
+      // Tempat isi sebuah synced block; tidak tampil sebagai halaman.
+      { name: "synced", type: "bool" },
       // Lebar, huruf, dan kerangka judul.
       { name: "layout", type: "json" },
       // Tanggal di isi halaman yang minta diingatkan. Disalin dari isinya

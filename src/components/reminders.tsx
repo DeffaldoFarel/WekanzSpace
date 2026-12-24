@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { dueReminders, hasCome } from "@/lib/automation"
+import { useSyncedHosts } from "@/lib/backlinks"
 import { formatRange } from "@/lib/calendar"
 import { useMinute } from "@/lib/clock"
 import {
@@ -19,7 +20,7 @@ import {
   useTables,
 } from "@/lib/databases"
 import { isInTrash, type Page } from "@/lib/page-tree"
-import { usePages } from "@/lib/pages"
+import { usePages, useSyncedPages } from "@/lib/pages"
 import { dueTextReminders } from "@/lib/text-dates"
 import { dismissTextReminder } from "@/lib/text-reminders"
 import { cn, plural } from "@/lib/utils"
@@ -55,6 +56,14 @@ export function useReminders(): Item[] {
   }, [databases, tables])
   const { data } = useStoredRows(sources.map((d) => d.id))
 
+  // Yang ditulis di synced block diingatkan lewat halaman yang menampilkannya.
+  const hidden = useSyncedPages()
+  const synced = useMemo(
+    () => (hidden ?? []).filter((page) => page.reminders?.some((r) => !r.seen)),
+    [hidden]
+  )
+  const hosts = useSyncedHosts(synced.map(({ id }) => id)).data
+
   const items = useMemo(() => {
     if (!pages || !data || data.length !== sources.length) return undefined
     const inTables = sources.flatMap(({ id, columns }, index) =>
@@ -72,22 +81,32 @@ export function useReminders(): Item[] {
         dismiss: () => dismissReminder(id, due.page.id, column.id, due.value),
       }))
     )
-    const inText = dueTextReminders(
-      pages.filter((page) => !page.template && !isInTrash(pages, page.id)),
-      now
-    ).map(({ page, reminder, ...due }): Item => ({
-      ...due,
-      page,
-      value: reminder.date,
-      key: `${page.id}/${reminder.block}/${reminder.date}`,
-      note: reminder.text,
-      block: reminder.block,
-      dismiss: () => dismissTextReminder(page.id, reminder),
-    }))
+    const active = pages.filter(
+      (page) => !page.template && !isInTrash(pages, page.id)
+    )
+    const inText = dueTextReminders([...active, ...synced], now).flatMap(
+      ({ page: source, reminder, ...due }): Item[] => {
+        const page = source.synced
+          ? active.find(({ id }) => hosts?.get(source.id)?.includes(id))
+          : source
+        if (!page) return []
+        return [
+          {
+            ...due,
+            page,
+            value: reminder.date,
+            key: `${source.id}/${reminder.block}/${reminder.date}`,
+            note: reminder.text,
+            block: reminder.block,
+            dismiss: () => dismissTextReminder(source.id, reminder),
+          },
+        ]
+      }
+    )
     return [...inTables, ...inText].sort((a, b) =>
       a.value < b.value ? -1 : a.value > b.value ? 1 : 0
     )
-  }, [data, sources, tables, pages, now])
+  }, [data, sources, tables, pages, synced, hosts, now])
 
   // Beri tahu hanya bila jamnya yang tiba, bukan karena baru saja diketik.
   const checked = useRef<string | null>(null)

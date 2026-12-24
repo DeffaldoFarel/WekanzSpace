@@ -16,6 +16,8 @@ export type Page = {
   template?: boolean | null
   /** Judul dan isinya tidak bisa diubah sampai kuncinya dibuka. */
   locked?: boolean | null
+  /** Bukan halaman, melainkan tempat isi synced block. Lihat synced.ts. */
+  synced?: boolean | null
   layout?: PageLayout | null
   /** Disalin dari isi halaman, lihat text-dates.ts. */
   reminders?: TextReminder[] | null

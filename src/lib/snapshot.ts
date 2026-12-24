@@ -1,3 +1,4 @@
+import { inlineSynced, syncedRefs } from "./blocks"
 import { today } from "./calendar"
 import {
   fetchDatabases,
@@ -39,6 +40,29 @@ export const withResults = ({
     ])
   ),
 })
+
+/** Dengan isi synced block di tempatnya, karena di luar tidak ada kaitannya. */
+export async function withSynced(snapshot: Snapshot): Promise<Snapshot> {
+  const found = new Map<string, Blocks>()
+  for (
+    let ids = [...snapshot.contents.values()].flatMap(syncedRefs);
+    ids.length > 0;
+    ids = ids.flatMap((id) => syncedRefs(found.get(id) ?? []))
+  ) {
+    ids = [...new Set(ids)].filter((id) => !found.has(id))
+    const loaded = await loadContents(ids)
+    ids.forEach((id) => found.set(id, loaded.get(id) ?? []))
+  }
+  return {
+    ...snapshot,
+    contents: new Map(
+      [...snapshot.contents].map(([id, blocks]) => [
+        id,
+        inlineSynced(blocks, found),
+      ])
+    ),
+  }
+}
 
 /** Halaman di `nodes` dan semua di bawahnya, induk selalu lebih dulu. */
 export const flatten = (nodes: PageNode[]): PageNode[] =>

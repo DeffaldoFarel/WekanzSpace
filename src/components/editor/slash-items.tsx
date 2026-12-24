@@ -22,7 +22,9 @@ import {
   LinkIcon,
   ListTreeIcon,
   MousePointerClickIcon,
+  PanelsTopLeftIcon,
   PanelTopIcon,
+  RefreshCwIcon,
   SigmaIcon,
   TablePropertiesIcon,
   Trash2Icon,
@@ -39,6 +41,8 @@ import {
   DATABASE,
   EMBED,
   PAGE_LINK,
+  TAB,
+  TABS,
   TOC,
 } from "@/lib/blocks"
 import { copyLink } from "@/lib/copy-link"
@@ -50,9 +54,11 @@ import {
   type BuiltInTemplate,
 } from "@/lib/templates"
 import { duplicateBlocks, isKind, turnIntoItems } from "./block-actions"
-import { isInColumn } from "./columns"
+import { isInside } from "./columns"
+import { insertSynced } from "./new-synced"
 import { insertNewTable } from "./new-table"
 import type { Editor } from "./schema"
+import { newTab } from "./tabs"
 
 type Item = DefaultReactSuggestionItem
 
@@ -75,6 +81,7 @@ const views: Record<ViewType, { title: string; aliases: string[] }> = {
     aliases: ["timeline", "gantt", "database"],
   },
   chart: { title: "Chart view", aliases: ["chart", "database"] },
+  form: { title: "Form view", aliases: ["form", "survey", "database"] },
 }
 
 const COLUMN_ICONS = [Columns2Icon, Columns3Icon, Columns4Icon]
@@ -109,6 +116,15 @@ async function insertSubpage(editor: Editor, { pageId, open }: SlashActions) {
   if (!page) return
   insertPageLink(editor, page.id)
   open(page.id)
+}
+
+function insertTabs(editor: Editor) {
+  const { id } = insertOrUpdateBlockForSlashMenu(editor, {
+    type: TABS,
+    children: [newTab("Tab 1"), newTab("Tab 2")],
+  } as unknown as Parameters<typeof editor.updateBlock>[1])
+  const first = editor.getBlock(id)?.children[0]?.children[0]
+  if (first) editor.setTextCursorPosition(first)
 }
 
 function insertColumns(editor: Editor, count: number) {
@@ -341,7 +357,9 @@ export function slashItems(
         subtext:
           viewType === "table"
             ? "A new table on this page"
-            : `A new table shown as a ${label.toLowerCase()}`,
+            : viewType === "form"
+              ? "Fill in questions to add rows to a new table"
+              : `A new table shown as a ${label.toLowerCase()}`,
         aliases,
         icon: <Icon size={18} />,
         onItemClick: () =>
@@ -355,7 +373,11 @@ export function slashItems(
       icon: <TablePropertiesIcon size={18} />,
     }),
   ]
-  const columns = isInColumn(editor, editor.getTextCursorPosition().block.id)
+  const columns = isInside(
+    editor,
+    editor.getTextCursorPosition().block.id,
+    COLUMN
+  )
     ? []
     : COLUMN_ICONS.map((Icon, index): Item => ({
         title: `${index + 2} columns`,
@@ -364,6 +386,17 @@ export function slashItems(
         icon: <Icon size={18} />,
         onItemClick: () => insertColumns(editor, index + 2),
       }))
+  const tabs = isInside(editor, editor.getTextCursorPosition().block.id, TAB)
+    ? []
+    : [
+        {
+          title: "Tabs",
+          subtext: "Switch between sections in one place",
+          aliases: ["tabs", "sections"],
+          icon: <PanelsTopLeftIcon size={18} />,
+          onItemClick: () => insertTabs(editor),
+        },
+      ]
   const advanced = [
     simple(editor, TOC, {
       title: "Table of contents",
@@ -384,6 +417,14 @@ export function slashItems(
       icon: <LayoutDashboardIcon size={18} />,
     }),
     ...columns,
+    ...tabs,
+    {
+      title: "Synced block",
+      subtext: "Edit once, and it updates everywhere it’s shown",
+      aliases: ["synced block", "sync", "transclude", "reuse"],
+      icon: <RefreshCwIcon size={18} />,
+      onItemClick: () => void insertSynced(editor),
+    },
     {
       ...blockMath,
       title: "Block equation",
@@ -452,7 +493,7 @@ export function slashItems(
     ...(query.trim() ? styleItems(editor, bare) : []),
   ]
   // "/table" lalu Enter membuat tabel data, bukan tabel sederhana.
-  if (!/^tab/i.test(query)) return items
+  if (!/^tab(?!s)/i.test(query)) return items
   return [
     ...items.filter((item) => item.group === "Database"),
     ...items.filter((item) => item.group !== "Database"),

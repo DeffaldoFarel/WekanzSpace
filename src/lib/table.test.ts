@@ -4,8 +4,10 @@ import {
   addOption,
   addView,
   applyView,
+  changeForm,
   changeMany,
   convertColumn,
+  defaultDatabase,
   formatValue,
   groupRows,
   hideColumn,
@@ -16,6 +18,7 @@ import {
   parseNumber,
   plainValue,
   placeColumn,
+  readAnswers,
   removeColumn,
   removeView,
   replaceColumn,
@@ -500,5 +503,49 @@ describe("mengubah banyak baris", () => {
       ["x", "y", "z"],
       ["x", "z"],
     ])
+  })
+})
+
+describe("formulir", () => {
+  test("isian diperiksa dan diubah menjadi isi baris", () => {
+    const questions = columns.filter((c) => c.id !== "status")
+    expect(
+      readAnswers(
+        { title: " Kopi ", harga: "1.5", lunas: false },
+        questions,
+        []
+      )
+    ).toEqual({ title: "Kopi", values: { harga: 1.5 }, errors: {} })
+    const { values, errors } = readAnswers(
+      { title: "  ", harga: "mahal" },
+      questions,
+      ["title", "harga", "lunas"]
+    )
+    expect(values).toEqual({})
+    expect(Object.keys(errors).sort()).toEqual(["harga", "lunas", "title"])
+    expect(errors.harga).toBe("Enter a number.")
+  })
+
+  test("tabel baru dari formulir punya tampilan untuk membaca jawabannya", () => {
+    expect(defaultDatabase("form").views.map((v) => v.type)).toEqual([
+      "form",
+      "table",
+    ])
+  })
+
+  test("pertanyaan wajib mengikuti kolomnya yang diganti atau dihapus", () => {
+    const form = { ...newView("form", { columns, views: [] }) }
+    const config = changeForm(form.id, () => ({
+      description: "Isi",
+      required: ["title", "harga"],
+    }))({ columns, views: [form] })
+    const next = { id: "baru", name: "Harga", type: "text" } as const
+    expect(
+      replaceColumn("harga", next)(config).views[0].form?.required
+    ).toEqual(["title", "baru"])
+    expect(removeColumn("harga")(config).views[0].form).toEqual({
+      description: "Isi",
+      required: ["title"],
+    })
   })
 })

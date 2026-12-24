@@ -128,8 +128,15 @@ export const VIEW_TYPES = [
   "list",
   "gallery",
   "chart",
+  "form",
 ] as const
 export type ViewType = (typeof VIEW_TYPES)[number]
+
+export type FormSettings = {
+  description?: string
+  /** ID kolom yang wajib diisi. */
+  required?: string[]
+}
 
 export type ChartSettings = {
   kind: "bar" | "line" | "pie" | "number"
@@ -150,6 +157,7 @@ export type View = {
   /** Panjang waktu yang terlihat di linimasa. */
   scale?: "month" | "quarter" | "year"
   chart?: ChartSettings
+  form?: FormSettings
   filters: Filter[]
   /** "any": cukup satu filter yang cocok. Bawaannya semua harus cocok. */
   match?: "all" | "any"
@@ -246,7 +254,10 @@ export function defaultDatabase(type: ViewType = "table"): DatabaseConfig {
       statusColumn(),
       dateColumn(),
     ],
-    views: [newView(type, { columns: [], views: [] })],
+    // Jawaban formulir perlu tempat untuk dibaca.
+    views: (type === "form" ? [type, "table" as const] : [type]).map((view) =>
+      newView(view, { columns: [], views: [] })
+    ),
   }
 }
 
@@ -638,6 +649,44 @@ export function viewColumn(view: View, columns: Column[]): Column | undefined {
 export const showsColumns = ({ type }: View) =>
   type === "table" || type === "board" || type === "list" || type === "gallery"
 
+/** Kolom yang menjadi pertanyaan formulir; hasil hitungan tidak bisa diisi. */
+export const formColumns = (view: View, columns: Column[]) =>
+  visibleColumns(columns, view.hidden).filter(
+    (c) => !isComputed(c) && !c.error && c.type !== "button"
+  )
+
+/** Isian formulir per ID kolom. Angka masih berupa ketikannya. */
+export type Answers = Record<string, Value>
+
+/** Periksa isian formulir dan ubah menjadi isi baris. */
+export function readAnswers(
+  answers: Answers,
+  questions: Column[],
+  required: string[]
+) {
+  const values: Values = {}
+  const errors: Record<string, string> = {}
+  let title = ""
+  for (const { id, type } of questions) {
+    const answer = answers[id] ?? null
+    let value = typeof answer === "string" ? answer.trim() || null : answer
+    if (type === "number" && typeof value === "string") {
+      const number = parseNumber(value)
+      if (number === undefined) errors[id] = "Enter a number."
+      value = number ?? null
+    }
+    const empty =
+      value === null ||
+      value === false ||
+      (Array.isArray(value) && value.length === 0)
+    if (empty) {
+      if (required.includes(id)) errors[id] ??= "This question is required."
+    } else if (type === "title") title = String(value)
+    else values[id] = value
+  }
+  return { title, values, errors }
+}
+
 /** Kolom yang tidak disembunyikan di tampilan ini. Nama selalu tampil. */
 export const visibleColumns = (columns: Column[], hidden: string[] = []) =>
   columns.some((c) => c.type !== "title" && hidden.includes(c.id))
@@ -676,6 +725,7 @@ export function newView(
     list: "List",
     gallery: "Gallery",
     chart: "Chart",
+    form: "Form",
   }
   return {
     id: newId(),
@@ -780,6 +830,10 @@ function moveView(view: View, id: string, next: string): View {
   if (view.chart?.measure === id) {
     moved.chart = { ...view.chart, measure: next }
   }
+  if (view.form?.required?.includes(id)) {
+    const required = view.form.required.map((r) => (r === id ? next : r))
+    moved.form = { ...view.form, required }
+  }
   if (view.frozen === id) moved.frozen = next
   if (view.hidden?.includes(id)) {
     moved.hidden = view.hidden.map((h) => (h === id ? next : h))
@@ -863,6 +917,12 @@ export const removeColumn =
       columns: moved.columns.filter((c) => c.id !== id || c.type === "title"),
       views: config.views.map((view) => ({
         ...moveCalculation(view, id),
+        ...(view.form?.required && {
+          form: {
+            ...view.form,
+            required: view.form.required.filter((r) => r !== id),
+          },
+        }),
         ...(view.frozen === id && { frozen: left?.id }),
         ...(view.hidden && { hidden: view.hidden.filter((h) => h !== id) }),
         filters: view.filters.filter((f) => f.column !== id),
@@ -912,6 +972,11 @@ export const changeView =
     ...config,
     views: config.views.map((v) => (v.id === id ? { ...v, ...change(v) } : v)),
   })
+
+export const changeForm = (
+  id: string,
+  change: (form: FormSettings) => FormSettings
+) => changeView(id, ({ form = {} }) => ({ form: { ...form, ...change(form) } }))
 
 // ── Mengganti jenis kolom ────────────────────────────────────────────────────
 

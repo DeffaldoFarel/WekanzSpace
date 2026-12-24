@@ -1,5 +1,5 @@
-import { DATABASE, fileRefs, rewriteBlocks } from "./blocks"
-import { copyFile } from "./copy-pages"
+import { DATABASE } from "./blocks"
+import { copyFiles } from "./copy-files"
 import { appendContent, type Blocks } from "./documents"
 import { cachedPages, movePage } from "./pages"
 import { resolveDrop } from "./page-tree"
@@ -9,15 +9,7 @@ import { resolveDrop } from "./page-tree"
  * terhapus bersama halaman asalnya.
  */
 export async function sendBlocks(blocks: Blocks, target: string) {
-  const files = new Map<string, string>()
-  for (const { url, name } of fileRefs(blocks)) {
-    const copy = await copyFile(url, name, target)
-    if (copy) files.set(url, copy)
-  }
-  await appendContent(
-    target,
-    rewriteBlocks(blocks, { file: (url) => files.get(url) ?? url })
-  )
+  await appendContent(target, await copyFiles(blocks, target))
 }
 
 const tablesIn = (blocks: Blocks): string[] =>
