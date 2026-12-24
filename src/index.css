@@ -145,7 +145,23 @@
   padding-inline: 3.5rem;
   background: transparent;
   color: var(--foreground);
+  font-family: var(--page-font, var(--font-sans));
+}
+/* Huruf pilihan satu halaman. Tabel di dalamnya tetap memakai huruf aplikasi. */
+.page-font {
+  font-family: var(--page-font, var(--font-sans));
+}
+.page-editor .bn-editor :is(.database-block, .dashboard-block, .action-button) {
   font-family: var(--font-sans);
+}
+.page-font[data-font="serif"] {
+  --page-font: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}
+.page-font[data-font="mono"] {
+  --page-font: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+}
+[data-small] .page-editor .bn-editor {
+  font-size: 0.875rem;
 }
 @media (max-width: 640px) {
   .page-editor .bn-editor {
@@ -155,6 +171,101 @@
 /* Judul yang dituju daftar isi tidak tertutup kepala halaman. */
 .page-editor .bn-block-outer {
   scroll-margin-top: 3.5rem;
+}
+@keyframes linked-block {
+  0%,
+  60% {
+    background: color-mix(in oklab, var(--chart-yellow) 25%, transparent);
+  }
+}
+.date-mention {
+  color: var(--muted-foreground);
+  outline: none;
+  white-space: nowrap;
+  &:not(:has(svg))::before {
+    content: "@";
+    opacity: 0.6;
+  }
+  &:is(button):is(:hover, :focus-visible) {
+    background: var(--muted);
+  }
+}
+.page-editor .date-mention svg {
+  display: inline;
+  width: 0.85em;
+  height: 0.85em;
+  margin-inline: 0.1em 0.25em;
+  vertical-align: -0.08em;
+}
+/* Menu blok memakai ukuran dan sudut yang sama dengan menu aplikasi. */
+.bn-menu-dropdown {
+  width: max-content;
+  max-width: 20rem;
+  border-radius: 0;
+  [role^="menuitem"] {
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  [role^="menuitem"] svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+/* Kolom berdampingan. Yang tidak muat turun ke baris berikutnya. */
+.columns,
+.columns-body {
+  width: 100%;
+}
+.columns-body {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2.75rem;
+}
+.column {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 9rem;
+}
+.column-resize {
+  position: absolute;
+  inset-block: 0;
+  left: -1.75rem;
+  width: 0.75rem;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: 0.25rem;
+    left: 50%;
+    width: 1px;
+    background: transparent;
+    transition: background 0.15s;
+  }
+  .columns:hover > .columns-body &::after {
+    background: var(--border);
+  }
+  &:is(:hover, :focus-visible, :active)::after {
+    width: 3px;
+    margin-left: -1px;
+    background: var(--ring);
+  }
+}
+.column:first-child > .column-resize,
+.bn-editor[contenteditable="false"] .column-resize {
+  display: none;
+}
+@media (max-width: 640px) {
+  .column {
+    min-width: 100%;
+  }
+  .column-resize {
+    display: none;
+  }
 }
 .callout {
   display: flex;

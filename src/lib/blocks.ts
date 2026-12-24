@@ -1,3 +1,4 @@
+import { formatRange } from "./calendar"
 import { parseCards } from "./dashboard"
 import type { Blocks } from "./documents"
 
@@ -7,12 +8,18 @@ export const FILE_SCHEME = "wekanz-file:"
 /** Tautan `@` ke halaman lain. Judulnya selalu dibaca dari halamannya. */
 export const PAGE_LINK = "pageLink"
 
+/** Tanggal di tengah tulisan, bisa dengan pengingat. */
+export const DATE = "dateMention"
+
 /** Blok buatan sendiri, selain bawaan editor. */
 export const CALLOUT = "callout"
 export const TOC = "toc"
 export const DATABASE = "database"
 export const BUTTON = "actionButton"
 export const DASHBOARD = "dashboard"
+/** Kolom berdampingan: sebuah deret berisi dua kolom atau lebih. */
+export const COLUMNS = "columnList"
+export const COLUMN = "column"
 
 type Node = Record<string, unknown>
 const isNode = (value: unknown): value is Node =>
@@ -33,7 +40,7 @@ function linkedPage(href: unknown): string | undefined {
   const origin = globalThis.location?.origin
   const path = origin && href.startsWith(origin + "/")
   return (path ? href.slice(origin.length) : href).match(
-    /^\/p\/([\w-]+)\/?$/
+    /^\/p\/([\w-]+)\/?(?:#[\w-]*)?$/
   )?.[1]
 }
 
@@ -65,15 +72,20 @@ export const isBlank = (blocks: Blocks) =>
 
 /**
  * Ubah blok buatan sendiri menjadi blok biasa, untuk dibaca di luar aplikasi.
- * Daftar isi dan tombol dihilangkan, sedangkan tabel dan ringkasan menjadi
- * tautan ke tabelnya.
+ * Daftar isi dan tombol dihilangkan, tabel dan ringkasan menjadi tautan ke
+ * tabelnya, dan isi kolom ditulis berurutan.
  */
 export function plainBlocks(blocks: Blocks): Blocks {
-  return (blocks as Node[]).flatMap((block): Node[] => {
+  return (blocks as Node[]).flatMap((original): Node[] => {
+    const block = original.content
+      ? { ...original, content: plainDates(original.content) }
+      : original
     const children = plainBlocks((block.children ?? []) as Blocks)
     const props = (block.props ?? {}) as Node
     // Tombol tidak ada gunanya di luar aplikasi.
-    if (block.type === TOC || block.type === BUTTON) return children as Node[]
+    if ([TOC, BUTTON, COLUMNS, COLUMN].includes(String(block.type))) {
+      return children as Node[]
+    }
     if (block.type === DATABASE) {
       if (!props.databaseId) return []
       const link = { type: PAGE_LINK, props: { pageId: props.databaseId } }
@@ -98,6 +110,18 @@ export function plainBlocks(blocks: Blocks): Blocks {
     }
     return [{ ...block, children }]
   }) as Blocks
+}
+
+function plainDates(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(plainDates)
+  if (!isNode(value)) return value
+  if (value.type === DATE) {
+    const { date } = value.props as Node
+    return { type: "text", text: formatRange(String(date)), styles: {} }
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, plainDates(item)])
+  )
 }
 
 type Rewrite = {

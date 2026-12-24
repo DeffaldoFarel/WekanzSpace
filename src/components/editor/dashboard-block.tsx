@@ -45,6 +45,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { Note } from "./database-block"
+import { useEditable } from "./use-editable"
 
 function Dashboard({
   cards,
@@ -334,22 +335,24 @@ export const dashboardBlock = createReactBlockSpec(
   {
     // Ketikan dan klik di dalam kartu bukan urusan editor.
     meta: { selectable: false },
-    render: ({ block, editor }) => (
-      <div
-        contentEditable={false}
-        className="dashboard-block w-full min-w-0 py-1"
-      >
-        <Dashboard
-          cards={parseCards(block.props.cards)}
-          editable={editor.isEditable}
-          onChange={(cards) =>
-            editor.updateBlock(block, {
-              props: { cards: JSON.stringify(cards) },
-            })
-          }
-        />
-      </div>
-    ),
+    render: function DashboardBlock({ block, editor }) {
+      return (
+        <div
+          contentEditable={false}
+          className="dashboard-block w-full min-w-0 py-1"
+        >
+          <Dashboard
+            cards={parseCards(block.props.cards)}
+            editable={useEditable(editor)}
+            onChange={(cards) =>
+              editor.updateBlock(block, {
+                props: { cards: JSON.stringify(cards) },
+              })
+            }
+          />
+        </div>
+      )
+    },
     toExternalHTML: () => null,
   }
 )

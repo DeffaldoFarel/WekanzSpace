@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { blocksToText, snippet } from "./block-text"
+import { blocksToText, countText, snippet } from "./block-text"
 
 const text = (value: string) => [{ type: "text", text: value, styles: {} }]
 
@@ -39,4 +39,12 @@ test("cuplikan menampilkan bagian yang cocok", () => {
   const long = `${"awal ".repeat(30)}anggaran rapat ${"akhir ".repeat(30)}`
   expect(snippet(long, "Anggaran")).toContain("anggaran rapat")
   expect(snippet("pendek", "xyz")).toBe("pendek")
+})
+
+test("jumlah kata tidak menghitung tanda baca yang berdiri sendiri", () => {
+  expect(countText("Anak-anak bermain – di taman.\nSelesai 👍")).toEqual({
+    words: 5,
+    characters: 38,
+  })
+  expect(countText("")).toEqual({ words: 0, characters: 0 })
 })

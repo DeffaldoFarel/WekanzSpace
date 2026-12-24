@@ -1,4 +1,5 @@
-import { PAGE_LINK } from "./blocks"
+import { DATE, PAGE_LINK } from "./blocks"
+import { formatRange } from "./calendar"
 
 type Part =
   { type: "text"; text: string } | { type: "pageLink"; pageId: string }
@@ -12,6 +13,10 @@ function parts(content: unknown): Part[] {
     if (item.type === PAGE_LINK) {
       const { pageId } = item.props as { pageId: string }
       return [{ type: PAGE_LINK, pageId }]
+    }
+    if (item.type === DATE) {
+      const { date } = item.props as { date: string }
+      return [{ type: "text", text: formatRange(date) }]
     }
     if (typeof item.text === "string")
       return [{ type: "text", text: item.text }]

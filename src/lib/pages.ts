@@ -121,7 +121,7 @@ export function renamePage(id: string, title: string) {
 export async function createPage(
   parent: string | null,
   title = "",
-  look: Pick<Page, "icon" | "cover" | "template"> = {}
+  look: Pick<Page, "icon" | "cover" | "template" | "layout"> = {}
 ): Promise<Page | null> {
   try {
     const page = await collection().create<Page>({

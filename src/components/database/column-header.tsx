@@ -54,6 +54,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { REMINDER_DAYS } from "@/lib/automation"
 import { errorMessage } from "@/lib/baseforge"
 import {
   applyConversion,
@@ -488,13 +489,6 @@ export function ColumnHeader({
 
 const Separator = () => <div className="-mx-2 my-0.5 border-t" />
 
-const REMINDERS: [number, string][] = [
-  [0, "Pada harinya"],
-  [1, "1 hari sebelumnya"],
-  [3, "3 hari sebelumnya"],
-  [7, "1 minggu sebelumnya"],
-]
-
 /** Kapan tanggal di kolom ini diingatkan, dan kapan tidak perlu lagi. */
 function ReminderSettings({
   databaseId,
@@ -544,7 +538,7 @@ function ReminderSettings({
           }}
         >
           <NativeSelectOption value="">Tidak</NativeSelectOption>
-          {REMINDERS.map(([days, label]) => (
+          {REMINDER_DAYS.map(([days, label]) => (
             <NativeSelectOption key={days} value={String(days)}>
               {label}
             </NativeSelectOption>

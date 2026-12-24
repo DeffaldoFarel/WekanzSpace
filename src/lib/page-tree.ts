@@ -1,4 +1,6 @@
 import { generateKeyBetween } from "fractional-indexing"
+import type { PageLayout } from "./page-layout"
+import type { TextReminder } from "./text-dates"
 
 export type Page = {
   id: string
@@ -12,6 +14,11 @@ export type Page = {
   cover?: string | null
   /** Bisa dipilih di "Dari template". */
   template?: boolean | null
+  /** Judul dan isinya tidak bisa diubah sampai kuncinya dibuka. */
+  locked?: boolean | null
+  layout?: PageLayout | null
+  /** Disalin dari isi halaman, lihat text-dates.ts. */
+  reminders?: TextReminder[] | null
   created: string
   updated: string
 }
@@ -62,6 +69,36 @@ function withMarkedAncestor(
     for (const id of path) known.set(id, marked)
   }
   return new Set(pages.filter((p) => known.get(p.id)).map((p) => p.id))
+}
+
+/**
+ * Halaman yang cocok untuk dipilih; yang judulnya diawali ketikan lebih dulu.
+ */
+export function findPages(
+  pages: Page[],
+  query: string,
+  allowed: (page: Page) => boolean
+) {
+  const needle = query.trim().toLowerCase()
+  const rank = (page: Page) =>
+    (page.title ?? "").toLowerCase().startsWith(needle) ? 0 : 1
+  return pages
+    .filter(
+      (page) =>
+        !isInTrash(pages, page.id) &&
+        (page.title ?? "").toLowerCase().includes(needle) &&
+        allowed(page)
+    )
+    .sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated))
+    .slice(0, 8)
+    .map((page) => ({
+      page,
+      path: ancestors(pages, page.id)
+        .slice(1)
+        .reverse()
+        .map((p) => p.title || "Tanpa judul")
+        .join(" / "),
+    }))
 }
 
 const trashCache = new WeakMap<Page[], Set<string>>()

@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { dueReminders, type DueReminder } from "@/lib/automation"
+import { dueReminders, hasCome } from "@/lib/automation"
 import { formatRange } from "@/lib/calendar"
 import { useMinute } from "@/lib/clock"
 import {
@@ -18,9 +18,25 @@ import {
   useStoredRows,
   useTables,
 } from "@/lib/databases"
+import { isInTrash, type Page } from "@/lib/page-tree"
+import { usePages } from "@/lib/pages"
+import { dueTextReminders } from "@/lib/text-dates"
+import { dismissTextReminder } from "@/lib/text-reminders"
 import { cn } from "@/lib/utils"
 
-type Item = DueReminder & { table: string; key: string }
+/** Dari kolom tanggal sebuah tabel, atau dari tanggal di tengah tulisan. */
+type Item = {
+  key: string
+  page: Page
+  value: string
+  from: string
+  late: boolean
+  /** Nama tabel, atau tulisan di sekitar tanggalnya. */
+  note: string
+  /** Blok yang dituju di halamannya. */
+  block?: string
+  dismiss: () => void
+}
 
 const titleOf = ({ page }: Item) => page.title || "Tanpa judul"
 
@@ -28,6 +44,7 @@ const titleOf = ({ page }: Item) => page.title || "Tanpa judul"
 export function useReminders(): Item[] {
   const tables = useTables()
   const databases = useDatabases().data
+  const pages = usePages().data
   const now = useMinute()
   const navigate = useNavigate()
   const sources = useMemo(() => {
@@ -39,40 +56,56 @@ export function useReminders(): Item[] {
   const { data } = useStoredRows(sources.map((d) => d.id))
 
   const items = useMemo(() => {
-    if (!data || data.length !== sources.length) return undefined
-    return sources
-      .flatMap(({ id, columns }, index) =>
-        dueReminders(
-          columns,
-          tables.rowPages(id).map((page) => ({
-            page,
-            values: data[index][page.id]?.value ?? {},
-          })),
-          now
-        ).map((due) => ({
-          ...due,
-          table: id,
-          key: `${due.page.id}/${due.column.id}/${due.value}`,
-        }))
-      )
-      .sort((a, b) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
-  }, [data, sources, tables, now])
+    if (!pages || !data || data.length !== sources.length) return undefined
+    const inTables = sources.flatMap(({ id, columns }, index) =>
+      dueReminders(
+        columns,
+        tables.rowPages(id).map((page) => ({
+          page,
+          values: data[index][page.id]?.value ?? {},
+        })),
+        now
+      ).map(({ column, ...due }): Item => ({
+        ...due,
+        key: `${due.page.id}/${column.id}/${due.value}`,
+        note: tables.title(id),
+        dismiss: () => dismissReminder(id, due.page.id, column.id, due.value),
+      }))
+    )
+    const inText = dueTextReminders(
+      pages.filter((page) => !page.template && !isInTrash(pages, page.id)),
+      now
+    ).map(({ page, reminder, ...due }): Item => ({
+      ...due,
+      page,
+      value: reminder.date,
+      key: `${page.id}/${reminder.block}/${reminder.date}`,
+      note: reminder.text,
+      block: reminder.block,
+      dismiss: () => dismissTextReminder(page.id, reminder),
+    }))
+    return [...inTables, ...inText].sort((a, b) =>
+      a.value < b.value ? -1 : a.value > b.value ? 1 : 0
+    )
+  }, [data, sources, tables, pages, now])
 
   // Beri tahu hanya bila jamnya yang tiba, bukan karena baru saja diketik.
-  const shown = useRef<{ data: unknown; keys: Set<string> } | null>(null)
+  const checked = useRef<string | null>(null)
   useEffect(() => {
     if (!items) return
-    const previous = shown.current
-    shown.current = { data, keys: new Set(items.map((item) => item.key)) }
-    if (!previous || previous.data !== data) return
-    const arrived = items.filter((item) => !previous.keys.has(item.key))
+    const previous = checked.current
+    checked.current = now
+    if (!previous || previous === now) return
+    const arrived = items.filter((item) => !hasCome(item.from, previous))
     if (arrived.length > 3) {
       toast.info(`${arrived.length} pengingat baru.`)
       return
     }
     for (const item of arrived) {
       toast.info(titleOf(item), {
-        description: `${item.column.name}: ${formatRange(item.value)}`,
+        description: [formatRange(item.value), item.note]
+          .filter(Boolean)
+          .join(" · "),
         duration: 30_000,
         action: {
           label: "Buka",
@@ -80,17 +113,15 @@ export function useReminders(): Item[] {
             void navigate({
               to: "/p/$pageId",
               params: { pageId: item.page.id },
+              hash: item.block,
             }),
         },
       })
     }
-  }, [items, data, navigate])
+  }, [items, now, navigate])
 
   return items ?? []
 }
-
-const dismiss = (item: Item) =>
-  dismissReminder(item.table, item.page.id, item.column.id, item.value)
 
 /** Tombol lonceng di sidebar beserta daftarnya. */
 export function Reminders({
@@ -100,7 +131,6 @@ export function Reminders({
   items: Item[]
   trigger: React.ReactElement
 }) {
-  const tables = useTables()
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -115,8 +145,8 @@ export function Reminders({
       <PopoverContent align="start" className="w-80 max-w-[95vw] gap-2 p-2">
         {items.length === 0 ? (
           <p className="p-1 text-muted-foreground">
-            Tidak ada pengingat sekarang. Nyalakan lewat kepala kolom tanggal di
-            sebuah tabel, bagian Ingatkan.
+            Tidak ada pengingat sekarang. Ketik “@ingatkan besok” di tulisan,
+            atau nyalakan lewat kepala kolom tanggal di sebuah tabel.
           </p>
         ) : (
           <>
@@ -126,6 +156,7 @@ export function Reminders({
                   <Link
                     to="/p/$pageId"
                     params={{ pageId: item.page.id }}
+                    hash={item.block}
                     onClick={() => setOpen(false)}
                     className="flex min-w-0 flex-1 items-start gap-2 p-1.5 outline-none hover:bg-muted focus-visible:bg-muted"
                   >
@@ -143,7 +174,8 @@ export function Reminders({
                         )}
                       >
                         {item.late && "Terlewat · "}
-                        {formatRange(item.value)} · {tables.title(item.table)}
+                        {formatRange(item.value)}
+                        {item.note && ` · ${item.note}`}
                       </span>
                     </span>
                   </Link>
@@ -152,7 +184,7 @@ export function Reminders({
                     size="icon-sm"
                     aria-label={`Jangan ingatkan lagi ${titleOf(item)}`}
                     title="Jangan ingatkan lagi"
-                    onClick={() => dismiss(item)}
+                    onClick={item.dismiss}
                   >
                     <CheckIcon />
                   </Button>
@@ -164,7 +196,7 @@ export function Reminders({
                 variant="outline"
                 size="sm"
                 className="w-fit"
-                onClick={() => items.forEach(dismiss)}
+                onClick={() => items.forEach((item) => item.dismiss())}
               >
                 <CheckIcon /> Sudah semua
               </Button>

@@ -11,16 +11,20 @@ import {
   ChevronsRightIcon,
   EllipsisIcon,
   HistoryIcon,
+  LockIcon,
   Maximize2Icon,
 } from "lucide-react"
 import { Backlinks } from "@/components/backlinks"
 import { PageActions } from "@/components/page-actions"
 import { PageEmoji } from "@/components/page-icon"
+import type { EditorHandle } from "@/components/page-editor"
 import { PageCover, PageLook } from "@/components/page-look"
+import { PageViewMenu } from "@/components/page-view-menu"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { DatabasePage } from "@/components/database/database-view"
@@ -29,13 +33,21 @@ import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
 import { useDatabases } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
 import { useEditStatus } from "@/lib/edits"
-import { restorePage, saveTitle, typeTitle, usePages } from "@/lib/pages"
+import { layoutOf } from "@/lib/page-layout"
+import {
+  restorePage,
+  saveTitle,
+  typeTitle,
+  updatePage,
+  usePages,
+} from "@/lib/pages"
 import { ancestors, isInTrash, type Page } from "@/lib/page-tree"
 import { CurrentPageContext, useCloseRow, useOpenedRow } from "@/lib/row-panel"
 import { cn } from "@/lib/utils"
 
 const PageEditor = lazy(() => import("@/components/page-editor"))
 const LAST_PAGE_KEY = "ws-last-page"
+const WIDTHS = { wide: "max-w-6xl", full: "" }
 
 export function PageRoute() {
   const { pageId } = useParams({ from: "/app/p/$pageId" })
@@ -130,11 +142,14 @@ function PageView({
 }) {
   const isPanel = onClose !== undefined
   const trashed = isInTrash(pages, page.id)
+  const editable = !trashed && !page.locked
+  const layout = layoutOf(page)
   const databases = useDatabases().data ?? []
   const database = databases.find((d) => d.id === page.id)
   const table = databases.find((d) => d.id === page.parent)
   const editStatus = useEditStatus()
-  const editor = useRef<{ focus: () => void }>(null)
+  const editor = useRef<EditorHandle>(null)
+  const [count, setCount] = useState<ReturnType<EditorHandle["count"]>>()
   const [contentStatus, setContentStatus] = useState<SaveStatus>("saved")
   const [historyOpen, setHistoryOpen] = useState(false)
   const [title, setTitle] = useState(page.title ?? "")
@@ -233,6 +248,17 @@ function PageView({
             )}
           </div>
         )}
+        {page.locked && !trashed && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Buka kunci halaman"
+            title="Buka kunci halaman"
+            onClick={() => void updatePage(page.id, { locked: false })}
+          >
+            <LockIcon /> Terkunci
+          </Button>
+        )}
         <SaveIndicator statuses={[contentStatus, titleStatus, editStatus]} />
         {!trashed && !database && (
           <Button
@@ -246,7 +272,9 @@ function PageView({
           </Button>
         )}
         {!trashed && (
-          <DropdownMenu>
+          <DropdownMenu
+            onOpenChange={(open) => open && setCount(editor.current?.count())}
+          >
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" />}
               aria-label="Menu halaman"
@@ -256,6 +284,16 @@ function PageView({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <PageActions page={page} />
+              {!database && (
+                <>
+                  <PageViewMenu page={page} />
+                  <DropdownMenuSeparator />
+                  <p className="px-2 py-1.5 text-xs text-muted-foreground tabular-nums">
+                    {(count?.words ?? 0).toLocaleString("id-ID")} kata ·{" "}
+                    {(count?.characters ?? 0).toLocaleString("id-ID")} huruf
+                  </p>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -278,54 +316,71 @@ function PageView({
           )}
         </div>
       )}
-      <PageCover page={page} editable={!trashed} />
-      <article className={cn("mx-auto w-full pb-40", !database && "max-w-4xl")}>
-        <div className={cn("group/head", !page.cover && "pt-3 sm:pt-8")}>
-          <PageLook page={page} editable={!trashed} />
-          <textarea
-            aria-label="Judul halaman"
-            placeholder="Tanpa judul"
-            rows={1}
-            maxLength={500}
-            readOnly={trashed}
-            autoFocus={!page.title && !trashed}
-            value={title}
-            onChange={(event) => {
-              const value = event.target.value.replace(/\n/g, " ")
-              setTitle(value)
-              setSeenTitle(value)
-              typeTitle(page.id, value)
-              titleSaver.change(value)
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return
-              event.preventDefault()
-              editor.current?.focus()
-            }}
-            // Selnya di tabel sebelah bisa segera diubah, jadi jangan menunggu.
-            onBlur={() => void titleSaver.flush()}
-            className="mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
-          />
-        </div>
-        {table && (
-          <RowProperties database={table} page={page} editable={!trashed} />
-        )}
-        {database ? (
-          <DatabasePage database={database} pages={pages} editable={!trashed} />
-        ) : (
-          <Suspense>
-            <PageEditor
-              page={page}
-              editable={!trashed}
-              editorRef={editor}
-              onStatus={setContentStatus}
-              historyOpen={historyOpen}
-              onHistoryOpenChange={setHistoryOpen}
+      {/* Kerangka tulisan menempati ruang di samping artikelnya. Sampulnya ikut
+          di sini, supaya ikon yang menjorok ke sana tidak menutupi tombolnya. */}
+      <div className="relative">
+        <PageCover page={page} editable={editable} />
+        <article
+          data-font={database ? undefined : layout.font}
+          data-small={(!database && layout.small) || undefined}
+          className={cn(
+            "page-font mx-auto w-full pb-40",
+            !database && (layout.width ? WIDTHS[layout.width] : "max-w-4xl")
+          )}
+        >
+          <div className={cn("group/head", !page.cover && "pt-3 sm:pt-8")}>
+            <PageLook page={page} editable={editable} />
+            <textarea
+              aria-label="Judul halaman"
+              placeholder="Tanpa judul"
+              rows={1}
+              maxLength={500}
+              readOnly={!editable}
+              autoFocus={!page.title && editable}
+              value={title}
+              onChange={(event) => {
+                const value = event.target.value.replace(/\n/g, " ")
+                setTitle(value)
+                setSeenTitle(value)
+                typeTitle(page.id, value)
+                titleSaver.change(value)
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing)
+                  return
+                event.preventDefault()
+                editor.current?.focus()
+              }}
+              // Selnya di tabel sebelah bisa segera diubah, jadi jangan menunggu.
+              onBlur={() => void titleSaver.flush()}
+              className="mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
             />
-          </Suspense>
-        )}
-        <Backlinks pageId={page.id} pages={pages} />
-      </article>
+          </div>
+          {table && (
+            <RowProperties database={table} page={page} editable={editable} />
+          )}
+          {database ? (
+            <DatabasePage
+              database={database}
+              pages={pages}
+              editable={editable}
+            />
+          ) : (
+            <Suspense>
+              <PageEditor
+                page={page}
+                editable={editable}
+                isPanel={isPanel}
+                editorRef={editor}
+                onStatus={setContentStatus}
+                historyOpen={historyOpen}
+                onHistoryOpenChange={setHistoryOpen}
+              />
+            </Suspense>
+          )}
+          <Backlinks pageId={page.id} pages={pages} />
+        </article>
+      </div>
     </CurrentPageContext>
   )
 }

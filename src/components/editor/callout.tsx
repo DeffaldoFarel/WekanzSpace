@@ -2,6 +2,7 @@ import { defaultProps } from "@blocknote/core"
 import { createReactBlockSpec } from "@blocknote/react"
 import { EmojiPicker } from "@/components/emoji-picker"
 import { CALLOUT } from "@/lib/blocks"
+import { useEditable } from "./use-editable"
 
 const DEFAULT_ICON = "💡"
 
@@ -18,7 +19,8 @@ export const callout = createReactBlockSpec(
   },
   {
     render: ({ contentRef }) => <div ref={contentRef} className="w-full" />,
-    renderFrame: ({ block, editor, slotRef }) => {
+    renderFrame: function CalloutFrame({ block, editor, slotRef }) {
+      const editable = useEditable(editor)
       const icon = block.props.icon || DEFAULT_ICON
       return (
         <div
@@ -26,7 +28,7 @@ export const callout = createReactBlockSpec(
           data-background-color={block.props.backgroundColor}
         >
           <div contentEditable={false} className="callout-icon">
-            {editor.isEditable ? (
+            {editable ? (
               <EmojiPicker
                 trigger={
                   <button

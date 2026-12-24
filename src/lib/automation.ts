@@ -198,40 +198,67 @@ export const seenKey = (column: string) => `seen:${column}`
 /** Tanggal yang sudah lewat lebih lama dari ini tidak lagi diingatkan. */
 const FORGET_AFTER = 30
 
+/** Pilihan berapa hari sebelumnya, untuk kolom tanggal dan tanggal di tulisan. */
+export const REMINDER_DAYS: [number, string][] = [
+  [0, "Pada harinya"],
+  [1, "1 hari sebelumnya"],
+  [3, "3 hari sebelumnya"],
+  [7, "1 minggu sebelumnya"],
+]
+
+/**
+ * Sejak kapan tanggal ini perlu diingatkan, atau null bila belum waktunya atau
+ * sudah lama lewat. `now` berbentuk "2026-12-24T09:00".
+ */
+export function dueState(
+  value: unknown,
+  days: number,
+  now: string
+): { from: string; late: boolean } | null {
+  const range = parseRange(value)
+  if (!range) return null
+  const today = dayOf(now)
+  const { start } = range
+  const from = shiftRange(start, -days)
+  if (!hasCome(from, now)) return null
+  if (daysBetween(dayOf(start), today) > FORGET_AFTER) return null
+  return { from, late: start < (timeOf(start) ? now : today) }
+}
+
+/** Apakah hari atau jam `moment` sudah tiba? */
+export const hasCome = (moment: string, now: string) =>
+  moment <= (timeOf(moment) ? now : dayOf(now))
+
 export type DueReminder = {
   page: Page
   column: Column
   value: string
+  /** Sejak kapan diingatkan. */
+  from: string
   late: boolean
 }
 
 const contains = (value: Value, wanted: Value) =>
   Array.isArray(value) ? value.includes(String(wanted)) : value === wanted
 
-/** Pengingat yang waktunya sudah tiba. `now` berbentuk "2026-12-24T09:00". */
+/** Pengingat kolom tanggal yang waktunya sudah tiba. */
 export function dueReminders(
   columns: Column[],
   rows: Row[],
   now: string
 ): DueReminder[] {
-  const today = dayOf(now)
   return columns.flatMap((column) => {
     const { reminder } = column
     if (!reminder || column.type !== "date") return []
     const unless = columns.find((c) => c.id === reminder.unless?.column)
     return rows.flatMap((row): DueReminder[] => {
       const value = getValue(row, column)
-      const range = parseRange(value)
-      if (!range || row.values[seenKey(column.id)] === value) return []
-      const { start } = range
-      const from = shiftRange(start, -reminder.days)
-      if (from > (timeOf(from) ? now : today)) return []
-      if (daysBetween(dayOf(start), today) > FORGET_AFTER) return []
+      const due = dueState(value, reminder.days, now)
+      if (!due || row.values[seenKey(column.id)] === value) return []
       if (unless && contains(getValue(row, unless), reminder.unless!.value)) {
         return []
       }
-      const late = start < (timeOf(start) ? now : today)
-      return [{ page: row.page, column, value: String(value), late }]
+      return [{ page: row.page, column, value: String(value), ...due }]
     })
   })
 }

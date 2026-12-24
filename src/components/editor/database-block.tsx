@@ -35,6 +35,7 @@ import {
 } from "@/lib/table"
 import { keepDatabase } from "./keep-database"
 import { isCreating, takeUnnamed } from "./new-table"
+import { useEditable } from "./use-editable"
 
 export const Note = ({ children }: { children: React.ReactNode }) => (
   <p className="w-full border border-dashed px-3 py-2 text-sm text-muted-foreground">
@@ -202,7 +203,8 @@ export const databaseBlock = createReactBlockSpec(
   {
     // Ketikan dan klik di dalam tabel bukan urusan editor.
     meta: { selectable: false },
-    render: ({ block, editor }) => {
+    render: function DatabaseBlock({ block, editor }) {
+      const editable = useEditable(editor)
       const { databaseId, viewId, viewType } = block.props
       const update = (props: { databaseId?: string; viewId?: string }) =>
         editor.updateBlock(block, { props })
@@ -216,11 +218,11 @@ export const databaseBlock = createReactBlockSpec(
               databaseId={databaseId}
               viewId={viewId}
               onSelectView={(next) => update({ viewId: next })}
-              editable={editor.isEditable}
+              editable={editable}
             />
           ) : isCreating(block.id) ? (
             <Skeleton className="h-24 w-full" />
-          ) : editor.isEditable ? (
+          ) : editable ? (
             <Chooser
               type={viewType}
               autoFocus={editor.isFocused()}

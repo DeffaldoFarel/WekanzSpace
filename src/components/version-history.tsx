@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils"
 
 type Props = {
   pageId: string
+  /** Halaman yang dikunci hanya bisa dilihat riwayatnya. */
+  editable: boolean
   saver: OpenedDocument["saver"]
   onRestored: () => void
 }
@@ -56,7 +58,7 @@ export function VersionHistory({
   )
 }
 
-function Versions({ pageId, saver, onRestored }: Props) {
+function Versions({ pageId, editable, saver, onRestored }: Props) {
   const [selectedId, setSelectedId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const versions = useQuery({
@@ -153,7 +155,8 @@ function Versions({ pageId, saver, onRestored }: Props) {
         <div className="border-t p-2">
           <Button
             className="w-full"
-            disabled={busy || !content.data}
+            disabled={busy || !content.data || !editable}
+            title={editable ? undefined : "Buka kunci halamannya lebih dulu"}
             onClick={() => void restore()}
           >
             Pulihkan versi ini

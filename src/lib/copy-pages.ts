@@ -12,6 +12,7 @@ import {
   type PageNode,
 } from "./page-tree"
 import { flatten, takeSnapshot } from "./snapshot"
+import { mergeReminders } from "./text-dates"
 import { copyRelations } from "./tables"
 
 const copyTitle = (page: Page) =>
@@ -21,7 +22,7 @@ const copyTitle = (page: Page) =>
  * File ikut disalin, karena file asli terhapus bersama halaman asalnya.
  * Undefined bila file aslinya memang sudah hilang.
  */
-async function copyFile(url: string, name: string, page: string) {
+export async function copyFile(url: string, name: string, page: string) {
   try {
     const blob = await downloadFile(url)
     return await uploadFile(page, new File([blob], name, { type: blob.type }))
@@ -39,9 +40,11 @@ async function copyCover(source: Page, page: string) {
   const cover = await copyFile(url, name, page)
   if (cover) await bf.collection("pages").update(page, { cover })
 }
-const look = ({ icon, cover }: Page) => ({
+/** Kuncinya tidak ikut, karena salinan biasanya dibuat untuk diubah. */
+const look = ({ icon, cover, layout }: Page) => ({
   icon: icon ?? null,
   cover: isCoverFile(cover) ? null : (cover ?? null),
+  layout: layout ?? null,
 })
 
 type ContentOptions = {
@@ -71,9 +74,12 @@ async function copyContent(
     page: (id, original) => {
       const copy = copies.get(id)
       if (!copy) return original
-      return original.type === PAGE_LINK
-        ? { ...original, props: { pageId: copy } }
-        : { ...original, href: `/p/${copy}` }
+      if (original.type === PAGE_LINK) {
+        return { ...original, props: { pageId: copy } }
+      }
+      // ID blok di salinannya sama, jadi tautan ke blok tetap kena.
+      const [, block] = String(original.href).split("#")
+      return { ...original, href: `/p/${copy}${block ? `#${block}` : ""}` }
     },
   })
   await saveContent(page, copied, "")
@@ -128,9 +134,14 @@ async function copyTree(
   let started = false
   const copy = async (node: PageNode) => {
     const page = copies.get(node.id)!
+    const blocks = contents.get(node.id) ?? []
     await bf.collection("pages").createWithId(page, {
       userId,
       ...look(node),
+      reminders:
+        mergeReminders(node.reminders, rewriteBlocks(blocks, { text })) ??
+        node.reminders ??
+        null,
       ...(node === root
         ? place(root, pages, page)
         : {
@@ -171,7 +182,6 @@ async function copyTree(
         properties,
       })
     }
-    const blocks = contents.get(node.id) ?? []
     if (!isBlank(blocks)) await copyContent(blocks, page, { copies, text })
   }
 

@@ -69,7 +69,8 @@ test("tautan @: pilih, buka, ikut berganti nama, dan tautan balik", async ({
   await expect(page.getByRole("listbox")).toHaveCount(0)
 
   await page.keyboard.type(" @proyek")
-  await expect(page.getByRole("option")).toHaveCount(2)
+  // Dua halaman yang cocok, dan tawaran membuat halaman baru.
+  await expect(page.getByRole("option")).toHaveCount(3)
   await page.keyboard.type(" alfa")
   await expect(page.getByRole("option")).toHaveCount(1)
   await page.keyboard.press("Enter")

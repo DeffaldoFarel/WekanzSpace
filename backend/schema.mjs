@@ -46,6 +46,12 @@ export const collections = [
       // Nama warna siap pakai, atau alamat file di page_files.
       { name: "cover", type: "text", options: { max: 2000 } },
       { name: "template", type: "bool" },
+      { name: "locked", type: "bool" },
+      // Lebar, huruf, dan kerangka judul.
+      { name: "layout", type: "json" },
+      // Tanggal di isi halaman yang minta diingatkan. Disalin dari isinya
+      // supaya pengingat diketahui tanpa membuka setiap halaman.
+      { name: "reminders", type: "json" },
     ],
     indexes: [{ name: "idx_pages_parent", fields: ["parent"] }],
     rules,

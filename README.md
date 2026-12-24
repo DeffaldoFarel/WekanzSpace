@@ -61,7 +61,10 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/copy-pages.ts` | Duplikat halaman, termasuk file dan tautan di dalamnya |
 | `src/lib/blocks.ts` | Mencari dan mengganti file, tautan, dan tabel di isi editor |
 | `src/lib/templates.ts` | Template bawaan, halaman dan baris baru dari template, baris berulang, dan tombol di halaman |
-| `src/components/editor/` | Skema editor dan blok sendiri: tautan `@`, sorotan, daftar isi, tabel di tengah tulisan |
+| `src/lib/text-dates.ts`, `text-reminders.ts` | Tanggal `@` di tengah tulisan, dan pengingatnya yang disalin ke halamannya |
+| `src/lib/move-blocks.ts` | Memindahkan blok ke halaman lain beserta file dan tabelnya |
+| `src/lib/page-layout.ts` | Lebar, huruf, dan kerangka satu halaman |
+| `src/components/editor/` | Skema editor dan blok sendiri: menu `@`, menu blok, kolom berdampingan, sorotan, daftar isi, tabel di tengah tulisan |
 | `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
 | `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, dan kolom di halaman baris |

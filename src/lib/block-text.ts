@@ -1,3 +1,6 @@
+import { DATE } from "./blocks"
+import { formatRange } from "./calendar"
+
 /** Teks polos dari isi editor, untuk pencarian. */
 export function blocksToText(blocks: unknown): string {
   const lines: string[] = []
@@ -8,6 +11,9 @@ export function blocksToText(blocks: unknown): string {
     if (!value || typeof value !== "object") return ""
     const node = value as Record<string, unknown>
     if (typeof node.text === "string") return node.text
+    if (node.type === DATE) {
+      return formatRange(String((node.props as { date: unknown }).date))
+    }
     // Sel tabel dipisah spasi agar kata di sel yang bersebelahan tidak menyatu.
     if (Array.isArray(node.rows)) {
       return node.rows
@@ -31,6 +37,15 @@ export function blocksToText(blocks: unknown): string {
   }
   visit(blocks)
   return lines.join("\n")
+}
+
+/** Jumlah kata dan huruf, tanpa menghitung tanda baca yang berdiri sendiri. */
+export function countText(text: string) {
+  const words = text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word))
+  return {
+    words: words.length,
+    characters: [...text.replace(/\n/g, "")].length,
+  }
 }
 
 /** Potongan teks di sekitar kata yang dicari. */

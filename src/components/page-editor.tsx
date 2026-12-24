@@ -7,14 +7,18 @@ import {
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
 import { useNavigate } from "@tanstack/react-router"
+import { BlockMenu } from "@/components/editor/block-menu"
+import { LinkedBlock } from "@/components/editor/linked-block"
+import { MentionMenu } from "@/components/editor/mention-menu"
 import { SlashMenu, TextToolbar } from "@/components/editor/menus"
-import { PageLinkMenu } from "@/components/editor/page-link"
+import { Outline } from "@/components/editor/outline"
 import { initialContent, schema } from "@/components/editor/schema"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { VersionHistory } from "@/components/version-history"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
+import { blocksToText, countText } from "@/lib/block-text"
 import {
   discardDocument,
   hasNewerVersion,
@@ -27,13 +31,21 @@ import {
 } from "@/lib/documents"
 import { dictionary } from "@/lib/editor-dictionary"
 import { createCopy } from "@/lib/copy-pages"
+import { layoutOf } from "@/lib/page-layout"
 import type { Page } from "@/lib/page-tree"
 import type { SaveStatus } from "@/lib/auto-saver"
+
+export type EditorHandle = {
+  focus: () => void
+  count: () => ReturnType<typeof countText>
+}
 
 type Props = {
   page: Page
   editable: boolean
-  editorRef: RefObject<{ focus: () => void } | null>
+  /** Di panel samping, alamatnya milik halaman lain. */
+  isPanel: boolean
+  editorRef: RefObject<EditorHandle | null>
   onStatus: (status: SaveStatus) => void
   historyOpen: boolean
   onHistoryOpenChange: (open: boolean) => void
@@ -97,6 +109,7 @@ export default function PageEditor(props: Props) {
 function LoadedEditor({
   page,
   editable,
+  isPanel,
   editorRef,
   onStatus,
   historyOpen,
@@ -105,6 +118,7 @@ function LoadedEditor({
   onReload,
 }: Props & { opened: OpenedDocument; onReload: () => void }) {
   const theme = useResolvedTheme()
+  const { width, hideOutline } = layoutOf(page)
   const status = useSyncExternalStore(saver.subscribe, saver.getStatus)
   const editor = useCreateBlockNote({
     schema,
@@ -122,6 +136,7 @@ function LoadedEditor({
         editor.setTextCursorPosition(editor.document[0], "start")
         editor.focus()
       },
+      count: () => countText(blocksToText(editor.document)),
     }
     return () => {
       editorRef.current = null
@@ -159,16 +174,27 @@ function LoadedEditor({
         theme={theme}
         slashMenu={false}
         formattingToolbar={false}
+        sideMenu={false}
         onChange={() => saver.change(editor.document as Blocks)}
       >
         <SlashMenu editor={editor} pageId={page.id} />
         <TextToolbar editor={editor} />
-        <PageLinkMenu editor={editor} pageId={page.id} />
+        <MentionMenu editor={editor} pageId={page.id} />
+        <BlockMenu editor={editor} />
       </BlockNoteView>
+      {!isPanel && <LinkedBlock editor={editor} />}
+      {!hideOutline && (
+        <Outline
+          editor={editor}
+          wide={width !== undefined}
+          belowCover={Boolean(page.cover)}
+        />
+      )}
       <VersionHistory
         open={historyOpen}
         onOpenChange={onHistoryOpenChange}
         pageId={page.id}
+        editable={editable}
         saver={saver}
         onRestored={() => {
           onHistoryOpenChange(false)

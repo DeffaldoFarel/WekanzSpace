@@ -6,16 +6,21 @@ import {
 import {
   BUTTON,
   CALLOUT,
+  COLUMN,
+  COLUMNS,
   DASHBOARD,
   DATABASE,
+  DATE,
   PAGE_LINK,
   TOC,
 } from "@/lib/blocks"
 import type { Blocks } from "@/lib/documents"
 import { actionButton } from "./action-button"
 import { callout } from "./callout"
+import { column, columns } from "./columns"
 import { dashboardBlock } from "./dashboard-block"
 import { databaseBlock } from "./database-block"
+import { dateMention } from "./date-mention"
 import { pageLink } from "./page-link"
 import { toc } from "./toc"
 
@@ -28,8 +33,14 @@ export const schema = BlockNoteSchema.create({
     [DATABASE]: databaseBlock(),
     [DASHBOARD]: dashboardBlock(),
     [BUTTON]: actionButton(),
+    [COLUMNS]: columns(),
+    [COLUMN]: column(),
   },
-  inlineContentSpecs: { ...defaultInlineContentSpecs, [PAGE_LINK]: pageLink },
+  inlineContentSpecs: {
+    ...defaultInlineContentSpecs,
+    [PAGE_LINK]: pageLink,
+    [DATE]: dateMention,
+  },
 })
 
 export type Editor = typeof schema.BlockNoteEditor

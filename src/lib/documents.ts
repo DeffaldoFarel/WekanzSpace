@@ -3,7 +3,7 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { AutoSaver, type Stored } from "./auto-saver"
 import { bf, fetchPrivateFile, onUserChange, saveVersioned } from "./baseforge"
 import { blocksToText } from "./block-text"
-import { FILE_SCHEME } from "./blocks"
+import { FILE_SCHEME, isBlank } from "./blocks"
 import { recordIfDue, recordVersion, type SavedContent } from "./history"
 
 export type Blocks = PartialBlock[] | Block[]
@@ -168,6 +168,12 @@ export async function loadContents(
   )
 }
 
+let contentListener: ((page: string, blocks: Blocks) => void) | undefined
+/** Dipanggil dengan isi halaman yang baru dibuka atau disimpan. */
+export const onContent = (listener: typeof contentListener) => {
+  contentListener = listener
+}
+
 export async function saveContent(
   page: string,
   value: Blocks,
@@ -190,6 +196,7 @@ async function open(page: string): Promise<OpenedDocument> {
     if (existing.draft) return { saver: existing, blocks: existing.draft }
   }
   const stored = await loadContent(page)
+  contentListener?.(page, stored.value)
   if (existing) closeDocument(page, existing)
 
   const draft = await findOrphanedDraft(user, page)
@@ -201,6 +208,7 @@ async function open(page: string): Promise<OpenedDocument> {
   const save = async (value: Blocks, version: string) => {
     const previous = known
     const updated = await saveContent(page, value, version)
+    contentListener?.(page, value)
     known = {
       value,
       version: updated,
@@ -243,6 +251,25 @@ export function openDocument(page: string): Promise<OpenedDocument> {
     opening.set(page, result)
   }
   return result
+}
+
+/**
+ * Tambahkan `added` di akhir halaman yang tidak sedang terbuka. Gagal berarti
+ * tidak ada yang berubah di sana.
+ */
+export async function appendContent(page: string, added: Blocks) {
+  const { saver, blocks } = await openDocument(page)
+  if (saver.unsaved) {
+    throw new Error(
+      "Halaman tujuan masih punya perubahan yang belum tersimpan."
+    )
+  }
+  const list = [...blocks] as PartialBlock[]
+  // Editor selalu menyisakan baris kosong di akhir halaman.
+  while (list.length > 0 && isBlank([list.at(-1)!])) list.pop()
+  const next = [...list, ...added] as Blocks
+  saver.version = await saveContent(page, next, saver.version)
+  contentListener?.(page, next)
 }
 
 function closeDocument(page: string, saver: AutoSaver<Blocks>) {

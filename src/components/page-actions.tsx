@@ -3,12 +3,16 @@ import {
   CopyIcon,
   DownloadIcon,
   LayoutTemplateIcon,
+  LinkIcon,
+  LockIcon,
+  LockOpenIcon,
   StarIcon,
   StarOffIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { errorMessage } from "@/lib/baseforge"
+import { copyLink } from "@/lib/copy-link"
 import { duplicatePage } from "@/lib/copy-pages"
 import { useDatabaseIds } from "@/lib/databases"
 import { setFavorite, useFavorites } from "@/lib/favorites"
@@ -76,6 +80,10 @@ export function PageActions({ page }: { page: Page }) {
         {favorite ? <StarOffIcon /> : <StarIcon />}
         {favorite ? "Hapus dari favorit" : "Tambah ke favorit"}
       </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => void copyLink(pageId)}>
+        <LinkIcon />
+        Salin tautan
+      </DropdownMenuItem>
       <DropdownMenuItem onClick={() => void duplicate()}>
         <CopyIcon />
         Duplikat
@@ -83,6 +91,12 @@ export function PageActions({ page }: { page: Page }) {
       <DropdownMenuItem onClick={() => void toggleTemplate()}>
         <LayoutTemplateIcon />
         {page.template ? "Berhenti jadi template" : "Jadikan template"}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() => void updatePage(pageId, { locked: !page.locked })}
+      >
+        {page.locked ? <LockOpenIcon /> : <LockIcon />}
+        {page.locked ? "Buka kunci halaman" : "Kunci halaman"}
       </DropdownMenuItem>
       <DropdownMenuItem onClick={() => void runExport(pageId)}>
         <DownloadIcon />

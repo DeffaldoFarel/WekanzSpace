@@ -11,7 +11,14 @@ import {
   type BlockTypeSelectItem,
   type DefaultReactSuggestionItem,
 } from "@blocknote/react"
+import { SuggestionMenu } from "@blocknote/core/extensions"
+import { useNavigate } from "@tanstack/react-router"
 import {
+  AtSignIcon,
+  Columns2Icon,
+  Columns3Icon,
+  Columns4Icon,
+  FilePlusIcon,
   LayoutDashboardIcon,
   LightbulbIcon,
   ListTreeIcon,
@@ -19,8 +26,19 @@ import {
   TablePropertiesIcon,
 } from "lucide-react"
 import { viewTypes } from "@/components/database/view-types"
-import { BUTTON, CALLOUT, DASHBOARD, DATABASE, TOC } from "@/lib/blocks"
+import {
+  BUTTON,
+  CALLOUT,
+  COLUMN,
+  COLUMNS,
+  DASHBOARD,
+  DATABASE,
+  PAGE_LINK,
+  TOC,
+} from "@/lib/blocks"
+import { createPage } from "@/lib/pages"
 import type { ViewType } from "@/lib/table"
+import { isInColumn } from "./columns"
 import { insertNewTable } from "./new-table"
 import type { Editor } from "./schema"
 
@@ -34,9 +52,39 @@ const views: Record<ViewType, { title: string; aliases: string[] }> = {
   chart: { title: "Grafik", aliases: ["chart", "diagram", "database"] },
 }
 
+const COLUMN_ICONS = [Columns2Icon, Columns3Icon, Columns4Icon]
+
+/** Sub-halaman kosong yang langsung dibuka, dengan tautannya di sini. */
+async function insertSubpage(
+  editor: Editor,
+  pageId: string,
+  open: (page: string) => void
+) {
+  const page = await createPage(pageId)
+  if (!page) return
+  insertOrUpdateBlockForSlashMenu(editor, {
+    type: "paragraph",
+    content: [{ type: PAGE_LINK, props: { pageId: page.id } }],
+  })
+  open(page.id)
+}
+
+function insertColumns(editor: Editor, count: number) {
+  const { id } = insertOrUpdateBlockForSlashMenu(editor, {
+    type: COLUMNS,
+    children: Array.from({ length: count }, () => ({
+      type: COLUMN,
+      children: [{ type: "paragraph" }],
+    })),
+  } as Parameters<typeof editor.updateBlock>[1])
+  const first = editor.getBlock(id)?.children[0]?.children[0]
+  if (first) editor.setTextCursorPosition(first)
+}
+
 function slashItems(
   editor: Editor,
-  pageId: string
+  pageId: string,
+  open: (page: string) => void
 ): DefaultReactSuggestionItem[] {
   const defaults = getDefaultReactSlashMenuItems(editor)
   // Menu mengelompokkan item yang berurutan, jadi sisipkan di tepi grupnya.
@@ -57,6 +105,21 @@ function slashItems(
     )
   }
   insert("Blok dasar", [
+    {
+      title: "Halaman",
+      subtext: "Sub-halaman baru di dalam halaman ini",
+      aliases: ["page", "subpage", "sub-halaman"],
+      icon: <FilePlusIcon size={18} />,
+      onItemClick: () => void insertSubpage(editor, pageId, open),
+    },
+    {
+      title: "Tanggal atau tautan",
+      subtext: "Tanggal, pengingat, atau halaman lain; sama dengan “@”",
+      aliases: ["date", "reminder", "pengingat", "ingatkan", "mention", "@"],
+      icon: <AtSignIcon size={18} />,
+      onItemClick: () =>
+        editor.getExtension(SuggestionMenu)?.openSuggestionMenu("@"),
+    },
     {
       title: "Sorotan",
       subtext: "Kotak berwarna dengan ikon",
@@ -85,6 +148,18 @@ function slashItems(
       },
     },
   ])
+  if (!isInColumn(editor, editor.getTextCursorPosition().block.id)) {
+    insert(
+      "Lanjutan",
+      COLUMN_ICONS.map((Icon, index) => ({
+        title: `${index + 2} kolom`,
+        subtext: "Tulisan berdampingan",
+        aliases: ["kolom", "columns", "berdampingan"],
+        icon: <Icon size={18} />,
+        onItemClick: () => insertColumns(editor, index + 2),
+      }))
+    )
+  }
   insert("Lanjutan", [
     {
       title: "Ringkasan",
@@ -130,20 +205,25 @@ function slashItems(
 }
 
 /** Menu "/" dengan blok bawaan dan blok buatan sendiri. */
-export const SlashMenu = ({
+export function SlashMenu({
   editor,
   pageId,
 }: {
   editor: Editor
   pageId: string
-}) => (
-  <SuggestionMenuController
-    triggerCharacter="/"
-    getItems={async (query) =>
-      filterSuggestionItems(slashItems(editor, pageId), query)
-    }
-  />
-)
+}) {
+  const navigate = useNavigate()
+  const open = (page: string) =>
+    void navigate({ to: "/p/$pageId", params: { pageId: page } })
+  return (
+    <SuggestionMenuController
+      triggerCharacter="/"
+      getItems={async (query) =>
+        filterSuggestionItems(slashItems(editor, pageId, open), query)
+      }
+    />
+  )
+}
 
 const calloutItem: BlockTypeSelectItem = {
   name: "Sorotan",
@@ -151,13 +231,17 @@ const calloutItem: BlockTypeSelectItem = {
   icon: LightbulbIcon as BlockTypeSelectItem["icon"],
 }
 
+/** Jenis blok bertulisan yang bisa saling ditukar. */
+export const turnIntoItems = (editor: Editor) => [
+  ...blockTypeSelectItems(editor),
+  calloutItem,
+]
+
 /** Bilah yang muncul saat teks dipilih; bisa mengubah teks menjadi sorotan. */
 export const TextToolbar = ({ editor }: { editor: Editor }) => (
   <FormattingToolbarController
     formattingToolbar={() => (
-      <FormattingToolbar
-        blockTypeSelectItems={[...blockTypeSelectItems(editor), calloutItem]}
-      />
+      <FormattingToolbar blockTypeSelectItems={turnIntoItems(editor)} />
     )}
   />
 )

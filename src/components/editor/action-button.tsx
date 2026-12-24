@@ -22,6 +22,7 @@ import {
   runPageButton,
   type PageButton,
 } from "@/lib/templates"
+import { useEditable } from "./use-editable"
 
 type Settings = PageButton & { label: string }
 
@@ -242,24 +243,26 @@ export const actionButton = createReactBlockSpec(
   {
     // Ketikan di pengaturannya bukan urusan editor.
     meta: { selectable: false },
-    render: ({ block, editor }) => (
-      <div contentEditable={false} className="action-button py-1">
-        <ActionButton
-          settings={block.props}
-          editable={editor.isEditable}
-          onChange={({ label, action, source, target }) =>
-            editor.updateBlock(block, {
-              props: {
-                label,
-                action: action === "row" ? "row" : "page",
-                source,
-                target,
-              },
-            })
-          }
-        />
-      </div>
-    ),
+    render: function Button({ block, editor }) {
+      return (
+        <div contentEditable={false} className="action-button py-1">
+          <ActionButton
+            settings={block.props}
+            editable={useEditable(editor)}
+            onChange={({ label, action, source, target }) =>
+              editor.updateBlock(block, {
+                props: {
+                  label,
+                  action: action === "row" ? "row" : "page",
+                  source,
+                  target,
+                },
+              })
+            }
+          />
+        </div>
+      )
+    },
     toExternalHTML: () => null,
   }
 )
