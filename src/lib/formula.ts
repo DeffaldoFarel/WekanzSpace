@@ -33,6 +33,11 @@ const fail = (message: string): never => {
   throw new FormulaError(message)
 }
 
+/** Isi sebuah daftar. Isi sel hanya bisa berupa daftar teks. */
+type Scalar = string | number | boolean
+type Result = Scalar | Scalar[] | null
+type ItemType = Exclude<FormulaType, "list">
+
 type Context = {
   read: (column: string) => Value
   today: string
@@ -41,9 +46,19 @@ type Context = {
   /** Baris tabel lain yang sedang dibaca, sebagai urutannya di `list`. */
   at?: number
   /** Hasil yang sudah dihitung, dipakai bersama oleh semua baris. */
-  memo?: Map<object, Map<string, Value>>
+  memo?: Map<object, Map<string, Result>>
+  /** Isi daftar yang sedang dikunjungi map, filter, dan sejenisnya. */
+  item?: Scalar
+  index?: number
 }
-type Node = { type: FormulaType; run: (context: Context) => Value }
+type Node = {
+  type: FormulaType
+  /** Jenis tiap isinya, untuk daftar. */
+  item?: ItemType
+  /** Untuk teks yang ditulis langsung di rumusnya. */
+  literal?: string
+  run: (context: Context) => Result
+}
 export type Formula = {
   type: "number" | "text" | "date" | "checkbox"
   run: (context: Context) => Value
@@ -53,21 +68,25 @@ export type Formula = {
 
 const numberColumn: Column = { id: "", name: "", type: "number" }
 
-function toText(value: Value, type: FormulaType): string {
+function toText(
+  value: Result,
+  type: FormulaType,
+  item: ItemType = "text"
+): string {
   if (value === null) return ""
-  if (Array.isArray(value)) return value.join(", ")
+  if (Array.isArray(value)) return value.map((v) => toText(v, item)).join(", ")
   if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "number") return formatValue(numberColumn, value)
   return type === "date" ? formatRange(value) : value
 }
 const asText = (node: Node): Node => ({
   type: "text",
-  run: (context) => toText(node.run(context), node.type),
+  run: (context) => toText(node.run(context), node.type, node.item),
 })
 
-const lower = (value: Value) => String(value).toLocaleLowerCase("en")
-const startOf = (value: Value) => parseRange(value)!.start
-const endOf = (value: Value) => {
+const lower = (value: Result) => String(value).toLocaleLowerCase("en")
+const startOf = (value: Result) => parseRange(value)!.start
+const endOf = (value: Result) => {
   const { start, end } = parseRange(value)!
   return end ?? start
 }
@@ -86,7 +105,7 @@ function addMonths(value: string, by: number): string | null {
 
 const collator = new Intl.Collator("en", { numeric: true })
 
-function compareValues(left: Value, right: Value, type: FormulaType): number {
+function compareValues(left: Result, right: Result, type: FormulaType): number {
   if (type === "date") {
     let [a, b] = [startOf(left), startOf(right)]
     // Tanpa jam berarti sepanjang hari itu.
@@ -132,16 +151,25 @@ const plain =
     }
   }
 
+/** Satu angka, atau daftar angka. */
+function expectNumbers(node: Node, name: string): Node {
+  if (node.type !== "list") return expectType(node, "number", name)
+  const item = itemOf(node)
+  return item === "number" || item === "empty"
+    ? node
+    : fail(`${name} needs numbers, not a list of ${TYPE_NAMES[item]}.`)
+}
+
 /** Fungsi atas sebanyak apa pun angka; yang kosong dilewati. */
 const over =
   (calculate: (numbers: number[]) => number): Build =>
   (args, name) => {
-    const nodes = args.map((arg) => expectType(arg, "number", name))
+    const nodes = args.map((arg) => expectNumbers(arg, name))
     return {
       type: "number",
       run: (context) => {
         const numbers = nodes
-          .map((node) => node.run(context))
+          .flatMap((node) => node.run(context))
           .filter((value) => typeof value === "number")
         return numbers.length > 0 ? calculate(numbers) : null
       },
@@ -150,12 +178,24 @@ const over =
 
 /** Dua kemungkinan hasil harus sejenis; bila tidak, keduanya menjadi teks. */
 function unify(a: Node, b: Node): [Node, Node] {
-  if (a.type === b.type || a.type === "empty" || b.type === "empty") {
-    return [a, b]
-  }
-  return [asText(a), asText(b)]
+  if (a.type === "empty" || b.type === "empty") return [a, b]
+  const items = [itemOf(a), itemOf(b)]
+  const same =
+    a.type === b.type &&
+    (a.type !== "list" || items[0] === items[1] || items.includes("empty"))
+  return same ? [a, b] : [asText(a), asText(b)]
 }
 const typeOfBoth = (a: Node, b: Node) => (a.type === "empty" ? b.type : a.type)
+const kindOfBoth = (a: Node, b: Node): Pick<Node, "type" | "item"> => ({
+  type: typeOfBoth(a, b),
+  item: a.type === "empty" || a.item === "empty" ? b.item : a.item,
+})
+
+/** Jenis isi sebuah daftar. Pilihan dan relasi dibaca lewat namanya. */
+const itemOf = ({ type, item = "text" }: Node): ItemType =>
+  type === "list" ? item : type
+const isEmpty = (value: Result) =>
+  value === null || value === "" || (Array.isArray(value) && value.length === 0)
 
 const round = (value: number, digits = 0) => {
   const places = Math.max(-10, Math.min(10, Math.trunc(digits)))
@@ -198,7 +238,8 @@ function remember(args: Argument[], run: Node["run"]): Node["run"] {
     if (!context.memo) return run(context)
     let results = context.memo.get(node)
     if (!results) context.memo.set(node, (results = new Map()))
-    const key = JSON.stringify(own.map(context.read))
+    const { item, index } = context
+    const key = JSON.stringify([own.map(context.read), item, index])
     let result = results.get(key)
     if (result === undefined) {
       result = run(context)
@@ -237,12 +278,12 @@ const overRows =
   (calculate: (numbers: number[]) => number): Gather =>
   (args, name) => {
     const readers = args.map((arg) => {
-      const node = expectType(arg.node, "number", name)
+      const node = expectNumbers(arg.node, name)
       const visit = arg.foreign.length > 0 ? eachRow([arg], name) : undefined
-      return (context: Context, add: (value: Value) => void) =>
+      return (context: Context, add: (value: Result) => void) =>
         visit
           ? visit(context, (row) => add(node.run(row)))
-          : add(node.run(context))
+          : [node.run(context)].flat().forEach(add)
     })
     return {
       type: "number",
@@ -285,6 +326,212 @@ const overMatches =
 const conditionOf = ({ node }: Argument, name: string) =>
   expectType(node, "checkbox", `The ${name} condition`)
 
+// ── Daftar ───────────────────────────────────────────────────────────────────
+
+/** Daftar dari `arg`; kolom tabel lain menjadi isinya di semua baris. */
+function asList(arg: Argument, name: string): Node {
+  const { node, foreign } = arg
+  if (foreign.length > 0) {
+    const visit = eachRow([arg], name)
+    return {
+      type: "list",
+      item: itemOf(node),
+      run: remember([arg], (context) => {
+        const items: Scalar[] = []
+        visit(context, (row) => {
+          items.push(...present(node.run(row)))
+        })
+        return items
+      }),
+    }
+  }
+  if (node.type === "empty") return { ...node, type: "list", item: "empty" }
+  return node.type === "list"
+    ? node
+    : fail(`${name} needs a list, not ${TYPE_NAMES[node.type]}.`)
+}
+
+/** Isi yang tidak kosong, sebagai daftar. */
+const present = (value: Result): Scalar[] =>
+  [value].flat().filter((item) => item !== null && item !== "") as Scalar[]
+
+/** Fungsi atas isi satu daftar, dengan isian lainnya sebagai satu nilai. */
+const overList =
+  (
+    kind: (list: Node) => Pick<Node, "type" | "item">,
+    calculate: (items: Scalar[], others: Result[], list: Node) => Result,
+    ...params: FormulaType[]
+  ): Build =>
+  ([first, ...rest], name) => {
+    const list = asList({ node: first, own: [], foreign: [] }, name)
+    const others = rest.map((node, i) => expectType(node, params[i], name))
+    return {
+      ...kind(list),
+      run: (context) =>
+        calculate(
+          present(list.run(context)),
+          others.map((node) => node.run(context)),
+          list
+        ),
+    }
+  }
+const sameList = (list: Node) => ({ type: "list" as const, item: itemOf(list) })
+const oneItem = (list: Node) => ({ type: itemOf(list) })
+
+/** Urutan ke-`n` dari depan mulai 1, atau dari belakang mulai -1. */
+const positionOf = (n: number, length: number) =>
+  n < 0 ? length + Math.trunc(n) : Math.trunc(n) - 1
+
+function part<T>(items: T[], from: Result, to: Result | undefined): T[] {
+  const start = Math.max(0, positionOf(Number(from ?? 1), items.length))
+  const end =
+    typeof to === "number" ? positionOf(to, items.length) + 1 : items.length
+  return items.slice(start, Math.max(start, end))
+}
+
+function sorted<T>(items: T[], type: FormulaType, keyOf: (item: T) => Result) {
+  return items
+    .map((item) => ({ item, key: keyOf(item) }))
+    .sort((a, b) =>
+      // Yang kosong selalu di belakang.
+      a.key === null || b.key === null
+        ? Number(a.key === null) - Number(b.key === null)
+        : compareValues(a.key, b.key, type)
+    )
+    .map(({ item }) => item)
+}
+
+/**
+ * Fungsi yang menghitung `body` untuk tiap isi daftar, sebagai `item` dan
+ * `index`. Bila daftarnya kolom tabel lain, kolom lain di baris yang sama juga
+ * bisa dibaca di `body`.
+ */
+const overItems =
+  (
+    make: (
+      list: Node,
+      body: Node | undefined,
+      name: string
+    ) => Pick<Node, "type" | "item"> & {
+      calculate: (each: { item: Scalar; result: Result }[]) => Result
+    }
+  ): Gather =>
+  (args, name) => {
+    const [first, second] = args
+    if (first.foreign.length === 0 && second?.foreign.length) {
+      fail(
+        `Columns of another table only work here when the list comes from that table too. Otherwise use countif(…) or lookup(…).`
+      )
+    }
+    const list =
+      first.foreign.length > 0
+        ? { ...first.node, type: "list" as const, item: itemOf(first.node) }
+        : asList(first, name)
+    const { calculate, ...kind } = make(list, second?.node, name)
+    const visit = first.foreign.length > 0 ? eachRow(args, name) : undefined
+    return {
+      ...kind,
+      run: remember(args, (context) => {
+        const each: { item: Scalar; result: Result }[] = []
+        const add = (at: Context, value: Result) => {
+          for (const item of present(value)) {
+            const inside = { ...at, item, index: each.length + 1 }
+            each.push({ item, result: second?.node.run(inside) ?? null })
+          }
+        }
+        if (visit) visit(context, (row) => add(row, first.node.run(row)))
+        else add(context, first.node.run(context))
+        return calculate(each)
+      }),
+    }
+  }
+
+/** Sama seperti di atas, dengan syarat ya/tidak untuk tiap isinya. */
+const overTests = (
+  kind: (list: Node) => Pick<Node, "type" | "item">,
+  calculate: (each: { item: Scalar; result: Result }[]) => Result
+) =>
+  overItems((list, body, name) => {
+    expectType(body!, "checkbox", `The ${name} condition`)
+    return { ...kind(list), calculate }
+  })
+
+// ── Pola teks ────────────────────────────────────────────────────────────────
+
+const patterns = new Map<string, RegExp | null>()
+
+/** Perulangan di dalam perulangan bisa membuat pencariannya tidak selesai. */
+function nestsRepeats(pattern: string): boolean {
+  const groups = [false]
+  const parts =
+    pattern.match(/\\.|\[(?:\\.|[^\]])*\]|[*+]|\{\d+,\d*\}|[()]|[^]/g) ?? []
+  const repeats = (part?: string) =>
+    part === "*" || part === "+" || /^\{\d+,\}$/.test(part ?? "")
+  for (const [i, part] of parts.entries()) {
+    if (part === "(") groups.push(false)
+    else if (part === ")") {
+      const inside = groups.length > 1 && groups.pop()!
+      if (inside && repeats(parts[i + 1])) return true
+      if (inside) groups[groups.length - 1] = true
+    } else if (repeats(part)) groups[groups.length - 1] = true
+  }
+  return false
+}
+
+/** Pola siap pakai; melempar FormulaError bila tidak sah. */
+function readPattern(source: string): RegExp {
+  let pattern = patterns.get(source)
+  if (pattern === undefined) {
+    const anyCase = source.startsWith("(?i)")
+    const text = anyCase ? source.slice(4) : source
+    const flags = `g${anyCase ? "i" : ""}${/\\[pP]\{/.test(text) ? "u" : ""}`
+    try {
+      pattern = nestsRepeats(text) ? null : new RegExp(text, flags)
+    } catch {
+      return fail(`“${source}” isn’t a valid pattern.`)
+    }
+    if (patterns.size > 200) patterns.clear()
+    patterns.set(source, pattern)
+  }
+  return (
+    pattern ??
+    fail(
+      `“${source}” repeats something that already repeats, which can take forever. Remove one of the + or *.`
+    )
+  )
+}
+
+/** Isian kedua adalah polanya. Yang ditulis langsung diperiksa sejak awal. */
+const withPattern =
+  (
+    kind: Pick<Node, "type" | "item">,
+    calculate: (text: string, pattern: RegExp, other: string) => Result
+  ): Build =>
+  (args, name) => {
+    const [text, pattern, other] = args.map((arg) =>
+      expectType(arg, "text", name)
+    )
+    if (pattern.literal !== undefined) readPattern(pattern.literal)
+    return {
+      ...kind,
+      run: (context) => {
+        const [value, source, next] = [text, pattern, other].map((node) =>
+          String(node?.run(context) ?? "")
+        )
+        if (source === "") return null
+        try {
+          return calculate(value, readPattern(source), next)
+        } catch (error) {
+          // Pola dari sel baru ketahuan salah saat dibaca.
+          if (error instanceof FormulaError) return null
+          throw error
+        }
+      },
+    }
+  }
+/** Bagian dalam kurung pertama, atau seluruh yang cocok. */
+const captured = (match: RegExpMatchArray) => match[1] ?? match[0]
+
 // Bukan Math.min(...): ribuan argumen bisa melewati batas tumpukan.
 const total = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
 const mean = (numbers: number[]) => total(numbers) / numbers.length
@@ -302,6 +549,10 @@ type FunctionInfo = {
   build?: Build
   /** Dipakai bila isiannya membaca kolom tabel lain. */
   gather?: Gather
+  /** Sekian isian pertama boleh berupa daftar, juga kolom tabel lain. */
+  lists?: number
+  /** Isian keduanya dihitung untuk tiap isi daftar di isian pertama. */
+  items?: Gather
 }
 
 export const FUNCTIONS: FunctionInfo[] = [
@@ -314,7 +565,7 @@ export const FUNCTIONS: FunctionInfo[] = [
       expectType(condition, "checkbox", "The if condition")
       const [a, b] = unify(yes, no)
       return {
-        type: typeOfBoth(a, b),
+        ...kindOfBoth(a, b),
         run: (context) => (condition.run(context) ? a : b).run(context),
       }
     },
@@ -327,10 +578,10 @@ export const FUNCTIONS: FunctionInfo[] = [
     build: ([value, other]) => {
       const [a, b] = unify(value, other)
       return {
-        type: typeOfBoth(a, b),
+        ...kindOfBoth(a, b),
         run: (context) => {
           const result = a.run(context)
-          return result === null || result === "" ? b.run(context) : result
+          return isEmpty(result) ? b.run(context) : result
         },
       }
     },
@@ -342,10 +593,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     count: [1, 1],
     build: ([value]) => ({
       type: "checkbox",
-      run: (context) => {
-        const result = value.run(context)
-        return result === null || result === ""
-      },
+      run: (context) => isEmpty(value.run(context)),
     }),
   },
   {
@@ -467,8 +715,9 @@ export const FUNCTIONS: FunctionInfo[] = [
       const condition = conditionOf(args[1], name)
       return {
         type: node.type,
+        item: node.item,
         run: remember(args, (context) => {
-          let found: Value = null
+          let found: Result = null
           visit(context, (row) => {
             if (!condition.run(row)) return true
             found = node.run(row)
@@ -565,8 +814,10 @@ export const FUNCTIONS: FunctionInfo[] = [
     usage: "text or list, search",
     help: "True when it contains that text",
     count: [2, 2],
+    lists: 1,
     build: ([where, what], name) => {
-      const text = expectType(what, "text", name)
+      const text =
+        where.type === "list" ? asText(what) : expectType(what, "text", name)
       if (where.type !== "list") expectType(where, "text", name)
       return {
         type: "checkbox",
@@ -574,7 +825,7 @@ export const FUNCTIONS: FunctionInfo[] = [
           const value = where.run(context)
           const search = lower(text.run(context) ?? "")
           return Array.isArray(value)
-            ? value.some((item) => lower(item) === search)
+            ? value.some((v) => lower(toText(v, itemOf(where))) === search)
             : lower(value ?? "").includes(search)
         },
       }
@@ -583,7 +834,7 @@ export const FUNCTIONS: FunctionInfo[] = [
   {
     names: ["count", "banyak"],
     usage: "list",
-    help: "Number of options or relations, or of filled rows in another table",
+    help: "Number of items in a list, or of filled rows in another table",
     count: [1, 1],
     build: ([list], name) => {
       expectType(list, "list", name)
@@ -603,7 +854,7 @@ export const FUNCTIONS: FunctionInfo[] = [
           let count = 0
           visit(context, (row) => {
             const value = args[0].node.run(row)
-            if (value !== null && value !== "" && value !== false) count++
+            if (!isEmpty(value) && value !== false) count++
           })
           return count
         }),
@@ -674,6 +925,242 @@ export const FUNCTIONS: FunctionInfo[] = [
       }
     },
   },
+  {
+    names: ["trim"],
+    usage: "text",
+    help: "Remove spaces around the text",
+    count: [1, 1],
+    build: plain(["text"], "text", (t: string) => t.trim()),
+  },
+  {
+    names: ["split"],
+    usage: "text, separator",
+    help: 'A list from text, such as split([Tags], ",")',
+    count: [2, 2],
+    build: ([text, separator], name) => {
+      const [a, b] = [text, separator].map((n) => expectType(n, "text", name))
+      return {
+        type: "list",
+        item: "text",
+        run: (context) =>
+          String(a.run(context) ?? "")
+            .split(String(b.run(context) ?? ""))
+            .map((part) => part.trim())
+            .filter(Boolean),
+      }
+    },
+  },
+  {
+    names: ["list"],
+    usage: "value, …",
+    help: "A list of these values",
+    count: [1, 50],
+    lists: 50,
+    build: (args) => {
+      const types = new Set(args.map(itemOf).filter((type) => type !== "empty"))
+      const [only = "empty"] = types
+      const mixed = types.size > 1
+      return {
+        type: "list",
+        item: mixed ? "text" : only,
+        run: (context) =>
+          args.flatMap((node) =>
+            present(node.run(context)).map((value) =>
+              mixed ? toText(value, itemOf(node)) : value
+            )
+          ),
+      }
+    },
+  },
+  {
+    names: ["join"],
+    usage: "list, separator",
+    help: 'Text from a list, such as join([Orders.Name], " + ")',
+    count: [1, 2],
+    lists: 1,
+    build: (args, name) =>
+      overList(
+        () => ({ type: "text" }),
+        (items, others, list) =>
+          items
+            .map((item) => toText(item, itemOf(list)))
+            .join(args.length > 1 ? String(others[0] ?? "") : ", "),
+        "text"
+      )(args, name),
+  },
+  {
+    names: ["first"],
+    usage: "list",
+    help: "First item",
+    count: [1, 1],
+    lists: 1,
+    build: overList(oneItem, (items) => items[0] ?? null),
+  },
+  {
+    names: ["last"],
+    usage: "list",
+    help: "Last item",
+    count: [1, 1],
+    lists: 1,
+    build: overList(oneItem, (items) => items.at(-1) ?? null),
+  },
+  {
+    names: ["at"],
+    usage: "list, position",
+    help: "Item at a position; 1 is the first, -1 the last",
+    count: [2, 2],
+    lists: 1,
+    build: overList(
+      oneItem,
+      (items, [n]) => items[positionOf(Number(n), items.length)] ?? null,
+      "number"
+    ),
+  },
+  {
+    names: ["slice"],
+    usage: "list or text, from, to",
+    help: "Part of a list or text; slice([Name], 1, 3) is the first three letters",
+    count: [2, 3],
+    lists: 1,
+    build: (args, name) => {
+      if (args[0].type !== "text") {
+        return overList(
+          sameList,
+          (items, [from, to]) => part(items, from, to),
+          "number",
+          "number"
+        )(args, name)
+      }
+      const [text, ...ends] = args
+      const [from, to] = ends.map((node) => expectType(node, "number", name))
+      return {
+        type: "text",
+        run: (context) =>
+          part(
+            [...String(text.run(context) ?? "")],
+            from.run(context),
+            to?.run(context)
+          ).join(""),
+      }
+    },
+  },
+  {
+    names: ["reverse"],
+    usage: "list",
+    help: "Last item first",
+    count: [1, 1],
+    lists: 1,
+    build: overList(sameList, (items) => items.toReversed()),
+  },
+  {
+    names: ["unique"],
+    usage: "list",
+    help: "Each value once",
+    count: [1, 1],
+    lists: 1,
+    build: overList(sameList, (items) => [...new Set(items)]),
+  },
+  {
+    names: ["sort"],
+    usage: "list, sort by",
+    help: "In order; sort([Orders.Name], [Orders.Total]) sorts by another value",
+    count: [1, 2],
+    items: overItems((list, body) => ({
+      ...sameList(list),
+      calculate: (each) =>
+        sorted(each, body?.type ?? itemOf(list), ({ item, result }) =>
+          body ? (Array.isArray(result) ? result.length : result) : item
+        ).map(({ item }) => item),
+    })),
+  },
+  {
+    names: ["map"],
+    usage: "list, result",
+    help: "Calculate for each item, such as map([Orders.Total], item * 1.1)",
+    count: [2, 2],
+    items: overItems((_, body) => ({
+      type: "list",
+      item: itemOf(body!),
+      calculate: (each) => each.flatMap(({ result }) => present(result)),
+    })),
+  },
+  {
+    names: ["filter"],
+    usage: "list, condition",
+    help: 'Items that match, such as filter([Orders.Name], [Orders.Status] = "Done")',
+    count: [2, 2],
+    items: overTests(sameList, (each) =>
+      each.filter(({ result }) => result).map(({ item }) => item)
+    ),
+  },
+  {
+    names: ["find"],
+    usage: "list, condition",
+    help: "First item that matches",
+    count: [2, 2],
+    items: overTests(
+      oneItem,
+      (each) => each.find(({ result }) => result)?.item ?? null
+    ),
+  },
+  {
+    names: ["some"],
+    usage: "list, condition",
+    help: "True when at least one item matches",
+    count: [2, 2],
+    items: overTests(
+      () => ({ type: "checkbox" }),
+      (each) => each.some(({ result }) => result === true)
+    ),
+  },
+  {
+    names: ["every"],
+    usage: "list, condition",
+    help: "True when all items match",
+    count: [2, 2],
+    items: overTests(
+      () => ({ type: "checkbox" }),
+      (each) => each.every(({ result }) => result === true)
+    ),
+  },
+  {
+    names: ["regexmatch"],
+    usage: "text, pattern",
+    help: 'True when the pattern is found, such as regexmatch([Code], "^[A-Z]{3}-\\d+$")',
+    count: [2, 2],
+    build: withPattern(
+      { type: "checkbox" },
+      (text, pattern) => text.search(pattern) >= 0
+    ),
+  },
+  {
+    names: ["regexextract"],
+    usage: "text, pattern",
+    help: "First match, or the part of it in parentheses. Start with (?i) to ignore case",
+    count: [2, 2],
+    build: withPattern({ type: "text" }, (text, pattern) => {
+      const [match] = text.matchAll(pattern)
+      return match ? captured(match) : null
+    }),
+  },
+  {
+    names: ["regexextractall"],
+    usage: "text, pattern",
+    help: "All matches, as a list",
+    count: [2, 2],
+    build: withPattern({ type: "list", item: "text" }, (text, pattern) =>
+      [...text.matchAll(pattern)].map(captured).filter(Boolean)
+    ),
+  },
+  {
+    names: ["regexreplace"],
+    usage: "text, pattern, replacement",
+    help: "Replace every match; $1 is the first part in parentheses",
+    count: [3, 3],
+    build: withPattern({ type: "text" }, (text, pattern, next) =>
+      text.replace(pattern, next)
+    ),
+  },
 ]
 const byName = new Map(FUNCTIONS.flatMap((f) => f.names.map((n) => [n, f])))
 
@@ -704,7 +1191,8 @@ function tokenize(source: string): Token[] {
     const [, number, quoted, curly, column, name, symbol] = match!
     if (number !== undefined) tokens.push({ kind: "number", text: number })
     else if (quoted !== undefined) {
-      tokens.push({ kind: "text", text: quoted.replace(/\\(.)/gs, "$1") })
+      // Selebihnya dibiarkan, misalnya "\d" di sebuah pola.
+      tokens.push({ kind: "text", text: quoted.replace(/\\(["\\])/g, "$1") })
     } else if (curly !== undefined) tokens.push({ kind: "text", text: curly })
     else if (column !== undefined) tokens.push({ kind: "column", text: column })
     else if (name !== undefined) {
@@ -739,6 +1227,8 @@ export function compile(
   /** Kolom yang dibaca oleh bagian yang sedang diurai. */
   let own: string[] = []
   let foreign: string[] = []
+  /** Jenis `item` di tiap fungsi daftar yang sedang diurai. */
+  const items: ItemType[] = []
   const peek = () => tokens[index]
   const take = (kind: Token["kind"], ...texts: string[]): string | null => {
     const token = peek()
@@ -901,7 +1391,7 @@ export function compile(
     if (number !== null) return { type: "number", run: () => Number(number) }
     const text = take("text")
     if (text !== null) {
-      return text ? { type: "text", run: () => text } : emptyNode
+      return text ? { type: "text", literal: text, run: () => text } : emptyNode
     }
     const column = take("column")
     if (column !== null) {
@@ -928,6 +1418,17 @@ export function compile(
         return { type: "checkbox", run: () => false }
       }
       if (name === "kosong" || name === "empty") return emptyNode
+      if (name === "item" || name === "index") {
+        const type = items.at(-1)
+        if (!type) {
+          fail(
+            `${name} only works inside map, filter, and other list functions.`
+          )
+        }
+        return name === "item"
+          ? { type: type!, run: ({ item }) => item! }
+          : { type: "number", run: ({ index }) => index! }
+      }
       return fail(
         byName.has(name)
           ? `Add parentheses after ${token.text}, such as ${name}(…).`
@@ -938,8 +1439,13 @@ export function compile(
     if (!info) return fail(`There’s no ${name}(…) function.`)
     const args: Argument[] = []
     if (!take("symbol", ")")) {
-      do args.push(argument())
-      while (take("symbol", ",", ";"))
+      do {
+        args.push(argument())
+        if (!info.items || args.length > 1) continue
+        const [{ node, foreign }] = args
+        items.push(itemOf(foreign.length > 0 ? node : asList(args[0], name)))
+      } while (take("symbol", ",", ";"))
+      if (info.items) items.pop()
       close()
     }
     const [least, most] = info.count
@@ -947,6 +1453,13 @@ export function compile(
       return fail(`Use ${name} as ${name}(${info.usage}).`)
     }
     own.push(...args.flatMap((arg) => arg.own))
+    if (info.items) return info.items(args, name)
+    if (info.lists) {
+      for (const [i, arg] of args.entries()) {
+        if (i >= info.lists || arg.foreign.length === 0) continue
+        args[i] = { node: asList(arg, name), own: arg.own, foreign: [] }
+      }
+    }
     const reading = args.flatMap((arg) => arg.foreign)
     if (info.gather && (reading.length > 0 || !info.build)) {
       return info.gather(args, name)
@@ -981,7 +1494,8 @@ export function compile(
     run: (context) => {
       let value: Value
       try {
-        value = result.run(context)
+        // Daftar sudah menjadi teks.
+        value = result.run(context) as Value
       } catch (error) {
         // Tanggal yang terlalu jauh tidak bisa ditulis.
         if (error instanceof RangeError) return null

@@ -76,6 +76,62 @@ test("teks dan daftar", () => {
   expect(run('""')).toBeNull()
 })
 
+test("fungsi daftar", () => {
+  expect(run('split("c, a,,b", ",")')).toBe("c, a, b")
+  expect(run('sort(split("c, a,,b", ","))')).toBe("a, b, c")
+  expect(run("first({label})")).toBe("Seni")
+  expect(run("at({label}, -1) + at({label}, 9)")).toBe("Kota")
+  expect(run('join(reverse({label}), " / ")')).toBe("Kota / Seni")
+  expect(run("slice(list(1, 2, 3, 4), 2, 3)")).toBe("2, 3")
+  expect(run("slice({nama}, 1, 4)")).toBe("Kopi")
+  expect(run("slice({nama}, -4)")).toBe("Susu")
+  expect(run("count(unique(list(1, 1, 2)))")).toBe(2)
+  // Isi daftar tetap angka, jadi bisa langsung dihitung.
+  expect(run("sum(list({harga}, {kosong}, 10))")).toBe(1510.5)
+  expect(run("max(list(3, 9), 5)")).toBe(9)
+  expect(run("first(sort(list(10, 9))) + 1")).toBe(10)
+  expect(run('list(1, "a")')).toBe("1, a")
+  expect(run("contains(list(1, 2), 2)")).toBe(true)
+  expect(run('trim("  a ")')).toBe("a")
+
+  expect(run("sum(map(list(1, 2, 3), item * index))")).toBe(14)
+  expect(run("map(list(1, 2, 3), item > 1)")).toBe("No, Yes, Yes")
+  expect(run("filter(list(1, 2, 3), item > {jumlah} - 2)")).toBe("2, 3")
+  expect(run("find(list(1, 2, 3), item > 1) + 1")).toBe(3)
+  expect(run("some(list(1, 2), item > 1)")).toBe(true)
+  expect(run("every(list(1, 2), item > 1)")).toBe(false)
+  expect(run('sort(split("ccc,a,bb", ","), 0 - length(item))')).toBe(
+    "ccc, bb, a"
+  )
+  // Yang di dalam memakai item-nya sendiri.
+  expect(
+    run("sum(map(list(1, 2), item * sum(map(list(10, 20), item + 1))))")
+  ).toBe(96)
+  expect(run('if({lunas}, {label}, list("x"))')).toBe("Seni, Kota")
+  expect(run('ifempty(filter({label}, item = "x"), "none")')).toBe("none")
+  expect(run("empty(filter(list(1), item > 1))")).toBe(true)
+  // Di sel, daftar ditulis sebagai teks.
+  expect(run("map({label}, length(item))")).toBe("4, 4")
+})
+
+test("pola teks", () => {
+  const code = '"INV-0042, inv-7"'
+  expect(run(`regexmatch(${code}, "^INV-\\d+")`)).toBe(true)
+  expect(run(`regexextract(${code}, "INV-(\\d+)")`)).toBe("0042")
+  expect(run(`regexextract(${code}, "[x-z]")`)).toBeNull()
+  expect(run(`regexextractall(${code}, "(?i)inv-\\d+")`)).toBe(
+    "INV-0042, inv-7"
+  )
+  expect(run(`count(regexextractall(${code}, "\\d+"))`)).toBe(2)
+  expect(run('regexreplace("Kanza, Farel", "(\\w+), (\\w+)", "$2 $1")')).toBe(
+    "Farel Kanza"
+  )
+  // Pola yang sama dipakai lagi mulai dari awal teks.
+  expect(run('map(list("a1", "b2"), regexmatch(item, "\\d"))')).toBe("Yes, Yes")
+  // Pola dari sel yang salah menghasilkan kosong, bukan galat.
+  expect(run('regexmatch("a", "(" + "")')).toBeNull()
+})
+
 test("tanggal", () => {
   expect(run("{tgl} - hariini()")).toBe(0)
   expect(run("selisihhari(hariini(), selesai({tgl}))")).toBe(2)
@@ -109,6 +165,12 @@ describe("kesalahan ketahuan sebelum dihitung", () => {
     ["round()", "round(number, decimals)"],
     ["if + 1", "parentheses"],
     ["{tgl} * 2", "not date"],
+    ["item + 1", "only works inside"],
+    ["first({nama})", "needs a list"],
+    ["filter(list(1), item)", "true/false"],
+    ["sum({label})", "a list of text"],
+    ['regexmatch({nama}, "(")', "valid pattern"],
+    ['regexmatch({nama}, "(a+)+")', "forever"],
   ])("%s", (source, message) => {
     expect(error(source)).toContain(message)
   })
@@ -183,7 +245,26 @@ describe("tabel lain", () => {
     expect(calculate("sumif({o/total}, {o/total} > sum({p/stok}))")).toBe(175)
   })
 
+  test("menjadi daftar", () => {
+    expect(calculate("join(unique({o/pembeli}))")).toBe("Ani, Budi, ani")
+    expect(calculate("filter({o/total}, {o/pembeli} = {nama})")).toBe("100, 25")
+    expect(calculate("sum(map({o/total}, item * 2))")).toBe(350)
+    expect(calculate("sort({o/pembeli}, 0 - {o/total})")).toBe(
+      "Ani, Budi, ani, Ani"
+    )
+    expect(calculate("last(sort({o/tgl}))")).toBe("2026-03-01")
+    expect(calculate("sum(filter({o/total}, item > {jumlah} * 10))")).toBe(150)
+    // Daftar dalam daftar dihitung untuk tiap isinya, bukan hanya sekali.
+    expect(
+      calculate(
+        "map(unique({o/pembeli}), sumif({o/total}, {o/pembeli} = item))"
+      )
+    ).toBe("125, 50, 125")
+  })
+
   test("kesalahan dijelaskan sebelum disimpan", () => {
+    expect(problem("filter({label}, {o/total} > 1)")).toContain("list comes")
+    expect(problem("map({o/total}, {p/stok})")).toContain("one other")
     expect(problem("{o/total} + 1")).toContain("many values")
     expect(problem("round({o/total})")).toContain("many values")
     expect(problem("sumif({harga}, {lunas})")).toContain("another table")
