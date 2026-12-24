@@ -3,6 +3,7 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { AutoSaver, type Stored } from "./auto-saver"
 import { bf, fetchPrivateFile, onUserChange, saveVersioned } from "./baseforge"
 import { blocksToText } from "./block-text"
+import { FILE_SCHEME } from "./blocks"
 import { recordIfDue, recordVersion, type SavedContent } from "./history"
 
 export type Blocks = PartialBlock[] | Block[]
@@ -37,6 +38,16 @@ export function trackSaver<T extends Savable>(saver: T): T {
 export const hasUnsaved = () => unsaved.size > 0
 export const flushAll = () =>
   Promise.all([...unsaved].map((saver) => saver.flush())).then(() => {})
+
+/** Pastikan server punya semua perubahan, sebelum membacanya kembali. */
+export async function saveEverything() {
+  await flushAll()
+  if (hasUnsaved()) {
+    throw new Error(
+      "Ada perubahan yang belum tersimpan. Coba lagi saat terhubung ke server."
+    )
+  }
+}
 
 // ── Cadangan di perangkat ────────────────────────────────────────────────────
 // Ditulis saat server tidak bisa dihubungi, supaya menutup tab tidak
@@ -84,6 +95,13 @@ async function findOrphanedDraft(user: string, page: string) {
   return null
 }
 
+/** Buang semua cadangan milik `user` di perangkat ini. */
+export function clearDrafts(user: string) {
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(`ws-draft:${user}:`))
+    .forEach((key) => localStorage.removeItem(key))
+}
+
 const writeAllDrafts = (user: string) =>
   documents.forEach((saver, page) => writeDraft(user, page, saver))
 
@@ -128,6 +146,26 @@ export async function loadContent(page: string): Promise<SavedContent> {
     }
     throw error
   }
+}
+
+/** Isi beberapa halaman sekaligus. */
+export async function loadContents(
+  pages: string[]
+): Promise<Map<string, Blocks>> {
+  if (pages.length <= 20) {
+    return new Map(
+      await Promise.all(
+        pages.map(async (id) => [id, (await loadContent(id)).value] as const)
+      )
+    )
+  }
+  const wanted = new Set(pages)
+  const records = await contents().getFullList(50, { sort: "created" })
+  return new Map(
+    records
+      .filter((record) => wanted.has(record.id))
+      .map((record) => [record.id, (record.content as Blocks | null) ?? []])
+  )
 }
 
 export async function saveContent(
@@ -257,7 +295,6 @@ export async function hasNewerVersion(page: string, saver: AutoSaver<Blocks>) {
 
 // ── File ─────────────────────────────────────────────────────────────────────
 
-const FILE_SCHEME = "wekanz-file:"
 const fileUrls = new Map<string, Promise<string>>()
 
 // Jenis lain (termasuk SVG dan HTML) bisa berisi skrip yang akan berjalan
@@ -274,14 +311,18 @@ export async function uploadFile(page: string, file: File): Promise<string> {
   return `${FILE_SCHEME}${record.id}/${encodeURIComponent(String(record.file))}`
 }
 
+export function downloadFile(url: string): Promise<Blob> {
+  const [id, name] = url.slice(FILE_SCHEME.length).split("/")
+  return fetchPrivateFile(
+    bf.files.getUrl("page_files", id, decodeURIComponent(name))
+  )
+}
+
 export function resolveFileUrl(url: string): Promise<string> {
   if (!url.startsWith(FILE_SCHEME)) return Promise.resolve(url)
   let result = fileUrls.get(url)
   if (!result) {
-    const [id, name] = url.slice(FILE_SCHEME.length).split("/")
-    result = fetchPrivateFile(
-      bf.files.getUrl("page_files", id, decodeURIComponent(name))
-    ).then((blob) =>
+    result = downloadFile(url).then((blob) =>
       URL.createObjectURL(
         INLINE_TYPES.test(blob.type)
           ? blob

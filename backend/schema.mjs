@@ -115,6 +115,13 @@ export const collections = [
     rules,
   },
   {
+    // ID sama dengan ID halamannya, jadi satu halaman tidak bisa dua kali.
+    name: "favorites",
+    fields: [userId, page],
+    indexes: [{ name: "idx_favorites_page", fields: ["page"] }],
+    rules: readOnly,
+  },
+  {
     name: "page_files",
     fields: [
       userId,

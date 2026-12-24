@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react"
 import { Link, Navigate, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
+import { Field } from "@/components/form"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { bf, errorMessage, requestEmail, useCurrentUser } from "@/lib/baseforge"
+import { bf, requestEmail, useCurrentUser } from "@/lib/baseforge"
+import { useSubmit } from "@/lib/use-submit"
 
 function AuthForm({
   title,
@@ -19,40 +19,25 @@ function AuthForm({
   children: ReactNode
   footer?: ReactNode
 }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
+  const form = useSubmit(onSubmit)
 
   return (
     <main className="flex min-h-svh items-center justify-center p-6">
       <form
         className="flex w-full max-w-xs flex-col gap-5"
-        onSubmit={async (event) => {
-          event.preventDefault()
-          const data = Object.fromEntries(
-            new FormData(event.currentTarget)
-          ) as Record<string, string>
-          setBusy(true)
-          setError("")
-          try {
-            await onSubmit(data)
-          } catch (reason) {
-            setError(errorMessage(reason))
-          } finally {
-            setBusy(false)
-          }
-        }}
+        onSubmit={form.onSubmit}
       >
         <div>
           <p className="text-xs text-muted-foreground">WekanzSpace</p>
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         </div>
         {children}
-        {error && (
+        {form.error && (
           <p role="alert" className="text-xs text-destructive">
-            {error}
+            {form.error}
           </p>
         )}
-        <Button type="submit" size="lg" disabled={busy}>
+        <Button type="submit" size="lg" disabled={form.busy}>
           {action}
         </Button>
         {footer && (
@@ -62,20 +47,6 @@ function AuthForm({
         )}
       </form>
     </main>
-  )
-}
-
-function Field({
-  label,
-  hint,
-  ...props
-}: React.ComponentProps<typeof Input> & { label: string; hint?: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={props.name}>{label}</Label>
-      <Input id={props.name} required {...props} />
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
   )
 }
 

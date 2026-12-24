@@ -243,6 +243,12 @@ test("tabel tidak bisa dibaca atau diubah pengguna lain", async ({
   await fill(page, "Isi", "Baris", "privat")
   const row = (await (await saved).json()).record.id as string
   await expectSaved(page)
+  await page.getByRole("button", { name: "Menu halaman" }).click()
+  const starred = page.waitForResponse(
+    (r) => r.url().includes("/favorites/") && r.request().method() === "POST"
+  )
+  await page.getByRole("menuitem", { name: "Tambah ke favorit" }).click()
+  expect((await starred).ok()).toBe(true)
 
   const guest = await (await browser.newContext()).newPage()
   const stranger = track(guest)
@@ -253,6 +259,7 @@ test("tabel tidak bisa dibaca atau diubah pengguna lain", async ({
   for (const [collection, record] of [
     ["databases", id],
     ["page_properties", row],
+    ["favorites", id],
   ]) {
     const url = `${api}${collection}/records`
     // Pembanding: alamat yang sama memang berfungsi untuk pemiliknya.

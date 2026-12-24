@@ -7,15 +7,22 @@ import {
   useSyncExternalStore,
 } from "react"
 import { Link, Navigate, useParams } from "@tanstack/react-router"
-import { HistoryIcon } from "lucide-react"
+import { EllipsisIcon, HistoryIcon } from "lucide-react"
+import { Backlinks } from "@/components/backlinks"
+import { PageActions } from "@/components/page-actions"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { DatabaseView } from "@/components/database/database-view"
 import { RowProperties } from "@/components/database/row-properties"
 import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
 import { useDatabases } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
 import { useEditStatus } from "@/lib/edits"
-import { patchCachedPage, restorePage, saveTitle, usePages } from "@/lib/pages"
+import { restorePage, saveTitle, typeTitle, usePages } from "@/lib/pages"
 import { ancestors, isInTrash, type Page } from "@/lib/page-tree"
 import { cn } from "@/lib/utils"
 
@@ -139,6 +146,20 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
             <HistoryIcon />
           </Button>
         )}
+        {!trashed && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon-sm" />}
+              aria-label="Menu halaman"
+              title="Menu halaman"
+            >
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <PageActions pageId={page.id} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </header>
       {trashed && (
         <div className="flex items-center justify-center gap-3 bg-muted p-2 text-xs">
@@ -176,7 +197,7 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
             const value = event.target.value.replace(/\n/g, " ")
             setTitle(value)
             setSeenTitle(value)
-            patchCachedPage(page.id, { title: value })
+            typeTitle(page.id, value)
             titleSaver.change(value)
           }}
           onKeyDown={(event) => {
@@ -203,6 +224,7 @@ function PageView({ page, pages }: { page: Page; pages: Page[] }) {
             />
           </Suspense>
         )}
+        <Backlinks pageId={page.id} pages={pages} />
       </article>
     </>
   )

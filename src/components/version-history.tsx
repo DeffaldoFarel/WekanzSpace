@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
 import { toast } from "sonner"
+import { initialContent, schema } from "@/components/page-link"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -165,7 +166,8 @@ function Versions({ pageId, saver, onRestored }: Props) {
 
 function Preview({ blocks }: { blocks: Blocks }) {
   const editor = useCreateBlockNote({
-    initialContent: blocks.length > 0 ? blocks : undefined,
+    schema,
+    initialContent: initialContent(blocks),
     dictionary,
     resolveFileUrl,
   })

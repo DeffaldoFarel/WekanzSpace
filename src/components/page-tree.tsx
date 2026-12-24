@@ -12,17 +12,19 @@ import { useDragSensors } from "@/lib/drag"
 import {
   ChevronRightIcon,
   EllipsisIcon,
-  FileTextIcon,
   PlusIcon,
   TableIcon,
   Trash2Icon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { PageActions } from "@/components/page-actions"
+import { PageIcon } from "@/components/page-icon"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { movePage } from "@/lib/pages"
@@ -151,7 +153,7 @@ export function PageTree({ pages, ...actions }: Actions & { pages: Page[] }) {
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div className="flex h-7 w-fit max-w-56 items-center gap-1.5 bg-popover px-2 text-xs shadow-md ring-1 ring-foreground/10">
-            <FileTextIcon className="size-3.5 shrink-0" />
+            <PageIcon pageId={dragged.id} />
             <span className="truncate">{dragged.title || "Tanpa judul"}</span>
           </div>
         )}
@@ -186,7 +188,6 @@ function TreeItem({
   const zone = drop?.id === node.id ? drop.zone : null
   const title = node.title || "Tanpa judul"
   const isTable = databases.has(node.id)
-  const Icon = isTable ? TableIcon : FileTextIcon
 
   useEffect(() => {
     if (active) row.current?.scrollIntoView({ block: "nearest" })
@@ -234,7 +235,7 @@ function TreeItem({
           draggable={false}
           className="flex h-full min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline"
         >
-          <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+          <PageIcon pageId={node.id} />
           <span className="truncate">{title}</span>
         </Link>
         <div className="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
@@ -246,6 +247,8 @@ function TreeItem({
               <EllipsisIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-48">
+              <PageActions pageId={node.id} />
+              <DropdownMenuSeparator />
               {!isTable && (
                 <DropdownMenuItem
                   onClick={() => {

@@ -16,11 +16,13 @@ import {
   PanelLeftIcon,
   PlusIcon,
   SearchIcon,
+  SettingsIcon,
   SunIcon,
   TableIcon,
   Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
+import { Favorites } from "@/components/favorites"
 import { PageTree } from "@/components/page-tree"
 import { SearchDialog } from "@/components/search-dialog"
 import { useTheme } from "@/components/theme-provider"
@@ -136,29 +138,29 @@ function Workspace() {
                 <TableIcon /> Tabel baru
               </SidebarButton>
             </div>
-            <nav
-              aria-label="Halaman"
-              className="min-h-0 flex-1 overflow-y-auto px-2 pb-4"
-            >
-              {!loaded && !error ? (
-                <div className="flex flex-col gap-2 p-1">
-                  <Skeleton className="h-5 w-4/5" />
-                  <Skeleton className="h-5 w-3/5" />
-                  <Skeleton className="h-5 w-2/3" />
-                </div>
-              ) : loaded ? (
-                <PageTree
-                  pages={pages.data}
-                  databases={databaseIds}
-                  onCreateTable={(parent) =>
-                    void create(parent, createDatabase)
-                  }
-                  activeId={pageId}
-                  onCreate={(parent) => void create(parent)}
-                  onTrash={(page) => void trash(page)}
-                />
-              ) : null}
-            </nav>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+              {loaded && <Favorites pages={pages.data} />}
+              <nav aria-label="Halaman">
+                {!loaded && !error ? (
+                  <div className="flex flex-col gap-2 p-1">
+                    <Skeleton className="h-5 w-4/5" />
+                    <Skeleton className="h-5 w-3/5" />
+                    <Skeleton className="h-5 w-2/3" />
+                  </div>
+                ) : loaded ? (
+                  <PageTree
+                    pages={pages.data}
+                    databases={databaseIds}
+                    onCreateTable={(parent) =>
+                      void create(parent, createDatabase)
+                    }
+                    activeId={pageId}
+                    onCreate={(parent) => void create(parent)}
+                    onTrash={(page) => void trash(page)}
+                  />
+                ) : null}
+              </nav>
+            </div>
             <div className="border-t border-sidebar-border p-2">
               <Link
                 to="/trash"
@@ -224,6 +226,7 @@ const SidebarButton = (props: React.ComponentProps<"button">) => (
 
 function AccountMenu() {
   const user = useCurrentUser()
+  const navigate = useNavigate()
   const { theme, setTheme } = useTheme()
   // Status verifikasi bisa berubah lewat tautan email di tab lain.
   const me = useQuery({
@@ -267,6 +270,9 @@ function AccountMenu() {
             <MailCheckIcon /> Verifikasi email
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onClick={() => void navigate({ to: "/settings" })}>
+          <SettingsIcon /> Pengaturan
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         {themes.map(({ value, label, icon: Icon }) => (
           <DropdownMenuItem key={value} onClick={() => setTheme(value)}>

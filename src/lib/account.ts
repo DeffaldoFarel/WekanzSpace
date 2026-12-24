@@ -1,0 +1,31 @@
+import { ClientResponseError } from "@wekanz/baseforge"
+import { bf } from "./baseforge"
+import { clearDrafts } from "./documents"
+import { fetchPages } from "./pages"
+
+/**
+ * Hapus akun beserta semua catatannya. Bila terhenti di tengah jalan, akunnya
+ * masih ada dan penghapusan bisa diulang.
+ */
+export async function deleteAccount(password: string) {
+  const user = bf.auth.user!
+  // Kata sandi diperiksa sebelum ada yang dihapus.
+  await bf.auth.login(user.email, password).catch((error) => {
+    const wrong =
+      error instanceof ClientResponseError &&
+      error.code === "INVALID_CREDENTIALS"
+    throw wrong ? new Error("Kata sandi salah.") : error
+  })
+  for (;;) {
+    const pages = await fetchPages()
+    if (pages.length === 0) break
+    const ids = new Set(pages.map((page) => page.id))
+    const roots = pages.filter((page) => !page.parent || !ids.has(page.parent))
+    // Isi, file, dan sub-halamannya ikut terhapus di server.
+    for (const { id } of roots.length > 0 ? roots : pages.slice(0, 1)) {
+      await bf.collection("pages").delete(id)
+    }
+  }
+  await bf.auth.deleteAccount(password)
+  clearDrafts(user.id)
+}

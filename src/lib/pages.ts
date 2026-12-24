@@ -2,7 +2,6 @@ import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import { bf, errorMessage, onUserChange } from "./baseforge"
-import { saveContent, type Blocks } from "./documents"
 import { edit, pendingValue } from "./edits"
 import { isInTrash, lastPosition, type Page } from "./page-tree"
 
@@ -26,21 +25,32 @@ const userId = () => bf.auth.user?.id ?? ""
 
 const titleKey = (id: string) => `title:${id}`
 
+/** Judul yang sedang diketik di halamannya dan belum sampai ke server. */
+const typedTitles = new Map<string, string>()
+onUserChange(() => typedTitles.clear())
+
 const pagesQuery = () =>
   queryOptions({
     queryKey: ["pages", userId()],
+    // Selalu dipakai kerangka aplikasi, dan diperbarui saat kembali ke tab ini.
+    // Komponen lain yang ikut membacanya tidak perlu memuatnya lagi.
+    refetchOnMount: false,
     queryFn: async () => {
       const pages = await collection().getFullList<Page>(500, {
         sort: "created",
       })
       return pages.map((page) => ({
         ...page,
-        title: pendingValue<string>(titleKey(page.id)) ?? page.title,
+        title:
+          pendingValue<string>(titleKey(page.id)) ??
+          typedTitles.get(page.id) ??
+          page.title,
       }))
     },
   })
 
 export const usePages = () => useQuery(pagesQuery())
+export const fetchPages = () => queryClient.fetchQuery(pagesQuery())
 
 const cachedPages = () => queryClient.getQueryData(pagesQuery().queryKey) ?? []
 function setPages(update: (pages: Page[]) => Page[]) {
@@ -70,8 +80,20 @@ async function updatePage(id: string, patch: Partial<Page>) {
   }
 }
 
-export const saveTitle = async (id: string, title: string) =>
-  (await collection().update<Page>(id, { title })).updated
+export function typeTitle(id: string, title: string) {
+  typedTitles.set(id, title)
+  patchCachedPage(id, { title })
+}
+
+export async function saveTitle(id: string, title: string) {
+  const { updated } = await collection().update<Page>(id, { title })
+  if (typedTitles.get(id) === title) {
+    // Pemuatan yang dimulai sebelum ini bisa membawa judul lama.
+    await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+    typedTitles.delete(id)
+  }
+  return updated
+}
 
 /** Ganti judul dari luar halamannya, misalnya dari sel tabel. */
 export function renamePage(id: string, title: string) {
@@ -108,23 +130,6 @@ export async function createPage(
     return page
   } catch (error) {
     toast.error(errorMessage(error))
-    return null
-  }
-}
-
-/** Menyimpan `blocks` sebagai halaman baru di sebelah halaman asalnya. */
-export async function createCopy(source: Page, blocks: Blocks) {
-  const page = await createPage(
-    source.parent,
-    `${source.title || "Tanpa judul"} (salinan)`
-  )
-  if (!page) return null
-  try {
-    await saveContent(page.id, blocks, "")
-    return page
-  } catch (error) {
-    toast.error(errorMessage(error))
-    void deletePage(page.id)
     return null
   }
 }

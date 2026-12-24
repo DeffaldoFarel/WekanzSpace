@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 import {
   PASSWORD,
+  PNG,
   createPage,
   editor,
   emailLink,
@@ -10,12 +11,6 @@ import {
   sidebar,
   titleBox,
 } from "./helpers"
-
-// PNG 2×2 yang sah.
-const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
-  "base64"
-)
 
 test("menulis, memuat ulang, keluar, lalu masuk lagi", async ({ page }) => {
   const errors: string[] = []

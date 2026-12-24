@@ -4,10 +4,10 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from "react"
-import type { BlockNoteEditor } from "@blocknote/core"
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
 import { useNavigate } from "@tanstack/react-router"
+import { PageLinkMenu, initialContent, schema } from "@/components/page-link"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { VersionHistory } from "@/components/version-history"
@@ -20,10 +20,11 @@ import {
   overwriteDocument,
   resolveFileUrl,
   uploadFile,
+  type Blocks,
   type OpenedDocument,
 } from "@/lib/documents"
 import { dictionary } from "@/lib/editor-dictionary"
-import { createCopy } from "@/lib/pages"
+import { createCopy } from "@/lib/copy-pages"
 import type { Page } from "@/lib/page-tree"
 import type { SaveStatus } from "@/lib/auto-saver"
 
@@ -104,11 +105,12 @@ function LoadedEditor({
   const theme = useResolvedTheme()
   const status = useSyncExternalStore(saver.subscribe, saver.getStatus)
   const editor = useCreateBlockNote({
-    initialContent: blocks.length > 0 ? blocks : undefined,
+    schema,
+    initialContent: initialContent(blocks),
     dictionary,
     uploadFile: (file) => uploadFile(page.id, file),
     resolveFileUrl,
-  }) as BlockNoteEditor
+  })
 
   useEffect(() => onStatus(status), [status, onStatus])
 
@@ -153,8 +155,10 @@ function LoadedEditor({
         editor={editor}
         editable={editable}
         theme={theme}
-        onChange={() => saver.change(editor.document)}
-      />
+        onChange={() => saver.change(editor.document as Blocks)}
+      >
+        <PageLinkMenu editor={editor} pageId={page.id} />
+      </BlockNoteView>
       <VersionHistory
         open={historyOpen}
         onOpenChange={onHistoryOpenChange}

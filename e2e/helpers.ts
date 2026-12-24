@@ -9,6 +9,12 @@ import {
 
 export const PASSWORD = "rahasia-123"
 
+// PNG 2×2 yang sah.
+export const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+  "base64"
+)
+
 export async function register(page: Page, name = "Uji") {
   const email = `uji-${randomUUID()}@example.com`
   // BaseForge membatasi pendaftaran per alamat IP; tiap akun uji memakai IP sendiri.
@@ -55,6 +61,26 @@ export async function createPage(page: Page, title: string, body?: string) {
   }
   await expectSaved(page)
   return page.url()
+}
+
+/** Tambahkan gambar 2×2 di baris baru pada akhir isi halaman. */
+export async function uploadImage(page: Page, name = "titik.png") {
+  await editor(page).click()
+  await page.keyboard.press("Control+End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("/gambar")
+  await page.getByRole("option", { name: /Gambar/ }).click()
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name, mimeType: "image/png", buffer: PNG })
+  await expect
+    .poll(() =>
+      editor(page)
+        .locator("img")
+        .evaluate((el: HTMLImageElement) => el.naturalWidth)
+    )
+    .toBe(2)
+  await expectSaved(page)
 }
 
 /** Tanpa SMTP, BaseForge menaruh email di kotak keluar yang bisa dibaca admin. */

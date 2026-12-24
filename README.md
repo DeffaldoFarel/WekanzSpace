@@ -1,6 +1,7 @@
 # WekanzSpace
 
-Aplikasi catatan ala Notion: halaman bertingkat, editor blok, tabel (juga sebagai kanban dan kalender), dan pencarian.
+Aplikasi catatan ala Notion: halaman bertingkat, editor blok, tabel (juga sebagai kanban dan kalender),
+tautan antar halaman, pencarian, dan ekspor ke Markdown dan CSV.
 Frontend React + Vite, backend [BaseForge](https://github.com/DeffaldoFarel/WekanzBaseForge).
 
 ## Menjalankan di komputer sendiri
@@ -47,8 +48,14 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/databases.ts` | Tabel dan isi selnya; tiap baris adalah halaman biasa di bawah halaman tabelnya |
 | `src/lib/table.ts` | Jenis kolom, filter, urutan, dan perubahan susunan tabel |
 | `src/lib/calendar.ts` | Hitungan hari dan bulan untuk kalender |
+| `src/lib/snapshot.ts` | Membaca halaman beserta seluruh isinya, untuk ekspor dan duplikat |
+| `src/lib/export-files.ts`, `export.ts` | Susunan file ekspor, lalu pembuatan ZIP |
+| `src/lib/copy-pages.ts` | Duplikat halaman, termasuk file dan tautan di dalamnya |
+| `src/lib/blocks.ts` | Mencari dan mengganti file serta tautan halaman di isi editor |
+| `src/components/page-link.tsx` | Tautan `@` dan skema editor |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
 | `src/components/database/` | Tampilan tabel, kanban, kalender, dan kolom di halaman baris |
 | `src/lib/baseforge.ts` | Sesi login |
 
-SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya cek versi record.
+SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya cek versi record,
+ganti kata sandi, dan hapus akun. Server BaseForge-nya juga harus versi yang punya ketiganya.

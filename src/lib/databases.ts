@@ -34,6 +34,7 @@ const configKey = (id: string) => `database:${id}`
 const databasesQuery = () =>
   queryOptions({
     queryKey: ["databases", userId()],
+    refetchOnMount: false,
     queryFn: async () => {
       const records = await databases().getFullList<DatabaseRecord>(500, {
         sort: "created",
@@ -46,6 +47,7 @@ const databasesQuery = () =>
   })
 
 export const useDatabases = () => useQuery(databasesQuery())
+export const fetchDatabases = () => queryClient.fetchQuery(databasesQuery())
 
 const NONE: Database[] = []
 export function useDatabaseIds(): ReadonlySet<string> {
@@ -155,6 +157,8 @@ const valuesQuery = (database: string) =>
 
 export const useRowValues = (database: string) =>
   useQuery(valuesQuery(database))
+export const fetchRowValues = (database: string) =>
+  queryClient.fetchQuery(valuesQuery(database))
 
 async function loadValues(
   database: string,

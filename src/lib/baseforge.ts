@@ -128,7 +128,12 @@ export async function fetchPrivateFile(url: string): Promise<Blob> {
     await bf.auth.refresh()
     response = await get()
   }
-  if (!response.ok) throw new Error(`File gagal dimuat (${response.status})`)
+  if (!response.ok) {
+    throw new ClientResponseError(
+      response.status,
+      `File gagal dimuat (${response.status})`
+    )
+  }
   return response.blob()
 }
 
@@ -158,6 +163,7 @@ export async function requestEmail(
 
 const messages: Record<string, string> = {
   INVALID_CREDENTIALS: "Email atau kata sandi salah.",
+  INVALID_PASSWORD: "Kata sandi sekarang tidak cocok.",
   EMAIL_TAKEN: "Email ini sudah terdaftar. Silakan masuk.",
   SESSION_EXPIRED: "Sesi berakhir. Silakan masuk lagi.",
 }

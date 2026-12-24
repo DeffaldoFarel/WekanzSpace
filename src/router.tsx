@@ -14,6 +14,7 @@ import {
   ResetPasswordPage,
 } from "@/pages/auth"
 import { HomePage, PageRoute } from "@/pages/page"
+import { SettingsPage } from "@/pages/settings"
 import { TrashPage } from "@/pages/trash"
 
 const root = createRootRoute()
@@ -39,6 +40,11 @@ const routeTree = root.addChildren([
       getParentRoute: () => app,
       path: "/trash",
       component: TrashPage,
+    }),
+    createRoute({
+      getParentRoute: () => app,
+      path: "/settings",
+      component: SettingsPage,
     }),
   ]),
   createRoute({
