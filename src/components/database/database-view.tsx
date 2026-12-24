@@ -34,6 +34,7 @@ import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
 import { ChartView } from "./chart-view"
 import { FormControl, FormView } from "./form-view"
+import { PivotView } from "./pivot-view"
 import { ListView } from "./list-view"
 import { RowTemplates } from "./row-templates"
 import { RulesControl } from "./rules-dialog"
@@ -373,6 +374,14 @@ export function DatabaseView({
         />
       ) : view.type === "chart" ? (
         <ChartView
+          key={view.id}
+          databaseId={database.id}
+          view={view}
+          columns={columns}
+          rows={shown}
+        />
+      ) : view.type === "pivot" ? (
+        <PivotView
           key={view.id}
           databaseId={database.id}
           view={view}

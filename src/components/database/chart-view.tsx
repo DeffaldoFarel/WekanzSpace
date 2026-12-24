@@ -203,7 +203,7 @@ function Settings({
   )
 }
 
-const Choice = ({
+export const Choice = ({
   label,
   value,
   options,

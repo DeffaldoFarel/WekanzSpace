@@ -33,7 +33,16 @@ const fail = (message: string): never => {
   throw new FormulaError(message)
 }
 
-type Context = { read: (column: string) => Value; today: string }
+type Context = {
+  read: (column: string) => Value
+  today: string
+  /** Isi sebuah kolom ("tabel/kolom") di semua baris tabel itu. */
+  list?: (reference: string) => Value[]
+  /** Baris tabel lain yang sedang dibaca, sebagai urutannya di `list`. */
+  at?: number
+  /** Hasil yang sudah dihitung, dipakai bersama oleh semua baris. */
+  memo?: Map<object, Map<string, Value>>
+}
 type Node = { type: FormulaType; run: (context: Context) => Value }
 export type Formula = {
   type: "number" | "text" | "date" | "checkbox"
@@ -166,6 +175,122 @@ const weekday = new Intl.DateTimeFormat("en-US", {
 })
 const emptyNode: Node = { type: "empty", run: () => null }
 
+const daysFrom = plain(["date", "date"], "number", (from: string, to: string) =>
+  daysBetween(dayOf(startOf(from)), dayOf(startOf(to)))
+)
+const addDays = plain(["date", "number"], "date", (date: string, by: number) =>
+  valid(shiftRange(date, Math.round(by)))
+)
+
+// ── Membaca tabel lain ───────────────────────────────────────────────────────
+
+/** Isian fungsi beserta kolom yang dibacanya, di barisnya dan di tabel lain. */
+type Argument = { node: Node; own: string[]; foreign: string[] }
+
+/**
+ * Hitung sekali untuk tiap isi kolom `args` di barisnya sendiri. Tanpa ini,
+ * semua baris tabel lain dibaca ulang untuk setiap baris.
+ */
+function remember(args: Argument[], run: Node["run"]): Node["run"] {
+  const own = [...new Set(args.flatMap((arg) => arg.own))]
+  const node = {}
+  return (context) => {
+    if (!context.memo) return run(context)
+    let results = context.memo.get(node)
+    if (!results) context.memo.set(node, (results = new Map()))
+    const key = JSON.stringify(own.map(context.read))
+    let result = results.get(key)
+    if (result === undefined) {
+      result = run(context)
+      results.set(key, result)
+    }
+    return result
+  }
+}
+
+/** Jalankan `visit` di tiap baris tabel yang dibaca, sampai ia menolak. */
+function eachRow(args: Argument[], name: string) {
+  const references = args.flatMap((arg) => arg.foreign)
+  if (references.length === 0) {
+    fail(`${name} needs a column from another table, such as [Orders.Total].`)
+  }
+  if (new Set(references.map((r) => r.split("/")[0])).size > 1) {
+    fail(`${name} can only read one other table at a time.`)
+  }
+  return (context: Context, visit: (row: Context) => boolean | void) => {
+    const { length } = context.list!(references[0])
+    const row = { ...context }
+    for (let at = 0; at < length; at++) {
+      row.at = at
+      if (visit(row) === false) return
+    }
+  }
+}
+
+type Gather = (args: Argument[], name: string) => Node
+
+/**
+ * Fungsi angka atas banyak baris; isian lain ikut sebagai satu angka. Jumlah
+ * dari nol baris adalah nol, supaya masih bisa dikurangkan.
+ */
+const overRows =
+  (calculate: (numbers: number[]) => number): Gather =>
+  (args, name) => {
+    const readers = args.map((arg) => {
+      const node = expectType(arg.node, "number", name)
+      const visit = arg.foreign.length > 0 ? eachRow([arg], name) : undefined
+      return (context: Context, add: (value: Value) => void) =>
+        visit
+          ? visit(context, (row) => add(node.run(row)))
+          : add(node.run(context))
+    })
+    return {
+      type: "number",
+      run: remember(args, (context) => {
+        const numbers: number[] = []
+        for (const read of readers) {
+          read(context, (value) => {
+            if (typeof value === "number") numbers.push(value)
+          })
+        }
+        return numbers.length > 0 || calculate === total
+          ? calculate(numbers)
+          : null
+      }),
+    }
+  }
+
+/** Seperti `overRows`, hanya untuk baris yang memenuhi syarat. */
+const overMatches =
+  (calculate: (numbers: number[]) => number): Gather =>
+  (args, name) => {
+    const visit = eachRow(args, name)
+    const value = expectType(args[0].node, "number", name)
+    const condition = conditionOf(args[1], name)
+    return {
+      type: "number",
+      run: remember(args, (context) => {
+        const numbers: number[] = []
+        visit(context, (row) => {
+          if (!condition.run(row)) return
+          const number = value.run(row)
+          if (typeof number === "number") numbers.push(number)
+        })
+        return numbers.length > 0 || calculate === total
+          ? calculate(numbers)
+          : null
+      }),
+    }
+  }
+const conditionOf = ({ node }: Argument, name: string) =>
+  expectType(node, "checkbox", `The ${name} condition`)
+
+// Bukan Math.min(...): ribuan argumen bisa melewati batas tumpukan.
+const total = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
+const mean = (numbers: number[]) => total(numbers) / numbers.length
+const least = (numbers: number[]) => numbers.reduce((a, b) => (b < a ? b : a))
+const most = (numbers: number[]) => numbers.reduce((a, b) => (b > a ? b : a))
+
 type FunctionInfo = {
   /** Nama utama, lalu nama lain yang juga diterima. */
   names: string[]
@@ -173,7 +298,10 @@ type FunctionInfo = {
   usage: string
   help: string
   count: [number, number]
-  build: Build
+  /** Tidak ada bila fungsinya selalu membaca tabel lain. */
+  build?: Build
+  /** Dipakai bila isiannya membaca kolom tabel lain. */
+  gather?: Gather
 }
 
 export const FUNCTIONS: FunctionInfo[] = [
@@ -253,28 +381,103 @@ export const FUNCTIONS: FunctionInfo[] = [
     usage: "number, …",
     help: "Add up; empty values are skipped",
     count: [1, 50],
-    build: over((numbers) => numbers.reduce((a, b) => a + b, 0)),
+    build: over(total),
+    gather: overRows(total),
   },
   {
     names: ["average", "rata"],
     usage: "number, …",
     help: "Average; empty values are skipped",
     count: [1, 50],
-    build: over((n) => n.reduce((a, b) => a + b, 0) / n.length),
+    build: over(mean),
+    gather: overRows(mean),
   },
   {
     names: ["min", "terkecil"],
     usage: "number, …",
     help: "Smallest number",
     count: [1, 50],
-    build: over((numbers) => Math.min(...numbers)),
+    build: over(least),
+    gather: overRows(least),
   },
   {
     names: ["max", "terbesar"],
     usage: "number, …",
     help: "Largest number",
     count: [1, 50],
-    build: over((numbers) => Math.max(...numbers)),
+    build: over(most),
+    gather: overRows(most),
+  },
+  {
+    names: ["sumif", "totaljika"],
+    usage: "number, condition",
+    help: "Add up rows of another table, such as sumif([Orders.Total], [Orders.Customer] = [Name])",
+    count: [2, 2],
+    gather: overMatches(total),
+  },
+  {
+    names: ["averageif", "ratajika"],
+    usage: "number, condition",
+    help: "Average of matching rows in another table",
+    count: [2, 2],
+    gather: overMatches(mean),
+  },
+  {
+    names: ["minif", "terkeciljika"],
+    usage: "number, condition",
+    help: "Smallest of matching rows in another table",
+    count: [2, 2],
+    gather: overMatches(least),
+  },
+  {
+    names: ["maxif", "terbesarjika"],
+    usage: "number, condition",
+    help: "Largest of matching rows in another table",
+    count: [2, 2],
+    gather: overMatches(most),
+  },
+  {
+    names: ["countif", "banyakjika"],
+    usage: "condition",
+    help: "Number of matching rows in another table",
+    count: [1, 1],
+    gather: (args, name) => {
+      const visit = eachRow(args, name)
+      const condition = conditionOf(args[0], name)
+      return {
+        type: "number",
+        run: remember(args, (context) => {
+          let count = 0
+          visit(context, (row) => {
+            if (condition.run(row)) count++
+          })
+          return count
+        }),
+      }
+    },
+  },
+  {
+    names: ["lookup", "cari"],
+    usage: "value, condition",
+    help: "Value from the first matching row in another table",
+    count: [2, 2],
+    gather: (args, name) => {
+      const visit = eachRow(args, name)
+      const { node } = args[0]
+      const condition = conditionOf(args[1], name)
+      return {
+        type: node.type,
+        run: remember(args, (context) => {
+          let found: Value = null
+          visit(context, (row) => {
+            if (!condition.run(row)) return true
+            found = node.run(row)
+            return false
+          })
+          return found
+        }),
+      }
+    },
   },
   {
     names: ["today", "hariini"],
@@ -295,18 +498,14 @@ export const FUNCTIONS: FunctionInfo[] = [
     usage: "from, to",
     help: "Number of days between them",
     count: [2, 2],
-    build: plain(["date", "date"], "number", (from: string, to: string) =>
-      daysBetween(dayOf(startOf(from)), dayOf(startOf(to)))
-    ),
+    build: daysFrom,
   },
   {
     names: ["adddays", "tambahhari"],
     usage: "date, days",
     help: "Shift by a number of days",
     count: [2, 2],
-    build: plain(["date", "number"], "date", (date: string, by: number) =>
-      valid(shiftRange(date, Math.round(by)))
-    ),
+    build: addDays,
   },
   {
     names: ["addmonths", "tambahbulan"],
@@ -384,7 +583,7 @@ export const FUNCTIONS: FunctionInfo[] = [
   {
     names: ["count", "banyak"],
     usage: "list",
-    help: "Number of options or relations",
+    help: "Number of options or relations, or of filled rows in another table",
     count: [1, 1],
     build: ([list], name) => {
       expectType(list, "list", name)
@@ -394,6 +593,20 @@ export const FUNCTIONS: FunctionInfo[] = [
           const value = list.run(context)
           return Array.isArray(value) ? value.length : 0
         },
+      }
+    },
+    gather: (args, name) => {
+      const visit = eachRow(args, name)
+      return {
+        type: "number",
+        run: remember(args, (context) => {
+          let count = 0
+          visit(context, (row) => {
+            const value = args[0].node.run(row)
+            if (value !== null && value !== "" && value !== false) count++
+          })
+          return count
+        }),
       }
     },
   },
@@ -514,7 +727,8 @@ const COMPARISONS: Record<string, (order: number) => boolean> = {
 
 /**
  * Rumus siap hitung. `typeOf` memberi jenis sebuah kolom, atau melempar
- * FormulaError bila kolomnya tidak bisa dipakai.
+ * FormulaError bila kolomnya tidak bisa dipakai. Kolom di tabel lain ditulis
+ * "tabel/kolom".
  */
 export function compile(
   source: string,
@@ -522,6 +736,9 @@ export function compile(
 ): Formula {
   const tokens = tokenize(source)
   let index = 0
+  /** Kolom yang dibaca oleh bagian yang sedang diurai. */
+  let own: string[] = []
+  let foreign: string[] = []
   const peek = () => tokens[index]
   const take = (kind: Token["kind"], ...texts: string[]): string | null => {
     const token = peek()
@@ -624,8 +841,8 @@ export function compile(
         run: (context) => `${left.run(context)}${right.run(context)}`,
       }
     }
-    if (a.type === "date") return byName.get("tambahhari")!.build([a, b], "+")
-    if (b.type === "date") return byName.get("tambahhari")!.build([b, a], "+")
+    if (a.type === "date") return addDays([a, b], "+")
+    if (b.type === "date") return addDays([b, a], "+")
     return plain(
       ["number", "number"],
       "number",
@@ -634,7 +851,7 @@ export function compile(
   }
   const subtract = (a: Node, b: Node): Node => {
     if (a.type === "date" && b.type === "date") {
-      return byName.get("selisihhari")!.build([b, a], "“-”")
+      return daysFrom([b, a], "“-”")
     }
     if (a.type === "date") {
       return plain(["date", "number"], "date", (date: string, by: number) =>
@@ -688,7 +905,13 @@ export function compile(
     }
     const column = take("column")
     if (column !== null) {
-      return { type: typeOf(column), run: ({ read }) => read(column) }
+      const type = typeOf(column)
+      if (column.includes("/")) {
+        foreign.push(column)
+        return { type, run: ({ list, at }) => list!(column)[at!] }
+      }
+      own.push(column)
+      return { type, run: ({ read }) => read(column) }
     }
     if (take("symbol", "(")) {
       const inside = either()
@@ -713,9 +936,9 @@ export function compile(
     }
     const info = byName.get(name)
     if (!info) return fail(`There’s no ${name}(…) function.`)
-    const args: Node[] = []
+    const args: Argument[] = []
     if (!take("symbol", ")")) {
-      do args.push(either())
+      do args.push(argument())
       while (take("symbol", ",", ";"))
       close()
     }
@@ -723,12 +946,34 @@ export function compile(
     if (args.length < least || args.length > most) {
       return fail(`Use ${name} as ${name}(${info.usage}).`)
     }
-    return info.build(args, name)
+    own.push(...args.flatMap((arg) => arg.own))
+    const reading = args.flatMap((arg) => arg.foreign)
+    if (info.gather && (reading.length > 0 || !info.build)) {
+      return info.gather(args, name)
+    }
+    foreign.push(...reading)
+    return info.build!(
+      args.map((arg) => arg.node),
+      name
+    )
+  }
+  const argument = (): Argument => {
+    const outside = { own, foreign }
+    own = []
+    foreign = []
+    const inside = { node: either(), own, foreign }
+    ;({ own, foreign } = outside)
+    return inside
   }
 
   if (peek().kind === "end") fail("The formula is empty.")
   const root = either()
   if (peek().kind !== "end") unexpected("")
+  if (foreign.length > 0) {
+    fail(
+      "A column from another table has many values. Put it inside a function, such as sum(…), sumif(…), or lookup(…)."
+    )
+  }
   const result =
     root.type === "list" || root.type === "empty" ? asText(root) : root
   return {
@@ -750,28 +995,45 @@ export function compile(
 
 // ── Nama kolom di dalam rumus ────────────────────────────────────────────────
 // Disimpan sebagai {ID} supaya kolomnya bisa berganti nama, ditulis dan dibaca
-// sebagai [Nama].
+// sebagai [Nama]. Kolom di tabel lain {ID tabel/ID} dan [Tabel.Nama].
+
+export type FormulaTable = { id: string; name: string; columns: Column[] }
 
 const REFERENCES =
   /"(?:[^"\\]|\\.)*"|“[^”]*”|\[((?:[^\]\\]|\\.)*)\]|\{([^}]*)\}/gs
 
 /** Nama tiap kolom di rumus. Yang kembar diberi nomor supaya tidak tertukar. */
-export function columnLabels(columns: Column[]): Map<string, string> {
-  const used: { name: string }[] = []
-  return new Map(
-    columns.map((column) => {
-      const name = uniqueName(column.name.trim() || "Untitled", used)
+export function columnLabels(
+  columns: Column[],
+  tables: FormulaTable[] = []
+): Map<string, string> {
+  const naming = () => {
+    const used: { name: string }[] = []
+    return (wanted: string) => {
+      const name = uniqueName(wanted.trim() || "Untitled", used)
       used.push({ name })
-      return [column.id, name]
-    })
-  )
+      return name
+    }
+  }
+  const label = naming()
+  const labels = new Map(columns.map((c) => [c.id, label(c.name)]))
+  const tableName = naming()
+  for (const table of tables) {
+    const prefix = tableName(table.name)
+    for (const [id, name] of columnLabels(table.columns)) {
+      labels.set(`${table.id}/${id}`, label(`${prefix}.${name}`))
+    }
+  }
+  return labels
 }
 
 export const columnReference = (label: string) =>
   `[${label.replace(/[\\\]]/g, "\\$&")}]`
 
-export function toEditable(formula: string, columns: Column[]): string {
-  const labels = columnLabels(columns)
+export function toEditable(
+  formula: string,
+  labels: Map<string, string>
+): string {
   return formula.replace(REFERENCES, (match, _name, id?: string) =>
     id === undefined
       ? match
@@ -780,10 +1042,8 @@ export function toEditable(formula: string, columns: Column[]): string {
 }
 
 /** Melempar FormulaError bila ada nama kolom yang tidak dikenal. */
-export function toStored(text: string, columns: Column[]): string {
-  const ids = new Map(
-    [...columnLabels(columns)].map(([id, name]) => [lower(name), id])
-  )
+export function toStored(text: string, labels: Map<string, string>): string {
+  const ids = new Map([...labels].map(([id, name]) => [lower(name), id]))
   return text.trim().replace(REFERENCES, (match, name?: string) => {
     if (name === undefined) return match
     const label = name.replace(/\\(.)/gs, "$1").trim()

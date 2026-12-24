@@ -187,7 +187,7 @@ export async function addColumn(page: Page, type: string, name: string) {
 
 export async function addView(
   page: Page,
-  type: "Board" | "Calendar" | "List" | "Gallery"
+  type: "Board" | "Calendar" | "List" | "Gallery" | "Pivot table"
 ) {
   await page.getByRole("button", { name: "Add view" }).click()
   await page.getByRole("menuitem", { name: type }).click()

@@ -7,6 +7,7 @@ import {
   dateOf,
   previousBucket,
   type Bucket,
+  type Interval,
 } from "./groups"
 import { calculationsFor, resultOf, summarize } from "./summary"
 import {
@@ -56,17 +57,14 @@ export const chartCalculations = (
       (kind !== "pie" || ADDITIVE.test(id))
   )
 
-/** Pengaturan yang berlaku, juga bila kolomnya sudah dihapus atau berganti. */
-export function chartOf(view: View, columns: Column[]): Chart {
-  const available = chartColumns(columns)
-  const settings = { ...DEFAULTS, ...view.chart }
-  const group =
-    available.find((c) => c.id === view.column) ??
-    available.find((c) => c.type === "select") ??
-    available.find((c) => c.type === "date") ??
-    available[0]
+/** Yang dihitung, namanya, dan cara menuliskan hasilnya. */
+export function measureOf(
+  available: Column[],
+  settings: Pick<ChartSettings, "measure" | "calculation">,
+  kind: ChartSettings["kind"]
+) {
   const wanted = available.find((c) => c.id === settings.measure)
-  const choices = wanted ? chartCalculations(settings.kind, wanted) : []
+  const choices = wanted ? chartCalculations(kind, wanted) : []
   const chosen =
     choices.find(([id]) => id === settings.calculation) ?? choices[0]
   const measure = chosen && wanted
@@ -77,8 +75,6 @@ export function chartOf(view: View, columns: Column[]): Chart {
     : calculation.includes(":")
       ? chosen[1]
       : `${chosen[1]} ${measure.name}`
-  const per =
-    valueType(group) === "date" ? INTERVALS[settings.interval] : group.name
   const result: Column = {
     id: "",
     name: "",
@@ -86,13 +82,38 @@ export function chartOf(view: View, columns: Column[]): Chart {
     ...(measure ? resultOf(calculation, measure) : { result: "number" }),
   }
   return {
-    kind: settings.kind,
-    interval: settings.interval,
     calculation,
     measure,
+    name,
+    format: (value: Value) => formatValue(result, value) || "–",
+  }
+}
+
+/** Kolom yang paling mungkin dimaksud untuk mengelompokkan. */
+export const usualGroup = (available: Column[]): Column | undefined =>
+  available.find((c) => c.type === "select") ??
+  available.find((c) => c.type === "date")
+
+export const groupName = (column: Column, interval: Interval) =>
+  valueType(column) === "date" ? INTERVALS[interval] : column.name
+
+/** Pengaturan yang berlaku, juga bila kolomnya sudah dihapus atau berganti. */
+export function chartOf(view: View, columns: Column[]): Chart {
+  const available = chartColumns(columns)
+  const settings = { ...DEFAULTS, ...view.chart }
+  const { kind, interval } = settings
+  const group =
+    available.find((c) => c.id === view.column) ??
+    usualGroup(available) ??
+    available[0]
+  const { name, ...measured } = measureOf(available, settings, kind)
+  return {
+    kind,
+    interval,
     group,
-    title: settings.kind === "number" ? name : `${name} by ${per}`,
-    format: (value) => formatValue(result, value) || "–",
+    ...measured,
+    title:
+      kind === "number" ? name : `${name} by ${groupName(group, interval)}`,
   }
 }
 
@@ -221,7 +242,7 @@ export function chartData(rows: Row[], chart: Chart): ChartData {
 const same = (text: string) => ({ label: text, short: text })
 
 /** Letak tiap kelompok, atau undefined bila diurutkan menurut besarnya. */
-function orderOf(
+export function orderOf(
   column: Column,
   type: Column["type"],
   rows: Row[],

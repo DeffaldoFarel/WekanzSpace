@@ -4,6 +4,7 @@ import {
   ChartGanttIcon,
   ClipboardListIcon,
   Columns3Icon,
+  Grid3X3Icon,
   LayoutGridIcon,
   ListIcon,
   TableIcon,
@@ -20,5 +21,6 @@ export const viewTypes: Record<ViewType, { label: string; icon: LucideIcon }> =
     list: { label: "List", icon: ListIcon },
     gallery: { label: "Gallery", icon: LayoutGridIcon },
     chart: { label: "Chart", icon: ChartColumnIcon },
+    pivot: { label: "Pivot table", icon: Grid3X3Icon },
     form: { label: "Form", icon: ClipboardListIcon },
   }

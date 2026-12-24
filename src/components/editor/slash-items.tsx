@@ -81,6 +81,10 @@ const views: Record<ViewType, { title: string; aliases: string[] }> = {
     aliases: ["timeline", "gantt", "database"],
   },
   chart: { title: "Chart view", aliases: ["chart", "database"] },
+  pivot: {
+    title: "Pivot table view",
+    aliases: ["pivot", "summary", "cross table", "database"],
+  },
   form: { title: "Form view", aliases: ["form", "survey", "database"] },
 }
 

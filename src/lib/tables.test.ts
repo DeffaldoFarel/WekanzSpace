@@ -353,3 +353,75 @@ test("format angka terbawa sampai ke hitungannya", () => {
     text("sum", { ...harga, format: { style: "percent" } }, [40, 70])
   ).toBe("110")
 })
+
+test("rumus membaca tabel lain, mengikuti salinan dan sampahnya", () => {
+  const configs: TableConfig[] = [
+    {
+      id: "beli",
+      columns: [
+        title,
+        { id: "n", name: "Harga", type: "number" },
+        { id: "k", name: "Pos", type: "text" },
+      ],
+    },
+    {
+      id: "pos",
+      columns: [
+        title,
+        {
+          id: "f",
+          name: "Terpakai",
+          type: "formula",
+          formula: "sumif({beli/n}, {beli/k} = {title})",
+        },
+        {
+          id: "g",
+          name: "Bagian",
+          type: "formula",
+          formula: "{f} / sum({pos/f})",
+        },
+        {
+          id: "putar",
+          name: "Putar",
+          type: "formula",
+          formula: "sum({pos/putar})",
+        },
+      ],
+    },
+  ]
+  const list = [
+    page("beli", null),
+    page("pos", null),
+    ...["b1", "b2", "b3"].map((id) => page(id, "beli")),
+    page("Makan", "pos"),
+    page("Rumah", "pos"),
+  ]
+  const values: Record<string, Values> = {
+    b1: { n: 30, k: "makan" },
+    b2: { n: 10, k: "Rumah" },
+    b3: { n: 60, k: "Makan" },
+  }
+  const tables = new Tables(configs, list)
+  expect(tables.needs("pos").sort()).toEqual(["beli", "pos"])
+  expect(tables.columns("pos")[3].error).toContain("reading itself")
+  const read = tables.evaluator((_, row) => values[row], "2026-12-24")
+  const result = list.slice(5).map((p) => read("pos", p).values)
+  expect(result.map((v) => [v.f, v.g])).toEqual([
+    [90, 0.9],
+    [10, 0.1],
+  ])
+
+  const { columns } = copyRelations(
+    configs[1].columns,
+    new Map([["beli", "beli'"]])
+  )
+  expect(columns[1].formula).toBe("sumif({beli'/n}, {beli'/k} = {title})")
+  expect(columns[2].formula).toContain("{pos/f}")
+
+  const trashed = list.map((p) =>
+    p.id === "beli" ? { ...p, trashedAt: "2026-01-01" } : p
+  )
+  expect(new Tables(configs, trashed).columns("pos")[1].error).toContain(
+    "Trash"
+  )
+})

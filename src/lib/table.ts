@@ -170,6 +170,7 @@ export const VIEW_TYPES = [
   "list",
   "gallery",
   "chart",
+  "pivot",
   "form",
 ] as const
 export type ViewType = (typeof VIEW_TYPES)[number]
@@ -188,12 +189,18 @@ export type ChartSettings = {
   measure?: string
   calculation: Calculation
 }
+/** Tabel pivot; kolom untuk barisnya adalah kolom tampilannya. */
+export type PivotSettings = Omit<ChartSettings, "kind"> & {
+  /** Kolom yang nilainya berjajar ke kanan; "" berarti hanya totalnya. */
+  across?: string
+  acrossInterval: ChartSettings["interval"]
+}
 export type View = {
   id: string
   name: string
   type: ViewType
   /**
-   * Kolom kelompok tabel, kanban, dan grafik, atau tanggal kalender dan
+   * Kolom kelompok tabel, kanban, grafik, dan pivot, atau tanggal kalender dan
    * linimasa.
    */
   column?: string
@@ -210,6 +217,7 @@ export type View = {
   /** Panjang waktu yang terlihat di linimasa. */
   scale?: "month" | "quarter" | "year"
   chart?: ChartSettings
+  pivot?: PivotSettings
   form?: FormSettings
   filters: FilterItem[]
   /** "any": cukup satu filter yang cocok. Bawaannya semua harus cocok. */
@@ -865,6 +873,7 @@ export function newView(
     list: "List",
     gallery: "Gallery",
     chart: "Chart",
+    pivot: "Pivot table",
     form: "Form",
   }
   return {
@@ -975,6 +984,14 @@ function moveView(view: View, id: string, next: string): View {
   }))
   if (view.chart?.measure === id) {
     moved.chart = { ...view.chart, measure: next }
+  }
+  if (view.pivot) {
+    const { measure, across } = view.pivot
+    moved.pivot = {
+      ...view.pivot,
+      measure: measure === id ? next : measure,
+      across: across === id ? next : across,
+    }
   }
   if (view.form?.required?.includes(id)) {
     const required = view.form.required.map((r) => (r === id ? next : r))

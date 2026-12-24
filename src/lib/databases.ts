@@ -602,11 +602,22 @@ export function addNesting(database: string, view: string) {
   })
 }
 
-/** Ganti kolom `id`, juga di ringkasan tabel lain yang membacanya. */
+/** Ganti kolom `id`, juga di hitungan tabel lain yang membacanya. */
 export function swapColumn(database: string, id: string, column: Column) {
   updateDatabase(database, replaceColumn(id, column))
   for (const other of cachedDatabases()) {
-    for (const { id: user, rollup, action } of other.columns) {
+    for (const { id: user, rollup, action, formula } of other.columns) {
+      if (formula?.includes(`{${database}/${id}}`)) {
+        updateDatabase(
+          other.id,
+          changeColumn(user, (current) => ({
+            formula: current.formula?.replaceAll(
+              `{${database}/${id}}`,
+              `{${database}/${column.id}}`
+            ),
+          }))
+        )
+      }
       if (
         action?.kind === "add" &&
         action.table === database &&

@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest"
-import { compile, toEditable, toStored, type FormulaType } from "./formula"
+import {
+  columnLabels,
+  compile,
+  toEditable,
+  toStored,
+  type FormulaType,
+} from "./formula"
 import type { Column, Value } from "./table"
 
 const cells: Record<string, [FormulaType, Value]> = {
@@ -115,12 +121,113 @@ test("nama kolom disimpan sebagai ID", () => {
     { id: "c", name: "Isi [kg]", type: "number" },
   ]
   const text = '[harga] * [Harga 2] + [Isi [kg\\]] + panjang("[Harga]")'
-  const stored = toStored(text, columns)
+  const labels = columnLabels(columns)
+  const stored = toStored(text, labels)
   expect(stored).toBe('{a} * {b} + {c} + panjang("[Harga]")')
-  expect(toEditable(stored, columns)).toBe(
+  expect(toEditable(stored, labels)).toBe(
     '[Harga] * [Harga 2] + [Isi [kg\\]] + panjang("[Harga]")'
   )
-  expect(toStored(toEditable(stored, columns), columns)).toBe(stored)
-  expect(() => toStored("[Ongkir]", columns)).toThrow("Ongkir")
-  expect(toEditable("{hilang}", columns)).toContain("deleted")
+  expect(toStored(toEditable(stored, labels), labels)).toBe(stored)
+  expect(() => toStored("[Ongkir]", labels)).toThrow("Ongkir")
+  expect(toEditable("{hilang}", labels)).toContain("deleted")
+})
+
+describe("tabel lain", () => {
+  const orders: Record<string, [FormulaType, Value[]]> = {
+    "o/total": ["number", [100, 50, null, 25]],
+    "o/pembeli": ["text", ["Ani", "Budi", "Ani", "ani"]],
+    "o/tgl": ["date", ["2026-01-05", "2026-02-01", null, "2026-03-01"]],
+    "p/stok": ["number", [7]],
+  }
+  const own: Record<string, [FormulaType, Value]> = {
+    ...cells,
+    nama: ["text", "Ani"],
+  }
+  const typeOf = (id: string) => (orders[id] ?? own[id])[0]
+  const calculate = (source: string) =>
+    compile(source, typeOf).run({
+      read: (id) => own[id][1],
+      today: "2026-12-24",
+      list: (id) => orders[id][1],
+      memo: new Map(),
+    })
+  const problem = (source: string) => {
+    try {
+      compile(source, typeOf)
+    } catch (e) {
+      return (e as Error).message
+    }
+  }
+
+  test("dijumlah, disaring, dan dicari", () => {
+    expect(calculate("sum({o/total})")).toBe(175)
+    expect(calculate("sum({o/total} * 2, {jumlah})")).toBe(353)
+    expect(calculate("max({o/total}) - min({o/total})")).toBe(75)
+    expect(calculate("count({o/total})")).toBe(3)
+    expect(calculate("sumif({o/total}, {o/pembeli} = {nama})")).toBe(125)
+    expect(calculate("averageif({o/total}, {o/pembeli} = {nama})")).toBe(62.5)
+    expect(calculate("countif({o/pembeli} = {nama} and {o/total} > 30)")).toBe(
+      1
+    )
+    expect(calculate('lookup({o/tgl}, {o/pembeli} = "budi")')).toBe(
+      "2026-02-01"
+    )
+    expect(calculate('lookup({o/tgl}, {o/pembeli} = "x")')).toBeNull()
+    // Nol, supaya anggaran dikurangi pengeluaran yang belum ada tetap terisi.
+    expect(calculate('sumif({o/total}, {o/pembeli} = "x")')).toBe(0)
+    expect(calculate('maxif({o/total}, {o/pembeli} = "x")')).toBeNull()
+    // Hitungan di dalam syarat membaca tabelnya sendiri dari awal.
+    expect(calculate("lookup({o/pembeli}, {o/total} = max({o/total}))")).toBe(
+      "Ani"
+    )
+    expect(calculate("sumif({o/total}, {o/total} > sum({p/stok}))")).toBe(175)
+  })
+
+  test("kesalahan dijelaskan sebelum disimpan", () => {
+    expect(problem("{o/total} + 1")).toContain("many values")
+    expect(problem("round({o/total})")).toContain("many values")
+    expect(problem("sumif({harga}, {lunas})")).toContain("another table")
+    expect(problem("sumif({o/total}, {p/stok} > 1)")).toContain("one other")
+    expect(problem("sum({o/pembeli})")).toContain("needs number")
+    expect(problem("countif({o/total})")).toContain("condition")
+  })
+
+  test("isi yang sama hanya dihitung sekali", () => {
+    const formula = compile("sumif({o/total}, {o/pembeli} = {nama})", typeOf)
+    let reads = 0
+    const memo = new Map()
+    const at = (name: string) =>
+      formula.run({
+        read: () => name,
+        today: "",
+        memo,
+        list: (id) => {
+          reads++
+          return orders[id][1]
+        },
+      })
+    expect([at("Ani"), at("Budi")]).toEqual([125, 50])
+    const before = reads
+    expect([at("Ani"), at("Budi")]).toEqual([125, 50])
+    expect(reads).toBe(before)
+  })
+
+  test("ditulis dengan nama tabelnya", () => {
+    const column = (id: string, name: string): Column => ({
+      id,
+      name,
+      type: "number",
+    })
+    const labels = columnLabels(
+      [column("a", "Total"), column("b", "Order.Total")],
+      [
+        { id: "o", name: "Order", columns: [column("t", "Total")] },
+        { id: "q", name: "Order", columns: [column("t", "Total")] },
+      ]
+    )
+    const text = "sum([Order.Total 2]) + sum([order 2.total]) + [Order.Total]"
+    const stored = toStored(text, labels)
+    expect(stored).toBe("sum({o/t}) + sum({q/t}) + {b}")
+    expect(toStored(toEditable(stored, labels), labels)).toBe(stored)
+  })
 })

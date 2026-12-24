@@ -257,8 +257,15 @@ export class Tables {
       }
     }
     if (column.type === "formula") {
-      const formula = compile(column.formula ?? "", (id) => {
-        const used = this.use(table, id, needs)
+      const formula = compile(column.formula ?? "", (reference) => {
+        const [id, other] = reference.split("/").reverse()
+        if (other && !this.has(other)) {
+          throw new FormulaError(
+            "A table it reads has been deleted or is in the Trash."
+          )
+        }
+        if (other) needs.add(other)
+        const used = this.use(other ?? table, id, needs)
         if (used.type === "button") {
           throw new FormulaError(`The “${used.name}” button has no actions.`)
         }
@@ -278,6 +285,8 @@ export class Tables {
     today: string
   ): (table: string, page: Page) => Row {
     const cells = new Map<string, Value>()
+    const lists = new Map<string, Value[]>()
+    const memo = new Map()
     const reversed = new Map<string, Map<string, string[]>>()
     const targets = new Map<string, Map<string, Page>>()
 
@@ -337,6 +346,19 @@ export class Tables {
       const column = this.configs.get(table)!.columns.find((c) => c.id === id)!
       return this.resolve(table, column).column
     }
+    /** Isi sebuah kolom di semua barisnya, untuk rumus di tabel lain. */
+    const list = (reference: string) => {
+      let values = lists.get(reference)
+      if (!values) {
+        const [table, id] = reference.split("/")
+        const used = find(table, id)
+        values = this.rowPages(table).map((page) =>
+          formulaValue(used, cell(table, page, used))
+        )
+        lists.set(reference, values)
+      }
+      return values
+    }
     const calculate = (table: string, page: Page, column: Column): Value => {
       if (column.error) return null
       if (column.type === "relation") {
@@ -356,6 +378,8 @@ export class Tables {
       }
       return this.resolve(table, column).formula!.run({
         today,
+        list,
+        memo,
         read: (id) => {
           const used = find(table, id)
           return formulaValue(used, cell(table, page, used))
@@ -429,6 +453,14 @@ export function copyRelations(
       if (column.action?.kind === "add") {
         const table = copies.get(column.action.table) ?? column.action.table
         return { ...column, action: { ...column.action, table } }
+      }
+      if (column.formula) {
+        const formula = column.formula.replace(
+          /\{([^{}/]+)\//g,
+          (match, table: string) =>
+            copies.has(table) ? `{${copies.get(table)}/` : match
+        )
+        return { ...column, formula }
       }
       if (!column.relation) return column
       const table = copies.get(column.relation.table)
