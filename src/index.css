@@ -87,6 +87,8 @@
 }
 
 .dark {
+  /* Scrollbar, kotak tanggal, dan daftar pilihan bawaan browser ikut gelap. */
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -215,6 +217,10 @@
     width: 1rem;
     height: 1rem;
   }
+}
+/* BlockNote menghitamkan pilihan bahasanya, yang tidak terbaca di tema gelap. */
+.bn-editor [data-content-type="codeBlock"] > div > select > option {
+  color: CanvasText;
 }
 /* Kolom berdampingan. Yang tidak muat turun ke baris berikutnya. */
 .columns,

@@ -139,6 +139,7 @@ export function DatabaseView({
   const keepShown = (id: string) =>
     setFresh((current) => ({ ...current, ids: new Set([...current.ids, id]) }))
   const addRow = async (template?: Page) => {
+    if (adding) return
     const dated = view.type === "calendar" || view.type === "timeline"
     const extra = dated && column ? { [column.id]: today() } : {}
     setAdding(true)
@@ -245,6 +246,9 @@ export function DatabaseView({
                   <Button
                     size="sm"
                     disabled={adding}
+                    // Fokus yang lepas direbut menu sel yang sedang menutup.
+                    focusableWhenDisabled
+                    className="data-disabled:opacity-50"
                     title="Add row"
                     onClick={() => void addRow()}
                   >
@@ -285,7 +289,8 @@ export function DatabaseView({
           selectable={!bare}
           naming={naming}
           onNamed={onNamed}
-          onAdd={adding ? undefined : () => void addRow()}
+          adding={adding}
+          onAdd={() => void addRow()}
         />
       ) : view.type === "list" || view.type === "gallery" ? (
         <ListView

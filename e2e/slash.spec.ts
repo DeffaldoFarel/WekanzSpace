@@ -152,4 +152,12 @@ test("blok kode bisa dipilih bahasanya dan diberi warna", async ({ page }) => {
   await page.reload()
   await expect(block.locator("select")).toHaveValue("javascript")
   await expect(colored.filter({ hasText: "const" })).toBeVisible()
+
+  // Daftar bahasanya digambar browser, jadi harus terbaca di tema gelap juga.
+  await page.emulateMedia({ colorScheme: "dark" })
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark")
+  await expect(block.locator("option").first()).toHaveCSS(
+    "color",
+    "rgb(255, 255, 255)"
+  )
 })

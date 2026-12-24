@@ -76,6 +76,7 @@ export function TableView({
   selectable,
   naming,
   onNamed,
+  adding,
   onAdd,
 }: {
   databaseId: string
@@ -90,8 +91,9 @@ export function TableView({
   /** Baris baru yang namanya langsung siap diketik. */
   naming: string | null
   onNamed: () => void
-  /** Undefined selama baris sebelumnya masih dibuat. */
-  onAdd?: () => void
+  /** Baris sebelumnya masih dibuat. */
+  adding: boolean
+  onAdd: () => void
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [openColumn, setOpenColumn] = useState<string | null>(null)
@@ -259,7 +261,9 @@ export function TableView({
                   <td colSpan={columns.length + 1} className="border-b p-0">
                     <AddRowButton
                       data-cell
-                      disabled={!onAdd}
+                      // Bukan `disabled`, yang melepas fokusnya: menu sel yang
+                      // sedang menutup akan merebutnya dari nama baris baru.
+                      aria-disabled={adding}
                       // Tetap terlihat walau tabelnya digulir ke samping.
                       className="sticky w-fit min-w-40"
                       style={{ left: GUTTER }}

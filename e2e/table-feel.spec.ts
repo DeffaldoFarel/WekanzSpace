@@ -295,3 +295,27 @@ test("menu kolom: sisipkan, duplikat, sembunyikan, dan bekukan", async ({
   await scroll()
   await expect.poll(() => left("Name")).toBeLessThan(before.name)
 })
+
+test("tombol baris baru memegang fokus sampai barisnya siap dinamai", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Lambat")
+  await page.route("**/collections/pages/records*", async (route) => {
+    if (route.request().method() === "POST") await page.waitForTimeout(600)
+    await route.fallback()
+  })
+  for (const name of ["New row", "New"]) {
+    const button = page.getByRole("button", { name, exact: true })
+    await button.click()
+    // Fokus yang lepas akan direbut menu sel yang sedang menutup.
+    await expect(button).toBeDisabled()
+    await expect(button).toBeFocused()
+    await button.click({ force: true })
+    await expect(page.locator('input[aria-label^="Name, "]')).toBeFocused()
+    await page.keyboard.type(`Lewat ${name}`)
+    await page.keyboard.press("Enter")
+  }
+  // Klik kedua selama menunggu tidak membuat baris lagi.
+  await expect(rowNames(page)).toHaveText(["Lewat New row", "Lewat New"])
+})
