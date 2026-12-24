@@ -49,7 +49,7 @@ export function CoverImage({ cover }: { cover: string }) {
       )}
       {image.isError && (
         <span className="flex h-full items-center justify-center text-xs text-muted-foreground">
-          Gambar sampul gagal dimuat.
+          Couldn’t load the cover image.
         </span>
       )}
     </span>
@@ -62,9 +62,9 @@ export function PageCover({ page, editable }: Props) {
   if (!cover) return null
   const remove = async () => {
     if (!(await updatePage(page.id, { cover: null }))) return
-    toast("Sampul dihapus.", {
+    toast("Cover removed.", {
       action: {
-        label: "Urungkan",
+        label: "Undo",
         onClick: () => void updatePage(page.id, { cover }),
       },
     })
@@ -87,7 +87,7 @@ export function PageCover({ page, editable }: Props) {
               />
             }
           >
-            Ganti sampul
+            Change cover
           </CoverPicker>
           <Button
             size="sm"
@@ -95,7 +95,7 @@ export function PageCover({ page, editable }: Props) {
             className="bg-background dark:bg-background"
             onClick={() => void remove()}
           >
-            Hapus sampul
+            Remove cover
           </Button>
         </div>
       )}
@@ -121,8 +121,8 @@ export function PageLook({ page, editable }: Props) {
               trigger={
                 <button
                   type="button"
-                  aria-label={`Ganti ikon ${page.icon}`}
-                  title="Ganti ikon"
+                  aria-label={`Change icon ${page.icon}`}
+                  title="Change icon"
                   className="p-1 outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring"
                 />
               }
@@ -141,12 +141,12 @@ export function PageLook({ page, editable }: Props) {
           <div className="-ml-2 flex opacity-0 transition-opacity group-focus-within/look:opacity-100 group-hover/head:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
             {!page.icon && (
               <EmojiPicker trigger={<AddButton />} onSelect={setIcon}>
-                <SmilePlusIcon /> Tambah ikon
+                <SmilePlusIcon /> Add icon
               </EmojiPicker>
             )}
             {!page.cover && (
               <CoverPicker page={page} trigger={<AddButton />}>
-                <ImagePlusIcon /> Tambah sampul
+                <ImagePlusIcon /> Add cover
               </CoverPicker>
             )}
           </div>
@@ -183,7 +183,7 @@ function CoverPicker({
   }
   const upload = async (file: File) => {
     if (!COVER_TYPES.includes(file.type)) {
-      toast.error("Pilih gambar PNG, JPG, WebP, GIF, atau AVIF.")
+      toast.error("Choose a PNG, JPG, WebP, GIF, or AVIF image.")
       return
     }
     setUploading(true)
@@ -204,7 +204,7 @@ function CoverPicker({
             <button
               key={name}
               type="button"
-              aria-label={`Sampul ${label}`}
+              aria-label={`${label} cover`}
               title={label}
               style={{ background: css }}
               className="h-10 outline-none hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
@@ -215,7 +215,7 @@ function CoverPicker({
         <input
           ref={input}
           type="file"
-          aria-label="Gambar sampul"
+          aria-label="Cover image"
           accept={COVER_TYPES.join(",")}
           className="hidden"
           onChange={(event) => {
@@ -230,7 +230,7 @@ function CoverPicker({
           onClick={() => input.current?.click()}
         >
           {uploading ? <ImageIcon /> : <UploadIcon />}
-          {uploading ? "Mengunggah…" : "Unggah gambar"}
+          {uploading ? "Uploading…" : "Upload image"}
         </Button>
       </PopoverContent>
     </Popover>

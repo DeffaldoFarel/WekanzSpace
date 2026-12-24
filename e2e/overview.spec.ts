@@ -23,7 +23,7 @@ const day = (date: number) =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(date)}`
 
 async function setDate(page: Page, row: string, value: string) {
-  await cell(page, "Tanggal", row).click()
+  await cell(page, "Date", row).click()
   await page.locator("input[type=date]").first().fill(value)
   await page.keyboard.press("Enter")
   await expect(page.locator("input[type=date]")).toHaveCount(0)
@@ -37,11 +37,11 @@ const setStatus = async (page: Page, row: string, name: string) => {
 async function shopping(page: Page) {
   await signIn(page)
   const url = await createTable(page, "Belanja")
-  await addColumn(page, "Angka", "Harga")
+  await addColumn(page, "Number", "Harga")
   for (const [name, price, status] of [
-    ["Beras", "60", "Selesai"],
-    ["Telur", "30", "Selesai"],
-    ["Kopi", "10", "Belum"],
+    ["Beras", "60", "Done"],
+    ["Telur", "30", "Done"],
+    ["Kopi", "10", "Not started"],
   ]) {
     await addRow(page, name)
     await fill(page, "Harga", name, price)
@@ -54,13 +54,13 @@ async function shopping(page: Page) {
 }
 
 const configure = (page: Page) =>
-  page.getByRole("button", { name: "Atur grafik" })
+  page.getByRole("button", { name: "Edit chart" })
 
 test("linimasa: geser, panjangkan, dan pasang tanggal", async ({ page }) => {
   await shopping(page)
-  await page.getByRole("button", { name: "Tambah tampilan" }).click()
-  await page.getByRole("menuitem", { name: "Linimasa" }).click()
-  await page.getByRole("button", { name: "Bulan", exact: true }).click()
+  await page.getByRole("button", { name: "Add view" }).click()
+  await page.getByRole("menuitem", { name: "Timeline" }).click()
+  await page.getByRole("button", { name: "Month", exact: true }).click()
 
   const bar = page.locator('[data-bar="Beras"]')
   await expect(bar).toBeVisible()
@@ -80,30 +80,32 @@ test("linimasa: geser, panjangkan, dan pasang tanggal", async ({ page }) => {
   }
   await dragBy(bar.locator('[data-edge="end"]'), 3)
   await expect(bar.getByRole("link")).toHaveAccessibleName(
-    /^Beras, 10.13 .* \d{4}$/
+    /^Beras, [A-Z][a-z]{2} 10\D+13, \d{4}$/
   )
   await dragBy(bar, 2)
-  await expect(bar.getByRole("link")).toHaveAccessibleName(/^Beras, 12.15 /)
+  await expect(bar.getByRole("link")).toHaveAccessibleName(
+    /^Beras, [A-Z][a-z]{2} 12\D+15, /
+  )
   await dragBy(bar.locator('[data-edge="start"]'), 9)
-  await expect(bar.getByRole("link")).toHaveAccessibleName(/^Beras, 15 /)
+  await expect(bar.getByRole("link")).toHaveAccessibleName(
+    /^Beras, [A-Z][a-z]{2} 15, /
+  )
 
   // Baris tanpa tanggal dipasang dengan klik di harinya.
-  const empty = page.getByRole("button", { name: "Pasang tanggal untuk Kopi" })
+  const empty = page.getByRole("button", { name: "Set a date for Kopi" })
   const box = (await empty.boundingBox())!
   await empty.click({
     position: { x: (box.width / days) * 4.5, y: box.height / 2 },
   })
   await expect(
     page.locator('[data-bar="Kopi"]').getByRole("link")
-  ).toHaveAccessibleName(/^Kopi, 5 /)
+  ).toHaveAccessibleName(/^Kopi, [A-Z][a-z]{2} 5, /)
 
   // Yang di luar layar bisa dituju, dan baris baru masuk ke linimasa.
-  await page.getByRole("button", { name: "Waktu berikutnya" }).click()
-  await page
-    .getByRole("button", { name: "Tampilkan Telur di linimasa" })
-    .click()
+  await page.getByRole("button", { name: "Next period" }).click()
+  await page.getByRole("button", { name: "Show Telur on the timeline" }).click()
   await expect(page.locator('[data-bar="Telur"]')).toBeVisible()
-  await page.getByRole("button", { name: "Tambah baris di linimasa" }).click()
+  await page.getByRole("button", { name: "Add row to timeline" }).click()
   await page.keyboard.type("Gula")
   await page.keyboard.press("Enter")
   await expect(page.locator('[data-bar="Gula"]')).toBeVisible()
@@ -111,78 +113,84 @@ test("linimasa: geser, panjangkan, dan pasang tanggal", async ({ page }) => {
 
   await page.reload()
   await expect(
-    page.getByRole("button", { name: "Bulan", exact: true })
+    page.getByRole("button", { name: "Month", exact: true })
   ).toHaveAttribute("aria-pressed", "true")
-  await expect(bar.getByRole("link")).toHaveAccessibleName(/^Beras, 15 /)
+  await expect(bar.getByRole("link")).toHaveAccessibleName(
+    /^Beras, [A-Z][a-z]{2} 15, /
+  )
   await bar.getByRole("link").click()
   await expect(titleBox(panel(page))).toHaveValue("Beras")
 })
 
 test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
   await shopping(page)
-  await page.getByRole("button", { name: "Tambah tampilan" }).click()
-  await page.getByRole("menuitem", { name: "Grafik" }).click()
-  const chart = page.getByRole("region", { name: "Jumlah baris per Status" })
-  await expect(chart.getByRole("listitem")).toHaveText(["Belum1", "Selesai2"])
+  await page.getByRole("button", { name: "Add view" }).click()
+  await page.getByRole("menuitem", { name: "Chart" }).click()
+  const chart = page.getByRole("region", { name: "Row count by Status" })
+  await expect(chart.getByRole("listitem")).toHaveText([
+    "Not started1",
+    "Done2",
+  ])
 
   await configure(page).click()
-  await page.getByLabel("Yang dihitung").selectOption({ label: "Harga" })
-  const total = page.getByRole("region", { name: "Total Harga per Status" })
-  await expect(total.getByRole("listitem")).toHaveText(["Belum10", "Selesai90"])
-  await page.getByRole("button", { name: "Lingkaran" }).click()
+  await page.getByLabel("What to measure").selectOption({ label: "Harga" })
+  const total = page.getByRole("region", { name: "Sum Harga by Status" })
   await expect(total.getByRole("listitem")).toHaveText([
-    "Belum1010%",
-    "Selesai9090%",
+    "Not started10",
+    "Done90",
   ])
-  await page.getByRole("button", { name: "Garis" }).click()
-  await page
-    .getByLabel("Kelompokkan menurut")
-    .selectOption({ label: "Tanggal" })
-  await page.getByLabel("Per", { exact: true }).selectOption({ label: "hari" })
+  await page.getByRole("button", { name: "Pie" }).click()
+  await expect(total.getByRole("listitem")).toHaveText([
+    "Not started1010%",
+    "Done9090%",
+  ])
+  await page.getByRole("button", { name: "Line" }).click()
+  await page.getByLabel("Group by").selectOption({ label: "Date" })
+  await page.getByLabel("By", { exact: true }).selectOption({ label: "day" })
   await page.keyboard.press("Escape")
-  await expect(page.getByText("1 baris tanpa Tanggal.")).toBeVisible()
+  await expect(page.getByText("1 row without Date.")).toBeVisible()
 
   // Dibaca lewat papan ketik, dan sebagai tabel.
-  const plot = page.getByRole("img", { name: /^Grafik Total Harga per hari/ })
+  const plot = page.getByRole("img", { name: /^Sum Harga by day chart/ })
   await plot.focus()
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("ArrowLeft")
   await page.keyboard.press("ArrowLeft")
   await expect(page.getByRole("status").filter({ hasText: "60" })).toBeVisible()
-  await page.getByRole("button", { name: "Lihat angkanya" }).click()
+  await page.getByRole("button", { name: "Show the numbers" }).click()
   await expect(page.getByRole("row")).toHaveCount(3)
 
   // Filter tampilan ikut berlaku.
   await configure(page).click()
-  await page.getByRole("button", { name: "Angka", exact: true }).click()
-  await page.getByLabel("Hitungannya").selectOption({ label: "Rata-rata" })
+  await page.getByRole("button", { name: "Number", exact: true }).click()
+  await page.getByLabel("Calculation").selectOption({ label: "Average" })
   await page.keyboard.press("Escape")
-  const average = page.getByRole("region", { name: "Rata-rata Harga" })
-  await expect(average).toContainText("33,3333")
-  await page.getByRole("button", { name: "Telusuri isi tabel" }).click()
+  const average = page.getByRole("region", { name: "Average Harga" })
+  await expect(average).toContainText("33.3333")
+  await page.getByRole("button", { name: "Search this table" }).click()
   await page.keyboard.type("beras")
   await expect(average).toContainText("60")
   await expectSaved(page)
   await page.reload()
-  await expect(average).toContainText("33,3333")
+  await expect(average).toContainText("33.3333")
 })
 
 test("halaman ringkasan menggabungkan grafik dan tabel", async ({ page }) => {
   const table = await shopping(page)
-  await page.getByRole("button", { name: "Dari template" }).click()
-  await page.getByRole("button", { name: /Halaman ringkasan/ }).click()
-  await expect(titleBox(page)).toHaveValue("Ringkasan")
+  await page.getByRole("button", { name: "Templates", exact: true }).click()
+  await page.getByRole("button", { name: /Dashboard page/ }).click()
+  await expect(titleBox(page)).toHaveValue("Dashboard")
   const add = async (what: string) => {
-    await page.getByRole("button", { name: "Tambah kartu" }).click()
-    await page.getByLabel("Yang ditampilkan").selectOption({ label: what })
-    await page.getByRole("button", { name: "Tambahkan" }).click()
+    await page.getByRole("button", { name: "Add card" }).click()
+    await page.getByLabel("What to show").selectOption({ label: what })
+    await page.getByRole("button", { name: "Add", exact: true }).click()
   }
   const cards = editor(page).locator("ul.grid > li")
-  await add("Grafik batang baru")
-  await add("Angka baru")
-  await add("Tampilan “Tabel”")
+  await add("New bar chart")
+  await add("New number")
+  await add("View “Table”")
   await expect(cards).toHaveCount(3)
-  await expect(cards.nth(1)).toContainText("Jumlah baris")
+  await expect(cards.nth(1)).toContainText("Row count")
   await expect(cards.nth(1)).toContainText("3")
   // Kartu grafik berdampingan, sedangkan tabelnya selebar halaman.
   const [a, b, c] = await Promise.all(
@@ -192,26 +200,26 @@ test("halaman ringkasan menggabungkan grafik dan tabel", async ({ page }) => {
   expect(c.width).toBeGreaterThan(a.width * 1.8)
 
   // Isi tabel di kartunya bisa diubah, dan grafiknya langsung mengikuti.
-  await setStatus(page, "Kopi", "Selesai")
-  await expect(cards.nth(0).getByRole("listitem")).toHaveText(["Selesai3"])
+  await setStatus(page, "Kopi", "Done")
+  await expect(cards.nth(0).getByRole("listitem")).toHaveText(["Done3"])
 
-  await page.getByRole("button", { name: "Menu kartu 2" }).click()
-  await page.getByRole("menuitem", { name: "Geser ke depan" }).click()
-  await expect(cards.nth(0).locator("h3")).toHaveText("Jumlah baris")
+  await page.getByRole("button", { name: "Card 2 menu" }).click()
+  await page.getByRole("menuitem", { name: "Move earlier" }).click()
+  await expect(cards.nth(0).locator("h3")).toHaveText("Row count")
   await expectSaved(page)
   await page.reload()
-  await expect(cards.nth(0).locator("h3")).toHaveText("Jumlah baris")
+  await expect(cards.nth(0).locator("h3")).toHaveText("Row count")
 
   // Tampilan yang dihapus dari tabelnya tidak merusak ringkasan.
   await page.goto(table)
-  await page.getByRole("button", { name: "Angka", exact: true }).click()
-  await page.getByRole("button", { name: "Angka", exact: true }).click()
-  await page.getByRole("button", { name: "Hapus tampilan" }).click()
+  await page.getByRole("button", { name: "Number", exact: true }).click()
+  await page.getByRole("button", { name: "Number", exact: true }).click()
+  await page.getByRole("button", { name: "Delete view" }).click()
   await expectSaved(page)
-  await sidebar(page).getByRole("link", { name: "Ringkasan" }).click()
-  await expect(cards.nth(0)).toContainText("Tampilan ini sudah dihapus")
-  await page.getByRole("button", { name: "Menu kartu 1" }).click()
-  await page.getByRole("menuitem", { name: "Hapus kartu" }).click()
+  await sidebar(page).getByRole("link", { name: "Dashboard" }).click()
+  await expect(cards.nth(0)).toContainText("This view was deleted")
+  await page.getByRole("button", { name: "Card 1 menu" }).click()
+  await page.getByRole("menuitem", { name: "Remove card" }).click()
   await expect(cards).toHaveCount(2)
 })
 
@@ -219,31 +227,29 @@ test("blok ringkasan ikut saat halamannya diduplikat", async ({ page }) => {
   await signIn(page)
   await createPage(page, "Proyek")
   await editor(page).locator("p").last().click()
-  await page.keyboard.type("/tabel data")
-  await page.getByRole("option", { name: /^Tabel data/ }).click()
+  await page.keyboard.type("/table view")
+  await page.getByRole("option", { name: /^Table view/ }).click()
   await nameTable(page, "Tugas")
-  await expect(page.getByRole("region", { name: "Tabel Tugas" })).toContainText(
-    "0 baris"
+  await expect(page.getByRole("region", { name: "Table Tugas" })).toContainText(
+    "0 rows"
   )
   await editor(page).locator("p").last().click()
   // Editor memasang kursornya sesaat setelah diklik.
   await page.waitForTimeout(150)
-  await page.keyboard.type("/ringkasan")
-  await page.getByRole("option", { name: /^Ringkasan/ }).click()
-  await page.getByRole("button", { name: "Tambah kartu" }).click()
-  await page
-    .getByLabel("Yang ditampilkan")
-    .selectOption({ label: "Angka baru" })
-  await page.getByRole("button", { name: "Tambahkan" }).click()
+  await page.keyboard.type("/dashboard")
+  await page.getByRole("option", { name: /^Dashboard/ }).click()
+  await page.getByRole("button", { name: "Add card" }).click()
+  await page.getByLabel("What to show").selectOption({ label: "New number" })
+  await page.getByRole("button", { name: "Add", exact: true }).click()
   await expectSaved(page)
-  await page.getByRole("button", { name: "Menu halaman" }).click()
-  await page.getByRole("menuitem", { name: "Duplikat" }).click()
-  await expect(titleBox(page)).toHaveValue("Proyek (salinan)")
+  await page.getByRole("button", { name: "Page menu" }).click()
+  await page.getByRole("menuitem", { name: "Duplicate" }).click()
+  await expect(titleBox(page)).toHaveValue("Proyek (copy)")
 
   // Baris baru di salinannya hanya dihitung di salinannya.
-  const number = page.getByRole("region", { name: "Jumlah baris" })
+  const number = page.getByRole("region", { name: "Row count" })
   await expect(number).toContainText("0")
-  await page.getByRole("button", { name: "Baris baru" }).click()
+  await page.getByRole("button", { name: "New row" }).click()
   await expect(number).toContainText("1")
   await expectSaved(page)
   await sidebar(page).getByRole("link", { name: "Proyek", exact: true }).click()

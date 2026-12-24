@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils"
 import { useState } from "react"
 import { PencilIcon, Trash2Icon, XIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -66,9 +67,9 @@ export function RowSelection({
       before.map(([id], index) => [id, after[index]])
     )
     if (!saved) return
-    toast(`“${column.name}” diubah di ${rows.length} baris.`, {
+    toast(`“${column.name}” changed in ${plural(rows.length, "row")}.`, {
       id: TOAST,
-      action: { label: "Urungkan", onClick: () => void save(column, before) },
+      action: { label: "Undo", onClick: () => void save(column, before) },
     })
   }
 
@@ -76,11 +77,11 @@ export function RowSelection({
     <div className="pointer-events-none sticky bottom-4 z-20 mt-2 flex justify-center">
       <div
         role="toolbar"
-        aria-label="Baris yang dipilih"
+        aria-label="Selected rows"
         className="pointer-events-auto flex items-center gap-1 border bg-popover p-1 text-xs shadow-md"
       >
         <span role="status" className="px-2 tabular-nums">
-          {rows.length} dipilih
+          {rows.length} selected
         </span>
         <Popover>
           <PopoverTrigger
@@ -92,30 +93,28 @@ export function RowSelection({
               />
             }
           >
-            <PencilIcon /> Ubah
+            <PencilIcon /> Edit
           </PopoverTrigger>
           <PopoverContent
             side="top"
             className="max-h-[min(24rem,var(--available-height))] w-80 gap-0 overflow-y-auto"
           >
             <p className="pb-1.5 text-muted-foreground">
-              Berlaku untuk {rows.length} baris. Yang isinya berbeda-beda tampak
-              kosong.
+              Applies to {rows.length} rows. Cells with differing values look
+              empty.
             </p>
             {editable.map((column) => (
               <div key={column.id} className="flex items-center" inert={busy}>
                 <div className="flex w-28 shrink-0 items-center gap-1.5 text-muted-foreground">
                   <ColumnIcon type={column.type} />
-                  <span className="truncate">
-                    {column.name || "Tanpa nama"}
-                  </span>
+                  <span className="truncate">{column.name || "Untitled"}</span>
                 </div>
                 <div className="min-w-0 flex-1 border-b hover:bg-muted">
                   <Cell
                     wrap
                     column={column}
                     value={sharedValue(rows, column)}
-                    rowName={`${rows.length} baris`}
+                    rowName={`${plural(rows.length, "row")}`}
                     onChange={(next) => void change(column, next)}
                     onCreateOption={(option) =>
                       updateDatabase(databaseId, addOption(column.id, option))
@@ -135,13 +134,13 @@ export function RowSelection({
             void trashRows(rows.map((row) => row.page))
           }}
         >
-          <Trash2Icon /> Hapus
+          <Trash2Icon /> Delete
         </Button>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Batal memilih"
-          title="Batal memilih"
+          aria-label="Clear selection"
+          title="Clear selection"
           onClick={onClear}
         >
           <XIcon />

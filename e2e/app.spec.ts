@@ -17,24 +17,24 @@ test("menulis, memuat ulang, keluar, lalu masuk lagi", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   const { email, password } = await signIn(page)
-  await createPage(page, "Catatan rapat", "Anggaran disetujui")
+  await createPage(page, "Meeting notes", "Anggaran disetujui")
 
   await page.reload()
-  await expect(titleBox(page)).toHaveValue("Catatan rapat")
+  await expect(titleBox(page)).toHaveValue("Meeting notes")
   await expect(editor(page)).toContainText("Anggaran disetujui")
 
-  await page.getByRole("button", { name: "Menu akun" }).click()
-  await page.getByRole("menuitem", { name: "Keluar" }).click()
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await page.getByRole("menuitem", { name: "Log out" }).click()
   await expect(page).toHaveURL(/\/login$/)
 
   await page.getByLabel("Email").fill(email)
-  await page.getByLabel("Kata sandi").fill("salah-sekali")
-  await page.getByRole("button", { name: "Masuk" }).click()
+  await page.getByLabel("Password").fill("salah-sekali")
+  await page.getByRole("button", { name: "Log in" }).click()
   await expect(page.getByRole("alert")).toHaveText(
-    "Email atau kata sandi salah."
+    "Incorrect email or password."
   )
-  await page.getByLabel("Kata sandi").fill(password)
-  await page.getByRole("button", { name: "Masuk" }).click()
+  await page.getByLabel("Password").fill(password)
+  await page.getByRole("button", { name: "Log in" }).click()
   await expect(editor(page)).toContainText("Anggaran disetujui")
   expect(errors).toEqual([])
 })
@@ -61,9 +61,7 @@ test("halaman bertingkat, seret, dan urutan bertahan", async ({ page }) => {
     sidebar(page).getByRole("link", { name, exact: true })
 
   await link("Proyek").hover()
-  await page
-    .getByRole("button", { name: "Tambah sub-halaman di Proyek" })
-    .click()
+  await page.getByRole("button", { name: "Add sub-page to Proyek" }).click()
   await titleBox(page).fill("Rencana")
   await expectSaved(page)
   await expect(sidebar(page).getByRole("link")).toHaveText([
@@ -107,45 +105,43 @@ test("mencari judul dan isi, tanpa halaman di sampah", async ({ page }) => {
   await expect(titleBox(page)).toHaveValue("Resep")
 
   await sidebar(page).getByRole("link", { name: "Resep" }).hover()
-  await page.getByRole("button", { name: "Menu Resep" }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
+  await page.getByRole("button", { name: "Resep menu" }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
   await expect(titleBox(page)).toHaveValue("Belanja")
   await page.keyboard.press("Control+k")
   await dialog.getByRole("combobox").fill("kampung")
-  await expect(dialog).toContainText("Tidak ada halaman yang cocok.")
+  await expect(dialog).toContainText("No matching pages.")
 })
 
 test("sampah: pulihkan dan hapus permanen beserta isinya", async ({ page }) => {
   await signIn(page)
   await createPage(page, "Induk")
   await sidebar(page).getByRole("link", { name: "Induk" }).hover()
-  await page
-    .getByRole("button", { name: "Tambah sub-halaman di Induk" })
-    .click()
+  await page.getByRole("button", { name: "Add sub-page to Induk" }).click()
   await titleBox(page).fill("Anak")
   await expectSaved(page)
 
   const trash = async () => {
     await sidebar(page).getByRole("link", { name: "Induk" }).hover()
-    await page.getByRole("button", { name: "Menu Induk" }).click()
-    await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
-    await expect(page.getByText("Belum ada halaman")).toBeVisible()
-    await page.getByRole("link", { name: "Sampah" }).click()
+    await page.getByRole("button", { name: "Induk menu" }).click()
+    await page.getByRole("menuitem", { name: "Move to Trash" }).click()
+    await expect(page.getByText("No pages yet")).toBeVisible()
+    await page.getByRole("link", { name: "Trash" }).click()
   }
   await trash()
-  await page.getByRole("button", { name: "Pulihkan" }).click()
-  await expect(page.getByText("Sampah kosong.")).toBeVisible()
+  await page.getByRole("button", { name: "Restore" }).click()
+  await expect(page.getByText("Trash is empty.")).toBeVisible()
   await expect(sidebar(page).getByRole("link")).toHaveText(["Induk", "Anak"])
 
   await sidebar(page).getByRole("link", { name: "Induk" }).click()
   await trash()
-  await page.getByRole("button", { name: "Hapus permanen" }).click()
+  await page.getByRole("button", { name: "Delete permanently" }).click()
   const dialog = page.getByRole("alertdialog")
-  await expect(dialog).toContainText("1 sub-halamannya")
-  await dialog.getByRole("button", { name: "Hapus permanen" }).click()
-  await expect(page.getByText("Sampah kosong.")).toBeVisible()
+  await expect(dialog).toContainText("1 sub-page")
+  await dialog.getByRole("button", { name: "Delete permanently" }).click()
+  await expect(page.getByText("Trash is empty.")).toBeVisible()
   await page.reload()
-  await expect(page.getByText("Sampah kosong.")).toBeVisible()
+  await expect(page.getByText("Trash is empty.")).toBeVisible()
 })
 
 test("gambar tampil lagi setelah dimuat ulang dan tidak bisa dibuka tanpa login", async ({
@@ -155,8 +151,8 @@ test("gambar tampil lagi setelah dimuat ulang dan tidak bisa dibuka tanpa login"
   await signIn(page)
   await createPage(page, "Album")
   await titleBox(page).press("Enter")
-  await page.keyboard.type("/gambar")
-  await page.getByRole("option", { name: /Gambar/ }).click()
+  await page.keyboard.type("/image")
+  await page.getByRole("option", { name: /^Image/ }).click()
   const uploaded = page.waitForResponse(
     (r) => r.url().includes("/page_files/") && r.request().method() === "POST"
   )
@@ -195,14 +191,12 @@ test("dua tab: perubahan yang lebih baru tidak pernah tertimpa diam-diam", async
   await editor(page).getByText("awal").click()
   await page.keyboard.press("End")
   await page.keyboard.type(" dari tab satu")
-  await expect(page.getByRole("alert")).toContainText("juga diubah")
+  await expect(page.getByRole("alert")).toContainText("was also changed")
   await other.reload()
   await expect(editor(other)).toContainText("awal dari tab dua")
 
-  await page
-    .getByRole("button", { name: "Simpan punya saya sebagai salinan" })
-    .click()
-  await expect(titleBox(page)).toHaveValue("Bersama (salinan)")
+  await page.getByRole("button", { name: "Save mine as a copy" }).click()
+  await expect(titleBox(page)).toHaveValue("Bersama (copy)")
   await expect(editor(page)).toContainText("awal dari tab satu")
   await page.goto(url)
   await expect(editor(page)).toContainText("awal dari tab dua")
@@ -217,7 +211,7 @@ test("server terputus: tulisan bertahan walau tab dimuat ulang", async ({
   await editor(page).getByText("sebelum").click()
   await page.keyboard.press("End")
   await page.keyboard.type(" terowongan")
-  await expect(saveStatus(page)).toContainText("Belum tersimpan")
+  await expect(saveStatus(page)).toContainText("Not saved")
 
   page.on("dialog", (dialog) => void dialog.accept())
   await page.unroute("**/api/p/**")
@@ -238,7 +232,7 @@ test("pengguna lain tidak bisa membuka halaman", async ({ page, browser }) => {
   const stranger = await context.newPage()
   await register(stranger, "Budi")
   await stranger.goto(url)
-  await expect(stranger.getByText("Halaman ini tidak ditemukan.")).toBeVisible()
+  await expect(stranger.getByText("This page wasn’t found.")).toBeVisible()
   await expect(sidebar(stranger).getByRole("link")).toHaveCount(0)
   await context.close()
 })
@@ -267,35 +261,35 @@ test("sesi yang kedaluwarsa diperpanjang bersamaan di dua tab", async ({
 
 test("lupa kata sandi lewat tautan email", async ({ page }) => {
   const email = await register(page)
-  await page.getByRole("button", { name: "Menu akun" }).click()
-  await page.getByRole("menuitem", { name: "Keluar" }).click()
-  await page.getByRole("link", { name: "Lupa kata sandi" }).click()
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await page.getByRole("menuitem", { name: "Log out" }).click()
+  await page.getByRole("link", { name: "Forgot password" }).click()
   await page.getByLabel("Email").fill(email)
-  await page.getByRole("button", { name: "Kirim tautan" }).click()
-  await expect(page.getByText("Periksa email Anda")).toBeVisible()
+  await page.getByRole("button", { name: "Send link" }).click()
+  await expect(page.getByText("Check your email")).toBeVisible()
 
   await page.goto(await emailLink(email, "confirm-password-reset"))
   await expect(page).toHaveURL(/\/reset-password/)
-  await page.getByLabel("Kata sandi").fill("sandi-baru-456")
-  await page.getByRole("button", { name: "Simpan" }).click()
+  await page.getByLabel("Password").fill("sandi-baru-456")
+  await page.getByRole("button", { name: "Save" }).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel("Email").fill(email)
-  await page.getByLabel("Kata sandi").fill("sandi-baru-456")
-  await page.getByRole("button", { name: "Masuk" }).click()
-  await expect(page.getByRole("button", { name: "Menu akun" })).toBeVisible()
+  await page.getByLabel("Password").fill("sandi-baru-456")
+  await page.getByRole("button", { name: "Log in" }).click()
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible()
 })
 
 test("verifikasi email", async ({ page }) => {
   const email = await register(page)
-  const menu = page.getByRole("button", { name: "Menu akun" })
-  const verify = page.getByRole("menuitem", { name: "Verifikasi email" })
+  const menu = page.getByRole("button", { name: "Account menu" })
+  const verify = page.getByRole("menuitem", { name: "Verify email" })
   await menu.click()
   await verify.click()
-  await expect(page.getByText("Tautan verifikasi dikirim")).toBeVisible()
+  await expect(page.getByText("A verification link was sent")).toBeVisible()
   await page.goto(await emailLink(email, "verify-email"))
-  await expect(page.getByText("Belum ada halaman")).toBeVisible()
+  await expect(page.getByText("No pages yet")).toBeVisible()
   await menu.click()
-  await expect(page.getByRole("menuitem", { name: "Keluar" })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "Log out" })).toBeVisible()
   await expect(verify).toHaveCount(0)
 })
 
@@ -330,10 +324,10 @@ test("riwayat: isi yang terhapus bisa dilihat dan dipulihkan", async ({
 }) => {
   await signIn(page)
   await createPage(page, "Rendang", LONG)
-  const history = page.getByRole("button", { name: "Riwayat halaman" })
+  const history = page.getByRole("button", { name: "Page history" })
   const dialog = page.getByRole("dialog")
   await history.click()
-  await expect(dialog).toContainText("Belum ada versi lama")
+  await expect(dialog).toContainText("No earlier versions")
   await page.keyboard.press("Escape")
 
   const recorded = () =>
@@ -353,7 +347,7 @@ test("riwayat: isi yang terhapus bisa dilihat dan dipulihkan", async ({
 
   await history.click()
   await expect(dialog.locator(".bn-editor")).toContainText(LONG)
-  await dialog.getByRole("button", { name: "Pulihkan versi ini" }).click()
+  await dialog.getByRole("button", { name: "Restore this version" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(editor(page)).toContainText(LONG)
   await page.reload()
@@ -361,7 +355,7 @@ test("riwayat: isi yang terhapus bisa dilihat dan dipulihkan", async ({
 
   // Isi sebelum pemulihan juga tidak hilang.
   await history.click()
-  const versions = dialog.getByRole("list", { name: "Versi" })
+  const versions = dialog.getByRole("list", { name: "Version" })
   await expect(versions.getByRole("button")).toHaveCount(2)
   await expect(dialog.locator(".bn-editor")).toContainText("baru")
 })
@@ -381,11 +375,11 @@ test("riwayat: versi tab lain yang ditimpa tetap tersimpan", async ({
   await editor(page).getByText("awal").click()
   await page.keyboard.press("End")
   await page.keyboard.type(" dari tab satu")
-  await page.getByRole("button", { name: "Timpa dengan punya saya" }).click()
+  await page.getByRole("button", { name: "Overwrite with mine" }).click()
   await expectSaved(page)
   await page.reload()
   await expect(editor(page)).toContainText("awal dari tab satu")
-  await page.getByRole("button", { name: "Riwayat halaman" }).click()
+  await page.getByRole("button", { name: "Page history" }).click()
   await expect(page.getByRole("dialog").locator(".bn-editor")).toContainText(
     "awal dari tab dua"
   )

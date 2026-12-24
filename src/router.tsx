@@ -77,9 +77,9 @@ export const router = createRouter({
   defaultNotFoundComponent: () => <Navigate to="/" replace />,
   defaultErrorComponent: ({ error }) => (
     <div className="flex h-full min-h-60 flex-col items-center justify-center gap-3 p-6 text-sm">
-      <p>Terjadi kesalahan: {errorMessage(error)}</p>
+      <p>Something went wrong: {errorMessage(error)}</p>
       <Button variant="outline" onClick={() => window.location.reload()}>
-        Muat ulang
+        Reload
       </Button>
     </div>
   ),

@@ -25,12 +25,12 @@ export type FormulaType =
   "number" | "text" | "date" | "checkbox" | "list" | "empty"
 
 const TYPE_NAMES: Record<FormulaType, string> = {
-  number: "angka",
-  text: "teks",
-  date: "tanggal",
-  checkbox: "ya/tidak",
-  list: "daftar",
-  empty: "kosong",
+  number: "number",
+  text: "text",
+  date: "date",
+  checkbox: "true/false",
+  list: "list",
+  empty: "empty",
 }
 
 export class FormulaError extends Error {}
@@ -52,7 +52,7 @@ const numberColumn: Column = { id: "", name: "", type: "number" }
 function toText(value: Value, type: FormulaType): string {
   if (value === null) return ""
   if (Array.isArray(value)) return value.join(", ")
-  if (typeof value === "boolean") return value ? "Ya" : "Tidak"
+  if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "number") return formatValue(numberColumn, value)
   return type === "date" ? formatRange(value) : value
 }
@@ -61,7 +61,7 @@ const asText = (node: Node): Node => ({
   run: (context) => toText(node.run(context), node.type),
 })
 
-const lower = (value: Value) => String(value).toLocaleLowerCase("id")
+const lower = (value: Value) => String(value).toLocaleLowerCase("en")
 const startOf = (value: Value) => parseRange(value)!.start
 const endOf = (value: Value) => {
   const { start, end } = parseRange(value)!
@@ -80,7 +80,7 @@ function addMonths(value: string, by: number): string | null {
   return valid(joinRange({ start: move(start), end: end && move(end) }))
 }
 
-const collator = new Intl.Collator("id", { numeric: true })
+const collator = new Intl.Collator("en", { numeric: true })
 
 function compareValues(left: Value, right: Value, type: FormulaType): number {
   if (type === "date") {
@@ -106,9 +106,7 @@ function expectType(node: Node, type: FormulaType, where: string): Node {
   if (type === "text" && node.type === "list") return asText(node)
   return accepts(node, type)
     ? node
-    : fail(
-        `${where} membutuhkan ${TYPE_NAMES[type]}, bukan ${TYPE_NAMES[node.type]}.`
-      )
+    : fail(`${where} needs ${TYPE_NAMES[type]}, not ${TYPE_NAMES[node.type]}.`)
 }
 
 /** Fungsi biasa: hasilnya kosong bila salah satu isiannya kosong. */
@@ -167,7 +165,7 @@ const round = (value: number, digits = 0) => {
     shift(Math.round(shift(Math.abs(value), places)), -places)
   )
 }
-const weekday = new Intl.DateTimeFormat("id-ID", {
+const weekday = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
   timeZone: "UTC",
 })
@@ -185,12 +183,12 @@ type FunctionInfo = {
 
 export const FUNCTIONS: FunctionInfo[] = [
   {
-    names: ["jika", "if"],
-    usage: "syarat, bila ya, bila tidak",
-    help: "Pilih hasil menurut syarat",
+    names: ["if", "jika"],
+    usage: "condition, if true, if false",
+    help: "Pick a result based on a condition",
     count: [2, 3],
     build: ([condition, yes, no = emptyNode]) => {
-      expectType(condition, "checkbox", "Syarat jika")
+      expectType(condition, "checkbox", "The if condition")
       const [a, b] = unify(yes, no)
       return {
         type: typeOfBoth(a, b),
@@ -199,9 +197,9 @@ export const FUNCTIONS: FunctionInfo[] = [
     },
   },
   {
-    names: ["jikakosong", "ifempty"],
-    usage: "nilai, pengganti",
-    help: "Pengganti bila nilainya kosong",
+    names: ["ifempty", "jikakosong"],
+    usage: "value, fallback",
+    help: "Fallback when the value is empty",
     count: [2, 2],
     build: ([value, other]) => {
       const [a, b] = unify(value, other)
@@ -215,9 +213,9 @@ export const FUNCTIONS: FunctionInfo[] = [
     },
   },
   {
-    names: ["kosong", "empty"],
-    usage: "nilai",
-    help: "Ya bila belum diisi",
+    names: ["empty", "kosong"],
+    usage: "value",
+    help: "True when not filled in",
     count: [1, 1],
     build: ([value]) => ({
       type: "checkbox",
@@ -228,150 +226,150 @@ export const FUNCTIONS: FunctionInfo[] = [
     }),
   },
   {
-    names: ["bulatkan", "round"],
-    usage: "angka, desimal",
-    help: "Bulatkan ke sekian desimal",
+    names: ["round", "bulatkan"],
+    usage: "number, decimals",
+    help: "Round to a number of decimals",
     count: [1, 2],
     build: plain(["number", "number"], "number", round),
   },
   {
-    names: ["bulatatas", "ceil"],
-    usage: "angka",
-    help: "Bulatkan ke atas",
+    names: ["ceil", "bulatatas"],
+    usage: "number",
+    help: "Round up",
     count: [1, 1],
     build: plain(["number"], "number", Math.ceil),
   },
   {
-    names: ["bulatbawah", "floor"],
-    usage: "angka",
-    help: "Bulatkan ke bawah",
+    names: ["floor", "bulatbawah"],
+    usage: "number",
+    help: "Round down",
     count: [1, 1],
     build: plain(["number"], "number", Math.floor),
   },
   {
-    names: ["mutlak", "abs"],
-    usage: "angka",
-    help: "Buang tanda minusnya",
+    names: ["abs", "mutlak"],
+    usage: "number",
+    help: "Remove the minus sign",
     count: [1, 1],
     build: plain(["number"], "number", Math.abs),
   },
   {
-    names: ["total", "sum"],
-    usage: "angka, …",
-    help: "Jumlahkan; yang kosong dilewati",
+    names: ["sum", "total"],
+    usage: "number, …",
+    help: "Add up; empty values are skipped",
     count: [1, 50],
     build: over((numbers) => numbers.reduce((a, b) => a + b, 0)),
   },
   {
-    names: ["rata", "average"],
-    usage: "angka, …",
-    help: "Rata-rata; yang kosong dilewati",
+    names: ["average", "rata"],
+    usage: "number, …",
+    help: "Average; empty values are skipped",
     count: [1, 50],
     build: over((n) => n.reduce((a, b) => a + b, 0) / n.length),
   },
   {
-    names: ["terkecil", "min"],
-    usage: "angka, …",
-    help: "Angka terkecil",
+    names: ["min", "terkecil"],
+    usage: "number, …",
+    help: "Smallest number",
     count: [1, 50],
     build: over((numbers) => Math.min(...numbers)),
   },
   {
-    names: ["terbesar", "max"],
-    usage: "angka, …",
-    help: "Angka terbesar",
+    names: ["max", "terbesar"],
+    usage: "number, …",
+    help: "Largest number",
     count: [1, 50],
     build: over((numbers) => Math.max(...numbers)),
   },
   {
-    names: ["hariini", "today"],
+    names: ["today", "hariini"],
     usage: "",
-    help: "Tanggal hari ini",
+    help: "Today’s date",
     count: [0, 0],
     build: () => ({ type: "date", run: ({ today }) => today }),
   },
   {
-    names: ["tanggal", "date"],
-    usage: "teks",
-    help: 'Tanggal dari tulisan, misalnya "24/12/2026"',
+    names: ["date", "tanggal"],
+    usage: "text",
+    help: 'A date from text, such as "12/24/2026"',
     count: [1, 1],
     build: plain(["text"], "date", readRange),
   },
   {
-    names: ["selisihhari", "days"],
-    usage: "dari, sampai",
-    help: "Banyaknya hari di antaranya",
+    names: ["days", "selisihhari"],
+    usage: "from, to",
+    help: "Number of days between them",
     count: [2, 2],
     build: plain(["date", "date"], "number", (from: string, to: string) =>
       daysBetween(dayOf(startOf(from)), dayOf(startOf(to)))
     ),
   },
   {
-    names: ["tambahhari", "adddays"],
-    usage: "tanggal, hari",
-    help: "Geser sekian hari",
+    names: ["adddays", "tambahhari"],
+    usage: "date, days",
+    help: "Shift by a number of days",
     count: [2, 2],
     build: plain(["date", "number"], "date", (date: string, by: number) =>
       valid(shiftRange(date, Math.round(by)))
     ),
   },
   {
-    names: ["tambahbulan", "addmonths"],
-    usage: "tanggal, bulan",
-    help: "Geser sekian bulan",
+    names: ["addmonths", "tambahbulan"],
+    usage: "date, months",
+    help: "Shift by a number of months",
     count: [2, 2],
     build: plain(["date", "number"], "date", (date: string, by: number) =>
       addMonths(date, Math.round(by))
     ),
   },
   {
-    names: ["mulai", "start"],
-    usage: "tanggal",
-    help: "Awal rentang",
+    names: ["start", "mulai"],
+    usage: "date",
+    help: "Start of the range",
     count: [1, 1],
     build: plain(["date"], "date", startOf),
   },
   {
-    names: ["selesai", "end"],
-    usage: "tanggal",
-    help: "Akhir rentang",
+    names: ["end", "selesai"],
+    usage: "date",
+    help: "End of the range",
     count: [1, 1],
     build: plain(["date"], "date", endOf),
   },
   {
-    names: ["hari", "day"],
-    usage: "tanggal",
-    help: "Tanggalnya, 1 sampai 31",
+    names: ["day", "hari"],
+    usage: "date",
+    help: "Day of the month, 1 to 31",
     count: [1, 1],
     build: plain(["date"], "number", (d) => Number(startOf(d).slice(8, 10))),
   },
   {
-    names: ["bulan", "month"],
-    usage: "tanggal",
-    help: "Bulannya, 1 sampai 12",
+    names: ["month", "bulan"],
+    usage: "date",
+    help: "Month, 1 to 12",
     count: [1, 1],
     build: plain(["date"], "number", (d) => Number(startOf(d).slice(5, 7))),
   },
   {
-    names: ["tahun", "year"],
-    usage: "tanggal",
-    help: "Tahunnya",
+    names: ["year", "tahun"],
+    usage: "date",
+    help: "Year",
     count: [1, 1],
     build: plain(["date"], "number", (d) => Number(startOf(d).slice(0, 4))),
   },
   {
-    names: ["namahari", "weekday"],
-    usage: "tanggal",
-    help: "Senin sampai Minggu",
+    names: ["weekday", "namahari"],
+    usage: "date",
+    help: "Sunday to Saturday",
     count: [1, 1],
     build: plain(["date"], "text", (d) =>
       weekday.format(new Date(`${dayOf(startOf(d))}T00:00:00Z`))
     ),
   },
   {
-    names: ["berisi", "contains"],
-    usage: "teks atau daftar, dicari",
-    help: "Ya bila memuat tulisan itu",
+    names: ["contains", "berisi"],
+    usage: "text or list, search",
+    help: "True when it contains that text",
     count: [2, 2],
     build: ([where, what], name) => {
       const text = expectType(what, "text", name)
@@ -389,9 +387,9 @@ export const FUNCTIONS: FunctionInfo[] = [
     },
   },
   {
-    names: ["banyak", "count"],
-    usage: "daftar",
-    help: "Banyaknya pilihan atau relasi",
+    names: ["count", "banyak"],
+    usage: "list",
+    help: "Number of options or relations",
     count: [1, 1],
     build: ([list], name) => {
       expectType(list, "list", name)
@@ -405,16 +403,16 @@ export const FUNCTIONS: FunctionInfo[] = [
     },
   },
   {
-    names: ["teks", "text"],
-    usage: "nilai",
-    help: "Ubah menjadi teks",
+    names: ["text", "teks"],
+    usage: "value",
+    help: "Convert to text",
     count: [1, 1],
     build: ([value]) => asText(value),
   },
   {
-    names: ["angka", "number"],
-    usage: "teks",
-    help: "Ubah menjadi angka; ya berarti 1",
+    names: ["number", "angka"],
+    usage: "text",
+    help: "Convert to a number; true is 1",
     count: [1, 1],
     build: ([value], name) => {
       if (value.type === "checkbox" || value.type === "number") {
@@ -428,30 +426,30 @@ export const FUNCTIONS: FunctionInfo[] = [
     },
   },
   {
-    names: ["panjang", "length"],
-    usage: "teks",
-    help: "Banyaknya huruf",
+    names: ["length", "panjang"],
+    usage: "text",
+    help: "Number of characters",
     count: [1, 1],
     build: plain(["text"], "number", (text: string) => [...text].length),
   },
   {
-    names: ["hurufbesar", "upper"],
-    usage: "teks",
-    help: "HURUF BESAR",
+    names: ["upper", "hurufbesar"],
+    usage: "text",
+    help: "UPPERCASE",
     count: [1, 1],
-    build: plain(["text"], "text", (t: string) => t.toLocaleUpperCase("id")),
+    build: plain(["text"], "text", (t: string) => t.toLocaleUpperCase("en")),
   },
   {
-    names: ["hurufkecil", "lower"],
-    usage: "teks",
-    help: "huruf kecil",
+    names: ["lower", "hurufkecil"],
+    usage: "text",
+    help: "lowercase",
     count: [1, 1],
     build: plain(["text"], "text", lower),
   },
   {
-    names: ["ganti", "replace"],
-    usage: "teks, dicari, pengganti",
-    help: "Ganti sebagian tulisan",
+    names: ["replace", "ganti"],
+    usage: "text, search, replacement",
+    help: "Replace part of the text",
     count: [3, 3],
     build: ([text, search, next], name) => {
       const [a, b, c] = [text, search, next].map((node) =>
@@ -491,8 +489,8 @@ function tokenize(source: string): Token[] {
       const rest = source.slice(at).trim()
       fail(
         rest.startsWith('"')
-          ? "Tanda kutipnya belum ditutup."
-          : `“${[...rest][0]}” tidak dikenal di sini.`
+          ? "A quote isn’t closed."
+          : `“${[...rest][0]}” isn’t recognized here.`
       )
     }
     const [, number, quoted, curly, column, name, symbol] = match!
@@ -541,20 +539,20 @@ export function compile(
     return token.text
   }
   const close = () => {
-    if (!take("symbol", ")")) unexpected("Tanda “)” belum ada.")
+    if (!take("symbol", ")")) unexpected("A “)” is missing.")
   }
   const unexpected = (atEnd: string): never => {
     const { kind, text } = peek()
     if (kind === "end") return fail(atEnd)
     if (text === "," || text === ";") {
       return fail(
-        "Koma hanya memisahkan isian fungsi. Untuk desimal pakai titik, misalnya 1.5."
+        "Commas only separate function arguments. Use a dot for decimals, such as 1.5."
       )
     }
     return fail(
       kind === "column"
-        ? "Ada kolom yang belum dihubungkan dengan tanda seperti + atau *."
-        : `“${text}” tidak pada tempatnya.`
+        ? "A column isn’t connected with an operator such as + or *."
+        : `“${text}” doesn’t belong here.`
     )
   }
 
@@ -570,7 +568,7 @@ export function compile(
   }
   const logic = (a: Node, b: Node, or: boolean): Node => {
     for (const node of [a, b]) {
-      expectType(node, "checkbox", or ? "“atau”" : "“dan”")
+      expectType(node, "checkbox", or ? "“or”" : "“and”")
     }
     return {
       type: "checkbox",
@@ -582,7 +580,7 @@ export function compile(
   }
   const negation = (): Node => {
     if (!take("name", "bukan", "not")) return comparison()
-    const node = expectType(negation(), "checkbox", "“bukan”")
+    const node = expectType(negation(), "checkbox", "“not”")
     return { type: "checkbox", run: (context) => !node.run(context) }
   }
   const comparison = (): Node => {
@@ -594,9 +592,7 @@ export function compile(
     )
     const type = typeOfBoth(a, b)
     if (!accepts(a, type) || !accepts(b, type)) {
-      fail(
-        `Tidak bisa membandingkan ${TYPE_NAMES[a.type]} dengan ${TYPE_NAMES[b.type]}.`
-      )
+      fail(`Can’t compare ${TYPE_NAMES[a.type]} with ${TYPE_NAMES[b.type]}.`)
     }
     const test = COMPARISONS[symbol]
     return {
@@ -705,7 +701,7 @@ export function compile(
       return inside
     }
     const name = take("name")
-    if (name === null) return unexpected("Rumusnya belum selesai.")
+    if (name === null) return unexpected("The formula isn’t finished.")
     if (!take("symbol", "(")) {
       if (name === "benar" || name === "true") {
         return { type: "checkbox", run: () => true }
@@ -716,12 +712,12 @@ export function compile(
       if (name === "kosong" || name === "empty") return emptyNode
       return fail(
         byName.has(name)
-          ? `Tulis kurung setelah ${token.text}, misalnya ${name}(…).`
-          : `“${name}” tidak dikenal. Kolom ditulis dengan kurung siku, misalnya [${name}].`
+          ? `Add parentheses after ${token.text}, such as ${name}(…).`
+          : `“${name}” isn’t recognized. Write columns in square brackets, such as [${name}].`
       )
     }
     const info = byName.get(name)
-    if (!info) return fail(`Fungsi ${name}(…) tidak ada.`)
+    if (!info) return fail(`There’s no ${name}(…) function.`)
     const args: Node[] = []
     if (!take("symbol", ")")) {
       do args.push(either())
@@ -730,12 +726,12 @@ export function compile(
     }
     const [least, most] = info.count
     if (args.length < least || args.length > most) {
-      return fail(`Isian ${name} adalah ${name}(${info.usage}).`)
+      return fail(`Use ${name} as ${name}(${info.usage}).`)
     }
     return info.build(args, name)
   }
 
-  if (peek().kind === "end") fail("Rumusnya masih kosong.")
+  if (peek().kind === "end") fail("The formula is empty.")
   const root = either()
   if (peek().kind !== "end") unexpected("")
   const result =
@@ -769,7 +765,7 @@ export function columnLabels(columns: Column[]): Map<string, string> {
   const used: { name: string }[] = []
   return new Map(
     columns.map((column) => {
-      const name = uniqueName(column.name.trim() || "Tanpa nama", used)
+      const name = uniqueName(column.name.trim() || "Untitled", used)
       used.push({ name })
       return [column.id, name]
     })
@@ -784,7 +780,7 @@ export function toEditable(formula: string, columns: Column[]): string {
   return formula.replace(REFERENCES, (match, _name, id?: string) =>
     id === undefined
       ? match
-      : columnReference(labels.get(id) ?? "kolom yang sudah dihapus")
+      : columnReference(labels.get(id) ?? "deleted column")
   )
 }
 
@@ -797,6 +793,6 @@ export function toStored(text: string, columns: Column[]): string {
     if (name === undefined) return match
     const label = name.replace(/\\(.)/gs, "$1").trim()
     const id = ids.get(lower(label))
-    return id ? `{${id}}` : fail(`Kolom “${label}” tidak ada.`)
+    return id ? `{${id}}` : fail(`There’s no “${label}” column.`)
   })
 }

@@ -14,7 +14,7 @@ export async function deleteAccount(password: string) {
     const wrong =
       error instanceof ClientResponseError &&
       error.code === "INVALID_CREDENTIALS"
-    throw wrong ? new Error("Kata sandi salah.") : error
+    throw wrong ? new Error("Incorrect password.") : error
   })
   for (;;) {
     const pages = await fetchPages()

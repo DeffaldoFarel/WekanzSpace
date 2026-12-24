@@ -55,8 +55,8 @@ export function RowTemplates({
             <Button
               size="icon-sm"
               disabled={disabled}
-              aria-label="Template baris"
-              title="Template baris"
+              aria-label="Row templates"
+              title="Row templates"
               className="border-l border-l-primary-foreground/25"
             />
           }
@@ -66,13 +66,13 @@ export function RowTemplates({
         <PopoverContent align="end" className="w-72 gap-1 p-2">
           {templates.length === 0 && (
             <p className="px-1 pb-1 text-muted-foreground">
-              Template menyimpan isi kolom dan tulisan yang sering dipakai,
-              untuk baris baru di tabel ini.
+              Templates save the values and content you use often, for new rows
+              in this table.
             </p>
           )}
           <ul className="max-h-64 overflow-y-auto">
             {templates.map((page) => {
-              const name = page.title || "Tanpa judul"
+              const name = page.title || "Untitled"
               const repeat = database.automations?.repeats?.find(
                 (r) => r.template === page.id
               )
@@ -100,8 +100,8 @@ export function RowTemplates({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Ulangi template ${name}`}
-                    title="Ulangi menurut jadwal"
+                    aria-label={`Repeat template ${name}`}
+                    title="Repeat on a schedule"
                     onClick={() => {
                       setOpen(false)
                       setRepeating(page)
@@ -112,8 +112,8 @@ export function RowTemplates({
                   <Link
                     to="/p/$pageId"
                     params={{ pageId: page.id }}
-                    aria-label={`Ubah template ${name}`}
-                    title="Ubah template"
+                    aria-label={`Edit template ${name}`}
+                    title="Edit template"
                     className={buttonVariants({
                       variant: "ghost",
                       size: "icon-sm",
@@ -124,8 +124,8 @@ export function RowTemplates({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Hapus template ${name}`}
-                    title="Pindahkan ke sampah"
+                    aria-label={`Delete template ${name}`}
+                    title="Move to Trash"
                     onClick={() => void trashRow(page, "Template")}
                   >
                     <Trash2Icon />
@@ -141,7 +141,7 @@ export function RowTemplates({
             className="w-full justify-start gap-2 font-normal"
             onClick={() => void create()}
           >
-            <PlusIcon /> Buat template
+            <PlusIcon /> New template
           </Button>
         </PopoverContent>
       </Popover>

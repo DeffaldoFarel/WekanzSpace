@@ -6,13 +6,13 @@ function Contents({ editor }: { editor: Parameters<typeof useHeadings>[0] }) {
   const headings = useHeadings(editor)
   return (
     <nav
-      aria-label="Daftar isi"
+      aria-label="Table of contents"
       contentEditable={false}
       className="w-full py-1 text-sm"
     >
       {headings.length === 0 ? (
         <p className="text-muted-foreground">
-          Daftar isi muncul di sini setelah halaman ini punya judul bagian.
+          The table of contents appears here once this page has headings.
         </p>
       ) : (
         <ul>

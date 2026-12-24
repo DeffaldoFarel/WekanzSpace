@@ -52,7 +52,7 @@ export function ViewTabs(props: TabsProps) {
   return (
     <div
       role="group"
-      aria-label="Tampilan"
+      aria-label="Views"
       className="mr-auto flex min-w-0 flex-wrap items-center gap-1"
     >
       {database.views.map((view) => {
@@ -100,8 +100,8 @@ function AddView({ database, onSelect }: TabsProps) {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Tambah tampilan"
-            title="Tambah tampilan"
+            aria-label="Add view"
+            title="Add view"
           />
         }
       >
@@ -140,9 +140,9 @@ function ViewSettings({
     )
   const remove = () => {
     updateDatabase(database.id, removeView(view.id))
-    toast(`Tampilan “${view.name || label}” dihapus.`, {
+    toast(`View “${view.name || label}” deleted.`, {
       action: {
-        label: "Urungkan",
+        label: "Undo",
         onClick: () => updateDatabase(database.id, addView(view)),
       },
     })
@@ -155,8 +155,8 @@ function ViewSettings({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Atur tampilan"
-              title="Atur tampilan"
+              aria-label="View settings"
+              title="View settings"
             />
           }
         >
@@ -169,7 +169,7 @@ function ViewSettings({
               variant="secondary"
               size="sm"
               aria-current="true"
-              title="Atur tampilan"
+              title="View settings"
               className="max-w-48"
             />
           }
@@ -180,14 +180,14 @@ function ViewSettings({
       )}
       <PopoverContent align="start" className="w-60 gap-2 p-2">
         <LiveInput
-          aria-label="Nama tampilan"
+          aria-label="View name"
           maxLength={100}
           value={view.name}
           onType={(name) => update({ name })}
         />
         {choices.length > 0 && (
           <label className="flex items-center justify-between gap-2 text-muted-foreground">
-            {view.type === "board" ? "Kelompokkan menurut" : "Tanggal dari"}
+            {view.type === "board" ? "Group by" : "Date by"}
             <NativeSelect
               size="sm"
               className="w-28 text-foreground"
@@ -196,7 +196,7 @@ function ViewSettings({
             >
               {choices.map((column) => (
                 <NativeSelectOption key={column.id} value={column.id}>
-                  {column.name || "Tanpa nama"}
+                  {column.name || "Untitled"}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -204,19 +204,19 @@ function ViewSettings({
         )}
         {view.type === "timeline" && (
           <label className="flex items-center justify-between gap-2 text-muted-foreground">
-            Warna dari
+            Color by
             <NativeSelect
               size="sm"
               className="w-28 text-foreground"
               value={colorColumn(view, database.columns)?.id ?? ""}
               onChange={(event) => update({ color: event.target.value })}
             >
-              <NativeSelectOption value="">Tanpa warna</NativeSelectOption>
+              <NativeSelectOption value="">No color</NativeSelectOption>
               {database.columns
                 .filter((c) => c.type === "select")
                 .map((column) => (
                   <NativeSelectOption key={column.id} value={column.id}>
-                    {column.name || "Tanpa nama"}
+                    {column.name || "Untitled"}
                   </NativeSelectOption>
                 ))}
             </NativeSelect>
@@ -229,7 +229,7 @@ function ViewSettings({
           className="w-full justify-start gap-2 font-normal text-destructive"
           onClick={remove}
         >
-          <Trash2Icon /> Hapus tampilan
+          <Trash2Icon /> Delete view
         </Button>
       </PopoverContent>
     </Popover>

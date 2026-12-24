@@ -54,8 +54,8 @@ function TableTitle({ page }: { page: Page }) {
       <PageIcon page={page} />
       <LiveInput
         ref={input}
-        aria-label="Nama tabel"
-        placeholder="Tabel tanpa nama"
+        aria-label="Table name"
+        placeholder="Untitled table"
         maxLength={500}
         value={page.title ?? ""}
         onType={(title) => renamePage(page.id, title)}
@@ -84,13 +84,13 @@ function Embedded({
   const database = databases?.find((d) => d.id === databaseId)
   const page = pages.find((p) => p.id === databaseId)
   if (!databases) return null
-  if (!database || !page) return <Note>Tabel ini sudah dihapus.</Note>
-  const title = page.title || "Tanpa judul"
+  if (!database || !page) return <Note>This table has been deleted.</Note>
+  const title = page.title || "Untitled"
   if (isInTrash(pages, page.id)) {
-    return <Note>Tabel “{title}” ada di sampah.</Note>
+    return <Note>The table “{title}” is in the Trash.</Note>
   }
   return (
-    <section aria-label={`Tabel ${title}`} className="w-full min-w-0 text-sm">
+    <section aria-label={`Table ${title}`} className="w-full min-w-0 text-sm">
       <DatabaseView
         heading={<TableTitle page={page} />}
         database={database}
@@ -135,7 +135,7 @@ function Chooser({
     const matches =
       page &&
       !isInTrash(pages, page.id) &&
-      (page.title || "Tanpa judul").toLowerCase().includes(name.toLowerCase())
+      (page.title || "Untitled").toLowerCase().includes(name.toLowerCase())
     return matches ? [{ database, page }] : []
   })
 
@@ -154,8 +154,8 @@ function Chooser({
       <Command shouldFilter={false} loop className="bg-transparent">
         <CommandInput
           autoFocus={autoFocus}
-          aria-label="Cari atau buat tabel"
-          placeholder="Cari tabel, atau ketik nama tabel baru…"
+          aria-label="Search or create a table"
+          placeholder="Search tables, or type a new table name…"
           maxLength={500}
           value={input}
           onValueChange={setInput}
@@ -169,16 +169,16 @@ function Chooser({
               onSelect={() => onChoose(page.id, viewOfType(database, type))}
             >
               <PageIcon page={page} />
-              <span className="truncate">{page.title || "Tanpa judul"}</span>
+              <span className="truncate">{page.title || "Untitled"}</span>
             </CommandItem>
           ))}
           <CommandItem
-            value="buat"
+            value="create"
             disabled={busy}
             onSelect={() => void create()}
           >
             <PlusIcon />
-            {name ? `Buat tabel “${name}”` : "Buat tabel baru"}
+            {name ? `Create table “${name}”` : "Create a new table"}
           </CommandItem>
         </CommandList>
       </Command>
@@ -229,7 +229,7 @@ export const databaseBlock = createReactBlockSpec(
               onChoose={(databaseId, viewId) => update({ databaseId, viewId })}
             />
           ) : (
-            <Note>Belum ada tabel yang dipilih.</Note>
+            <Note>No table selected yet.</Note>
           )}
         </div>
       )

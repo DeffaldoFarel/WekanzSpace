@@ -51,28 +51,28 @@ export function SettingsPage() {
   if (!user) return null
   return (
     <div className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="text-xl font-semibold tracking-tight">Pengaturan</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
       <p className="mt-1 mb-6 text-xs text-muted-foreground">{user.email}</p>
-      <Section title="Profil">
+      <Section title="Profile">
         <NameForm name={user.name ?? ""} />
       </Section>
       <Section
-        title="Kata sandi"
-        description="Setelah diganti, perangkat lain harus masuk lagi."
+        title="Password"
+        description="After a change, other devices have to log in again."
       >
         <PasswordForm />
       </Section>
       <Section
-        title="Ekspor semua catatan"
-        description="Satu ZIP berisi halaman sebagai Markdown, tabel sebagai CSV, dan semua lampirannya. Isi sampah dan riwayat tidak ikut."
+        title="Export all content"
+        description="One ZIP with pages as Markdown, tables as CSV, and all attachments. Trash and history aren’t included."
       >
         <Button variant="outline" onClick={() => void runExport()}>
-          <DownloadIcon /> Ekspor semua
+          <DownloadIcon /> Export all
         </Button>
       </Section>
       <Section
-        title="Hapus akun"
-        description="Akun dan semua catatan dihapus permanen, termasuk isi sampah."
+        title="Delete account"
+        description="Your account and all your content are permanently deleted, including the Trash."
       >
         <DeleteAccount />
       </Section>
@@ -83,12 +83,12 @@ export function SettingsPage() {
 function NameForm({ name }: { name: string }) {
   const { busy, error, onSubmit } = useSubmit(async ({ name }) => {
     await bf.auth.updateProfile({ name: name.trim() })
-    toast.success("Nama diganti.")
+    toast.success("Name updated.")
   })
   return (
     <form className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
       <Field
-        label="Nama"
+        label="Name"
         name="name"
         autoComplete="name"
         maxLength={100}
@@ -96,7 +96,7 @@ function NameForm({ name }: { name: string }) {
       />
       <FormError>{error}</FormError>
       <Button type="submit" className="self-start" disabled={busy}>
-        Simpan nama
+        Save name
       </Button>
     </form>
   )
@@ -107,20 +107,20 @@ function PasswordForm() {
     async ({ current, password }, form) => {
       await bf.auth.changePassword(current, password)
       form.reset()
-      toast.success("Kata sandi diganti.")
+      toast.success("Password changed.")
     }
   )
   return (
     <form className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
       <Field
-        label="Kata sandi sekarang"
+        label="Current password"
         name="current"
         type="password"
         autoComplete="current-password"
       />
       <Field
-        label="Kata sandi baru"
-        hint="Minimal 8 karakter."
+        label="New password"
+        hint="At least 8 characters."
         name="password"
         type="password"
         minLength={8}
@@ -128,7 +128,7 @@ function PasswordForm() {
       />
       <FormError>{error}</FormError>
       <Button type="submit" className="self-start" disabled={busy}>
-        Ganti kata sandi
+        Change password
       </Button>
     </form>
   )
@@ -142,22 +142,23 @@ function DeleteAccount() {
   return (
     <>
       <Button variant="destructive" onClick={() => setOpen(true)}>
-        Hapus akun
+        Delete account
       </Button>
       <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <AlertDialogContent>
           <form className="contents" onSubmit={onSubmit}>
             <AlertDialogHeader>
-              <AlertDialogTitle>Hapus akun dan semua catatan?</AlertDialogTitle>
+              <AlertDialogTitle>
+                Delete your account and all content?
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                Semua halaman, tabel, file, dan riwayat Anda akan dihapus.
-                Tindakan ini tidak bisa dibatalkan, jadi ekspor dulu bila masih
-                membutuhkannya.
+                All your pages, tables, files, and history will be deleted. This
+                can’t be undone, so export first if you still need them.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="flex flex-col gap-3">
               <Field
-                label="Kata sandi"
+                label="Password"
                 name="confirmation"
                 type="password"
                 autoComplete="current-password"
@@ -165,9 +166,9 @@ function DeleteAccount() {
               <FormError>{error}</FormError>
             </div>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={busy}>Batal</AlertDialogCancel>
+              <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
               <Button type="submit" variant="destructive" disabled={busy}>
-                {busy ? "Menghapus…" : "Hapus permanen"}
+                {busy ? "Deleting…" : "Delete permanently"}
               </Button>
             </AlertDialogFooter>
           </form>

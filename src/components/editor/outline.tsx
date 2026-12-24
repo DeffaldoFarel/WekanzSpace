@@ -66,7 +66,7 @@ export function Outline({
       )}
     >
       <nav
-        aria-label="Kerangka tulisan"
+        aria-label="Page outline"
         className="group/outline sticky top-20 ml-auto hidden w-fit @min-[48rem]:block"
       >
         <div

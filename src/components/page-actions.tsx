@@ -21,16 +21,16 @@ import { updatePage } from "@/lib/pages"
 
 /** Ekspor satu halaman, atau semuanya, dengan pemberitahuan kemajuannya. */
 export async function runExport(pageId?: string) {
-  const id = toast.loading("Menyiapkan ekspor…")
+  const id = toast.loading("Preparing export…")
   try {
     // Editor hanya dimuat saat dibutuhkan, karena ukurannya besar.
     const { exportPages } = await import("@/lib/export")
     const { name, failed } = await exportPages(pageId)
     if (failed.length === 0) {
-      toast.success(`“${name}” diunduh.`, { id })
+      toast.success(`“${name}” downloaded.`, { id })
       return
     }
-    toast.warning(`“${name}” diunduh, tetapi ada file yang gagal diambil.`, {
+    toast.warning(`“${name}” downloaded, but some files couldn’t be fetched.`, {
       id,
       description: failed.join(", "),
       duration: Infinity,
@@ -50,10 +50,10 @@ export function PageActions({ page }: { page: Page }) {
   const isRow = page.parent !== null && databases.has(page.parent)
 
   const duplicate = async () => {
-    const id = toast.loading("Menduplikat halaman…")
+    const id = toast.loading("Duplicating page…")
     try {
       const copy = await duplicatePage(pageId)
-      toast.success("Halaman diduplikat.", { id })
+      toast.success("Page duplicated.", { id })
       await navigate({ to: "/p/$pageId", params: { pageId: copy } })
     } catch (error) {
       toast.error(errorMessage(error), { id })
@@ -66,11 +66,11 @@ export function PageActions({ page }: { page: Page }) {
     toast.success(
       template
         ? isRow
-          ? "Baris ini sekarang template. Pakai lewat panah di samping “Baris baru”."
-          : "Halaman ini sekarang ada di “Dari template”."
+          ? "This row is now a template. Use it from the arrow next to “New row”."
+          : "This page is now under “Templates”."
         : isRow
-          ? "Template ini kembali menjadi baris biasa."
-          : "Halaman ini bukan template lagi."
+          ? "This template is a regular row again."
+          : "This page is no longer a template."
     )
   }
 
@@ -78,29 +78,29 @@ export function PageActions({ page }: { page: Page }) {
     <>
       <DropdownMenuItem onClick={() => void setFavorite(pageId, !favorite)}>
         {favorite ? <StarOffIcon /> : <StarIcon />}
-        {favorite ? "Hapus dari favorit" : "Tambah ke favorit"}
+        {favorite ? "Remove from Favorites" : "Add to Favorites"}
       </DropdownMenuItem>
       <DropdownMenuItem onClick={() => void copyLink(pageId)}>
         <LinkIcon />
-        Salin tautan
+        Copy link
       </DropdownMenuItem>
       <DropdownMenuItem onClick={() => void duplicate()}>
         <CopyIcon />
-        Duplikat
+        Duplicate
       </DropdownMenuItem>
       <DropdownMenuItem onClick={() => void toggleTemplate()}>
         <LayoutTemplateIcon />
-        {page.template ? "Berhenti jadi template" : "Jadikan template"}
+        {page.template ? "Stop using as template" : "Turn into template"}
       </DropdownMenuItem>
       <DropdownMenuItem
         onClick={() => void updatePage(pageId, { locked: !page.locked })}
       >
         {page.locked ? <LockOpenIcon /> : <LockIcon />}
-        {page.locked ? "Buka kunci halaman" : "Kunci halaman"}
+        {page.locked ? "Unlock page" : "Lock page"}
       </DropdownMenuItem>
       <DropdownMenuItem onClick={() => void runExport(pageId)}>
         <DownloadIcon />
-        Ekspor
+        Export
       </DropdownMenuItem>
     </>
   )

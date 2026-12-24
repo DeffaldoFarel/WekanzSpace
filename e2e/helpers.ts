@@ -26,37 +26,36 @@ export async function register(page: Page, name = "Uji") {
     })
   )
   await page.goto("/register")
-  await page.getByLabel("Nama").fill(name)
+  await page.getByLabel("Name").fill(name)
   await page.getByLabel("Email").fill(email)
-  await page.getByLabel("Kata sandi").fill(PASSWORD)
-  await page.getByRole("button", { name: "Daftar" }).click()
-  await expect(page.getByRole("button", { name: "Menu akun" })).toBeVisible()
+  await page.getByLabel("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: "Sign up" }).click()
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible()
   return email
 }
 
 export const sidebar = (page: Page) =>
-  page.getByRole("navigation", { name: "Halaman" })
+  page.getByRole("navigation", { name: "Pages" })
 export const editor = (page: Page | Locator) => page.locator(".bn-editor")
-export const titleBox = (page: Page | Locator) =>
-  page.getByLabel("Judul halaman")
+export const titleBox = (page: Page | Locator) => page.getByLabel("Page title")
 
 export const saveStatus = (page: Page) =>
   page.getByRole("banner").getByRole("status")
 
 /** Header menampilkan "Tersimpan" hanya setelah semuanya masuk ke server. */
 export const expectSaved = (page: Page) =>
-  expect(saveStatus(page)).toHaveText("Tersimpan")
+  expect(saveStatus(page)).toHaveText("Saved")
 
 export async function createPage(page: Page, title: string, body?: string) {
   const before = page.url()
-  await page.getByRole("button", { name: "Halaman baru" }).click()
+  await page.getByRole("button", { name: "New page" }).click()
   await expect(page).not.toHaveURL(before)
   await titleBox(page).fill(title)
   await expect(editor(page)).toBeVisible()
   if (body) {
     await titleBox(page).press("Enter")
     await page.keyboard.type(body)
-    await expect(saveStatus(page)).not.toHaveText("Tersimpan")
+    await expect(saveStatus(page)).not.toHaveText("Saved")
   }
   await expectSaved(page)
   return page.url()
@@ -67,8 +66,8 @@ export async function uploadImage(page: Page, name = "titik.png") {
   await editor(page).click()
   await page.keyboard.press("Control+End")
   await page.keyboard.press("Enter")
-  await page.keyboard.type("/gambar")
-  await page.getByRole("option", { name: /Gambar/ }).click()
+  await page.keyboard.type("/image")
+  await page.getByRole("option", { name: /^Image/ }).click()
   await page
     .locator('input[type="file"]')
     .setInputFiles({ name, mimeType: "image/png", buffer: PNG })
@@ -111,7 +110,7 @@ export const cell = (page: Page | Locator, column: string, row: string) =>
 
 /** Tabel baru langsung jadi, dan menunggu namanya diketik di judulnya. */
 export async function nameTable(page: Page, title: string) {
-  const name = page.getByLabel("Nama tabel").last()
+  const name = page.getByLabel("Table name").last()
   await expect(name).toBeFocused()
   await page.keyboard.type(title)
   await page.keyboard.press("Enter")
@@ -124,13 +123,13 @@ export async function insertTable(page: Page, title: string) {
   await page.waitForTimeout(150)
   await page.keyboard.press("Control+End")
   await page.keyboard.press("Enter")
-  await page.keyboard.type("/tabel data")
-  await page.getByRole("option", { name: /^Tabel data/ }).click()
+  await page.keyboard.type("/table view")
+  await page.getByRole("option", { name: /^Table view/ }).click()
   await nameTable(page, title)
-  const block = page.getByRole("region", { name: `Tabel ${title}` })
+  const block = page.getByRole("region", { name: `Table ${title}` })
   await expect(block).toBeVisible()
   await expectSaved(page)
-  await block.getByRole("link", { name: "Buka layar penuh" }).click()
+  await block.getByRole("link", { name: "Open as full page" }).click()
   await expect(titleBox(page)).toHaveValue(title)
   return page.url()
 }
@@ -154,45 +153,43 @@ export async function fill(
 }
 
 export async function addRow(page: Page, name: string) {
-  await page.getByRole("button", { name: "Baris baru" }).click()
+  await page.getByRole("button", { name: "New row" }).click()
   // Namanya langsung siap diketik.
-  await expect(page.locator('input[aria-label^="Nama, "]')).toBeFocused()
+  await expect(page.locator('input[aria-label^="Name, "]')).toBeFocused()
   await page.keyboard.type(name)
   await page.keyboard.press("Enter")
-  await expect(cell(page, "Nama", name)).toBeVisible()
+  await expect(cell(page, "Name", name)).toBeVisible()
 }
 
 /** Panel samping berisi baris yang baru dibuka. */
 export const panel = (page: Page) =>
-  page.getByRole("complementary", { name: "Baris yang dibuka" })
+  page.getByRole("complementary", { name: "Opened row" })
 
 /** Dari panel samping ke halaman penuhnya. */
 export async function enlargeRow(page: Page) {
-  await panel(page)
-    .getByRole("link", { name: "Buka sebagai halaman penuh" })
-    .click()
+  await panel(page).getByRole("link", { name: "Open as full page" }).click()
   await expect(panel(page)).toHaveCount(0)
 }
 
 /** Buka baris dari tabel, sampai selayar penuh. */
 export async function openRow(page: Page, name: string) {
-  await page.getByRole("link", { name: `Buka ${name}` }).click()
+  await page.getByRole("link", { name: `Open ${name}` }).click()
   await enlargeRow(page)
 }
 
 export async function addColumn(page: Page, type: string, name: string) {
-  await page.getByRole("button", { name: "Tambah kolom" }).click()
+  await page.getByRole("button", { name: "Add column" }).click()
   await page.getByRole("menuitem", { name: type, exact: true }).click()
-  await page.getByLabel("Nama kolom").fill(name)
+  await page.getByLabel("Column name").fill(name)
   await page.keyboard.press("Enter")
-  await expect(page.getByLabel("Nama kolom")).toHaveCount(0)
+  await expect(page.getByLabel("Column name")).toHaveCount(0)
 }
 
 export async function addView(
   page: Page,
-  type: "Kanban" | "Kalender" | "Daftar" | "Galeri"
+  type: "Board" | "Calendar" | "List" | "Gallery"
 ) {
-  await page.getByRole("button", { name: "Tambah tampilan" }).click()
+  await page.getByRole("button", { name: "Add view" }).click()
   await page.getByRole("menuitem", { name: type }).click()
 }
 

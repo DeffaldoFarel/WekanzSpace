@@ -15,14 +15,14 @@ import { cachedPages, createPage, deletePage } from "./pages"
 import { isInTrash, type Page } from "./page-tree"
 import { changeRepeats, type Values } from "./table"
 
-const dayFormat = new Intl.DateTimeFormat("id-ID", { weekday: "long" })
-const dateFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "long" })
+const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long" })
+const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "long" })
 
 /** Ganti {tanggal} dan {hari} dengan hari ini. */
 export const fillDates = (text: string, now = new Date()): string =>
   text
-    .replace(/\{tanggal\}/gi, () => dateFormat.format(now))
-    .replace(/\{hari\}/gi, () => dayFormat.format(now))
+    .replace(/\{(?:date|tanggal)\}/gi, () => dateFormat.format(now))
+    .replace(/\{(?:day|hari)\}/gi, () => dayFormat.format(now))
 
 // ── Bawaan ───────────────────────────────────────────────────────────────────
 
@@ -51,87 +51,92 @@ export const builtInTemplates: BuiltInTemplate[] = [
   {
     id: "jurnal",
     icon: "📓",
-    name: "Jurnal harian",
-    description: "Prioritas, catatan, dan syukur hari ini",
-    title: "{hari}, {tanggal}",
+    name: "Daily journal",
+    description: "Today’s priorities, notes, and gratitude",
+    title: "{day}, {date}",
     blocks: [
-      callout("🎯", "Satu hal terpenting hari ini: "),
-      heading("Yang ingin diselesaikan"),
+      callout("🎯", "The one most important thing today: "),
+      heading("To get done"),
       todo(),
       todo(),
       todo(),
-      heading("Catatan"),
+      heading("Notes"),
       block("paragraph"),
-      heading("Yang disyukuri"),
+      heading("Grateful for"),
       bullet(),
-      heading("Untuk besok"),
+      heading("For tomorrow"),
       bullet(),
     ],
   },
   {
     id: "rapat",
     icon: "🤝",
-    name: "Catatan rapat",
-    description: "Agenda, pembahasan, keputusan, tindak lanjut",
-    title: "Rapat {tanggal}",
+    name: "Meeting notes",
+    description: "Agenda, discussion, decisions, action items",
+    title: "Meeting {date}",
     blocks: [
-      callout("🗓️", "{hari}, {tanggal}. Tujuan rapat: "),
-      heading("Peserta"),
+      callout("🗓️", "{day}, {date}. Goal of the meeting: "),
+      heading("Attendees"),
       bullet(),
       heading("Agenda"),
       block("numberedListItem"),
-      heading("Pembahasan"),
+      heading("Discussion"),
       block("paragraph"),
-      heading("Keputusan"),
+      heading("Decisions"),
       bullet(),
-      heading("Tindak lanjut"),
-      todo("Siapa, apa, kapan"),
+      heading("Action items"),
+      todo("Who, what, when"),
     ],
   },
   {
     id: "mingguan",
     icon: "🗓️",
-    name: "Rencana mingguan",
-    description: "Sasaran, tugas per hari, dan tinjauan",
-    title: "Minggu {tanggal}",
+    name: "Weekly plan",
+    description: "Goals, daily tasks, and review",
+    title: "Week of {date}",
     blocks: [
-      callout("🎯", "Sasaran minggu ini: ", "blue"),
-      ...["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Akhir pekan"].flatMap(
-        (day) => [heading(day), todo()]
-      ),
-      heading("Tinjauan"),
-      bullet("Yang berjalan baik: "),
-      bullet("Yang perlu diperbaiki: "),
+      callout("🎯", "This week’s goal: ", "blue"),
+      ...[
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Weekend",
+      ].flatMap((day) => [heading(day), todo()]),
+      heading("Review"),
+      bullet("What went well: "),
+      bullet("What to improve: "),
     ],
   },
   {
     id: "proyek",
     icon: "🚀",
-    name: "Rencana proyek",
-    description: "Tujuan, ruang lingkup, tahapan, dan risiko",
-    title: "Proyek baru",
+    name: "Project plan",
+    description: "Goals, scope, milestones, and risks",
+    title: "New project",
     blocks: [
-      callout("📌", "Status: baru dimulai. Tenggat: ", "yellow"),
+      callout("📌", "Status: just started. Deadline: ", "yellow"),
       block(TOC),
-      heading("Tujuan"),
+      heading("Goals"),
       block("paragraph"),
-      heading("Ruang lingkup"),
-      bullet("Termasuk: "),
-      bullet("Tidak termasuk: "),
-      heading("Tahapan"),
+      heading("Scope"),
+      bullet("In scope: "),
+      bullet("Out of scope: "),
+      heading("Milestones"),
       todo(),
-      heading("Risiko"),
+      heading("Risks"),
       bullet(),
-      heading("Tautan dan bahan"),
+      heading("Links and resources"),
       bullet(),
     ],
   },
   {
     id: "ringkasan",
     icon: "📊",
-    name: "Halaman ringkasan",
-    description: "Grafik, angka, dan tabel berdampingan",
-    title: "Ringkasan",
+    name: "Dashboard page",
+    description: "Charts, numbers, and tables side by side",
+    title: "Dashboard",
     blocks: [block(DASHBOARD), block("paragraph")],
   },
 ]
@@ -209,9 +214,7 @@ export async function createDueRows(): Promise<string[]> {
             { now: new Date(`${day}T12:00`), id: repeatId(template, day) }
           )
           if (column) setValues(database, id, { [column]: day })
-          filled.push(
-            pages.find((p) => p.id === database)!.title || "Tanpa judul"
-          )
+          filled.push(pages.find((p) => p.id === database)!.title || "Untitled")
         } catch (error) {
           // Perangkat lain sudah membuatnya lebih dulu.
           const done =
@@ -256,13 +259,17 @@ export async function runPageButton({
   const builtIn = builtInTemplates.find((t) => t.id === source)
   const template = pages.find((p) => p.id === source)
   if (source && !builtIn && (!template || isInTrash(pages, source))) {
-    throw new Error("Template tombol ini sudah dihapus. Atur ulang tombolnya.")
+    throw new Error(
+      "This button’s template has been deleted. Set up the button again."
+    )
   }
   if (
     target &&
     (!pages.some((p) => p.id === target) || isInTrash(pages, target))
   ) {
-    throw new Error("Tujuan tombol ini sudah dihapus. Atur ulang tombolnya.")
+    throw new Error(
+      "This button’s target has been deleted. Set up the button again."
+    )
   }
   if (action === "row") {
     return template
@@ -273,7 +280,7 @@ export async function runPageButton({
   const parent = target || null
   // Halaman untuk hari ini cukup satu; menekan lagi membukanya kembali.
   const pattern = builtIn?.title ?? template?.title ?? ""
-  if (/\{tanggal\}/i.test(pattern)) {
+  if (/\{(?:date|tanggal)\}/i.test(pattern)) {
     const title = fillDates(pattern)
     const existing = pages.find(
       (p) =>

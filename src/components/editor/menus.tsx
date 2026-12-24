@@ -47,13 +47,16 @@ import { insertNewTable } from "./new-table"
 import type { Editor } from "./schema"
 
 const views: Record<ViewType, { title: string; aliases: string[] }> = {
-  table: { title: "Tabel data", aliases: ["database", "table view"] },
-  board: { title: "Kanban", aliases: ["board", "papan", "database"] },
-  calendar: { title: "Kalender", aliases: ["calendar", "database"] },
-  list: { title: "Daftar baris", aliases: ["list view", "database"] },
-  gallery: { title: "Galeri", aliases: ["gallery", "database"] },
-  timeline: { title: "Linimasa", aliases: ["timeline", "gantt", "database"] },
-  chart: { title: "Grafik", aliases: ["chart", "diagram", "database"] },
+  table: { title: "Table view", aliases: ["database", "database table"] },
+  board: { title: "Board view", aliases: ["board", "kanban", "database"] },
+  calendar: { title: "Calendar view", aliases: ["calendar", "database"] },
+  list: { title: "List view", aliases: ["list view", "database"] },
+  gallery: { title: "Gallery view", aliases: ["gallery", "database"] },
+  timeline: {
+    title: "Timeline view",
+    aliases: ["timeline", "gantt", "database"],
+  },
+  chart: { title: "Chart view", aliases: ["chart", "diagram", "database"] },
 }
 
 const COLUMN_ICONS = [Columns2Icon, Columns3Icon, Columns4Icon]
@@ -108,44 +111,35 @@ function slashItems(
       ...items.map((item) => ({ ...item, group }))
     )
   }
-  insert("Blok dasar", [
+  insert("Basic blocks", [
     {
-      title: "Halaman",
-      subtext: "Sub-halaman baru di dalam halaman ini",
-      aliases: ["page", "subpage", "sub-halaman"],
+      title: "Page",
+      subtext: "Create a sub-page inside this page",
+      aliases: ["page", "subpage", "sub-page"],
       icon: <FilePlusIcon size={18} />,
       onItemClick: () => void insertSubpage(editor, pageId, open),
     },
     {
-      title: "Tanggal atau tautan",
-      subtext: "Tanggal, pengingat, atau halaman lain; sama dengan “@”",
-      aliases: ["date", "reminder", "pengingat", "ingatkan", "mention", "@"],
+      title: "Date or page mention",
+      subtext: "A date, reminder, or another page; same as “@”",
+      aliases: ["date", "reminder", "remind", "mention", "@"],
       icon: <AtSignIcon size={18} />,
       onItemClick: () =>
         editor.getExtension(SuggestionMenu)?.openSuggestionMenu("@"),
     },
     {
-      title: "Sorotan",
-      subtext: "Kotak berwarna dengan ikon",
-      aliases: ["callout", "info", "catatan penting"],
+      title: "Callout",
+      subtext: "A colored box with an icon",
+      aliases: ["callout", "info", "note"],
       icon: <LightbulbIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: CALLOUT })
       },
     },
     {
-      title: "Daftar isi",
-      subtext: "Tautan ke semua judul di halaman ini",
-      aliases: ["toc", "table of contents", "outline"],
-      icon: <ListTreeIcon size={18} />,
-      onItemClick: () => {
-        insertOrUpdateBlockForSlashMenu(editor, { type: TOC })
-      },
-    },
-    {
-      title: "Tombol",
-      subtext: "Buat halaman atau baris baru sekali tekan",
-      aliases: ["button", "aksi"],
+      title: "Button",
+      subtext: "Create a page or row in one click",
+      aliases: ["button", "action"],
       icon: <MousePointerClickIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: BUTTON })
@@ -154,23 +148,22 @@ function slashItems(
   ])
   insert("Media", [
     {
-      title: "Kartu tautan",
-      subtext: "Judul, keterangan, dan gambar sebuah situs",
-      aliases: ["bookmark", "web", "link", "pratinjau", "url"],
+      title: "Bookmark",
+      subtext: "A site’s title, description, and image",
+      aliases: ["bookmark", "web", "link", "preview", "url"],
       icon: <PanelTopIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: BOOKMARK })
       },
     },
     {
-      title: "Sematan",
-      subtext: "YouTube, Google Maps, Spotify, Figma, dan lainnya",
+      title: "Embed",
+      subtext: "YouTube, Google Maps, Spotify, Figma, and more",
       aliases: [
         "embed",
         "iframe",
         "youtube",
         "vimeo",
-        "peta",
         "maps",
         "google",
         "spotify",
@@ -187,21 +180,30 @@ function slashItems(
   ])
   if (!isInColumn(editor, editor.getTextCursorPosition().block.id)) {
     insert(
-      "Lanjutan",
+      "Advanced",
       COLUMN_ICONS.map((Icon, index) => ({
-        title: `${index + 2} kolom`,
-        subtext: "Tulisan berdampingan",
-        aliases: ["kolom", "columns", "berdampingan"],
+        title: `${index + 2} columns`,
+        subtext: "Side-by-side content",
+        aliases: ["columns", "side by side"],
         icon: <Icon size={18} />,
         onItemClick: () => insertColumns(editor, index + 2),
       }))
     )
   }
-  insert("Lanjutan", [
+  insert("Advanced", [
     {
-      title: "Ringkasan",
-      subtext: "Beberapa grafik dan tabel berdampingan",
-      aliases: ["dashboard", "dasbor", "summary"],
+      title: "Table of contents",
+      subtext: "Links to every heading on this page",
+      aliases: ["toc", "table of contents", "outline"],
+      icon: <ListTreeIcon size={18} />,
+      onItemClick: () => {
+        insertOrUpdateBlockForSlashMenu(editor, { type: TOC })
+      },
+    },
+    {
+      title: "Dashboard",
+      subtext: "Charts and tables side by side",
+      aliases: ["dashboard", "summary"],
       icon: <LayoutDashboardIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: DASHBOARD })
@@ -209,7 +211,7 @@ function slashItems(
     },
   ])
   insert(
-    "Lanjutan",
+    "Advanced",
     (Object.keys(views) as ViewType[]).map((viewType) => {
       const { title, aliases } = views[viewType]
       const { icon: Icon, label } = viewTypes[viewType]
@@ -217,21 +219,21 @@ function slashItems(
         title,
         subtext:
           viewType === "table"
-            ? "Tabel baru di halaman ini"
-            : `Tabel baru yang tampil sebagai ${label.toLowerCase()}`,
+            ? "A new table on this page"
+            : `A new table shown as a ${label.toLowerCase()}`,
         aliases,
         icon: <Icon size={18} />,
         onItemClick: () => void insertNewTable(editor, pageId, viewType),
       }
     }),
-    // "/tabel" lalu Enter membuat tabel data, bukan tabel sederhana.
+    // "/table" lalu Enter membuat tabel data, bukan tabel sederhana.
     true
   )
-  insert("Lanjutan", [
+  insert("Advanced", [
     {
-      title: "Tabel yang sudah ada",
-      subtext: "Tampilkan tabel dari halaman lain di sini",
-      aliases: ["linked database", "tautan tabel", "sumber data"],
+      title: "Linked view",
+      subtext: "Show a table from another page here",
+      aliases: ["linked database", "linked table", "data source"],
       icon: <TablePropertiesIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: DATABASE })
@@ -263,7 +265,7 @@ export function SlashMenu({
 }
 
 const calloutItem: BlockTypeSelectItem = {
-  name: "Sorotan",
+  name: "Callout",
   type: CALLOUT,
   icon: LightbulbIcon as BlockTypeSelectItem["icon"],
 }

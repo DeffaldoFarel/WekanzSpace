@@ -1,134 +1,134 @@
-/** Emoji yang sering dipakai, dengan kata kunci bahasa Indonesia. */
+/** Emoji yang sering dipakai, dengan kata kunci bahasa Inggris. */
 const COMMON = `
-📓 catatan buku jurnal harian
-📔 buku harian diari
-📒 buku kas catatan
-📕 buku
-📗 buku
-📘 buku
-📙 buku
-📚 buku belajar pustaka
-📖 baca buku
-📝 tulis catatan memo
-✏️ pensil tulis
-📌 sematan penting
-📍 lokasi tempat
-📎 lampiran klip
-🔖 penanda
-🗂️ arsip berkas map
-📁 folder map
-📂 folder map
-🗃️ arsip kotak
-📅 kalender tanggal jadwal
-🗓️ kalender jadwal mingguan
-📊 grafik laporan data
-📈 naik grafik untung
-📉 turun grafik rugi
-📋 daftar tugas
-✅ selesai centang beres
-☑️ centang tugas
-❌ batal salah
-⚠️ peringatan awas
-❗ penting
-❓ tanya
-💡 ide lampu saran
-🔥 api semangat
-⭐ bintang favorit
-🌟 bintang
-✨ kilau baru
-🎯 target sasaran tujuan
-🚀 roket luncur proyek
-🏆 juara piala menang
-🎉 pesta rayakan
-🎁 hadiah kado
-🔔 lonceng pengingat
-⏰ alarm jam waktu
-⏳ waktu tunggu
-🕐 jam waktu
-🔒 kunci rahasia aman
-🔑 kunci sandi
-🔗 tautan
-🔍 cari
-⚙️ pengaturan setelan
-🛠️ alat perbaikan
-🔧 alat kunci inggris
-🧰 alat perkakas
-💻 laptop komputer kerja
-🖥️ komputer layar
-📱 ponsel hp telepon
-📞 telepon
-✉️ surat email
-💬 obrolan pesan rapat
-🤝 rapat sepakat kerja sama
-👥 orang tim
-👤 orang profil
-👪 keluarga
-👶 bayi anak
-🏠 rumah beranda
-🏢 kantor gedung
-🏫 sekolah kampus
-🏥 rumah sakit kesehatan
-🏦 bank uang
-🛒 belanja keranjang
-🛍️ belanja
-💰 uang keuangan
-💵 uang
-💳 kartu kredit bayar
-🧾 struk nota tagihan
-💼 kerja kantor bisnis
-🎓 wisuda kuliah belajar
-🧠 otak pikiran belajar
-🧪 percobaan sains
-🎨 seni desain warna
-📷 kamera foto
-🎬 film video
-🎵 musik lagu
-🎮 permainan game
-⚽ bola olahraga
-🏃 lari olahraga
-🚴 sepeda
-💪 kuat olahraga latihan
-🧘 meditasi yoga
-❤️ hati cinta kesehatan
-💊 obat
-🍽️ makan resep
-🍳 masak resep
-🍜 mi makan
-🍚 nasi makan
-☕ kopi
-🍎 apel buah
-🌱 tanaman tumbuh kebun
-🌳 pohon
-🌸 bunga
-🌊 laut ombak
-⛰️ gunung
-🏖️ pantai liburan
-☀️ matahari cerah
-🌙 bulan malam
-🌧️ hujan
-🌈 pelangi
-🌍 dunia bumi
-✈️ pesawat perjalanan liburan
-🚗 mobil
-🏍️ motor
-🚆 kereta
-🧳 koper perjalanan
-🗺️ peta
-🕌 masjid ibadah
-🕋 kabah haji umrah
-🙏 doa terima kasih
-🐱 kucing
-🐶 anjing
-😀 senyum senang
-😂 tertawa
-😊 senyum
-😍 suka cinta
-🤔 pikir
-😴 tidur
-😢 sedih
-😡 marah
-👍 bagus jempol
-👋 halo lambaian
+📓 journal notebook diary
+📔 diary journal
+📒 ledger notebook
+📕 book
+📗 book
+📘 book
+📙 book
+📚 books study library
+📖 read book reading
+📝 memo note write
+✏️ pencil write
+📌 pin pushpin important
+📍 location place pin
+📎 paperclip attachment
+🔖 bookmark
+🗂️ folder archive files
+📁 folder
+📂 folder open
+🗃️ box archive
+📅 calendar date schedule
+🗓️ calendar planner week
+📊 chart report data
+📈 chart up growth profit
+📉 chart down loss
+📋 clipboard tasks list
+✅ done check complete
+☑️ check task
+❌ cross cancel wrong
+⚠️ warning alert
+❗ important exclamation
+❓ question ask
+💡 idea light bulb
+🔥 fire hot
+⭐ star favorite
+🌟 star glowing
+✨ sparkles new
+🎯 target goal
+🚀 rocket launch project
+🏆 trophy winner
+🎉 party celebrate
+🎁 gift present
+🔔 bell reminder
+⏰ alarm clock time
+⏳ hourglass waiting
+🕐 clock time
+🔒 lock secret secure
+🔑 key password
+🔗 link
+🔍 search magnifier
+⚙️ settings gear
+🛠️ tools repair
+🔧 wrench
+🧰 toolbox tools
+💻 laptop computer work
+🖥️ desktop computer screen
+📱 phone mobile
+📞 telephone call
+✉️ mail email
+💬 chat message meeting
+🤝 handshake deal agreement
+👥 team people
+👤 person profile
+👪 family
+👶 baby child
+🏠 home house
+🏢 office building
+🏫 school campus
+🏥 hospital health
+🏦 bank money
+🛒 shopping cart
+🛍️ shopping bags
+💰 money bag finance
+💵 money cash
+💳 credit card payment
+🧾 receipt bill
+💼 briefcase work business
+🎓 graduation study
+🧠 brain mind learning
+🧪 experiment science
+🎨 art design color
+📷 camera photo
+🎬 movie film video
+🎵 music song
+🎮 game gaming
+⚽ soccer ball sport
+🏃 run running sport
+🚴 bike cycling
+💪 muscle strong exercise
+🧘 meditation yoga
+❤️ heart love health
+💊 medicine pill
+🍽️ meal food recipe
+🍳 cooking recipe
+🍜 noodles food
+🍚 rice food
+☕ coffee
+🍎 apple fruit
+🌱 plant seedling garden
+🌳 tree
+🌸 flower blossom
+🌊 wave ocean sea
+⛰️ mountain
+🏖️ beach holiday
+☀️ sun sunny
+🌙 moon night
+🌧️ rain
+🌈 rainbow
+🌍 world earth globe
+✈️ airplane travel holiday
+🚗 car
+🏍️ motorcycle
+🚆 train
+🧳 luggage travel
+🗺️ map
+🕌 mosque worship
+🕋 kaaba hajj umrah
+🙏 pray thanks
+🐱 cat
+🐶 dog
+😀 smile happy
+😂 laugh joy
+😊 smile blush
+😍 love heart eyes
+🤔 thinking
+😴 sleep
+😢 sad cry
+😡 angry
+👍 thumbs up good
+👋 wave hello
 `
 
 export type Emoji = { emoji: string; words: string }
@@ -142,15 +142,15 @@ const common: Emoji[] = COMMON.trim()
   })
 
 const labels: Record<number, string> = {
-  0: "Wajah dan perasaan",
-  1: "Orang",
-  3: "Hewan dan alam",
-  4: "Makanan dan minuman",
-  5: "Perjalanan dan tempat",
-  6: "Kegiatan",
-  7: "Benda",
-  8: "Simbol",
-  9: "Bendera",
+  0: "Smileys & emotion",
+  1: "People",
+  3: "Animals & nature",
+  4: "Food & drink",
+  5: "Travel & places",
+  6: "Activities",
+  7: "Objects",
+  8: "Symbols",
+  9: "Flags",
 }
 
 let groups: Promise<EmojiGroup[]> | undefined
@@ -161,7 +161,7 @@ export const loadEmojis = () =>
     .then(async ({ loadFrimousseData }) => {
       const { categories, emojis } = await loadFrimousseData("en")
       return [
-        { label: "Sering dipakai", emojis: common },
+        { label: "Frequently used", emojis: common },
         ...categories.map(({ index, label }) => ({
           label: labels[index] ?? label,
           emojis: emojis

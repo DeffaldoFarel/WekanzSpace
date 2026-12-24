@@ -25,7 +25,7 @@ export function RowProperties({
   if (table.error) {
     return (
       <p className="mb-6 px-5 text-sm text-muted-foreground sm:px-14">
-        Kolom gagal dimuat. {errorMessage(table.error)}
+        Couldn’t load the columns. {errorMessage(table.error)}
       </p>
     )
   }
@@ -44,14 +44,14 @@ export function RowProperties({
     <div
       inert={!editable}
       role="group"
-      aria-label="Kolom"
+      aria-label="Columns"
       className="mx-5 mb-6 border-b pb-4 sm:mx-14"
     >
       {columns.map((column) => (
         <div key={column.id} className="flex items-center">
           <div className="flex w-36 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
             <ColumnIcon type={column.type} />
-            <span className="truncate">{column.name || "Tanpa nama"}</span>
+            <span className="truncate">{column.name || "Untitled"}</span>
           </div>
           <div className="min-w-0 flex-1 hover:bg-muted/40">
             {column.type === "button" ? (
@@ -59,14 +59,14 @@ export function RowProperties({
                 databaseId={database.id}
                 row={page.id}
                 column={column}
-                rowName={page.title || "Tanpa judul"}
+                rowName={page.title || "Untitled"}
               />
             ) : (
               <Cell
                 wrap
                 column={column}
                 value={getValue(row, column)}
-                rowName={page.title || "Tanpa judul"}
+                rowName={page.title || "Untitled"}
                 onChange={(next) => setCell(database.id, page.id, column, next)}
                 onCreateOption={(option) =>
                   updateDatabase(database.id, addOption(column.id, option))

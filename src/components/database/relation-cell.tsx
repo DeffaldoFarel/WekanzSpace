@@ -53,11 +53,11 @@ export function RelationCell({
   const selected = selectedOptions(column, value)
   const ids = selected.map((option) => option.id)
   const name = search.trim()
-  const query = name.toLocaleLowerCase("id")
+  const query = name.toLocaleLowerCase("en")
   const others = (column.options ?? []).filter(
     (option) =>
       !ids.includes(option.id) &&
-      option.name.toLocaleLowerCase("id").includes(query)
+      option.name.toLocaleLowerCase("en").includes(query)
   )
   const link = (id: string) => {
     onChange([...ids, id])
@@ -80,7 +80,7 @@ export function RelationCell({
     >
       <PopoverTrigger
         data-cell
-        aria-label={`${label}: ${formatValue(column, value) || "kosong"}`}
+        aria-label={`${label}: ${formatValue(column, value) || "empty"}`}
         className={cn(
           cellClass,
           "gap-1",
@@ -98,7 +98,7 @@ export function RelationCell({
       <PopoverContent align="start" className="w-72 gap-0 p-0">
         {selected.length > 0 && (
           <ul
-            aria-label="Terhubung"
+            aria-label="Related"
             className="max-h-40 overflow-y-auto border-b p-1"
           >
             {selected.map((option) => (
@@ -114,8 +114,8 @@ export function RelationCell({
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={`Lepas ${option.name}`}
-                  title="Lepas hubungan"
+                  aria-label={`Unlink ${option.name}`}
+                  title="Unlink"
                   onClick={() => {
                     const next = ids.filter((id) => id !== option.id)
                     onChange(next.length > 0 ? next : null)
@@ -129,7 +129,7 @@ export function RelationCell({
         )}
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder={`Cari di ${tables.title(target)}…`}
+            placeholder={`Search ${tables.title(target)}…`}
             maxLength={500}
             value={search}
             onValueChange={setSearch}
@@ -146,24 +146,24 @@ export function RelationCell({
             ))}
             {others.length > MAX_SHOWN && (
               <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                {others.length - MAX_SHOWN} lagi, ketik namanya untuk mencari.
+                {others.length - MAX_SHOWN} more. Type a name to find them.
               </p>
             )}
             {name && (
               <CommandItem
-                value="buat"
+                value="create"
                 disabled={creating}
                 onSelect={() => void create()}
               >
                 <PlusIcon />
                 <span className="truncate">
-                  Buat “{name}” di {tables.title(target)}
+                  Create “{name}” in {tables.title(target)}
                 </span>
               </CommandItem>
             )}
             {others.length === 0 && !name && (
               <p className="p-2 text-xs text-muted-foreground">
-                Ketik nama untuk membuat baris baru di {tables.title(target)}.
+                Type a name to create a new row in {tables.title(target)}.
               </p>
             )}
           </CommandList>

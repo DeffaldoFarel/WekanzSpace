@@ -122,16 +122,16 @@ function BlockMenuItems() {
         className="bn-menu-item"
         onClick={() => void copyLink(pageId, block.id)}
       >
-        <LinkIcon /> Salin tautan ke blok
+        <LinkIcon /> Copy link to block
       </Item>
       <Item className="bn-menu-item" onClick={duplicate}>
-        <CopyIcon /> Duplikat
+        <CopyIcon /> Duplicate
       </Item>
       <Item
         className="bn-menu-item"
         onClick={() => move(targets().map(({ id }) => id))}
       >
-        <CornerUpRightIcon /> Pindahkan ke…
+        <CornerUpRightIcon /> Move to…
       </Item>
       <RemoveBlockItem>
         <Trash2Icon /> {labels.delete_menuitem}
@@ -182,7 +182,7 @@ function TurnInto({
     <Root sub position="right" portalElement={portalElement}>
       <Trigger sub>
         <Item className="bn-menu-item" subTrigger>
-          <RefreshCwIcon /> Ubah menjadi
+          <RefreshCwIcon /> Turn into
         </Item>
       </Trigger>
       <Dropdown sub className="bn-menu-dropdown">
@@ -213,14 +213,14 @@ function TurnInto({
               icon={<PanelTopIcon size={16} />}
               onClick={() => void showLink(editor, block.id, "card", link)}
             >
-              Kartu tautan
+              Bookmark
             </Item>
             <Item
               className="bn-menu-item"
               icon={<AppWindowIcon size={16} />}
               onClick={() => void showLink(editor, block.id, "embed", link)}
             >
-              Sematan
+              Embed
             </Item>
           </>
         )}
@@ -231,14 +231,14 @@ function TurnInto({
               icon={<Columns2Icon size={16} />}
               onClick={() => splitInto(2)}
             >
-              2 kolom
+              2 columns
             </Item>
             <Item
               className="bn-menu-item"
               icon={<Columns3Icon size={16} />}
               onClick={() => splitInto(3)}
             >
-              3 kolom
+              3 columns
             </Item>
           </>
         )}
@@ -262,8 +262,8 @@ function MoveDialog({
 
   const send = async (target: Page) => {
     onClose()
-    const id = toast.loading("Memindahkan…")
-    const title = target.title || "Tanpa judul"
+    const id = toast.loading("Moving…")
+    const title = target.title || "Untitled"
     try {
       const moved = blocks.flatMap((block) => editor.getBlock(block) ?? [])
       // Dihapus dari sini hanya setelah tersimpan di sana.
@@ -275,10 +275,10 @@ function MoveDialog({
         source,
         target.id
       )
-      toast.success(`Dipindahkan ke “${title}”.`, {
+      toast.success(`Moved to “${title}”.`, {
         id,
         action: {
-          label: "Buka",
+          label: "Open",
           onClick: () =>
             void navigate({ to: "/p/$pageId", params: { pageId: target.id } }),
         },
@@ -297,7 +297,7 @@ function MoveDialog({
         showCloseButton={false}
         className="top-1/4 translate-y-0 overflow-hidden p-0 sm:max-w-md"
       >
-        <DialogTitle className="sr-only">Pindahkan ke halaman</DialogTitle>
+        <DialogTitle className="sr-only">Move to page</DialogTitle>
         <Destinations onSelect={(page) => void send(page)} />
       </DialogContent>
     </Dialog>
@@ -320,8 +320,8 @@ function Destinations({ onSelect }: { onSelect: (page: Page) => void }) {
   return (
     <Command shouldFilter={false} loop>
       <CommandInput
-        aria-label="Cari halaman tujuan"
-        placeholder="Pindahkan ke halaman…"
+        aria-label="Search for a destination page"
+        placeholder="Move to page…"
         value={query}
         onValueChange={setQuery}
       />
@@ -334,9 +334,7 @@ function Destinations({ onSelect }: { onSelect: (page: Page) => void }) {
           >
             <PageIcon page={page} />
             <span className="min-w-0">
-              <span className="block truncate">
-                {page.title || "Tanpa judul"}
-              </span>
+              <span className="block truncate">{page.title || "Untitled"}</span>
               {path && (
                 <span className="block truncate text-muted-foreground">
                   {path}
@@ -347,7 +345,7 @@ function Destinations({ onSelect }: { onSelect: (page: Page) => void }) {
         ))}
         {found.length === 0 && (
           <p className="py-6 text-center text-xs text-muted-foreground">
-            Tidak ada halaman yang cocok.
+            No matching pages.
           </p>
         )}
       </CommandList>

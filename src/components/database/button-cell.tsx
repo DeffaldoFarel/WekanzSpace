@@ -21,11 +21,11 @@ export const ButtonCell = ({
       size="xs"
       disabled={!column.button?.length}
       aria-label={`${column.name}, ${rowName}`}
-      title={column.button?.length ? undefined : "Tombol ini belum diatur"}
+      title={column.button?.length ? undefined : "This button isn’t set up yet"}
       className="max-w-full"
       onClick={() => pressButton(databaseId, row, column)}
     >
-      <span className="truncate">{column.name || "Tombol"}</span>
+      <span className="truncate">{column.name || "Button"}</span>
     </Button>
   </div>
 )

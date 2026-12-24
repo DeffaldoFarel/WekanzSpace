@@ -22,7 +22,7 @@ import { isInTrash, type Page } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import { dueTextReminders } from "@/lib/text-dates"
 import { dismissTextReminder } from "@/lib/text-reminders"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 
 /** Dari kolom tanggal sebuah tabel, atau dari tanggal di tengah tulisan. */
 type Item = {
@@ -38,7 +38,7 @@ type Item = {
   dismiss: () => void
 }
 
-const titleOf = ({ page }: Item) => page.title || "Tanpa judul"
+const titleOf = ({ page }: Item) => page.title || "Untitled"
 
 /** Semua pengingat yang waktunya sudah tiba, yang paling lama lebih dulu. */
 export function useReminders(): Item[] {
@@ -98,7 +98,7 @@ export function useReminders(): Item[] {
     if (!previous || previous === now) return
     const arrived = items.filter((item) => !hasCome(item.from, previous))
     if (arrived.length > 3) {
-      toast.info(`${arrived.length} pengingat baru.`)
+      toast.info(`${plural(arrived.length, "new reminder")}.`)
       return
     }
     for (const item of arrived) {
@@ -108,7 +108,7 @@ export function useReminders(): Item[] {
           .join(" · "),
         duration: 30_000,
         action: {
-          label: "Buka",
+          label: "Open",
           onClick: () =>
             void navigate({
               to: "/p/$pageId",
@@ -135,7 +135,7 @@ export function Reminders({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={trigger}>
-        <BellIcon /> Pengingat
+        <BellIcon /> Reminders
         {items.length > 0 && (
           <span className="ml-auto bg-primary px-1.5 text-[0.625rem] leading-4 text-primary-foreground tabular-nums">
             {items.length}
@@ -145,8 +145,8 @@ export function Reminders({
       <PopoverContent align="start" className="w-80 max-w-[95vw] gap-2 p-2">
         {items.length === 0 ? (
           <p className="p-1 text-muted-foreground">
-            Tidak ada pengingat sekarang. Ketik “@ingatkan besok” di tulisan,
-            atau nyalakan lewat kepala kolom tanggal di sebuah tabel.
+            No reminders right now. Type “@remind tomorrow” in a page, or turn
+            them on from a date column’s header in a table.
           </p>
         ) : (
           <>
@@ -173,7 +173,7 @@ export function Reminders({
                             : "text-muted-foreground"
                         )}
                       >
-                        {item.late && "Terlewat · "}
+                        {item.late && "Overdue · "}
                         {formatRange(item.value)}
                         {item.note && ` · ${item.note}`}
                       </span>
@@ -182,8 +182,8 @@ export function Reminders({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Jangan ingatkan lagi ${titleOf(item)}`}
-                    title="Jangan ingatkan lagi"
+                    aria-label={`Stop reminding about ${titleOf(item)}`}
+                    title="Stop reminding"
                     onClick={item.dismiss}
                   >
                     <CheckIcon />
@@ -198,7 +198,7 @@ export function Reminders({
                 className="w-fit"
                 onClick={() => items.forEach((item) => item.dismiss())}
               >
-                <CheckIcon /> Sudah semua
+                <CheckIcon /> Dismiss all
               </Button>
             )}
           </>

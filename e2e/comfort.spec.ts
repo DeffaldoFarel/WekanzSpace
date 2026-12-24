@@ -15,12 +15,12 @@ const blockWith = (page: Page | Locator, text: string) =>
 
 async function blockMenu(page: Page, text: string, item: string | RegExp) {
   await blockWith(page, text).hover()
-  await page.getByRole("button", { name: "Buka menu blok" }).click()
+  await page.getByRole("button", { name: "Open block menu" }).click()
   await page.getByRole("menuitem", { name: item }).click()
 }
 
 async function pageMenu(page: Page, item: string) {
-  await page.getByRole("button", { name: "Menu halaman" }).click()
+  await page.getByRole("button", { name: "Page menu" }).click()
   await page.getByRole("menuitem", { name: item }).click()
 }
 
@@ -39,19 +39,19 @@ test("menu blok: ubah jenis, duplikat, dan tautan ke blok", async ({
   page,
 }) => {
   await signIn(page)
-  const url = await createPage(page, "Catatan", "Belanja")
+  const url = await createPage(page, "Notes", "Belanja")
   await page.keyboard.press("Enter")
   await page.keyboard.type("Terakhir")
 
-  await blockMenu(page, "Belanja", "Ubah menjadi")
-  await page.getByRole("menuitem", { name: "Judul 2" }).click()
+  await blockMenu(page, "Belanja", "Turn into")
+  await page.getByRole("menuitem", { name: "Heading 2", exact: true }).click()
   await expect(editor(page).locator("h2")).toHaveText("Belanja")
 
-  await blockMenu(page, "Belanja", "Duplikat")
+  await blockMenu(page, "Belanja", "Duplicate")
   await expect(editor(page).locator("h2")).toHaveText(["Belanja", "Belanja"])
 
-  await blockMenu(page, "Terakhir", "Salin tautan ke blok")
-  await expect(page.getByText("Tautan disalin.")).toBeVisible()
+  await blockMenu(page, "Terakhir", "Copy link to block")
+  await expect(page.getByText("Link copied.")).toBeVisible()
   const link = await clipboard(page)
   expect(link.startsWith(`${url}#`)).toBe(true)
   await expectSaved(page)
@@ -71,25 +71,27 @@ test("blok pindah ke halaman lain beserta tabelnya", async ({ page }) => {
   await insertTable(page, "Tugas")
   await page.goto(source)
 
-  await blockMenu(page, "Kalimat pindahan", "Pindahkan ke…")
+  await blockMenu(page, "Kalimat pindahan", "Move to…")
   await choose(page, /Tujuan/)
-  await expect(page.getByText("Dipindahkan ke “Tujuan”.")).toBeVisible()
+  await expect(page.getByText("Moved to “Tujuan”.")).toBeVisible()
   await expect(editor(page)).not.toContainText("Kalimat pindahan")
 
-  await page.getByRole("region", { name: "Tabel Tugas" }).hover()
-  await page.getByRole("button", { name: "Buka menu blok" }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke…" }).click()
-  await page.getByRole("combobox", { name: "Cari halaman tujuan" }).fill("tuj")
+  await page.getByRole("region", { name: "Table Tugas" }).hover()
+  await page.getByRole("button", { name: "Open block menu" }).click()
+  await page.getByRole("menuitem", { name: "Move to…" }).click()
+  await page
+    .getByRole("combobox", { name: "Search for a destination page" })
+    .fill("tuj")
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("region", { name: "Tabel Tugas" })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Table Tugas" })).toHaveCount(0)
   await expectSaved(page)
 
   await sidebar(page).getByRole("link", { name: "Tujuan", exact: true }).click()
   await expect(titleBox(page)).toHaveValue("Tujuan")
   await expect(editor(page)).toContainText("Isi lama")
   await expect(editor(page)).toContainText("Kalimat pindahan")
-  const table = page.getByRole("region", { name: "Tabel Tugas" })
-  await table.getByRole("link", { name: "Buka layar penuh" }).click()
+  const table = page.getByRole("region", { name: "Table Tugas" })
+  await table.getByRole("link", { name: "Open as full page" }).click()
   await expect(titleBox(page)).toHaveValue("Tugas")
   await expect(
     page.getByRole("banner").getByRole("link", { name: "Tujuan" })
@@ -99,25 +101,25 @@ test("blok pindah ke halaman lain beserta tabelnya", async ({ page }) => {
 test("tanggal dan pengingat di tengah tulisan", async ({ page }) => {
   await signIn(page)
   const url = await createPage(page, "Rapat", "Kirim laporan ")
-  await page.keyboard.type("@besok")
-  await choose(page, /^Besok/)
-  const date = editor(page).getByRole("button", { name: "Tanggal: Besok" })
+  await page.keyboard.type("@tomorrow")
+  await choose(page, /^Tomorrow/)
+  const date = editor(page).getByRole("button", { name: "Date: Tomorrow" })
   await expect(date).toBeVisible()
 
   // Diubah menjadi kemarin lusa dengan pengingat: langsung terlewat.
   await date.click()
-  const day = page.getByRole("textbox", { name: "Tanggal", exact: true })
+  const day = page.getByRole("textbox", { name: "Date", exact: true })
   const past = new Date(Date.now() - 2 * 86_400_000)
   const pad = (n: number) => String(n).padStart(2, "0")
   await day.fill(
     `${past.getFullYear()}-${pad(past.getMonth() + 1)}-${pad(past.getDate())}`
   )
-  await page.getByLabel("Ingatkan").selectOption("0")
-  await page.getByRole("button", { name: "Simpan" }).click()
-  await expect(editor(page).getByLabel("Dengan pengingat")).toBeVisible()
+  await page.getByLabel("Remind").selectOption("0")
+  await page.getByRole("button", { name: "Save" }).click()
+  await expect(editor(page).getByLabel("With reminder")).toBeVisible()
   await expectSaved(page)
 
-  const bell = page.getByRole("button", { name: /^Pengingat/ })
+  const bell = page.getByRole("button", { name: /^Reminders/ })
   await expect(bell).toContainText("1")
   await createPage(page, "Lain")
   await bell.click()
@@ -126,19 +128,19 @@ test("tanggal dan pengingat di tengah tulisan", async ({ page }) => {
   await expect(blockWith(page, "Kirim laporan")).toBeInViewport()
 
   await bell.click()
-  await page.getByRole("button", { name: "Jangan ingatkan lagi Rapat" }).click()
-  await expect(page.getByText("Tidak ada pengingat sekarang")).toBeVisible()
+  await page.getByRole("button", { name: "Stop reminding about Rapat" }).click()
+  await expect(page.getByText("No reminders right now")).toBeVisible()
   await page.reload()
   await expect(editor(page)).toContainText("Kirim laporan")
-  await expect(bell).toHaveText("Pengingat")
+  await expect(bell).toHaveText("Reminders")
 })
 
 test("sub-halaman dari menu / dan dari @", async ({ page }) => {
   await signIn(page)
   const url = await createPage(page, "Induk", "Isi")
   await page.keyboard.press("Enter")
-  await page.keyboard.type("/halaman")
-  await choose(page, /^Halaman Sub/)
+  await page.keyboard.type("/page")
+  await choose(page, /^Page.*sub-page/i)
   await expect(page).not.toHaveURL(url)
   await expect(titleBox(page)).toBeFocused()
   await page.keyboard.type("Anak satu")
@@ -153,7 +155,7 @@ test("sub-halaman dari menu / dan dari @", async ({ page }) => {
   await page.keyboard.press("Control+End")
   await page.keyboard.press("Enter")
   await page.keyboard.type("@Anak dua")
-  await choose(page, /Anak dua.*Sub-halaman/)
+  await choose(page, /Anak dua.*Sub-page/)
   await editor(page).getByRole("link", { name: "Anak dua" }).click()
   await expect(titleBox(page)).toHaveValue("Anak dua")
   await expect(
@@ -164,14 +166,14 @@ test("sub-halaman dari menu / dan dari @", async ({ page }) => {
 test("halaman: salin tautan, jumlah kata, dan kunci", async ({ page }) => {
   await signIn(page)
   const url = await createPage(page, "Resep", "Dua sendok gula pasir")
-  await pageMenu(page, "Salin tautan")
-  await expect(page.getByText("Tautan disalin.")).toBeVisible()
+  await pageMenu(page, "Copy link")
+  await expect(page.getByText("Link copied.")).toBeVisible()
   expect(await clipboard(page)).toBe(url)
 
-  await page.getByRole("button", { name: "Menu halaman" }).click()
-  await expect(page.getByText("4 kata · 21 huruf")).toBeVisible()
-  await page.getByRole("menuitem", { name: "Kunci halaman" }).click()
-  const unlock = page.getByRole("button", { name: "Buka kunci halaman" })
+  await page.getByRole("button", { name: "Page menu" }).click()
+  await expect(page.getByText("4 words · 21 characters")).toBeVisible()
+  await page.getByRole("menuitem", { name: "Lock page" }).click()
+  const unlock = page.getByRole("button", { name: "Unlock page" })
   await expect(unlock).toBeVisible()
   await expect(editor(page)).toHaveAttribute("contenteditable", "false")
   await expect(titleBox(page)).not.toBeEditable()
@@ -188,8 +190,8 @@ test("kolom: buat, isi, atur lebar, dan bubar", async ({ page }) => {
   await signIn(page)
   await createPage(page, "Banding", "Pembuka")
   await page.keyboard.press("Enter")
-  await page.keyboard.type("/2 kolom")
-  await choose(page, /^2 kolom/)
+  await page.keyboard.type("/2 columns")
+  await choose(page, /^2 columns/)
   await page.keyboard.type("Kelebihan")
   const columns = editor(page).locator(".column")
   await expect(columns).toHaveCount(2)
@@ -207,7 +209,7 @@ test("kolom: buat, isi, atur lebar, dan bubar", async ({ page }) => {
   // Blok bisa diseret masuk ke kolom, dan diurungkan.
   await blockWith(page, "Pembuka").hover()
   const from = (await page
-    .getByRole("button", { name: "Buka menu blok" })
+    .getByRole("button", { name: "Open block menu" })
     .boundingBox())!
   const to = (await blockWith(page, "Kelebihan").boundingBox())!
   await page.mouse.move(from.x + 10, from.y + 10)
@@ -238,20 +240,20 @@ test("kolom: buat, isi, atur lebar, dan bubar", async ({ page }) => {
   await page.waitForTimeout(150)
   await page.keyboard.press("End")
   await page.keyboard.press("Enter")
-  await page.keyboard.type("/2 kolom")
-  await expect(page.getByRole("option", { name: /^2 kolom/ })).toHaveCount(0)
-  for (let i = 0; i < "/2 kolom".length; i++) {
+  await page.keyboard.type("/2 columns")
+  await expect(page.getByRole("option", { name: /^2 columns/ })).toHaveCount(0)
+  for (let i = 0; i < "/2 columns".length; i++) {
     await page.keyboard.press("Backspace")
   }
 
   // Kolom yang tinggal satu kembali menjadi tulisan biasa.
   await page.keyboard.press("Backspace")
-  await blockMenu(page, "Kekurangan", "Hapus")
+  await blockMenu(page, "Kekurangan", "Delete")
   await expect(columns).toHaveCount(0)
   await expect(editor(page)).toContainText("Kelebihan")
 
-  await blockMenu(page, "Kelebihan", "Ubah menjadi")
-  await page.getByRole("menuitem", { name: "3 kolom" }).click()
+  await blockMenu(page, "Kelebihan", "Turn into")
+  await page.getByRole("menuitem", { name: "3 columns" }).click()
   await expect(columns).toHaveCount(3)
   await expect(columns.first()).toContainText("Kelebihan")
   await page.setViewportSize({ width: 390, height: 800 })
@@ -271,7 +273,7 @@ test("tampilan halaman: lebar, huruf, dan kerangka di samping", async ({
     await page.keyboard.press("Enter")
     await page.keyboard.type(line)
   }
-  const outline = page.getByRole("navigation", { name: "Kerangka tulisan" })
+  const outline = page.getByRole("navigation", { name: "Page outline" })
   await expect(outline.getByRole("button")).toHaveText(["Persiapan", "Penutup"])
   await outline.getByRole("button", { name: "Persiapan" }).click()
   await expect(editor(page).locator("h1")).toBeInViewport()
@@ -280,13 +282,13 @@ test("tampilan halaman: lebar, huruf, dan kerangka di samping", async ({
 
   const article = page.getByRole("article")
   const narrow = (await article.boundingBox())!.width
-  await page.getByRole("button", { name: "Menu halaman" }).click()
-  await page.getByRole("menuitem", { name: "Tampilan" }).click()
-  await page.getByRole("menuitemradio", { name: "Penuh" }).click()
+  await page.getByRole("button", { name: "Page menu" }).click()
+  await page.getByRole("menuitem", { name: "Display" }).click()
+  await page.getByRole("menuitemradio", { name: "Full" }).click()
   await page.getByRole("menuitemradio", { name: "Serif" }).click()
-  await page.getByRole("menuitemcheckbox", { name: "Teks kecil" }).click()
+  await page.getByRole("menuitemcheckbox", { name: "Small text" }).click()
   await page
-    .getByRole("menuitemcheckbox", { name: "Kerangka di samping" })
+    .getByRole("menuitemcheckbox", { name: "Outline on the side" })
     .click()
   await expect(outline).toHaveCount(0)
   await page.keyboard.press("Escape")

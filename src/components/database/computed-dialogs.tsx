@@ -111,7 +111,7 @@ const Actions = ({
 }: { onClose: () => void } & React.ComponentProps<typeof Button>) => (
   <DialogFooter>
     <Button variant="outline" onClick={onClose}>
-      Batal
+      Cancel
     </Button>
     <Button {...props} />
   </DialogFooter>
@@ -126,7 +126,7 @@ function RelationForm({ databaseId, onClose, onSaved }: Props) {
   const itself = target === databaseId
   const save = () => {
     const names = itself
-      ? { name: "Induk", reverseName: "Bagian" }
+      ? { name: "Parent", reverseName: "Parts" }
       : {
           name: tables.title(target).slice(0, 90),
           reverseName: tables.title(databaseId).slice(0, 90),
@@ -142,23 +142,23 @@ function RelationForm({ databaseId, onClose, onSaved }: Props) {
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Relasi baru</DialogTitle>
+        <DialogTitle>New relation</DialogTitle>
         <DialogDescription>
-          Hubungkan baris di tabel ini dengan baris di tabel lain, misalnya
-          Tugas ke Proyek.
+          Connect rows in this table to rows in another, such as Tasks to
+          Projects.
         </DialogDescription>
       </div>
-      <Field label="Hubungkan ke tabel">
+      <Field label="Relate to">
         <NativeSelect
           className="w-full"
           value={target}
           onChange={(event) => setTarget(event.target.value)}
         >
-          <NativeSelectOption value="">Pilih tabel…</NativeSelectOption>
+          <NativeSelectOption value="">Select a table…</NativeSelectOption>
           {tables.available().map((id) => (
             <NativeSelectOption key={id} value={id}>
               {tables.title(id)}
-              {id === databaseId && " (tabel ini)"}
+              {id === databaseId && " (this table)"}
             </NativeSelectOption>
           ))}
         </NativeSelect>
@@ -166,11 +166,11 @@ function RelationForm({ databaseId, onClose, onSaved }: Props) {
       <label className="flex items-center gap-2 text-xs">
         <Checkbox checked={both} onCheckedChange={setBoth} />
         {itself || !target
-          ? "Tampilkan juga sisi baliknya"
-          : `Tampilkan juga di tabel “${tables.title(target)}”`}
+          ? "Show on the other side too"
+          : `Also show in the “${tables.title(target)}” table`}
       </label>
       <Actions onClose={onClose} disabled={!target} onClick={save}>
-        Buat relasi
+        Create relation
       </Actions>
     </>
   )
@@ -197,14 +197,14 @@ function RollupForm(props: Props) {
     return (
       <>
         <div className="flex flex-col gap-1 pr-6">
-          <DialogTitle>Ringkasan</DialogTitle>
+          <DialogTitle>Rollup</DialogTitle>
           <DialogDescription>
-            Ringkasan menghitung isi baris yang terhubung, jadi tabel ini
-            membutuhkan kolom Relasi lebih dulu.
+            A rollup calculates from related rows, so this table needs a
+            Relation column first.
           </DialogDescription>
         </div>
         <Actions onClose={onClose} onClick={onClose}>
-          Mengerti
+          Got it
         </Actions>
       </>
     )
@@ -225,8 +225,8 @@ function RollupForm(props: Props) {
     : calculations[0][0]
   const rollup = { relation: relation.id, column: source.id, calculation }
   const { error } = tryColumn(configs, pages, databaseId, {
-    id: column?.id ?? "baru",
-    name: column?.name ?? "Ringkasan",
+    id: column?.id ?? "new",
+    name: column?.name ?? "Rollup",
     type: "rollup",
     rollup,
   }).column
@@ -234,13 +234,13 @@ function RollupForm(props: Props) {
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Ringkasan</DialogTitle>
+        <DialogTitle>Rollup</DialogTitle>
         <DialogDescription>
-          Hitung isi baris yang terhubung, misalnya persentase tugas yang sudah
-          selesai di tiap proyek.
+          Calculate from related rows, such as the share of tasks done in each
+          project.
         </DialogDescription>
       </div>
-      <Field label="Dari relasi">
+      <Field label="Relation">
         <NativeSelect
           className="w-full"
           value={relation.id}
@@ -250,12 +250,12 @@ function RollupForm(props: Props) {
         >
           {relations.map((c) => (
             <NativeSelectOption key={c.id} value={c.id}>
-              {c.name || "Tanpa nama"} ({tables.title(c.relation!.table)})
+              {c.name || "Untitled"} ({tables.title(c.relation!.table)})
             </NativeSelectOption>
           ))}
         </NativeSelect>
       </Field>
-      <Field label="Kolom yang dihitung">
+      <Field label="Column to calculate">
         <NativeSelect
           className="w-full"
           value={source.id}
@@ -270,12 +270,12 @@ function RollupForm(props: Props) {
         >
           {sources.map((c) => (
             <NativeSelectOption key={c.id} value={c.id}>
-              {c.name || "Tanpa nama"}
+              {c.name || "Untitled"}
             </NativeSelectOption>
           ))}
         </NativeSelect>
       </Field>
-      <Field label="Hitungan">
+      <Field label="Calculate">
         <NativeSelect
           className="w-full"
           value={calculation}
@@ -294,22 +294,15 @@ function RollupForm(props: Props) {
       <Actions
         onClose={onClose}
         disabled={error !== undefined}
-        onClick={() => save("Ringkasan", { type: "rollup", rollup })}
+        onClick={() => save("Rollup", { type: "rollup", rollup })}
       >
-        Simpan
+        Save
       </Actions>
     </>
   )
 }
 
 // ── Rumus ────────────────────────────────────────────────────────────────────
-
-const RESULT_NAMES: Record<string, string> = {
-  number: "angka",
-  date: "tanggal",
-  checkbox: "centang",
-  text: "teks",
-}
 
 function FormulaForm(props: Props) {
   const { databaseId, column, onClose } = props
@@ -328,7 +321,7 @@ function FormulaForm(props: Props) {
       const formula = toStored(text, columns)
       const stored = columns.find((c) => c.id === column?.id)
       const draft: Column = {
-        ...(stored ?? { id: "baru", name: "Rumus", type: "formula" }),
+        ...(stored ?? { id: "new", name: "Formula", type: "formula" }),
         formula,
       }
       const tried = tryColumn(configs ?? [], pages ?? [], databaseId, draft)
@@ -341,10 +334,10 @@ function FormulaForm(props: Props) {
         ]
       return {
         formula,
-        kind: RESULT_NAMES[valueType(tried.column)],
+        kind: valueType(tried.column),
         example: first && {
-          name: first.title || "Tanpa judul",
-          text: formatValue(tried.column, value) || "kosong",
+          name: first.title || "Untitled",
+          text: formatValue(tried.column, value) || "empty",
         },
       }
     } catch (error) {
@@ -366,7 +359,7 @@ function FormulaForm(props: Props) {
   }
   const submit = () => {
     if (result.formula) {
-      save("Rumus", { type: "formula", formula: result.formula })
+      save("Formula", { type: "formula", formula: result.formula })
     }
   }
 
@@ -374,17 +367,17 @@ function FormulaForm(props: Props) {
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Rumus</DialogTitle>
+        <DialogTitle>Formula</DialogTitle>
         <DialogDescription>
-          Hitung dari kolom lain, misalnya [Harga] * [Jumlah]. Desimal memakai
-          titik, dan tulisan memakai tanda kutip.
+          Calculate from other columns, such as [Price] * [Quantity]. Use a dot
+          for decimals and quotes around text.
         </DialogDescription>
       </div>
       <div className="flex flex-col gap-1.5">
         <Textarea
           ref={input}
           autoFocus
-          aria-label="Rumus"
+          aria-label="Formula"
           aria-invalid={result.error !== undefined}
           spellCheck={false}
           autoCapitalize="off"
@@ -409,16 +402,12 @@ function FormulaForm(props: Props) {
         >
           {result.error ??
             (result.kind &&
-              `Hasilnya ${result.kind}.${
-                result.example
-                  ? ` Di “${result.example.name}”: ${result.example.text}`
-                  : ""
-              }`)}
+              `Result: ${result.kind}.${result.example ? ` For “${result.example.name}”: ${result.example.text}` : ""}`)}
         </p>
       </div>
       <div
         role="group"
-        aria-label="Sisipkan kolom"
+        aria-label="Insert column"
         className="flex max-h-24 flex-wrap gap-1 overflow-y-auto"
       >
         {columns
@@ -436,7 +425,7 @@ function FormulaForm(props: Props) {
       </div>
       <div
         role="group"
-        aria-label="Sisipkan fungsi"
+        aria-label="Insert function"
         className="max-h-44 overflow-y-auto border"
       >
         {FUNCTIONS.map(({ names: [name], usage, help }) => (
@@ -453,12 +442,12 @@ function FormulaForm(props: Props) {
           </button>
         ))}
         <p className="px-2 py-1 text-xs text-muted-foreground">
-          Juga: + - * / % ^, perbandingan = != &lt; &gt;, serta dan, atau,
-          bukan, benar, salah, kosong.
+          Also: + - * / % ^, comparisons = != &lt; &gt;, and and, or, not, true,
+          false, empty.
         </p>
       </div>
       <Actions onClose={onClose} disabled={!result.formula} onClick={submit}>
-        Simpan
+        Save
       </Actions>
     </>
   )
@@ -474,10 +463,10 @@ function ButtonForm(props: Props) {
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Tombol</DialogTitle>
+        <DialogTitle>Button</DialogTitle>
         <DialogDescription>
-          Saat ditekan, tombol mengisi kolom lain di barisnya. Tulisan di
-          tombolnya mengikuti nama kolomnya.
+          When pressed, the button fills other columns in its row. The button
+          label follows the column name.
         </DialogDescription>
       </div>
       <AssignmentList
@@ -488,9 +477,9 @@ function ButtonForm(props: Props) {
       <Actions
         onClose={onClose}
         disabled={assignments.length === 0}
-        onClick={() => save("Tombol", { type: "button", button: assignments })}
+        onClick={() => save("Button", { type: "button", button: assignments })}
       >
-        Simpan
+        Save
       </Actions>
     </>
   )

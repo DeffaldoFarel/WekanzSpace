@@ -55,8 +55,8 @@ const EmailField = () => (
 )
 const NewPasswordField = () => (
   <Field
-    label="Kata sandi"
-    hint="Minimal 8 karakter."
+    label="Password"
+    hint="At least 8 characters."
     name="password"
     type="password"
     minLength={8}
@@ -69,33 +69,33 @@ export function LoginPage() {
   if (useCurrentUser()) return <Navigate to="/" replace />
   return (
     <AuthForm
-      title="Masuk"
-      action="Masuk"
+      title="Log in"
+      action="Log in"
       onSubmit={async ({ email, password }) => {
         const result = await bf.auth.login(email, password)
         if (bf.auth.isMfaRequired(result)) {
           throw new Error(
-            "Akun ini memakai verifikasi dua langkah, yang belum didukung."
+            "This account uses two-step verification, which isn’t supported yet."
           )
         }
       }}
       footer={
         <>
           <span>
-            Belum punya akun?{" "}
+            Don’t have an account?{" "}
             <Link to="/register" className={linkClass}>
-              Daftar
+              Sign up
             </Link>
           </span>
           <Link to="/forgot-password" className={linkClass}>
-            Lupa kata sandi
+            Forgot password
           </Link>
         </>
       }
     >
       <EmailField />
       <Field
-        label="Kata sandi"
+        label="Password"
         name="password"
         type="password"
         autoComplete="current-password"
@@ -108,8 +108,8 @@ export function RegisterPage() {
   if (useCurrentUser()) return <Navigate to="/" replace />
   return (
     <AuthForm
-      title="Buat akun"
-      action="Daftar"
+      title="Create an account"
+      action="Sign up"
       onSubmit={async ({ name, email, password }) => {
         // Link verifikasi di email otomatis kembali ke aplikasi ini.
         const back = returnTo("/")
@@ -117,14 +117,14 @@ export function RegisterPage() {
       }}
       footer={
         <span>
-          Sudah punya akun?{" "}
+          Already have an account?{" "}
           <Link to="/login" className={linkClass}>
-            Masuk
+            Log in
           </Link>
         </span>
       }
     >
-      <Field label="Nama" name="name" autoComplete="name" maxLength={100} />
+      <Field label="Name" name="name" autoComplete="name" maxLength={100} />
       <EmailField />
       <NewPasswordField />
     </AuthForm>
@@ -135,7 +135,7 @@ export function ForgotPasswordPage() {
   const [sentTo, setSentTo] = useState("")
   const back = (
     <Link to="/login" className={linkClass}>
-      Kembali ke halaman masuk
+      Back to log in
     </Link>
   )
   if (sentTo) {
@@ -143,11 +143,11 @@ export function ForgotPasswordPage() {
       <main className="flex min-h-svh items-center justify-center p-6">
         <div className="flex max-w-xs flex-col gap-3 text-sm">
           <h1 className="text-xl font-semibold tracking-tight">
-            Periksa email Anda
+            Check your email
           </h1>
           <p className="text-muted-foreground">
-            Jika {sentTo} terdaftar, tautan untuk membuat kata sandi baru sudah
-            dikirim.
+            If {sentTo} is registered, a link to create a new password has been
+            sent.
           </p>
           {back}
         </div>
@@ -156,8 +156,8 @@ export function ForgotPasswordPage() {
   }
   return (
     <AuthForm
-      title="Lupa kata sandi"
-      action="Kirim tautan"
+      title="Forgot password"
+      action="Send link"
       onSubmit={async ({ email }) => {
         await bf.auth.requestPasswordReset(email, returnTo("/reset-password"))
         setSentTo(email)
@@ -178,11 +178,11 @@ export function ResetPasswordPage() {
   if (!token) return <Navigate to="/forgot-password" replace />
   return (
     <AuthForm
-      title="Kata sandi baru"
-      action="Simpan"
+      title="New password"
+      action="Save"
       onSubmit={async ({ password }) => {
         await bf.auth.confirmPasswordReset(token, password)
-        toast.success("Kata sandi diganti. Silakan masuk.")
+        toast.success("Password changed. Please log in.")
         await navigate({ to: "/login", replace: true })
       }}
     >

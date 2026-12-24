@@ -26,7 +26,7 @@ export const dateMention = createReactInlineContentSpec(
     }) {
       const { date, remind } = inlineContent.props
       const text = friendlyDate(date, useToday())
-      const icon = remind && <BellIcon aria-label="Dengan pengingat" />
+      const icon = remind && <BellIcon aria-label="With reminder" />
       if (!useEditable(editor)) {
         return (
           <span className="date-mention" title={formatRange(date)}>
@@ -37,7 +37,7 @@ export const dateMention = createReactInlineContentSpec(
       }
       return (
         <DateCell
-          name="Tanggal"
+          name="Date"
           text={text}
           value={date}
           remind={remind}

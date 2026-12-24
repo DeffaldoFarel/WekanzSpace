@@ -96,7 +96,7 @@ export function InputCell({
         ref={display}
         type="button"
         data-cell
-        aria-label={`${column.name}, ${rowName}: ${text || "kosong"}`}
+        aria-label={`${column.name}, ${rowName}: ${text || "empty"}`}
         onClick={() => {
           finished.current = false
           setEditing(true)
@@ -124,7 +124,7 @@ export function InputCell({
     if (column.type === "number" && trimmed) {
       const number = parseNumber(trimmed)
       if (number === undefined) {
-        toast.error(`“${trimmed}” bukan angka, jadi tidak disimpan.`)
+        toast.error(`“${trimmed}” isn’t a number, so it wasn’t saved.`)
         return
       }
       next = number
@@ -145,7 +145,7 @@ export function InputCell({
       }
       aria-label={`${column.name}, ${rowName}`}
       maxLength={column.type === "title" ? 500 : 5000}
-      defaultValue={editText(column, value)}
+      defaultValue={editText(value)}
       onFocus={(event) => event.currentTarget.select()}
       onBlur={(event) => finish(event.currentTarget.value, false)}
       onKeyDown={(event) => {
@@ -174,8 +174,8 @@ function LinkCell(props: CellProps) {
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Buka tautan ${props.value}`}
-          title="Buka tautan"
+          aria-label={`Open link ${props.value}`}
+          title="Open link"
           className={cn(
             buttonVariants({ variant: "outline", size: "icon-xs" }),
             "absolute top-1.5 right-1 bg-background opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 dark:bg-background pointer-coarse:opacity-100"
@@ -204,7 +204,7 @@ function SelectCell({
   const selected = selectedOptions(column, value)
   const name = search.trim()
   const exists = options.some(
-    (o) => o.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
+    (o) => o.name.toLocaleLowerCase("en") === name.toLocaleLowerCase("en")
   )
   const choose = (id: string | null) => {
     if (multiple && id !== null) {
@@ -230,7 +230,7 @@ function SelectCell({
     >
       <PopoverTrigger
         data-cell
-        aria-label={`${column.name}, ${rowName}: ${formatValue(column, value) || "kosong"}`}
+        aria-label={`${column.name}, ${rowName}: ${formatValue(column, value) || "empty"}`}
         className={cn(
           cellClass,
           "gap-1",
@@ -250,14 +250,14 @@ function SelectCell({
           filter={(_, query, keywords) =>
             keywords
               ?.join(" ")
-              .toLocaleLowerCase("id")
-              .includes(query.toLocaleLowerCase("id"))
+              .toLocaleLowerCase("en")
+              .includes(query.toLocaleLowerCase("en"))
               ? 1
               : 0
           }
         >
           <CommandInput
-            placeholder="Cari atau buat pilihan…"
+            placeholder="Search or create an option…"
             maxLength={100}
             value={search}
             onValueChange={setSearch}
@@ -277,24 +277,24 @@ function SelectCell({
             {name && !exists && (
               <CommandItem
                 forceMount
-                value="buat"
+                value="create"
                 onSelect={() => {
                   const option = createOption(name, options)
                   onCreateOption(option)
                   choose(option.id)
                 }}
               >
-                <PlusIcon /> Buat “{name}”
+                <PlusIcon /> Create “{name}”
               </CommandItem>
             )}
             {selected.length > 0 && !name && (
-              <CommandItem value="kosongkan" onSelect={() => choose(null)}>
-                <XIcon /> Kosongkan
+              <CommandItem value="clear" onSelect={() => choose(null)}>
+                <XIcon /> Clear
               </CommandItem>
             )}
             {options.length === 0 && !name && (
               <p className="p-2 text-xs text-muted-foreground">
-                Ketik nama untuk membuat pilihan.
+                Type a name to create an option.
               </p>
             )}
           </CommandList>

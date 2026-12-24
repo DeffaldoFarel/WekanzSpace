@@ -154,7 +154,7 @@ export function PageTree({ pages, ...actions }: Actions & { pages: Page[] }) {
         {dragged && (
           <div className="flex h-7 w-fit max-w-56 items-center gap-1.5 bg-popover px-2 text-xs shadow-md ring-1 ring-foreground/10">
             <PageIcon page={dragged} />
-            <span className="truncate">{dragged.title || "Tanpa judul"}</span>
+            <span className="truncate">{dragged.title || "Untitled"}</span>
           </div>
         )}
       </DragOverlay>
@@ -186,7 +186,7 @@ function TreeItem({
   const open = expanded.has(node.id)
   const active = activeId === node.id
   const zone = drop?.id === node.id ? drop.zone : null
-  const title = node.title || "Tanpa judul"
+  const title = node.title || "Untitled"
   const isTable = databases.has(node.id)
 
   useEffect(() => {
@@ -214,7 +214,7 @@ function TreeItem({
       >
         <button
           type="button"
-          aria-label={open ? `Lipat ${title}` : `Buka ${title}`}
+          aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
           aria-expanded={open}
           onClick={() => onToggle(node.id)}
           className={cn(
@@ -242,7 +242,7 @@ function TreeItem({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-xs" />}
-              aria-label={`Menu ${title}`}
+              aria-label={`${title} menu`}
             >
               <EllipsisIcon />
             </DropdownMenuTrigger>
@@ -252,7 +252,7 @@ function TreeItem({
               {!isTable && (
                 <DropdownMenuItem onClick={() => onUseTemplate(node.id)}>
                   <LayoutTemplateIcon />
-                  Tambah dari template
+                  Add from template
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
@@ -260,14 +260,14 @@ function TreeItem({
                 onClick={() => onTrash(node)}
               >
                 <Trash2Icon />
-                Pindahkan ke sampah
+                Move to Trash
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={`${isTable ? "Tambah baris" : "Tambah sub-halaman"} di ${title}`}
+            aria-label={`${isTable ? "Add row" : "Add sub-page"} to ${title}`}
             onClick={() => {
               onToggle(node.id, true)
               onCreate(node.id)

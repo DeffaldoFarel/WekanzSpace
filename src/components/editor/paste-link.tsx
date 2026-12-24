@@ -40,20 +40,17 @@ export const offerAfterPaste =
 type Choice = { kind: LinkKind; label: string; icon: typeof LinkIcon }
 
 function choicesFor(url: string): Choice[] {
-  const keep: Choice = { kind: "link", label: "Biarkan tautan", icon: LinkIcon }
+  const keep: Choice = { kind: "link", label: "Keep as link", icon: LinkIcon }
   if (linkedPage(url)) {
-    return [
-      keep,
-      { kind: "card", label: "Tampilkan judul halaman", icon: FileTextIcon },
-    ]
+    return [keep, { kind: "card", label: "Mention page", icon: FileTextIcon }]
   }
   const known = knownEmbed(url)?.name
   return [
     keep,
-    { kind: "card", label: "Kartu pratinjau", icon: PanelTopIcon },
+    { kind: "card", label: "Bookmark", icon: PanelTopIcon },
     {
       kind: "embed",
-      label: known ? `Sematkan ${known}` : "Sematkan isinya",
+      label: known ? `Embed ${known}` : "Embed",
       icon: AppWindowIcon,
     },
   ]
@@ -135,7 +132,7 @@ function Choices({
   }, [])
 
   return (
-    <div role="listbox" aria-label="Tampilkan tautan sebagai">
+    <div role="listbox" aria-label="Paste link as">
       {choices.map(({ kind, label, icon: Icon }, index) => (
         <button
           key={kind}

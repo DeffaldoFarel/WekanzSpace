@@ -33,8 +33,8 @@ export function RulesControl({ database }: { database: Database }) {
         variant={count > 0 ? "secondary" : "ghost"}
         size={count > 0 ? "sm" : "icon-sm"}
         className={count > 0 ? "px-2" : undefined}
-        aria-label="Aturan otomatis"
-        title="Aturan otomatis"
+        aria-label="Automations"
+        title="Automations"
         onClick={() => setOpen(true)}
       >
         <ZapIcon /> {count > 0 && count}
@@ -69,10 +69,10 @@ function RulesForm({
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Aturan otomatis</DialogTitle>
+        <DialogTitle>Automations</DialogTitle>
         <DialogDescription>
-          Saat isi sebuah baris berubah, kolom lainnya ikut diisi. Misalnya saat
-          Status menjadi Selesai, isi tanggalnya dengan hari ini.
+          When a row changes, other columns are filled in too. For example, when
+          Status becomes Done, set its date to today.
         </DialogDescription>
       </div>
       {rules.map((rule, index) => {
@@ -82,14 +82,14 @@ function RulesForm({
         return (
           <section
             key={rule.id}
-            aria-label={`Aturan ${index + 1}`}
+            aria-label={`Automation ${index + 1}`}
             className="flex flex-col gap-2 border p-3 text-xs"
           >
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="w-10 text-muted-foreground">Saat</span>
+              <span className="w-10 text-muted-foreground">When</span>
               <NativeSelect
                 size="sm"
-                aria-label="Kolom pemicu"
+                aria-label="Trigger column"
                 className="w-32"
                 value={column.id}
                 onChange={(event) =>
@@ -103,13 +103,13 @@ function RulesForm({
               >
                 {triggers.map((c) => (
                   <NativeSelectOption key={c.id} value={c.id}>
-                    {c.name || "Tanpa nama"}
+                    {c.name || "Untitled"}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
               <NativeSelect
                 size="sm"
-                aria-label="Syarat pemicu"
+                aria-label="Trigger condition"
                 value={when.operator}
                 onChange={(event) =>
                   change(rule.id, {
@@ -135,7 +135,7 @@ function RulesForm({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Hapus aturan ${index + 1}`}
+                aria-label={`Delete automation ${index + 1}`}
                 className="ml-auto"
                 onClick={() =>
                   setRules((all) => all.filter((r) => r.id !== rule.id))
@@ -146,7 +146,7 @@ function RulesForm({
             </div>
             <div className="flex gap-1.5">
               <span className="w-10 shrink-0 pt-1.5 text-muted-foreground">
-                isi
+                Then
               </span>
               <div className="min-w-0 flex-1">
                 <AssignmentList
@@ -167,16 +167,16 @@ function RulesForm({
         disabled={triggers.length === 0}
         onClick={() => setRules([...rules, newRule(newId(), triggers[0])])}
       >
-        <PlusIcon /> Tambah aturan
+        <PlusIcon /> Add automation
       </Button>
       <DialogFooter className="items-center">
         {incomplete && (
           <p className="mr-auto text-xs text-muted-foreground">
-            Lengkapi syarat dan isian tiap aturan.
+            Complete the condition and values of each automation.
           </p>
         )}
         <Button variant="outline" onClick={onClose}>
-          Batal
+          Cancel
         </Button>
         <Button
           disabled={incomplete}
@@ -188,7 +188,7 @@ function RulesForm({
             onClose()
           }}
         >
-          Simpan
+          Save
         </Button>
       </DialogFooter>
     </>

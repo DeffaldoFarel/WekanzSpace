@@ -22,7 +22,7 @@ import {
   visibleColumns,
   type Values,
 } from "@/lib/table"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
 import { ChartView } from "./chart-view"
@@ -226,8 +226,8 @@ export function DatabaseView({
                       to="/p/$pageId"
                       params={{ pageId: database.id }}
                       draggable={false}
-                      aria-label="Buka layar penuh"
-                      title="Buka layar penuh"
+                      aria-label="Open as full page"
+                      title="Open as full page"
                       className={buttonVariants({
                         variant: "ghost",
                         size: "icon-sm",
@@ -245,10 +245,10 @@ export function DatabaseView({
                   <Button
                     size="sm"
                     disabled={adding}
-                    title="Tambah baris"
+                    title="Add row"
                     onClick={() => void addRow()}
                   >
-                    <PlusIcon /> Baru
+                    <PlusIcon /> New
                   </Button>
                   <RowTemplates
                     database={database}
@@ -265,9 +265,9 @@ export function DatabaseView({
       {!readRow ? (
         error ? (
           <div className="flex flex-col items-start gap-3 py-3 text-sm">
-            <p>Isi tabel gagal dimuat. {errorMessage(error)}</p>
+            <p>Couldn’t load the table. {errorMessage(error)}</p>
             <Button variant="outline" onClick={retry}>
-              Coba lagi
+              Try again
             </Button>
           </div>
         ) : (
@@ -309,14 +309,14 @@ export function DatabaseView({
         <div className="flex flex-col items-start gap-3 py-6 text-sm">
           <p>
             {view.type === "board"
-              ? "Kanban membutuhkan kolom pilihan untuk mengelompokkan kartu."
-              : `${viewTypes[view.type].label} membutuhkan kolom tanggal.`}
+              ? "A board view needs a select column to group cards by."
+              : `${viewTypes[view.type].label} view needs a date column.`}
           </p>
           <Button
             variant="outline"
             onClick={() => addMissingColumn(database, view)}
           >
-            <PlusIcon /> Tambah kolomnya
+            <PlusIcon /> Add the column
           </Button>
         </div>
       ) : view.type === "timeline" ? (
@@ -353,8 +353,8 @@ export function DatabaseView({
       {!bare && readRow && (
         <p className="py-2 text-xs text-muted-foreground">
           {filtered
-            ? `${shown.length} dari ${rows.length} baris`
-            : `${rows.length} baris`}
+            ? `${shown.length} of ${plural(rows.length, "row")}`
+            : `${plural(rows.length, "row")}`}
         </p>
       )}
     </div>

@@ -73,8 +73,8 @@ export function TableFooter({
                 <DropdownMenuTrigger
                   aria-label={
                     result
-                      ? `Hitungan ${column.name}: ${result.label} ${result.text}`
-                      : `Hitung isi ${column.name}`
+                      ? `${column.name} calculation: ${result.label} ${result.text}`
+                      : `Calculate ${column.name}`
                   }
                   className={cn(
                     "flex h-8 w-full items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground outline-none hover:bg-muted focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:opacity-100",
@@ -90,12 +90,12 @@ export function TableFooter({
                       </span>
                     </>
                   ) : (
-                    "Hitung"
+                    "Calculate"
                   )}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
                   <DropdownMenuItem onClick={() => choose(column.id, null)}>
-                    Tanpa hitungan
+                    None
                     {!result && <CheckIcon className="ml-auto" />}
                   </DropdownMenuItem>
                   {calculationsFor(column).map(([id, label]) => (

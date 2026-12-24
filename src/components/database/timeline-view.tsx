@@ -42,7 +42,7 @@ const nameClass =
   "sticky left-0 z-20 flex w-28 shrink-0 items-center border-r bg-background px-2 sm:w-44"
 
 const format = (options: Intl.DateTimeFormatOptions) => {
-  const formatter = new Intl.DateTimeFormat("id-ID", {
+  const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
     ...options,
   })
@@ -138,7 +138,7 @@ export function TimelineView({
             ? longMonth(start)
             : `${longMonth(start)} – ${longMonth(`${last}-01`)}`}
         </h2>
-        <div role="group" aria-label="Panjang waktu" className="flex">
+        <div role="group" aria-label="Time scale" className="flex">
           {(Object.keys(SCALES) as Scale[]).map((id) => (
             <Button
               key={id}
@@ -162,12 +162,12 @@ export function TimelineView({
           ))}
         </div>
         <Button variant="ghost" size="sm" onClick={() => show(around(now))}>
-          Hari ini
+          Today
         </Button>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Waktu sebelumnya"
+          aria-label="Previous period"
           onClick={() => show(shiftMonth(month, -step))}
         >
           <ChevronLeftIcon />
@@ -175,7 +175,7 @@ export function TimelineView({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Waktu berikutnya"
+          aria-label="Next period"
           onClick={() => show(shiftMonth(month, step))}
         >
           <ChevronRightIcon />
@@ -206,7 +206,7 @@ export function TimelineView({
             </div>
           </div>
           <div aria-hidden className="flex border-b text-xs">
-            <div className={cn(nameClass, "text-muted-foreground")}>Nama</div>
+            <div className={cn(nameClass, "text-muted-foreground")}>Name</div>
             <div
               ref={track}
               className={cn("relative flex-1", marks.length ? "h-11" : "h-6")}
@@ -263,22 +263,20 @@ export function TimelineView({
           </ul>
           <div className="flex">
             <QuickAdd
-              label="Tambah baris di linimasa"
+              label="Add row to timeline"
               className="sticky left-0 z-20 h-8 w-28 px-2 sm:w-44"
               inputClassName="sticky left-0 z-20 h-8 w-44"
               onAdd={(title) =>
                 onAdd({ [column.id]: inside ? now : start }, title)
               }
             >
-              <PlusIcon className="size-3.5" /> Tambah
+              <PlusIcon className="size-3.5" /> Add
             </QuickAdd>
           </div>
         </div>
       </div>
       {rows.length === 0 && (
-        <p className="py-3 text-sm text-muted-foreground">
-          Tidak ada baris untuk ditampilkan.
-        </p>
+        <p className="py-3 text-sm text-muted-foreground">No rows to show.</p>
       )}
       {rows.length > limit && (
         <Button
@@ -287,7 +285,7 @@ export function TimelineView({
           className="mt-2"
           onClick={() => setLimit((n) => n + PAGE_SIZE)}
         >
-          Tampilkan {Math.min(PAGE_SIZE, rows.length - limit)} baris lagi
+          Show {Math.min(PAGE_SIZE, rows.length - limit)} more rows
         </Button>
       )}
     </DndContext>
@@ -336,7 +334,7 @@ const TimelineRow = memo(
           {!first || !after ? (
             <button
               type="button"
-              aria-label={`Pasang tanggal untuk ${name}`}
+              aria-label={`Set a date for ${name}`}
               className="group/empty absolute inset-0 px-2 text-left text-xs text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
               onClick={(event) => {
                 const box = event.currentTarget.getBoundingClientRect()
@@ -357,14 +355,14 @@ const TimelineRow = memo(
               }}
             >
               <span className="opacity-0 group-hover/empty:opacity-100 group-focus-visible/empty:opacity-100 pointer-coarse:opacity-100">
-                Klik untuk memasang tanggal
+                Click to set a date
               </span>
             </button>
           ) : after <= start || first >= end ? (
             <Button
               variant="ghost"
               size="xs"
-              aria-label={`Tampilkan ${name} di linimasa`}
+              aria-label={`Show ${name} on the timeline`}
               className={cn(
                 "absolute top-1/2 -translate-y-1/2 font-normal text-muted-foreground",
                 first >= end ? "right-1" : "left-1"

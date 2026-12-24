@@ -22,7 +22,7 @@ const link = (page: Page, name: string) =>
   sidebar(page).getByRole("link", { name, exact: true })
 
 async function pageMenu(page: Page, item: string) {
-  await page.getByRole("button", { name: "Menu halaman" }).click()
+  await page.getByRole("button", { name: "Page menu" }).click()
   await page.getByRole("menuitem", { name: item }).click()
 }
 
@@ -34,19 +34,19 @@ async function slash(page: Page, query: string, option: RegExp) {
 
 async function setIcon(page: Page, query: string, emoji: string) {
   await titleBox(page).hover()
-  await page.getByRole("button", { name: "Tambah ikon" }).click()
-  await page.getByLabel("Cari emoji").fill(query)
+  await page.getByRole("button", { name: "Add icon" }).click()
+  await page.getByLabel("Search emoji").fill(query)
   await page.getByRole("button", { name: emoji, exact: true }).click()
   await expect(
-    page.getByRole("button", { name: `Ganti ikon ${emoji}` })
+    page.getByRole("button", { name: `Change icon ${emoji}` })
   ).toBeVisible()
 }
 
 async function uploadCover(page: Page) {
   await titleBox(page).hover()
-  await page.getByRole("button", { name: "Tambah sampul" }).click()
+  await page.getByRole("button", { name: "Add cover" }).click()
   await page
-    .getByLabel("Gambar sampul")
+    .getByLabel("Cover image")
     .setInputFiles({ name: "laut.png", mimeType: "image/png", buffer: PNG })
   await expect(cover(page).locator("img")).toBeVisible()
 }
@@ -56,12 +56,12 @@ test("ikon dan sampul: pasang, ganti, hapus, dan urungkan", async ({
 }) => {
   await signIn(page)
   await createPage(page, "Rumah")
-  await setIcon(page, "rumah", "🏠")
+  await setIcon(page, "house", "🏠")
   await expect(link(page, "Rumah")).toContainText("🏠")
 
   await titleBox(page).hover()
-  await page.getByRole("button", { name: "Tambah sampul" }).click()
-  await page.getByRole("button", { name: "Sampul Senja" }).click()
+  await page.getByRole("button", { name: "Add cover" }).click()
+  await page.getByRole("button", { name: "Dusk cover" }).click()
   await expect(cover(page)).toBeVisible()
   await page.reload()
   await expect(cover(page).locator("span").first()).toHaveCSS(
@@ -71,13 +71,13 @@ test("ikon dan sampul: pasang, ganti, hapus, dan urungkan", async ({
   await expect(link(page, "Rumah")).toContainText("🏠")
 
   await cover(page).hover()
-  await page.getByRole("button", { name: "Hapus sampul" }).click()
+  await page.getByRole("button", { name: "Remove cover" }).click()
   await expect(cover(page)).toHaveCount(0)
-  await page.getByRole("button", { name: "Urungkan" }).click()
+  await page.getByRole("button", { name: "Undo" }).click()
   await expect(cover(page)).toBeVisible()
 
-  await page.getByRole("button", { name: "Ganti ikon 🏠" }).click()
-  await page.getByRole("button", { name: "Hapus ikon" }).click()
+  await page.getByRole("button", { name: "Change icon 🏠" }).click()
+  await page.getByRole("button", { name: "Remove icon" }).click()
   await expect(link(page, "Rumah")).not.toContainText("🏠")
 })
 
@@ -92,57 +92,57 @@ test("menambah ikon tidak mengembalikan judul yang sedang diketik", async ({
     if (route.request().postData()?.includes('"title"')) await held
     await route.fallback()
   })
-  await titleBox(page).fill("Baru")
-  await setIcon(page, "buku", "📕")
+  await titleBox(page).fill("New")
+  await setIcon(page, "book", "📕")
   await page.waitForTimeout(300)
-  await expect(titleBox(page)).toHaveValue("Baru")
-  await expect(link(page, "Baru")).toBeVisible()
+  await expect(titleBox(page)).toHaveValue("New")
+  await expect(link(page, "New")).toBeVisible()
   release()
   await expectSaved(page)
   await page.reload()
-  await expect(titleBox(page)).toHaveValue("Baru")
+  await expect(titleBox(page)).toHaveValue("New")
 })
 
 test("duplikat punya salinan sampulnya sendiri", async ({ page }) => {
   await signIn(page)
   await createPage(page, "Asli")
   await uploadCover(page)
-  await setIcon(page, "pantai", "🏖️")
-  await pageMenu(page, "Duplikat")
-  await expect(titleBox(page)).toHaveValue("Asli (salinan)")
+  await setIcon(page, "beach", "🏖️")
+  await pageMenu(page, "Duplicate")
+  await expect(titleBox(page)).toHaveValue("Asli (copy)")
 
   // File sampul asli ikut hilang bersama halamannya.
   await link(page, "Asli").hover()
-  await page.getByRole("button", { name: "Menu Asli", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
-  await page.getByRole("link", { name: "Sampah" }).click()
-  await page.getByRole("button", { name: "Hapus permanen" }).click()
+  await page.getByRole("button", { name: "Asli menu", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
+  await page.getByRole("link", { name: "Trash" }).click()
+  await page.getByRole("button", { name: "Delete permanently" }).click()
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Hapus permanen" })
+    .getByRole("button", { name: "Delete permanently" })
     .click()
-  await expect(page.getByText("Sampah kosong.")).toBeVisible()
-  await link(page, "Asli (salinan)").click()
+  await expect(page.getByText("Trash is empty.")).toBeVisible()
+  await link(page, "Asli (copy)").click()
   await page.reload()
   await expect(cover(page).locator("img")).toBeVisible()
-  await expect(page.getByRole("button", { name: /Ganti ikon/ })).toHaveText(
+  await expect(page.getByRole("button", { name: /Change icon/ })).toHaveText(
     "🏖️"
   )
 })
 
 test("template bawaan mengisi tanggal hari ini", async ({ page }) => {
   await signIn(page)
-  await page.getByRole("button", { name: "Dari template" }).click()
-  await page.getByRole("button", { name: /Jurnal harian/ }).click()
-  const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "long" })
+  await page.getByRole("button", { name: "Templates", exact: true }).click()
+  await page.getByRole("button", { name: /Daily journal/ }).click()
+  const date = new Intl.DateTimeFormat("en-US", { dateStyle: "long" })
   await expect(titleBox(page)).toHaveValue(
     new RegExp(date.format(new Date()) + "$")
   )
-  await expect(editor(page)).toContainText("Satu hal terpenting hari ini")
-  await expect(editor(page)).toContainText("Yang disyukuri")
+  await expect(editor(page)).toContainText("The one most important thing today")
+  await expect(editor(page)).toContainText("Grateful for")
   await expect(editor(page)).not.toContainText("{")
   // Halaman dari template langsung bisa ditulisi dan tersimpan.
-  await editor(page).getByText("Satu hal terpenting").click()
+  await editor(page).getByText("The one most important thing").click()
   await page.keyboard.press("End")
   await page.keyboard.type("istirahat")
   await expectSaved(page)
@@ -157,26 +157,26 @@ test("template sendiri membawa sub-halaman dan masuk ke halaman tujuan", async (
   await createPage(page, "Laporan {tanggal}", "Ditulis hari {hari}")
   await link(page, "Laporan {tanggal}").hover()
   await page
-    .getByRole("button", { name: "Tambah sub-halaman di Laporan {tanggal}" })
+    .getByRole("button", { name: "Add sub-page to Laporan {tanggal}" })
     .click()
   await expect(titleBox(page)).toHaveValue("")
   await titleBox(page).fill("Lampiran")
   await expectSaved(page)
   await link(page, "Laporan {tanggal}").click()
-  await pageMenu(page, "Jadikan template")
+  await pageMenu(page, "Turn into template")
   await expect(page.getByRole("banner").getByText("Template")).toBeVisible()
 
   await createPage(page, "Arsip")
   await link(page, "Arsip").hover()
-  await page.getByRole("button", { name: "Menu Arsip" }).click()
-  await page.getByRole("menuitem", { name: "Tambah dari template" }).click()
+  await page.getByRole("button", { name: "Arsip menu" }).click()
+  await page.getByRole("menuitem", { name: "Add from template" }).click()
   await page
-    .getByRole("region", { name: "Template saya" })
+    .getByRole("region", { name: "My templates" })
     .getByRole("button", { name: /Laporan/ })
     .click()
-  await expect(titleBox(page)).toHaveValue(/^Laporan \d+ \w+ \d{4}$/)
+  await expect(titleBox(page)).toHaveValue(/^Laporan \w+ \d+, \d{4}$/)
   await expect(editor(page)).toContainText(
-    /Ditulis hari (Sen|Sel|Rab|Kam|Jum|Sab|Min)/
+    /Ditulis hari (Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/
   )
   await expect(
     page.getByRole("banner").getByRole("link", { name: "Arsip" })
@@ -191,9 +191,9 @@ test("sorotan: isi di dalam kotak, ganti ikon, dan keluar dengan Enter", async (
   page,
 }) => {
   await signIn(page)
-  await createPage(page, "Catatan")
+  await createPage(page, "Notes")
   await titleBox(page).press("Enter")
-  await slash(page, "sorotan", /Sorotan/)
+  await slash(page, "callout", /Callout/)
   await page.keyboard.type("Penting")
   await page.keyboard.press("Enter")
   await page.keyboard.type("baris kedua")
@@ -205,8 +205,8 @@ test("sorotan: isi di dalam kotak, ganti ikon, dan keluar dengan Enter", async (
   await expect(box).toContainText("baris kedua")
   await expect(box).not.toContainText("di luar kotak")
 
-  await page.getByRole("button", { name: /Ganti ikon sorotan/ }).click()
-  await page.getByLabel("Cari emoji").fill("peringatan")
+  await page.getByRole("button", { name: /Change callout icon/ }).click()
+  await page.getByLabel("Search emoji").fill("warning")
   await page.keyboard.press("Enter")
   await expect(box).toContainText("⚠️")
   await expectSaved(page)
@@ -220,9 +220,9 @@ test("daftar isi mengikuti judul dan menggulir ke sana", async ({ page }) => {
   await signIn(page)
   await createPage(page, "Panduan")
   await titleBox(page).press("Enter")
-  await slash(page, "daftar isi", /Daftar isi/)
-  const toc = page.getByRole("navigation", { name: "Daftar isi" })
-  await expect(toc).toContainText("muncul di sini")
+  await slash(page, "table of contents", /Table of contents/)
+  const toc = page.getByRole("navigation", { name: "Table of contents" })
+  await expect(toc).toContainText("appears here")
   await editor(page).click({ position: { x: 200, y: 60 } })
   await page.keyboard.press("Control+End")
   await page.keyboard.type("# Awal")
@@ -247,14 +247,14 @@ test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async
   await signIn(page)
   await createPage(page, "Beranda", "Sebelum tabel")
   await page.keyboard.press("Enter")
-  await slash(page, "tabel data", /Tabel data/)
+  await slash(page, "table view", /Table view/)
   await nameTable(page, "Tugas")
-  const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
+  const block = editor(page).getByRole("region", { name: "Table Tugas" })
   await expect(block).toBeVisible()
   await addRow(page, "Bayar listrik")
   await expect(titleBox(page)).toHaveValue("Beranda")
   // Tombol di dalam tabel tidak boleh menghapus atau mengubah tulisan.
-  await cell(page, "Nama", "Bayar listrik").focus()
+  await cell(page, "Name", "Bayar listrik").focus()
   await page.keyboard.press("Backspace")
   await page.keyboard.press("Delete")
   await page.keyboard.type("x")
@@ -263,20 +263,24 @@ test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async
   await expectSaved(page)
 
   await page.reload()
-  await expect(cell(page, "Nama", "Bayar listrik")).toBeVisible()
+  await expect(cell(page, "Name", "Bayar listrik")).toBeVisible()
   // Tabelnya menjadi sub-halaman, jadi tidak hilang bila bloknya dihapus.
-  await page.getByRole("button", { name: "Buka Beranda", exact: true }).click()
+  await page
+    .getByRole("button", { name: "Expand Beranda", exact: true })
+    .click()
   await expect(link(page, "Tugas")).toBeVisible()
   // Layar penuh dibuka lewat toolbarnya, dengan tampilan yang sama.
-  await block.getByRole("button", { name: "Tambah tampilan" }).click()
-  await page.getByRole("menuitem", { name: "Daftar" }).click()
+  await block.getByRole("button", { name: "Add view" }).click()
+  await page.getByRole("menuitem", { name: "List" }).click()
   await expectSaved(page)
-  await block.getByRole("link", { name: "Buka layar penuh" }).click()
+  await block.getByRole("link", { name: "Open as full page" }).click()
   await expect(titleBox(page)).toHaveValue("Tugas")
-  await expect(page.getByRole("button", { name: "Daftar" })).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "List", exact: true })
+  ).toBeVisible()
   await expect(page.getByRole("table")).toHaveCount(0)
   await expect(
-    page.getByRole("link", { name: "Buka layar penuh" })
+    page.getByRole("link", { name: "Open as full page" })
   ).toHaveCount(0)
 })
 
@@ -288,34 +292,34 @@ test("kanban dan kalender dari tabel yang ada; pilihannya diingat halaman", asyn
   await addRow(page, "Rapat")
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
-  await slash(page, "tabel yang", /Tabel yang sudah ada/)
+  await slash(page, "linked view", /Linked view/)
   await page.keyboard.type("tug")
   await page.getByRole("option", { name: "Tugas", exact: true }).click()
-  const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
-  await block.getByRole("button", { name: "Tambah tampilan" }).click()
-  await page.getByRole("menuitem", { name: "Kanban" }).click()
+  const block = editor(page).getByRole("region", { name: "Table Tugas" })
+  await block.getByRole("button", { name: "Add view" }).click()
+  await page.getByRole("menuitem", { name: "Board" }).click()
   const group = (name: string) =>
     block.getByRole("region", { name, exact: true })
-  await expect(group("Tanpa Status")).toContainText("Rapat")
+  await expect(group("No Status")).toContainText("Rapat")
 
   // Menarik kartu berjalan di dalam editor.
-  const from = (await group("Tanpa Status").getByText("Rapat").boundingBox())!
-  const to = (await group("Dikerjakan").boundingBox())!
+  const from = (await group("No Status").getByText("Rapat").boundingBox())!
+  const to = (await group("In progress").boundingBox())!
   await page.mouse.move(from.x + 10, from.y + 8)
   await page.mouse.down()
   await page.mouse.move(from.x + 20, from.y + 16)
   await page.mouse.move(to.x + 60, to.y + 40, { steps: 8 })
   await page.waitForTimeout(150)
   await page.mouse.up()
-  await expect(group("Dikerjakan")).toContainText("Rapat")
+  await expect(group("In progress")).toContainText("Rapat")
   await expectSaved(page)
 
-  await block.getByRole("button", { name: "Tabel", exact: true }).click()
-  await fill(page, "Tanggal", "Rapat", "2026-12-24")
+  await block.getByRole("button", { name: "Table", exact: true }).click()
+  await fill(page, "Date", "Rapat", "2026-12-24")
   await expectSaved(page)
   await page.evaluate(() => localStorage.removeItem("ws-expanded"))
   await page.reload()
-  await expect(cell(page, "Nama", "Rapat")).toBeVisible()
+  await expect(cell(page, "Name", "Rapat")).toBeVisible()
 })
 
 test("tabel yang ditampilkan: duplikat, ekspor, sampah, dan salin-tempel", async ({
@@ -326,20 +330,20 @@ test("tabel yang ditampilkan: duplikat, ekspor, sampah, dan salin-tempel", async
   await signIn(page)
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
-  await slash(page, "tabel data", /Tabel data/)
+  await slash(page, "table view", /Table view/)
   await nameTable(page, "Tugas")
   await addRow(page, "Satu")
   await expectSaved(page)
 
-  await pageMenu(page, "Duplikat")
-  await expect(titleBox(page)).toHaveValue("Beranda (salinan)")
-  await fill(page, "Nama", "Satu", "Milik salinan")
+  await pageMenu(page, "Duplicate")
+  await expect(titleBox(page)).toHaveValue("Beranda (copy)")
+  await fill(page, "Name", "Satu", "Milik salinan")
   await expectSaved(page)
   await link(page, "Beranda").click()
-  await expect(cell(page, "Nama", "Satu")).toBeVisible()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
 
   const download = page.waitForEvent("download")
-  await pageMenu(page, "Ekspor")
+  await pageMenu(page, "Export")
   const zip = unzipSync(
     new Uint8Array(fs.readFileSync(await (await download).path()))
   )
@@ -357,11 +361,13 @@ test("tabel yang ditampilkan: duplikat, ekspor, sampah, dan salin-tempel", async
   await expectSaved(page)
 
   await link(page, "Beranda").click()
-  await page.getByRole("button", { name: "Buka Beranda", exact: true }).click()
+  await page
+    .getByRole("button", { name: "Expand Beranda", exact: true })
+    .click()
   await link(page, "Tugas").hover()
-  await page.getByRole("button", { name: "Menu Tugas" }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
-  await expect(editor(page)).toContainText("ada di sampah")
+  await page.getByRole("button", { name: "Tugas menu" }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
+  await expect(editor(page)).toContainText("is in the Trash")
   expect(errors).toEqual([])
 })
 
@@ -371,10 +377,10 @@ test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async (
   await signIn(page)
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
-  await slash(page, "tabel data", /Tabel data/)
+  await slash(page, "table view", /Table view/)
   await nameTable(page, "Tugas")
   await addRow(page, "Satu")
-  const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
+  const block = editor(page).getByRole("region", { name: "Table Tugas" })
   await editor(page).locator(".bn-block-outer").last().click()
   await page.keyboard.type("ab")
   for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace")
@@ -391,24 +397,26 @@ test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async (
   await expectSaved(page)
 
   await page.reload()
-  await expect(cell(page, "Nama", "Satu")).toBeVisible()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
 
   // Blok bisa dihapus lewat menunya; tabelnya sendiri tetap ada.
-  await block.getByLabel("Nama tabel").hover()
-  await page.getByRole("button", { name: "Buka menu blok" }).click()
-  await page.getByRole("menuitem", { name: "Hapus" }).click()
+  await block.getByLabel("Table name").hover()
+  await page.getByRole("button", { name: "Open block menu" }).click()
+  await page.getByRole("menuitem", { name: "Delete" }).click()
   await expect(block).toHaveCount(0)
   await expectSaved(page)
-  await page.getByRole("button", { name: "Buka Beranda", exact: true }).click()
+  await page
+    .getByRole("button", { name: "Expand Beranda", exact: true })
+    .click()
   await expect(link(page, "Tugas")).toBeVisible()
 })
 
 test("teks yang dipilih bisa diubah menjadi sorotan", async ({ page }) => {
   await signIn(page)
-  await createPage(page, "Catatan", "Ingat ini")
+  await createPage(page, "Notes", "Ingat ini")
   await page.keyboard.press("Shift+Home")
   await page.locator(".bn-formatting-toolbar").getByRole("combobox").click()
-  await page.getByRole("option", { name: "Sorotan" }).click()
+  await page.getByRole("option", { name: "Callout" }).click()
   await expect(editor(page).locator(".callout")).toContainText("Ingat ini")
   await expectSaved(page)
 })
@@ -419,10 +427,10 @@ test("Delete di atas tabel tidak menghapusnya; di sampah hanya bisa dilihat", as
   await signIn(page)
   await createPage(page, "Beranda", "atas")
   await page.keyboard.press("Enter")
-  await slash(page, "tabel data", /Tabel data/)
+  await slash(page, "table view", /Table view/)
   await nameTable(page, "Tugas")
   await addRow(page, "Satu")
-  const block = editor(page).getByRole("region", { name: "Tabel Tugas" })
+  const block = editor(page).getByRole("region", { name: "Table Tugas" })
   await editor(page).getByText("atas", { exact: true }).click()
   await page.keyboard.press("End")
   await page.keyboard.press("Delete")
@@ -433,10 +441,10 @@ test("Delete di atas tabel tidak menghapusnya; di sampah hanya bisa dilihat", as
 
   const url = page.url()
   await link(page, "Beranda").hover()
-  await page.getByRole("button", { name: "Menu Beranda" }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
+  await page.getByRole("button", { name: "Beranda menu" }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
   await page.goto(url)
-  await expect(page.getByText("Halaman ini ada di sampah.")).toBeVisible()
-  await expect(editor(page)).toContainText("ada di sampah")
-  await expect(page.getByRole("button", { name: "Tambah ikon" })).toHaveCount(0)
+  await expect(page.getByText("This page is in the Trash.")).toBeVisible()
+  await expect(editor(page)).toContainText("is in the Trash")
+  await expect(page.getByRole("button", { name: "Add icon" })).toHaveCount(0)
 })

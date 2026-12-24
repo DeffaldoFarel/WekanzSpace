@@ -25,7 +25,7 @@ export async function exportPages(pageId?: string) {
     editor.blocksToMarkdownLossy(blocks)
   )
   const [first] = files
-  if (!first) throw new Error("Belum ada halaman untuk diekspor.")
+  if (!first) throw new Error("There are no pages to export yet.")
   if (files.length === 1 && "text" in first) {
     save(first.path, first.text)
     return { name: first.path, failed: [] }

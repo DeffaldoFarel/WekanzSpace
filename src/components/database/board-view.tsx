@@ -182,7 +182,7 @@ export function BoardView({
         ))}
         <div className="w-44 shrink-0">
           <QuickAdd
-            label="Tambah kelompok"
+            label="Add group"
             className="h-8 w-full px-2"
             onAdd={(name) => {
               updateDatabase(
@@ -192,7 +192,7 @@ export function BoardView({
               return Promise.resolve(true)
             }}
           >
-            <PlusIcon className="size-3.5" /> Tambah kelompok
+            <PlusIcon className="size-3.5" /> Add group
           </QuickAdd>
         </div>
       </div>
@@ -232,8 +232,8 @@ function Group({
   const [limit, setLimit] = useState(PAGE_SIZE)
   const { setNodeRef } = useDroppable({ id: `group:${option?.id ?? ""}` })
   const name = option
-    ? option.name || "Tanpa nama"
-    : `Tanpa ${column.name || "kelompok"}`
+    ? option.name || "Untitled"
+    : `No ${column.name || "group"}`
   return (
     <section
       ref={setNodeRef}
@@ -274,15 +274,15 @@ function Group({
             className="mb-1 w-full"
             onClick={() => setLimit((n) => n + PAGE_SIZE)}
           >
-            Tampilkan {Math.min(PAGE_SIZE, rows.length - limit)} kartu lagi
+            Show {Math.min(PAGE_SIZE, rows.length - limit)} more cards
           </Button>
         )}
         <QuickAdd
-          label={`Tambah kartu di ${name}`}
+          label={`Add card to ${name}`}
           className="h-7 w-full px-1.5"
           onAdd={onAdd}
         >
-          <PlusIcon className="size-3.5" /> Kartu baru
+          <PlusIcon className="size-3.5" /> New card
         </QuickAdd>
       </div>
     </section>
@@ -340,7 +340,7 @@ const Card = memo(function Card({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Menu ${name}`}
+                aria-label={`${name} menu`}
                 className="absolute top-1.5 right-1.5 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
               />
             }
@@ -349,7 +349,7 @@ const Card = memo(function Card({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Pindahkan ke</DropdownMenuLabel>
+              <DropdownMenuLabel>Move to</DropdownMenuLabel>
               {(column.options ?? [])
                 .filter((option) => option !== current)
                 .map((option) => (
@@ -362,7 +362,7 @@ const Card = memo(function Card({
                 ))}
               {current && (
                 <DropdownMenuItem onClick={() => moveTo(null)}>
-                  Tanpa {column.name || "kelompok"}
+                  No {column.name || "group"}
                 </DropdownMenuItem>
               )}
             </DropdownMenuGroup>
@@ -371,7 +371,7 @@ const Card = memo(function Card({
               variant="destructive"
               onClick={() => void trashRow(row.page)}
             >
-              <Trash2Icon /> Pindahkan ke sampah
+              <Trash2Icon /> Move to Trash
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

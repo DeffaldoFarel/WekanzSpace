@@ -52,12 +52,12 @@ test("syarat, logika, dan perbandingan", () => {
   expect(run('jika({lunas}, 5, "-")')).toBe("5")
   expect(run("jika(salah, 5)")).toBeNull()
   expect(compile("jika(benar, 5, kosong)", () => "text").type).toBe("number")
-  // Nama Inggris juga diterima.
+  // Nama Inggris dan Indonesia sama-sama diterima.
   expect(run("if(not false and true, round(1.6), 0)")).toBe(2)
 })
 
 test("teks dan daftar", () => {
-  expect(run('{nama} + ": " + {harga}')).toBe("Kopi Susu: 1.500,5")
+  expect(run('{nama} + ": " + {harga}')).toBe("Kopi Susu: 1,500.5")
   expect(run('"a\\"b" + {kosong}')).toBe('a"b')
   expect(run('berisi({label}, "seni")')).toBe(true)
   // Di daftar harus pilihan yang utuh, di teks boleh sebagian.
@@ -66,7 +66,7 @@ test("teks dan daftar", () => {
   expect(run("banyak({label})")).toBe(2)
   expect(run("{label}")).toBe("Seni, Kota")
   expect(run('ganti({nama}, "Susu", "$&")')).toBe("Kopi $&")
-  expect(run('angka("1.500,5") + 1')).toBe(1501.5)
+  expect(run('number("1,500.5") + 1')).toBe(1501.5)
   expect(run('""')).toBeNull()
 })
 
@@ -78,9 +78,9 @@ test("tanggal", () => {
   // Tanpa jam berarti sepanjang hari itu.
   expect(run("{tgl} = hariini()")).toBe(true)
   expect(run("{tgl} < hariini()")).toBe(false)
-  expect(run('tambahbulan(tanggal("31/1/2026"), 1)')).toBe("2026-02-28")
+  expect(run('tambahbulan(tanggal("1/31/2026"), 1)')).toBe("2026-02-28")
   expect(run('tanggal("bukan tanggal")')).toBeNull()
-  expect(run("namahari(hariini())")).toBe("Kamis")
+  expect(run("namahari(hariini())")).toBe("Thursday")
   expect(run("tahun({tgl}) * 100 + bulan({tgl})")).toBe(202612)
   expect(run("hariini() + 99999999")).toBeNull()
   expect(run("tambahbulan(hariini(), 99999999999)")).toBeNull()
@@ -88,21 +88,21 @@ test("tanggal", () => {
 
 describe("kesalahan ketahuan sebelum dihitung", () => {
   test.each([
-    ["", "masih kosong"],
-    ["1 +", "belum selesai"],
-    ["(1 + 2", "belum ada"],
-    ["1,5 * 2", "titik"],
+    ["", "is empty"],
+    ["1 +", "isn’t finished"],
+    ["(1 + 2", "is missing"],
+    ["1,5 * 2", "Use a dot"],
     ["harga * 2", "[harga]"],
-    ["{harga} {jumlah}", "belum dihubungkan"],
-    ['"abc', "kutip"],
+    ["{harga} {jumlah}", "isn’t connected"],
+    ['"abc', "quote"],
     ["1 $ 2", "“$”"],
-    ["entah(1)", "tidak ada"],
-    ["jika(1, 2, 3)", "ya/tidak"],
-    ['{harga} * "2"', "angka, bukan teks"],
-    ['{harga} = "2"', "membandingkan angka dengan teks"],
-    ["bulatkan()", "bulatkan(angka, desimal)"],
-    ["jika + 1", "kurung"],
-    ["{tgl} * 2", "bukan tanggal"],
+    ["entah(1)", "no entah"],
+    ["if(1, 2, 3)", "true/false"],
+    ['{harga} * "2"', "needs number, not text"],
+    ['{harga} = "2"', "compare number with text"],
+    ["round()", "round(number, decimals)"],
+    ["if + 1", "parentheses"],
+    ["{tgl} * 2", "not date"],
   ])("%s", (source, message) => {
     expect(error(source)).toContain(message)
   })
@@ -122,5 +122,5 @@ test("nama kolom disimpan sebagai ID", () => {
   )
   expect(toStored(toEditable(stored, columns), columns)).toBe(stored)
   expect(() => toStored("[Ongkir]", columns)).toThrow("Ongkir")
-  expect(toEditable("{hilang}", columns)).toContain("dihapus")
+  expect(toEditable("{hilang}", columns)).toContain("deleted")
 })

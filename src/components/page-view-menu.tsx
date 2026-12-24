@@ -14,8 +14,8 @@ import { layoutOf, type PageLayout } from "@/lib/page-layout"
 import type { Page } from "@/lib/page-tree"
 import { updatePage } from "@/lib/pages"
 
-const WIDTHS = { "": "Biasa", wide: "Lebar", full: "Penuh" }
-const FONTS = { "": "Bawaan", serif: "Serif", mono: "Mono" }
+const WIDTHS = { "": "Default", wide: "Wide", full: "Full" }
+const FONTS = { "": "Default", serif: "Serif", mono: "Mono" }
 
 /** Lebar, huruf, dan kerangka judul satu halaman. */
 export function PageViewMenu({ page }: { page: Page }) {
@@ -27,7 +27,7 @@ export function PageViewMenu({ page }: { page: Page }) {
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
-        <PaletteIcon /> Tampilan
+        <PaletteIcon /> Display
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-44">
         <DropdownMenuRadioGroup
@@ -36,7 +36,7 @@ export function PageViewMenu({ page }: { page: Page }) {
             change({ width: width || undefined })
           }
         >
-          <DropdownMenuLabel>Lebar halaman</DropdownMenuLabel>
+          <DropdownMenuLabel>Page width</DropdownMenuLabel>
           {Object.entries(WIDTHS).map(([value, label]) => (
             <DropdownMenuRadioItem key={value} value={value}>
               {label}
@@ -50,7 +50,7 @@ export function PageViewMenu({ page }: { page: Page }) {
             change({ font: font || undefined })
           }
         >
-          <DropdownMenuLabel>Huruf</DropdownMenuLabel>
+          <DropdownMenuLabel>Font</DropdownMenuLabel>
           {Object.entries(FONTS).map(([value, label]) => (
             <DropdownMenuRadioItem
               key={value}
@@ -68,7 +68,7 @@ export function PageViewMenu({ page }: { page: Page }) {
             checked={layout.small ?? false}
             onCheckedChange={(small) => change({ small: small || undefined })}
           >
-            Teks kecil
+            Small text
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             checked={!layout.hideOutline}
@@ -76,7 +76,7 @@ export function PageViewMenu({ page }: { page: Page }) {
               change({ hideOutline: shown ? undefined : true })
             }
           >
-            Kerangka di samping
+            Outline on the side
           </DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
       </DropdownMenuSubContent>

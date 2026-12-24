@@ -34,16 +34,16 @@ import {
   type View,
 } from "@/lib/table"
 import { useWidth } from "@/lib/use-width"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 
 const kinds: Record<
   ChartSettings["kind"],
   { label: string; icon: LucideIcon }
 > = {
-  bar: { label: "Batang", icon: ChartColumnIcon },
-  line: { label: "Garis", icon: ChartLineIcon },
-  pie: { label: "Lingkaran", icon: ChartPieIcon },
-  number: { label: "Angka", icon: HashIcon },
+  bar: { label: "Bar", icon: ChartColumnIcon },
+  line: { label: "Line", icon: ChartLineIcon },
+  pie: { label: "Pie", icon: ChartPieIcon },
+  number: { label: "Number", icon: HashIcon },
 }
 
 export function ChartView({
@@ -73,8 +73,8 @@ export function ChartView({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Atur grafik"
-                title="Atur grafik"
+                aria-label="Edit chart"
+                title="Edit chart"
               />
             }
           >
@@ -96,7 +96,7 @@ export function ChartView({
         </p>
       ) : points.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">
-          Belum ada isi untuk digambar.
+          Nothing to chart yet.
         </p>
       ) : kind === "pie" ? (
         <Pie chart={chart} points={points} />
@@ -140,7 +140,7 @@ function Settings({
   )
   return (
     <>
-      <div role="group" aria-label="Jenis grafik" className="grid grid-cols-4">
+      <div role="group" aria-label="Chart type" className="grid grid-cols-4">
         {(Object.keys(kinds) as ChartSettings["kind"][]).map((id) => {
           const { label, icon: Icon } = kinds[id]
           return (
@@ -157,7 +157,7 @@ function Settings({
         })}
       </div>
       <Choice
-        label="Yang dihitung"
+        label="What to measure"
         value={measure?.id ?? ""}
         onChange={(id) => {
           const column = available.find((c) => c.id === id)
@@ -169,13 +169,13 @@ function Settings({
           })
         }}
         options={[
-          ["", "Jumlah baris"],
+          ["", "Row count"],
           ...measurable.map((c): [string, string] => [c.id, c.name]),
         ]}
       />
       {measure && (
         <Choice
-          label="Hitungannya"
+          label="Calculation"
           value={calculation}
           onChange={(id) => update({ calculation: id })}
           options={chartCalculations(kind, measure)}
@@ -183,7 +183,7 @@ function Settings({
       )}
       {kind !== "number" && (
         <Choice
-          label="Kelompokkan menurut"
+          label="Group by"
           value={group.id}
           onChange={(id) => update({}, id)}
           options={available.map((c) => [c.id, c.name])}
@@ -191,7 +191,7 @@ function Settings({
       )}
       {kind !== "number" && valueType(group) === "date" && (
         <Choice
-          label="Per"
+          label="By"
           value={interval}
           onChange={(id) =>
             update({ interval: id as ChartSettings["interval"] })
@@ -225,7 +225,7 @@ const Choice = ({
     >
       {options.map(([id, name]) => (
         <NativeSelectOption key={id} value={id}>
-          {name || "Tanpa nama"}
+          {name || "Untitled"}
         </NativeSelectOption>
       ))}
     </NativeSelect>
@@ -302,7 +302,7 @@ function sliceColors(points: Point[]): string[] {
 
 const RADIUS = 40
 const ROUND = 2 * Math.PI * RADIUS
-const percent = new Intl.NumberFormat("id-ID", {
+const percent = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 1,
 })
@@ -383,7 +383,7 @@ function Pie({ chart, points }: { chart: Chart; points: Point[] }) {
 const HEIGHT = 220
 const TOP = 12
 const BOTTOM = 24
-const compact = new Intl.NumberFormat("id-ID", {
+const compact = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
 })
@@ -432,8 +432,8 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
       <div
         ref={ref}
         role="img"
-        aria-label={`Grafik ${chart.title}, ${points.length} titik. Pakai panah kiri dan kanan untuk membacanya.`}
-        aria-describedby={chosen ? `${tableId}-aktif` : undefined}
+        aria-label={`${chart.title} chart, ${plural(points.length, "point")}. Use the left and right arrow keys to read it.`}
+        aria-describedby={chosen ? `${tableId}-active` : undefined}
         tabIndex={0}
         className="relative outline-none focus-visible:ring-1 focus-visible:ring-ring"
         style={{ height: HEIGHT }}
@@ -552,7 +552,7 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
         )}
         {chosen && active !== null && (
           <p
-            id={`${tableId}-aktif`}
+            id={`${tableId}-active`}
             role="status"
             className="pointer-events-none absolute top-0 z-10 max-w-48 border bg-popover px-2 py-1 text-xs shadow-md"
             style={
@@ -576,7 +576,7 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
         className="mt-1 font-normal text-muted-foreground"
         onClick={() => setShowTable(!showTable)}
       >
-        {showTable ? "Sembunyikan angkanya" : "Lihat angkanya"}
+        {showTable ? "Hide the numbers" : "Show the numbers"}
       </Button>
       {showTable && (
         <div id={tableId} className="max-h-60 overflow-y-auto">

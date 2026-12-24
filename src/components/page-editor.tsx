@@ -80,7 +80,7 @@ export default function PageEditor(props: Props) {
   if (state?.error) {
     return (
       <div className="flex flex-col items-start gap-3 px-5 text-sm sm:px-14">
-        <p>Isi halaman gagal dimuat. {errorMessage(state.error)}</p>
+        <p>Couldn’t load the page content. {errorMessage(state.error)}</p>
         <Button
           variant="outline"
           onClick={() => {
@@ -88,7 +88,7 @@ export default function PageEditor(props: Props) {
             setGeneration((n) => n + 1)
           }}
         >
-          Coba lagi
+          Try again
         </Button>
       </div>
     )
@@ -247,8 +247,8 @@ function ConflictNotice({
       className="mx-5 mb-4 flex flex-col gap-2 border border-destructive/40 bg-destructive/5 p-3 text-xs sm:mx-14"
     >
       <p>
-        Halaman ini juga diubah di tab atau perangkat lain, jadi perubahan Anda
-        di sini belum disimpan.
+        This page was also changed in another tab or device, so your changes
+        here haven’t been saved.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -261,7 +261,7 @@ function ConflictNotice({
             await navigate({ to: "/p/$pageId", params: { pageId: copy.id } })
           })}
         >
-          Simpan punya saya sebagai salinan
+          Save mine as a copy
         </Button>
         <Button
           size="sm"
@@ -271,7 +271,7 @@ function ConflictNotice({
             await overwriteDocument(page.id, saver)
           })}
         >
-          Timpa dengan punya saya
+          Overwrite with mine
         </Button>
         <Button
           size="sm"
@@ -282,7 +282,7 @@ function ConflictNotice({
             onReload()
           }}
         >
-          Buang punya saya
+          Discard mine
         </Button>
       </div>
       {error && <p className="text-destructive">{error}</p>}

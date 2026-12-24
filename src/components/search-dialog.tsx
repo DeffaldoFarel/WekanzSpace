@@ -29,7 +29,7 @@ export function SearchDialog({
         showCloseButton={false}
         className="top-1/4 translate-y-0 overflow-hidden p-0 sm:max-w-lg"
       >
-        <DialogTitle className="sr-only">Cari halaman</DialogTitle>
+        <DialogTitle className="sr-only">Search pages</DialogTitle>
         <SearchResults pages={pages} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -77,7 +77,7 @@ function SearchResults({
     >
       <PageIcon page={page} />
       <div className="min-w-0">
-        <div className="truncate">{page.title || "Tanpa judul"}</div>
+        <div className="truncate">{page.title || "Untitled"}</div>
         {text && (
           <div className="truncate text-muted-foreground">
             {snippet(text, query)}
@@ -90,28 +90,28 @@ function SearchResults({
   return (
     <Command shouldFilter={false} loop>
       <CommandInput
-        placeholder="Cari judul atau isi halaman…"
+        placeholder="Search page titles or content…"
         value={input}
         onValueChange={setInput}
       />
       <CommandList className="max-h-80">
         {byTitle.length > 0 && (
-          <CommandGroup heading={needle ? "Judul" : "Terakhir diubah"}>
+          <CommandGroup heading={needle ? "Title" : "Last edited"}>
             {byTitle.map((page) => item(page))}
           </CommandGroup>
         )}
         {byContent.length > 0 && (
-          <CommandGroup heading="Isi halaman">
+          <CommandGroup heading="Page content">
             {byContent.map(({ page, text }) => item(page, text))}
           </CommandGroup>
         )}
         {byTitle.length + byContent.length === 0 && (
           <p className="py-6 text-center text-xs text-muted-foreground">
             {waiting
-              ? "Mencari…"
+              ? "Searching…"
               : content.isError
                 ? errorMessage(content.error)
-                : "Tidak ada halaman yang cocok."}
+                : "No matching pages."}
           </p>
         )}
       </CommandList>

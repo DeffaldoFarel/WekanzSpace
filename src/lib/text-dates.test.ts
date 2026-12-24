@@ -16,41 +16,51 @@ const dates = (query: string) => suggestDates(query, NOW).map((d) => d.date)
 
 describe("tanggal setelah @", () => {
   test("tanpa ketikan menawarkan yang paling sering", () => {
-    expect(titles("")).toEqual(["Hari ini", "Besok", "Ingatkan besok 09.00"])
+    expect(titles("")).toEqual(["Today", "Tomorrow", "Remind tomorrow 9:00 AM"])
   })
   test("nama hari, dengan atau tanpa jam", () => {
-    expect(dates("bes")).toEqual(["2026-12-25"])
-    expect(dates("kamis")).toEqual(["2026-12-31"])
-    expect(dates("senin 14.30")).toEqual(["2026-12-28T14:30"])
-    expect(dates("besok jam 9")).toEqual(["2026-12-25T09:00"])
+    expect(dates("tom")).toEqual(["2026-12-25"])
+    expect(dates("thursday")).toEqual(["2026-12-31"])
+    expect(dates("monday 2:30pm")).toEqual(["2026-12-28T14:30"])
+    expect(dates("tomorrow at 9")).toEqual(["2026-12-25T09:00"])
   })
   test("tanggal yang ditulis lengkap atau tanpa tahun", () => {
-    expect(dates("17/8/2027")).toEqual(["2027-08-17"])
-    expect(dates("17 agu")).toEqual(["2026-08-17"])
-    expect(dates("17/8")).toEqual(["2026-08-17"])
-    expect(dates("17 agu 2027 08.15")).toEqual(["2027-08-17T08:15"])
+    expect(dates("8/17/2027")).toEqual(["2027-08-17"])
+    expect(dates("17 aug")).toEqual(["2026-08-17"])
+    expect(dates("aug 17")).toEqual(["2026-08-17"])
+    expect(dates("aug 17, 2027 8:15")).toEqual(["2027-08-17T08:15"])
   })
   test("pengingat memakai jam sembilan bila jamnya tidak ditulis", () => {
-    expect(suggestDates("ingatkan besok", NOW)).toEqual([
-      { title: "Ingatkan besok 09.00", date: "2026-12-25T09:00", remind: "0" },
+    expect(suggestDates("remind tomorrow", NOW)).toEqual([
+      {
+        title: "Remind tomorrow 9:00 AM",
+        date: "2026-12-25T09:00",
+        remind: "0",
+      },
     ])
-    expect(suggestDates("ingatkan lusa 15.00", NOW)).toEqual([
-      { title: "Ingatkan lusa 15.00", date: "2026-12-26T15:00", remind: "0" },
+    expect(suggestDates("remind saturday 3pm", NOW)).toEqual([
+      {
+        title: "Remind Saturday 3:00 PM",
+        date: "2026-12-26T15:00",
+        remind: "0",
+      },
     ])
-    expect(titles("inga")).toHaveLength(3)
+    expect(titles("remi")).toHaveLength(3)
   })
   test("ketikan lain bukan tanggal", () => {
-    for (const text of ["rapat", "proyek 99", "in", "32/13", "25"]) {
+    for (const text of ["meeting", "project 99", "in", "32/13", "25"]) {
       expect(suggestDates(text, NOW)).toEqual([])
     }
   })
 })
 
 test("hari yang dekat ditulis dengan namanya", () => {
-  expect(friendlyDate("2026-12-25T09:00", "2026-12-24")).toBe("Besok 09.00")
-  expect(friendlyDate("2026-12-24", "2026-12-24")).toBe("Hari ini")
-  expect(friendlyDate("2026-12-30", "2026-12-24")).toBe("30 Des 2026")
-  expect(friendlyDate("", "2026-12-24")).toBe("Tanggal")
+  expect(friendlyDate("2026-12-25T09:00", "2026-12-24")).toBe(
+    "Tomorrow 9:00 AM"
+  )
+  expect(friendlyDate("2026-12-24", "2026-12-24")).toBe("Today")
+  expect(friendlyDate("2026-12-30", "2026-12-24")).toBe("Dec 30, 2026")
+  expect(friendlyDate("", "2026-12-24")).toBe("Date")
 })
 
 const mention = (date: string, remind: string) => ({

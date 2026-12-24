@@ -33,8 +33,8 @@ export const callout = createReactBlockSpec(
                 trigger={
                   <button
                     type="button"
-                    aria-label={`Ganti ikon sorotan ${icon}`}
-                    title="Ganti ikon"
+                    aria-label={`Change callout icon ${icon}`}
+                    title="Change icon"
                     className="outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 }

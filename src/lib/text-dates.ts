@@ -4,6 +4,7 @@ import { blocksToText } from "./block-text"
 import {
   dayOf,
   formatRange,
+  formatTime,
   parseRange,
   readRange,
   shiftDay,
@@ -134,35 +135,42 @@ export const markSeen = (
 
 // ── Menulis tanggal ──────────────────────────────────────────────────────────
 
-/** "Besok 09.00" untuk hari yang dekat, selain itu tanggal lengkapnya. */
+/** "Tomorrow 9:00 AM" untuk hari yang dekat, selain itu tanggal lengkapnya. */
 export function friendlyDate(value: string, today: string): string {
   const range = parseRange(value)
-  if (!range) return "Tanggal"
+  if (!range) return "Date"
   const near = new Map([
-    [shiftDay(today, -1), "Kemarin"],
-    [today, "Hari ini"],
-    [shiftDay(today, 1), "Besok"],
+    [shiftDay(today, -1), "Yesterday"],
+    [today, "Today"],
+    [shiftDay(today, 1), "Tomorrow"],
   ])
   const name = near.get(dayOf(range.start))
   if (!name || range.end) return formatRange(value)
-  const time = timeOf(range.start).replace(":", ".")
-  return time ? `${name} ${time}` : name
+  const time = timeOf(range.start)
+  return time ? `${name} ${formatTime(time)}` : name
 }
 
 export type DateSuggestion = { title: string; date: string; remind: string }
 
-const DAYS = ["minggu", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu"]
+const DAYS = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+]
 
 /** Nama hari yang dikenali beserta tanggalnya, dihitung dari `today`. */
 function namedDays(today: string): [string, string][] {
   const next = (weekday: number) =>
     shiftDay(today, ((weekday - weekdayOf(today) + 6) % 7) + 1)
   return [
-    ["hari ini", today],
-    ["besok", shiftDay(today, 1)],
-    ["lusa", shiftDay(today, 2)],
-    ["kemarin", shiftDay(today, -1)],
-    ["minggu depan", shiftDay(today, 7)],
+    ["today", today],
+    ["tomorrow", shiftDay(today, 1)],
+    ["yesterday", shiftDay(today, -1)],
+    ["next week", shiftDay(today, 7)],
     ...DAYS.map((name, index): [string, string] => [name, next(index)]),
   ]
 }
@@ -171,33 +179,42 @@ const MORNING = "T09:00"
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
 
+/** "14", "2:30", atau "2pm" menjadi "T14:00"; kosong bila bukan jam. */
+function clockTime(hour: string, minute: string, half?: string): string {
+  let value = Number(hour)
+  if (half) {
+    if (value < 1 || value > 12) return ""
+    value = (value % 12) + (half === "pm" ? 12 : 0)
+  }
+  return value < 24 && Number(minute) < 60
+    ? `T${String(value).padStart(2, "0")}:${minute}`
+    : ""
+}
+
 /**
- * Tanggal yang cocok dengan ketikan setelah "@", misalnya "bes", "senin 14.30",
- * "24 Des", atau "ingatkan lusa".
+ * Tanggal yang cocok dengan ketikan setelah "@", misalnya "tom", "monday 2pm",
+ * "Dec 24", atau "remind tomorrow".
  */
 export function suggestDates(query: string, now: string): DateSuggestion[] {
   const today = dayOf(now)
   const text = query.trim().toLowerCase()
   if (!text) {
     return [
-      { title: "Hari ini", date: today, remind: "" },
-      { title: "Besok", date: shiftDay(today, 1), remind: "" },
-      remindAt("besok", shiftDay(today, 1)),
+      { title: "Today", date: today, remind: "" },
+      { title: "Tomorrow", date: shiftDay(today, 1), remind: "" },
+      remindAt("Tomorrow", shiftDay(today, 1)),
     ]
   }
   // Pengingat ditawarkan sejak huruf ketiganya.
   const [first, ...rest] = text.split(/\s+/)
-  const reminding = first.length >= 3 && "ingatkan".startsWith(first)
+  const reminding = first.length >= 3 && "remind".startsWith(first)
   const wanted = reminding ? rest.join(" ") : text
 
-  const [, words = "", hour, minute = "00"] =
+  const [, words = "", hour, minute = "00", half] =
     wanted.match(
-      /^(.*?)(?:\s+(?:jam\s+|pukul\s+)?(\d{1,2})(?:[.:](\d{2}))?)?$/
+      /^(.*?)(?:\s+(?:at\s+)?(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm)?)?$/
     ) ?? []
-  const time =
-    hour && Number(hour) < 24 && Number(minute) < 60
-      ? `T${hour.padStart(2, "0")}:${minute}`
-      : ""
+  const time = hour ? clockTime(hour, minute, half) : ""
   const plain = hour && !time ? wanted : words
 
   const named = namedDays(today)
@@ -214,7 +231,7 @@ export function suggestDates(query: string, now: string): DateSuggestion[] {
   const found = exact
     ? [{ title: formatRange(exact), date: exact }]
     : named.map(([name, day]) => ({
-        title: capital(name) + (time && ` ${time.slice(1).replace(":", ".")}`),
+        title: capital(name) + (time && ` ${formatTime(time.slice(1))}`),
         date: day + time,
       }))
   return found.map(({ title, date }) =>
@@ -225,10 +242,10 @@ export function suggestDates(query: string, now: string): DateSuggestion[] {
 /** Pengingat tanpa jam jatuh pada jam sembilan pagi. */
 function remindAt(title: string, date: string): DateSuggestion {
   const timed = timeOf(parseRange(date)!.start) ? date : date + MORNING
-  const clock = timed === date ? "" : " 09.00"
-  return {
-    title: `Ingatkan ${title[0].toLowerCase()}${title.slice(1)}${clock}`,
-    date: timed,
-    remind: "0",
-  }
+  const clock = timed === date ? "" : ` ${formatTime(MORNING.slice(1))}`
+  // Nama hari dan bulan tetap berhuruf besar di tengah kalimat.
+  const phrase = /^(Today|Tomorrow|Yesterday|Next)/.test(title)
+    ? title[0].toLowerCase() + title.slice(1)
+    : title
+  return { title: `Remind ${phrase}${clock}`, date: timed, remind: "0" }
 }

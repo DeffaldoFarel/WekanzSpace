@@ -10,7 +10,7 @@ function PageLink({ pageId }: { pageId: string }) {
   const pages = usePages().data ?? []
   const page = pages.find((p) => p.id === pageId)
   if (!page) {
-    return <span className="text-muted-foreground">Halaman yang dihapus</span>
+    return <span className="text-muted-foreground">Deleted page</span>
   }
   return (
     <Link
@@ -23,7 +23,7 @@ function PageLink({ pageId }: { pageId: string }) {
       )}
     >
       <PageIcon page={page} />
-      <span>{page.title || "Tanpa judul"}</span>
+      <span>{page.title || "Untitled"}</span>
     </Link>
   )
 }

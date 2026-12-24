@@ -93,27 +93,27 @@ function RepeatForm({
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Ulangi “{template.title || "Tanpa judul"}”</DialogTitle>
+        <DialogTitle>Repeat “{template.title || "Untitled"}”</DialogTitle>
         <DialogDescription>
-          Baris baru dari template ini muncul sendiri menurut jadwal, saat
-          WekanzSpace dibuka.
+          New rows from this template are created on schedule when WekanzSpace
+          is open.
         </DialogDescription>
       </div>
       <label className="flex flex-col gap-1.5 text-xs">
-        <span className="text-muted-foreground">Jadwal</span>
+        <span className="text-muted-foreground">Schedule</span>
         <NativeSelect
           className="w-full"
           value={every}
           onChange={(event) => setEvery(event.target.value as Repeat["every"])}
         >
-          <NativeSelectOption value="">Tidak berulang</NativeSelectOption>
-          <NativeSelectOption value="day">Setiap hari</NativeSelectOption>
-          <NativeSelectOption value="week">Setiap minggu</NativeSelectOption>
-          <NativeSelectOption value="month">Setiap bulan</NativeSelectOption>
+          <NativeSelectOption value="">Doesn’t repeat</NativeSelectOption>
+          <NativeSelectOption value="day">Every day</NativeSelectOption>
+          <NativeSelectOption value="week">Every week</NativeSelectOption>
+          <NativeSelectOption value="month">Every month</NativeSelectOption>
         </NativeSelect>
       </label>
       {every === "week" && (
-        <div role="group" aria-label="Hari" className="flex flex-wrap gap-1">
+        <div role="group" aria-label="Day" className="flex flex-wrap gap-1">
           {WEEK.map((day) => {
             const chosen = weekdays.includes(day)
             return (
@@ -139,7 +139,7 @@ function RepeatForm({
       {every === "month" && (
         <label className="flex flex-col gap-1.5 text-xs">
           <span className="text-muted-foreground">
-            Tanggal (di bulan yang lebih pendek: hari terakhirnya)
+            Day of month (shorter months use their last day)
           </span>
           <Input
             type="number"
@@ -152,7 +152,7 @@ function RepeatForm({
       )}
       {every && dates.length > 0 && (
         <label className="flex flex-col gap-1.5 text-xs">
-          <span className="text-muted-foreground">Isi tanggalnya ke kolom</span>
+          <span className="text-muted-foreground">Put the date in</span>
           <NativeSelect
             className="w-full"
             value={column}
@@ -160,20 +160,19 @@ function RepeatForm({
           >
             {dates.map((c) => (
               <NativeSelectOption key={c.id} value={c.id}>
-                {c.name || "Tanpa nama"}
+                {c.name || "Untitled"}
               </NativeSelectOption>
             ))}
-            <NativeSelectOption value="">Tidak diisi</NativeSelectOption>
+            <NativeSelectOption value="">Don’t fill</NativeSelectOption>
           </NativeSelect>
         </label>
       )}
       <DialogFooter className="items-center">
         <p role="status" className="mr-auto text-xs text-muted-foreground">
-          {next &&
-            `Berikutnya: ${next === now ? "hari ini" : formatRange(next)}`}
+          {next && `Next: ${next === now ? "today" : formatRange(next)}`}
         </p>
         <Button variant="outline" onClick={onClose}>
-          Batal
+          Cancel
         </Button>
         <Button
           disabled={!valid}
@@ -188,7 +187,7 @@ function RepeatForm({
             onClose()
           }}
         >
-          Simpan
+          Save
         </Button>
       </DialogFooter>
     </>

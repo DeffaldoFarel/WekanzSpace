@@ -22,7 +22,7 @@ export function Backlinks({
       className="mx-5 mt-12 border-t pt-4 sm:mx-14"
     >
       <h2 id="backlinks" className="mb-1 text-xs text-muted-foreground">
-        Ditautkan dari
+        Backlinks
       </h2>
       <ul>
         {linking.map((page) => (
@@ -33,7 +33,7 @@ export function Backlinks({
               className="-mx-2 flex h-7 items-center gap-1.5 px-2 text-xs hover:bg-muted"
             >
               <PageIcon page={page} />
-              <span className="truncate">{page.title || "Tanpa judul"}</span>
+              <span className="truncate">{page.title || "Untitled"}</span>
             </Link>
           </li>
         ))}

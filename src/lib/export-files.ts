@@ -19,7 +19,7 @@ export type ExportFile =
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i
 
 /** Nama yang sah di Windows, macOS, dan Linux. */
-export function safeName(name: string, fallback = "Tanpa judul"): string {
+export function safeName(name: string, fallback = "Untitled"): string {
   const clean = name
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
@@ -80,7 +80,7 @@ export function toCsv(rows: string[][]): string {
 }
 
 const titleOf = (page: Pick<Page, "title"> | undefined) =>
-  page ? page.title || "Tanpa judul" : "Halaman yang dihapus"
+  page ? page.title || "Untitled" : "Deleted page"
 
 /**
  * Susunan ekspor: tiap halaman menjadi `Judul.md`, tiap tabel `Judul.csv`, dan
@@ -183,7 +183,7 @@ export function exportFiles(
       .join("\n")
     const parts = [
       isCoverFile(node.cover) &&
-        `![Sampul](${relativeLink(path, attachments.get(node.cover)!)})`,
+        `![Cover](${relativeLink(path, attachments.get(node.cover)!)})`,
       `# ${node.icon ? `${node.icon} ` : ""}${titleOf(node)}`,
       properties,
       isBlank(blocks) ? "" : toMarkdown(blocks).trim(),

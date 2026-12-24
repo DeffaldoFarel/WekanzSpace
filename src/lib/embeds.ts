@@ -104,14 +104,14 @@ function googleDocs({ pathname }: URL): Embed | undefined {
   const base = `https://docs.google.com/${kind}/d/${id}/`
   switch (kind) {
     case "document":
-      return { name: "Google Dokumen", src: `${base}preview`, height: 600 }
+      return { name: "Google Docs", src: `${base}preview`, height: 600 }
     case "spreadsheets":
-      return { name: "Google Spreadsheet", src: `${base}preview`, height: PAGE }
+      return { name: "Google Sheets", src: `${base}preview`, height: PAGE }
     case "presentation":
-      return { name: "Google Slide", src: `${base}embed`, ratio: WIDE }
+      return { name: "Google Slides", src: `${base}embed`, ratio: WIDE }
     default:
       return {
-        name: "Google Formulir",
+        name: "Google Forms",
         src: `${base}viewform?embedded=true`,
         height: 640,
       }

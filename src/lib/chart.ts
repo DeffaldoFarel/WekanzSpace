@@ -1,3 +1,4 @@
+import { plural } from "./utils"
 import {
   dayOf,
   formatRange,
@@ -31,10 +32,10 @@ const DEFAULTS: ChartSettings = {
 }
 
 export const INTERVALS: Record<ChartSettings["interval"], string> = {
-  day: "hari",
-  week: "minggu",
-  month: "bulan",
-  year: "tahun",
+  day: "day",
+  week: "week",
+  month: "month",
+  year: "year",
 }
 
 export type Chart = Omit<ChartSettings, "measure"> & {
@@ -82,7 +83,7 @@ export function chartOf(view: View, columns: Column[]): Chart {
   const calculation = chosen?.[0] ?? "count"
 
   const name = !measure
-    ? "Jumlah baris"
+    ? "Row count"
     : calculation.includes(":")
       ? chosen[1]
       : `${chosen[1]} ${measure.name}`
@@ -100,7 +101,7 @@ export function chartOf(view: View, columns: Column[]): Chart {
     calculation,
     measure,
     group,
-    title: settings.kind === "number" ? name : `${name} per ${per}`,
+    title: settings.kind === "number" ? name : `${name} by ${per}`,
     format: (value) => formatValue(result, value) || "–",
   }
 }
@@ -124,17 +125,17 @@ type Group = Omit<Point, "value"> & { values: Value[] }
 const LIMITS = { bar: 30, line: 120, pie: 6, number: 0 }
 
 const utc = { timeZone: "UTC" } as const
-const shortDay = new Intl.DateTimeFormat("id-ID", {
+const shortDay = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
   ...utc,
 })
-const shortMonth = new Intl.DateTimeFormat("id-ID", {
+const shortMonth = new Intl.DateTimeFormat("en-US", {
   month: "short",
   year: "numeric",
   ...utc,
 })
-const longMonth = new Intl.DateTimeFormat("id-ID", {
+const longMonth = new Intl.DateTimeFormat("en-US", {
   month: "long",
   year: "numeric",
   ...utc,
@@ -204,21 +205,22 @@ export function chartData(rows: Row[], chart: Chart): ChartData {
     const value = getValue(row, group)
     if (value === null) {
       if (type === "date") missing++
-      else add("", row, () => same(`Tanpa ${group.name}`))
+      else add("", row, () => same(`No ${group.name}`))
     } else if (type === "date") {
       const day = dayOf(parseRange(value)!.start)
       const key = bucketOf(day, interval)
       add(key, row, () => bucketLabels(key, interval))
     } else if (isChoice(type)) {
       for (const { id, name, color } of selectedOptions(group, value)) {
-        add(id, row, () => ({ ...same(name || "Tanpa nama"), color }))
+        add(id, row, () => ({ ...same(name || "Untitled"), color }))
       }
     } else {
       const text = formatValue(group, value).trim()
       add(`=${text}`, row, () => same(text))
     }
   }
-  if (missing > 0) notes.push(`${missing} baris tanpa ${group.name}.`)
+  if (missing > 0)
+    notes.push(`${plural(missing, "row")} without ${group.name}.`)
 
   const finish = ({ values, ...group }: Group): Point => ({
     ...group,
@@ -244,7 +246,7 @@ export function chartData(rows: Row[], chart: Chart): ChartData {
       key = previousBucket(key, interval)
     }
     if (key && key >= keys[0]) {
-      notes.push(`Hanya ${limit} ${INTERVALS[interval]} terakhir.`)
+      notes.push(`Only the last ${limit} ${INTERVALS[interval]}s.`)
     }
     return { points: points.reverse(), notes }
   }
@@ -267,7 +269,7 @@ export function chartData(rows: Row[], chart: Chart): ChartData {
         : bySize(a, b)
   )
   if (kind === "line") {
-    if (sorted.length > limit) notes.push(`Hanya ${limit} yang pertama.`)
+    if (sorted.length > limit) notes.push(`Only the first ${limit}.`)
     return { points: sorted.slice(0, limit).map(({ point }) => point), notes }
   }
 
@@ -275,7 +277,7 @@ export function chartData(rows: Row[], chart: Chart): ChartData {
   if (kind === "pie") {
     drawn = sorted.filter(({ point }) => (point.value ?? 0) > 0)
     if (sorted.some(({ point }) => (point.value ?? 0) < 0)) {
-      notes.push("Nilai di bawah nol tidak bisa digambar di lingkaran.")
+      notes.push("Values below zero can’t be drawn in a pie chart.")
     }
   }
   if (drawn.length <= limit) {
@@ -285,7 +287,7 @@ export function chartData(rows: Row[], chart: Chart): ChartData {
   const rest = drawn.filter((item) => !kept.has(item))
   const other = finish({
     key: "other",
-    ...same(`Lainnya (${rest.length})`),
+    ...same(`Other (${rest.length})`),
     values: rest.flatMap(({ group }) => group.values),
   })
   return {
@@ -313,7 +315,7 @@ function orderOf(
   if (isChoice(type) && column.type !== "relation") {
     return rank((column.options ?? []).map((option) => option.id))
   }
-  if (type === "checkbox") return rank(["=Ya", "=Tidak"])
+  if (type === "checkbox") return rank(["=Yes", "=No"])
   if (type === "date") return (key) => dateOf(key).getTime()
   const key = (row: Row) =>
     `=${formatValue(column, getValue(row, column)).trim()}`
@@ -356,9 +358,9 @@ export const SCALES: Record<
   Scale,
   { label: string; months: number; step: number; before: number }
 > = {
-  month: { label: "Bulan", months: 1, step: 1, before: 0 },
-  quarter: { label: "3 bulan", months: 3, step: 1, before: 1 },
-  year: { label: "Tahun", months: 12, step: 3, before: 3 },
+  month: { label: "Month", months: 1, step: 1, before: 0 },
+  quarter: { label: "3 months", months: 3, step: 1, before: 1 },
+  year: { label: "Year", months: 12, step: 3, before: 3 },
 }
 
 export type Mark = { day: string; label: string }

@@ -200,8 +200,8 @@ export function RowGrip({ row, className }: { row: Row; className?: string }) {
       }}
       type="button"
       {...listeners}
-      aria-label={`Geser ${rowName(row)}`}
-      title="Tarik untuk menggeser, atau tekan panah atas dan bawah"
+      aria-label={`Move ${rowName(row)}`}
+      title="Drag to move, or press the up and down arrow keys"
       onKeyDown={(event) => {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
         event.preventDefault()

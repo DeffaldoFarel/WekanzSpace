@@ -79,7 +79,7 @@ export function DateCell({
   const save = () => {
     // Tanggal yang baru terisi sebagian terbaca kosong oleh browser.
     if (form.current?.querySelector("input:invalid")) {
-      toast.error("Tanggalnya belum lengkap, jadi tidak disimpan.")
+      toast.error("The date is incomplete, so it wasn’t saved.")
       return
     }
     const next = fromDraft(draft)
@@ -99,7 +99,7 @@ export function DateCell({
     >
       <PopoverTrigger
         data-cell
-        aria-label={`${name}: ${text || "kosong"}`}
+        aria-label={`${name}: ${text || "empty"}`}
         title={text}
         className={className}
       >
@@ -128,7 +128,7 @@ export function DateCell({
             {draft.withTime && (
               <Input
                 type="time"
-                aria-label="Jam mulai"
+                aria-label="Start time"
                 className="w-24 shrink-0"
                 value={draft.time}
                 onChange={(event) => patch({ time: event.target.value })}
@@ -139,7 +139,7 @@ export function DateCell({
             <div className="flex gap-1.5">
               <Input
                 type="date"
-                aria-label="Tanggal selesai"
+                aria-label="End date"
                 max="9999-12-31"
                 value={draft.endDay}
                 onChange={(event) => patch({ endDay: event.target.value })}
@@ -147,7 +147,7 @@ export function DateCell({
               {draft.withTime && (
                 <Input
                   type="time"
-                  aria-label="Jam selesai"
+                  aria-label="End time"
                   className="w-24 shrink-0"
                   value={draft.endTime}
                   onChange={(event) => patch({ endTime: event.target.value })}
@@ -166,7 +166,7 @@ export function DateCell({
                 })
               }
             />
-            Sampai tanggal
+            End date
           </label>
           <label className="flex items-center gap-2">
             <Checkbox
@@ -179,21 +179,21 @@ export function DateCell({
                 })
               }
             />
-            Dengan jam
+            Include time
           </label>
           {ownReminder && (
             <label className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">
-                <BellIcon className="size-3.5" /> Ingatkan
+                <BellIcon className="size-3.5" /> Remind
               </span>
               <NativeSelect
                 size="sm"
-                aria-label="Ingatkan"
+                aria-label="Remind"
                 className="w-36"
                 value={draft.remind}
                 onChange={(event) => patch({ remind: event.target.value })}
               >
-                <NativeSelectOption value="">Tidak</NativeSelectOption>
+                <NativeSelectOption value="">Never</NativeSelectOption>
                 {REMINDER_DAYS.map(([days, label]) => (
                   <NativeSelectOption key={days} value={String(days)}>
                     {label}
@@ -213,11 +213,11 @@ export function DateCell({
                   onChange(null, "")
                 }}
               >
-                Kosongkan
+                Clear
               </Button>
             )}
             <Button type="submit" size="sm" className="ml-auto">
-              Simpan
+              Save
             </Button>
           </div>
         </form>

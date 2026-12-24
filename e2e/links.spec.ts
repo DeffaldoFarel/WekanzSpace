@@ -52,14 +52,14 @@ async function paste(page: Page, text: string) {
 }
 
 const choices = (page: Page) =>
-  page.getByRole("listbox", { name: "Tampilkan tautan sebagai" })
+  page.getByRole("listbox", { name: "Paste link as" })
 const card = (page: Page) =>
   editor(page).getByRole("link", { name: /Sejarah kopi/ })
 const frame = (page: Page) => editor(page).locator("iframe")
 
 async function linkMenu(page: Page, item: string) {
   await editor(page).locator(".link-block").hover()
-  await page.getByRole("button", { name: "Atur tautan" }).click()
+  await page.getByRole("button", { name: "Link options" }).click()
   await page.getByRole("menuitem", { name: item }).click()
 }
 
@@ -74,9 +74,9 @@ test("tautan yang ditempel menjadi kartu, dan tersimpan", async ({ page }) => {
   await page.keyboard.press("Enter")
   await paste(page, ARTICLE)
   await expect(choices(page).getByRole("option")).toHaveText([
-    "Biarkan tautan",
-    "Kartu pratinjau",
-    "Sematkan isinya",
+    "Keep as link",
+    "Bookmark",
+    "Embed",
   ])
   await page.keyboard.press("ArrowDown")
   await page.keyboard.press("Enter")
@@ -110,7 +110,7 @@ test("tautan yang ditempel menjadi kartu, dan tersimpan", async ({ page }) => {
   await (await opened).close()
   expect(page.context().pages()).toHaveLength(1)
 
-  await linkMenu(page, "Jadikan tautan biasa")
+  await linkMenu(page, "Turn into plain link")
   await expect(editor(page).locator("p a")).toHaveText("Sejarah kopi")
 })
 
@@ -119,7 +119,7 @@ test("mengetik terus setelah menempel membiarkan tautannya", async ({
 }) => {
   const asked = await fakeSites(page)
   await signIn(page)
-  await createPage(page, "Catatan", "Lihat ")
+  await createPage(page, "Notes", "Lihat ")
   await paste(page, ARTICLE)
   await page.waitForTimeout(300)
   await expect(choices(page)).toHaveCount(0)
@@ -143,12 +143,12 @@ test("video disematkan, diatur tingginya, dan diganti alamatnya", async ({
   await fakeSites(page, { "https://youtu.be/abc": {} })
   await signIn(page)
   await createPage(page, "Tontonan", "/youtube")
-  await page.getByRole("option", { name: /^Sematan/ }).click()
-  const address = page.getByLabel("Alamat untuk disematkan")
+  await page.getByRole("option", { name: /^Embed/ }).click()
+  const address = page.getByLabel("Embed URL")
   await expect(address).toBeFocused()
   await address.fill("bukan alamat")
   await address.press("Enter")
-  await expect(page.getByRole("alert")).toContainText("tidak dikenali")
+  await expect(page.getByRole("alert")).toContainText("isn’t valid")
   await address.fill("youtu.be/abc?t=30")
   await address.press("Enter")
   await expect(frame(page)).toHaveAttribute(
@@ -161,7 +161,7 @@ test("video disematkan, diatur tingginya, dan diganti alamatnya", async ({
   const height = async () => (await frame(page).boundingBox())!.height
   const before = await height()
 
-  const handle = page.getByRole("separator", { name: "Atur tinggi sematan" })
+  const handle = page.getByRole("separator", { name: "Resize embed" })
   await handle.hover()
   const grip = (await handle.boundingBox())!
   await page.mouse.move(grip.x + grip.width / 2, grip.y + 8)
@@ -175,11 +175,11 @@ test("video disematkan, diatur tingginya, dan diganti alamatnya", async ({
   await handle.dblclick()
   await expect.poll(height).toBeCloseTo(before, -1)
 
-  await linkMenu(page, "Ganti alamat")
+  await linkMenu(page, "Replace URL")
   await address.fill("https://youtu.be/xyz")
   await address.press("Enter")
   await expect(frame(page)).toHaveAttribute("src", /embed\/xyz$/)
-  await linkMenu(page, "Tampilkan sebagai kartu")
+  await linkMenu(page, "Show as bookmark")
   await expect(frame(page)).toHaveCount(0)
   await expect(editor(page).locator(".link-block a")).toHaveAttribute(
     "href",
@@ -196,12 +196,12 @@ test("situs yang melarang disematkan menjadi kartu", async ({ page }) => {
   await createPage(page, "Sumber", "Awal")
   await page.keyboard.press("Enter")
   await paste(page, ARTICLE)
-  await page.getByRole("option", { name: "Sematkan isinya" }).click()
-  await expect(page.getByText("tidak mengizinkan")).toBeVisible()
+  await page.getByRole("option", { name: "Embed" }).click()
+  await expect(page.getByText("doesn’t allow embedding")).toBeVisible()
   await expect(card(page)).toBeVisible()
 
   await paste(page, "https://bingkai.example/a")
-  await page.getByRole("option", { name: "Sematkan isinya" }).click()
+  await page.getByRole("option", { name: "Embed" }).click()
   await expect(frame(page)).toHaveAttribute("src", "https://bingkai.example/a")
   // Isinya tidak boleh memindahkan halaman aplikasi.
   await expect(frame(page)).not.toHaveAttribute("sandbox", /top-navigation/)
@@ -214,7 +214,7 @@ test("alamat halaman sendiri menjadi tautan berjudul", async ({ page }) => {
   await createPage(page, "Indeks", "Awal")
   await page.keyboard.press("Enter")
   await paste(page, url)
-  await page.getByRole("option", { name: "Tampilkan judul halaman" }).click()
+  await page.getByRole("option", { name: "Mention page" }).click()
   await editor(page).getByRole("link", { name: "Rencana" }).click()
   await expect(titleBox(page)).toHaveValue("Rencana")
 })
@@ -227,15 +227,17 @@ test("halaman terkunci menampilkan kartu tanpa mengubahnya", async ({
   await createPage(page, "Kunci", ARTICLE)
   await page.keyboard.press("Space")
   await editor(page).locator(".bn-block-outer").first().hover()
-  await page.getByRole("button", { name: "Buka menu blok" }).click()
-  await page.getByRole("menuitem", { name: "Ubah menjadi" }).click()
-  await page.getByRole("menuitem", { name: "Kartu tautan" }).click()
+  await page.getByRole("button", { name: "Open block menu" }).click()
+  await page.getByRole("menuitem", { name: "Turn into" }).click()
+  await page.getByRole("menuitem", { name: "Bookmark" }).click()
   await expect(card(page)).toBeVisible()
   await expectSaved(page)
-  await page.getByRole("button", { name: "Menu halaman" }).click()
-  await page.getByRole("menuitem", { name: "Kunci halaman" }).click()
+  await page.getByRole("button", { name: "Page menu" }).click()
+  await page.getByRole("menuitem", { name: "Lock page" }).click()
   await expect(card(page)).toBeVisible()
-  await expect(page.getByRole("button", { name: "Atur tautan" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Link options" })).toHaveCount(
+    0
+  )
   await sidebar(page).getByRole("link", { name: "Kunci" }).click()
   expect(asked).toHaveLength(1)
 })

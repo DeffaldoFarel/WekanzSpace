@@ -181,7 +181,7 @@ export function TableView({
                     className={cn("p-0", gutter.className)}
                   >
                     <SelectBox
-                      label="Pilih semua baris"
+                      label="Select all rows"
                       checked={
                         rows.length > 0 && selected.length === rows.length
                       }
@@ -300,7 +300,7 @@ export function TableView({
           className="mt-2"
           onClick={() => setLimit((n) => n + PAGE_SIZE)}
         >
-          Tampilkan {Math.min(PAGE_SIZE, rows.length - limit)} baris lagi
+          Show {Math.min(PAGE_SIZE, rows.length - limit)} more rows
         </Button>
       )}
     </RowOrderArea>
@@ -431,7 +431,7 @@ const TableRow = memo(function TableRow({
   opened,
   onSelect,
 }: RowProps) {
-  const name = page.title || "Tanpa judul"
+  const name = page.title || "Untitled"
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
   return (
     <tr
@@ -452,7 +452,7 @@ const TableRow = memo(function TableRow({
           className={cn("p-0", frozen > 0 && pinnedGutter.className)}
         >
           <SelectBox
-            label={`Pilih ${name}`}
+            label={`Select ${name}`}
             checked={selected}
             shown={selecting}
             className="group-hover/row:opacity-100"
@@ -496,8 +496,8 @@ const TableRow = memo(function TableRow({
                 <div className="absolute inset-y-0 right-1 flex items-center gap-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
                   <RowLink
                     id={page.id}
-                    aria-label={`Buka ${name}`}
-                    title="Buka di samping"
+                    aria-label={`Open ${name}`}
+                    title="Open in side peek"
                     className={cn(
                       buttonVariants({ variant: "outline", size: "icon-xs" }),
                       "bg-background dark:bg-background"
@@ -508,8 +508,8 @@ const TableRow = memo(function TableRow({
                   <Button
                     variant="outline"
                     size="icon-xs"
-                    aria-label={`Hapus ${name}`}
-                    title="Pindahkan ke sampah"
+                    aria-label={`Delete ${name}`}
+                    title="Move to Trash"
                     className="bg-background dark:bg-background"
                     onClick={() => void trashRow(page)}
                   >

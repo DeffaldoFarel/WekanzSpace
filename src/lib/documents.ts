@@ -44,7 +44,7 @@ export async function saveEverything() {
   await flushAll()
   if (hasUnsaved()) {
     throw new Error(
-      "Ada perubahan yang belum tersimpan. Coba lagi saat terhubung ke server."
+      "Some changes aren’t saved yet. Try again once you’re connected to the server."
     )
   }
 }
@@ -230,7 +230,7 @@ async function open(page: string): Promise<OpenedDocument> {
     // Hanya bila isi yang baru saja ditimpa memang yang kita kenal.
     if (previous.version === version) {
       recordIfDue(page, previous, known).catch((error) =>
-        console.warn("Riwayat gagal dicatat", error)
+        console.warn("Couldn’t record history", error)
       )
     }
     return updated
@@ -273,9 +273,7 @@ export function openDocument(page: string): Promise<OpenedDocument> {
 export async function appendContent(page: string, added: Blocks) {
   const { saver, blocks } = await openDocument(page)
   if (saver.unsaved) {
-    throw new Error(
-      "Halaman tujuan masih punya perubahan yang belum tersimpan."
-    )
+    throw new Error("The destination page still has unsaved changes.")
   }
   const list = [...blocks] as PartialBlock[]
   // Editor selalu menyisakan baris kosong di akhir halaman.
@@ -315,7 +313,7 @@ export async function restoreVersion(
 ) {
   await saver.flush()
   if (saver.unsaved) {
-    throw new Error("Perubahan terakhir belum tersimpan. Coba lagi nanti.")
+    throw new Error("Your last changes aren’t saved yet. Try again later.")
   }
   const current = await loadContent(page)
   await recordVersion(page, current)

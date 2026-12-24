@@ -32,7 +32,7 @@ type Props = {
   onRestored: () => void
 }
 
-const dateFormat = new Intl.DateTimeFormat("id-ID", {
+const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
 })
@@ -46,10 +46,10 @@ export function VersionHistory({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[85svh] flex-col gap-0 p-0 sm:max-w-4xl">
         <div className="border-b p-4 pr-12">
-          <DialogTitle>Riwayat halaman</DialogTitle>
+          <DialogTitle>Page history</DialogTitle>
           <DialogDescription>
-            Isi sebelumnya dicatat otomatis saat Anda menulis, paling sering
-            tiap 10 menit.
+            Earlier content is saved automatically while you write, at most
+            every 10 minutes.
           </DialogDescription>
         </div>
         <Versions {...props} />
@@ -81,14 +81,14 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
   if (error) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm">
-        <p>Riwayat gagal dimuat. {errorMessage(error)}</p>
+        <p>Couldn’t load the history. {errorMessage(error)}</p>
         <Button
           variant="outline"
           onClick={() =>
             void (versions.error ? versions.refetch() : content.refetch())
           }
         >
-          Coba lagi
+          Try again
         </Button>
       </div>
     )
@@ -104,7 +104,7 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
   if (!versions.data || !selected) {
     return (
       <p className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-        Belum ada versi lama untuk halaman ini.
+        No earlier versions of this page yet.
       </p>
     )
   }
@@ -115,7 +115,9 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
     try {
       // Bila belum tersimpan, status di atas halaman yang menjelaskannya.
       if (await restoreVersion(pageId, saver, content.data)) {
-        toast.success("Versi dipulihkan. Isi sebelumnya ada di riwayat.")
+        toast.success(
+          "Version restored. The previous content is in the history."
+        )
       }
       onRestored()
     } catch (reason) {
@@ -135,7 +137,7 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
         )}
       </div>
       <div className="flex max-h-2/5 shrink-0 flex-col border-b sm:max-h-none sm:w-56 sm:border-b-0 sm:border-l">
-        <ul aria-label="Versi" className="min-h-0 flex-1 overflow-y-auto p-2">
+        <ul aria-label="Version" className="min-h-0 flex-1 overflow-y-auto p-2">
           {versions.data.map((version) => (
             <li key={version.id}>
               <button
@@ -156,10 +158,10 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
           <Button
             className="w-full"
             disabled={busy || !content.data || !editable}
-            title={editable ? undefined : "Buka kunci halamannya lebih dulu"}
+            title={editable ? undefined : "Unlock the page first"}
             onClick={() => void restore()}
           >
-            Pulihkan versi ini
+            Restore this version
           </Button>
         </div>
       </div>

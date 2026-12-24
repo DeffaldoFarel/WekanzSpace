@@ -130,7 +130,7 @@ export function updateDatabase(
     configKey(id),
     () => {
       const current = cachedDatabases().find((d) => d.id === id)
-      if (!current) throw new Error("Tabel ini belum dimuat.")
+      if (!current) throw new Error("This table isn’t loaded yet.")
       return {
         value: toConfig(current),
         version: current.version,
@@ -450,13 +450,13 @@ export async function duplicateColumn(database: string, id: string) {
   const columnsOf = () =>
     cachedDatabases().find((d) => d.id === database)?.columns ?? []
   const source = columnsOf().find((c) => c.id === id)
-  if (!source) throw new Error("Kolom ini sudah dihapus.")
+  if (!source) throw new Error("This column has been deleted.")
   await saveEverything()
   const rows = await fetchRowValues(database)
   const copy: Column = {
     ...source,
     id: newId(),
-    name: uniqueName(`${source.name.slice(0, 80)} (salinan)`, columnsOf()),
+    name: uniqueName(`${source.name.slice(0, 80)} (copy)`, columnsOf()),
   }
   // Satu tanggal tidak perlu diingatkan dua kali.
   delete copy.reminder

@@ -13,13 +13,13 @@ import {
   type Column,
   type Row,
 } from "@/lib/table"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { OptionTag } from "./option-tag"
 
-export async function trashRow(page: Page, kind = "Baris") {
+export async function trashRow(page: Page, kind = "Row") {
   if (!(await trashPage(page.id))) return
-  toast(`${kind} dipindahkan ke sampah.`, {
-    action: { label: "Urungkan", onClick: () => void restorePage(page) },
+  toast(`${kind} moved to Trash.`, {
+    action: { label: "Undo", onClick: () => void restorePage(page) },
   })
 }
 
@@ -27,9 +27,9 @@ export async function trashRow(page: Page, kind = "Baris") {
 export async function trashRows(pages: Page[]) {
   const trashed = await inTurns(pages, (page) => trashPage(page.id))
   if (trashed.length === 0) return
-  toast(`${trashed.length} baris dipindahkan ke sampah.`, {
+  toast(`${plural(trashed.length, "row")} moved to Trash.`, {
     action: {
-      label: "Urungkan",
+      label: "Undo",
       onClick: () => void inTurns(trashed, restorePage),
     },
   })
@@ -63,11 +63,11 @@ export const AddRowButton = ({
     )}
     {...props}
   >
-    <PlusIcon className="size-4" /> Baris baru
+    <PlusIcon className="size-4" /> New row
   </button>
 )
 
-export const rowName = (row: Row) => row.page.title || "Tanpa judul"
+export const rowName = (row: Row) => row.page.title || "Untitled"
 
 /** Nama baris yang ditampilkan, dengan ikonnya bila ada. */
 export const RowTitle = ({ row }: { row: Row }) => (
@@ -170,7 +170,7 @@ export function QuickAdd({
     <Input
       autoFocus
       aria-label={label}
-      placeholder="Nama, lalu Enter"
+      placeholder="Name, then Enter"
       maxLength={500}
       value={title}
       onChange={(event) => setTitle(event.target.value)}

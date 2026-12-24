@@ -57,10 +57,10 @@ export function readPreview(html) {
 
 /** Hasilnya null bila situsnya tidak bisa dibaca, apa pun sebabnya. */
 export async function linkPreview(req, $http, read) {
-  if (!req.auth) throw new Error("Perlu masuk lebih dulu.")
+  if (!req.auth) throw new Error("Please log in first.")
   const url = String(req.body.url ?? "")
   if (!/^https?:\/\//i.test(url) || url.length > 2000) {
-    throw new Error("Alamatnya tidak dikenali.")
+    throw new Error("That address isn’t valid.")
   }
   let response
   try {
@@ -70,7 +70,7 @@ export async function linkPreview(req, $http, read) {
       headers: {
         "user-agent": "Mozilla/5.0 (compatible; LinkPreview/1.0)",
         accept: "text/html,application/xhtml+xml,*/*;q=0.5",
-        "accept-language": "id,en;q=0.8",
+        "accept-language": "en",
       },
     })
   } catch {

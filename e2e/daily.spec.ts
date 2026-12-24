@@ -22,20 +22,18 @@ import {
 const link = (page: Page, name: string) =>
   sidebar(page).getByRole("link", { name, exact: true })
 const favorites = (page: Page) =>
-  page.getByRole("navigation", { name: "Favorit" })
+  page.getByRole("navigation", { name: "Favorites" })
 const mention = (page: Page, name: string) =>
   editor(page).getByRole("link", { name, exact: true })
 
 async function pageAction(page: Page, name: string) {
-  await page.getByRole("button", { name: "Menu halaman" }).click()
+  await page.getByRole("button", { name: "Page menu" }).click()
   await page.getByRole("menuitem", { name }).click()
 }
 
 async function addSubPage(page: Page, parent: string, title: string) {
   await link(page, parent).hover()
-  await page
-    .getByRole("button", { name: `Tambah sub-halaman di ${parent}` })
-    .click()
+  await page.getByRole("button", { name: `Add sub-page to ${parent}` }).click()
   await expect(titleBox(page)).toHaveValue("")
   await titleBox(page).fill(title)
   await expectSaved(page)
@@ -82,7 +80,7 @@ test("tautan @: pilih, buka, ikut berganti nama, dan tautan balik", async ({
   // Langsung dibuka, sebelum tautannya sempat tersimpan sendiri.
   await mention(page, "Proyek Alfa").click()
   await expect(titleBox(page)).toHaveValue("Proyek Alfa")
-  const backlinks = page.getByRole("region", { name: "Ditautkan dari" })
+  const backlinks = page.getByRole("region", { name: "Backlinks" })
   await expect(backlinks.getByRole("link")).toHaveText(["Rapat"])
 
   await titleBox(page).fill("Proyek Gama")
@@ -91,9 +89,7 @@ test("tautan @: pilih, buka, ikut berganti nama, dan tautan balik", async ({
   await page.reload()
   await expect(mention(page, "Proyek Gama")).toBeVisible()
   await expect(editor(page)).toContainText("budi@contoh.com")
-  await expect(
-    page.getByRole("region", { name: "Ditautkan dari" })
-  ).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Backlinks" })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -113,18 +109,18 @@ test("tautan @ bertahan saat disalin, dan halaman yang hilang tidak merusak", as
   await expectSaved(page)
 
   await link(page, "Tujuan").hover()
-  await page.getByRole("button", { name: "Menu Tujuan" }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
-  await page.getByRole("link", { name: "Sampah" }).click()
-  await page.getByRole("button", { name: "Hapus permanen" }).click()
+  await page.getByRole("button", { name: "Tujuan menu" }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
+  await page.getByRole("link", { name: "Trash" }).click()
+  await page.getByRole("button", { name: "Delete permanently" }).click()
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Hapus permanen" })
+    .getByRole("button", { name: "Delete permanently" })
     .click()
-  await expect(page.getByText("Sampah kosong")).toBeVisible()
+  await expect(page.getByText("Trash is empty")).toBeVisible()
   await link(page, "Sumber").click()
   await expect(editor(page)).toContainText("awal")
-  await expect(editor(page)).toContainText("Halaman yang dihapus")
+  await expect(editor(page)).toContainText("Deleted page")
 })
 
 test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
@@ -134,20 +130,20 @@ test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
   await createPage(page, "Satu")
   await createPage(page, "Dua")
   await expect(favorites(page)).toHaveCount(0)
-  await pageAction(page, "Tambah ke favorit")
+  await pageAction(page, "Add to Favorites")
   await link(page, "Satu").click()
   await expect(titleBox(page)).toHaveValue("Satu")
-  await pageAction(page, "Tambah ke favorit")
+  await pageAction(page, "Add to Favorites")
   await expect(favorites(page).getByRole("link")).toHaveText(["Dua", "Satu"])
   await page.waitForLoadState("networkidle")
   await page.reload()
   await expect(favorites(page).getByRole("link")).toHaveText(["Dua", "Satu"])
 
-  await pageAction(page, "Hapus dari favorit")
+  await pageAction(page, "Remove from Favorites")
   await expect(favorites(page).getByRole("link")).toHaveText(["Dua"])
   await link(page, "Dua").hover()
-  await page.getByRole("button", { name: "Menu Dua" }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
+  await page.getByRole("button", { name: "Dua menu" }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
   await expect(favorites(page)).toHaveCount(0)
 })
 
@@ -164,27 +160,27 @@ test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async (
   await insertTable(page, "Tugas")
   await addRow(page, "Bayar listrik")
   await cell(page, "Status", "Bayar listrik").click()
-  await page.getByRole("option", { name: "Selesai" }).click()
+  await page.getByRole("option", { name: "Done" }).click()
   await expectSaved(page)
 
   await link(page, "Induk").click()
   await expect(titleBox(page)).toHaveValue("Induk")
-  await pageAction(page, "Duplikat")
-  await expect(titleBox(page)).toHaveValue("Induk (salinan)")
+  await pageAction(page, "Duplicate")
+  await expect(titleBox(page)).toHaveValue("Induk (copy)")
   const copyUrl = page.url()
-  await expect(link(page, "Induk (salinan)")).toHaveCount(1)
+  await expect(link(page, "Induk (copy)")).toHaveCount(1)
 
   // Yang asli dihapus permanen; salinannya harus tetap utuh.
   await link(page, "Induk").hover()
-  await page.getByRole("button", { name: "Menu Induk", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
-  await page.getByRole("link", { name: "Sampah" }).click()
-  await page.getByRole("button", { name: "Hapus permanen" }).click()
+  await page.getByRole("button", { name: "Induk menu", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
+  await page.getByRole("link", { name: "Trash" }).click()
+  await page.getByRole("button", { name: "Delete permanently" }).click()
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Hapus permanen" })
+    .getByRole("button", { name: "Delete permanently" })
     .click()
-  await expect(page.getByText("Sampah kosong")).toBeVisible()
+  await expect(page.getByText("Trash is empty")).toBeVisible()
 
   await page.goto(copyUrl)
   await expect(editor(page)).toContainText("tulisan induk")
@@ -195,12 +191,12 @@ test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async (
         .evaluate((img: HTMLImageElement) => img.naturalWidth)
     )
     .toBe(2)
-  const expand = page.getByRole("button", { name: "Buka Induk (salinan)" })
+  const expand = page.getByRole("button", { name: "Expand Induk (copy)" })
   if (await expand.isVisible()) await expand.click()
   await link(page, "Tugas").click()
-  await expect(cell(page, "Status", "Bayar listrik")).toContainText("Selesai")
+  await expect(cell(page, "Status", "Bayar listrik")).toContainText("Done")
   await link(page, "Anak").click()
-  await mention(page, "Induk (salinan)").click()
+  await mention(page, "Induk (copy)").click()
   await expect(page).toHaveURL(copyUrl)
 })
 
@@ -209,7 +205,7 @@ test("ekspor satu halaman menjadi satu file Markdown", async ({ page }) => {
   await createPage(page, "Resep: nasi", "Bumbu halus")
   await page.keyboard.press("Enter")
   await page.keyboard.type("- bawang")
-  const { name, data } = await download(page, () => pageAction(page, "Ekspor"))
+  const { name, data } = await download(page, () => pageAction(page, "Export"))
   expect(name).toBe("Resep nasi.md")
   expect(data.toString("utf8")).toMatch(
     /^# Resep: nasi\n\nBumbu halus\n\n[*-] +bawang\n$/
@@ -229,13 +225,13 @@ test("ekspor semua: halaman, tabel, lampiran, dan tautan antar file", async ({
   await expectSaved(page)
   await createPage(page, "Dibuang", "rahasia")
   await link(page, "Dibuang").hover()
-  await page.getByRole("button", { name: "Menu Dibuang" }).click()
-  await page.getByRole("menuitem", { name: "Pindahkan ke sampah" }).click()
+  await page.getByRole("button", { name: "Dibuang menu" }).click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
 
-  await page.getByRole("button", { name: "Menu akun" }).click()
-  await page.getByRole("menuitem", { name: "Pengaturan" }).click()
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await page.getByRole("menuitem", { name: "Settings" }).click()
   const { name, data } = await download(page, () =>
-    page.getByRole("button", { name: "Ekspor semua" }).click()
+    page.getByRole("button", { name: "Export all" }).click()
   )
   expect(name).toMatch(/^WekanzSpace \d{4}-\d\d-\d\d\.zip$/)
   const files = unzip(data)
@@ -258,30 +254,32 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
   const login = async (target: Page, password: string) => {
     await target.goto("/login")
     await target.getByLabel("Email").fill(email)
-    await target.getByLabel("Kata sandi").fill(password)
-    await target.getByRole("button", { name: "Masuk" }).click()
+    await target.getByLabel("Password").fill(password)
+    await target.getByRole("button", { name: "Log in" }).click()
   }
   await login(other, PASSWORD)
-  await expect(other.getByRole("button", { name: "Menu akun" })).toBeVisible()
+  await expect(
+    other.getByRole("button", { name: "Account menu" })
+  ).toBeVisible()
 
   await page.goto("/settings")
-  await page.getByLabel("Nama", { exact: true }).fill("Budi Santoso")
-  await page.getByRole("button", { name: "Simpan nama" }).click()
-  await expect(page.getByRole("button", { name: "Menu akun" })).toHaveText(
+  await page.getByLabel("Name", { exact: true }).fill("Budi Santoso")
+  await page.getByRole("button", { name: "Save name" }).click()
+  await expect(page.getByRole("button", { name: "Account menu" })).toHaveText(
     "Budi Santoso"
   )
 
   const change = async (current: string, next: string) => {
-    await page.getByLabel("Kata sandi sekarang").fill(current)
-    await page.getByLabel("Kata sandi baru").fill(next)
-    await page.getByRole("button", { name: "Ganti kata sandi" }).click()
+    await page.getByLabel("Current password").fill(current)
+    await page.getByLabel("New password").fill(next)
+    await page.getByRole("button", { name: "Change password" }).click()
   }
   await change("salah-sekali", "sandi-baru-456")
   await expect(page.getByRole("alert")).toHaveText(
-    "Kata sandi sekarang tidak cocok."
+    "Your current password is incorrect."
   )
   await change(PASSWORD, "sandi-baru-456")
-  await expect(page.getByText("Kata sandi diganti.")).toBeVisible()
+  await expect(page.getByText("Password changed.")).toBeVisible()
 
   // Perangkat ini tetap masuk dan bisa menulis.
   await createPage(page, "Setelah ganti", "aman")
@@ -291,7 +289,7 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
   await other.evaluate(() => localStorage.clear())
   await login(other, PASSWORD)
   await expect(other.getByRole("alert")).toHaveText(
-    "Email atau kata sandi salah."
+    "Incorrect email or password."
   )
   await login(other, "sandi-baru-456")
   await expect(link(other, "Setelah ganti")).toBeVisible()
@@ -303,29 +301,29 @@ test("hapus akun butuh kata sandi dan menghapus semuanya", async ({ page }) => {
   await createPage(page, "Induk", "rahasia")
   await addSubPage(page, "Induk", "Anak")
   await createTable(page, "Tugas")
-  await addRow(page, "Baris")
+  await addRow(page, "Row")
   await page.goto("/settings")
-  await page.getByRole("button", { name: "Hapus akun" }).click()
+  await page.getByRole("button", { name: "Delete account" }).click()
   const dialog = page.getByRole("alertdialog")
-  await dialog.getByLabel("Kata sandi").fill("salah-sekali")
-  await dialog.getByRole("button", { name: "Hapus permanen" }).click()
-  await expect(dialog.getByRole("alert")).toHaveText("Kata sandi salah.")
+  await dialog.getByLabel("Password").fill("salah-sekali")
+  await dialog.getByRole("button", { name: "Delete permanently" }).click()
+  await expect(dialog.getByRole("alert")).toHaveText("Incorrect password.")
   // Kata sandi salah: belum ada yang dihapus. Dialog menutupi sidebar.
   await expect(
     page.getByRole("link", { name: "Tugas", includeHidden: true })
   ).toBeAttached()
 
-  await dialog.getByLabel("Kata sandi").fill(PASSWORD)
-  await dialog.getByRole("button", { name: "Hapus permanen" }).click()
+  await dialog.getByLabel("Password").fill(PASSWORD)
+  await dialog.getByRole("button", { name: "Delete permanently" }).click()
   await expect(page).toHaveURL(/\/login$/)
   expect(await page.evaluate(() => Object.keys(localStorage))).not.toContain(
     "wekanzspace_auth"
   )
   await page.getByLabel("Email").fill(email)
-  await page.getByLabel("Kata sandi").fill(PASSWORD)
-  await page.getByRole("button", { name: "Masuk" }).click()
+  await page.getByLabel("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: "Log in" }).click()
   await expect(page.getByRole("alert")).toHaveText(
-    "Email atau kata sandi salah."
+    "Incorrect email or password."
   )
 })
 
@@ -340,7 +338,7 @@ test("daftar halaman yang dimuat ulang tidak mengembalikan judul lama", async ({
     if (route.request().method() === "PATCH") await held
     await route.fallback()
   })
-  await titleBox(page).fill("Baru")
+  await titleBox(page).fill("New")
   // Kembali ke tab ini memuat ulang daftarnya sebelum judulnya tersimpan.
   const reloaded = page.waitForResponse(
     (r) => r.url().includes("/collections/pages/records?") && r.ok()
@@ -350,8 +348,8 @@ test("daftar halaman yang dimuat ulang tidak mengembalikan judul lama", async ({
   )
   await reloaded
   await page.waitForTimeout(200)
-  await expect(link(page, "Baru")).toBeVisible()
+  await expect(link(page, "New")).toBeVisible()
   release()
   await expectSaved(page)
-  await expect(link(page, "Baru")).toBeVisible()
+  await expect(link(page, "New")).toBeVisible()
 })

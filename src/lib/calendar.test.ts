@@ -6,6 +6,7 @@ import {
   joinRange,
   monthDays,
   parseRange,
+  readRange,
   shiftMonth,
   shiftRange,
   today,
@@ -57,6 +58,24 @@ test("rentang tanggal dan jam", () => {
   expect(daysBetween("2026-12-30", "2027-01-02")).toBe(3)
   // Pemisahnya bisa berupa spasi khusus, tergantung versi ICU.
   const shown = (value: string) => formatRange(value).replace(/\s/g, " ")
-  expect(shown("2026-12-24T09:05")).toMatch(/^24 Des 2026,? 09\.05$/)
-  expect(shown("2026-12-24/2026-12-26")).toMatch(/^24 ?[–-] ?26 Des 2026$/)
+  expect(shown("2026-12-24T09:05")).toMatch(/^Dec 24, 2026, 9:05 AM$/)
+  expect(shown("2026-12-24/2026-12-26")).toMatch(/^Dec 24 ?[–-] ?26, 2026$/)
+})
+
+test("tanggal yang diketik dibaca dengan bulan di depan", () => {
+  for (const text of [
+    "12/24/2026",
+    "24/12/2026",
+    "Dec 24, 2026",
+    "December 24 2026",
+    "24 Dec 2026",
+    "24 Des 2026",
+  ]) {
+    expect(readRange(text), text).toBe("2026-12-24")
+  }
+  expect(readRange("1/2/2026")).toBe("2026-01-02")
+  expect(readRange("Dec 24, 2026, 9:05 PM")).toBe("2026-12-24T21:05")
+  expect(readRange("Dec 24, 2026 12:00 AM")).toBe("2026-12-24T00:00")
+  // Yang ditampilkan bisa dibaca lagi.
+  expect(readRange(formatRange("2026-12-24T14:30"))).toBe("2026-12-24T14:30")
 })

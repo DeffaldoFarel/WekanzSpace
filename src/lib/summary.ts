@@ -12,20 +12,20 @@ import {
 // ringkasan untuk baris yang terhubung.
 
 const LABELS: Record<string, string> = {
-  show: "Tampilkan isinya",
-  count: "Jumlah baris",
-  filled: "Terisi",
-  empty: "Kosong",
-  unique: "Nilai berbeda",
-  percentFilled: "Persen terisi",
-  sum: "Total",
-  average: "Rata-rata",
-  min: "Terkecil",
-  max: "Terbesar",
-  earliest: "Paling awal",
-  latest: "Paling akhir",
-  checked: "Tercentang",
-  percentChecked: "Persen tercentang",
+  show: "Show content",
+  count: "Count all",
+  filled: "Count filled",
+  empty: "Count empty",
+  unique: "Count unique values",
+  percentFilled: "Percent filled",
+  sum: "Sum",
+  average: "Average",
+  min: "Min",
+  max: "Max",
+  earliest: "Earliest date",
+  latest: "Latest date",
+  checked: "Checked",
+  percentChecked: "Percent checked",
 }
 
 /** Pasangan [hitungan, namanya] yang masuk akal untuk kolom ini. */
@@ -43,8 +43,8 @@ export function calculationsFor(column: Column): [Calculation, string][] {
         : // Baris yang terhubung bisa ribuan, jadi tidak dihitung satu per satu.
           isChoice(type) && column.type !== "relation"
           ? (column.options ?? []).flatMap(({ id, name }) => [
-              [`percentIs:${id}`, `Persen ${name}`] as [string, string],
-              [`countIs:${id}`, `Jumlah ${name}`] as [string, string],
+              [`percentIs:${id}`, `Percent ${name}`] as [string, string],
+              [`countIs:${id}`, `Count ${name}`] as [string, string],
             ])
           : []
   return [

@@ -6,7 +6,7 @@ const blocks = [
   {
     type: "callout",
     props: { icon: "💡" },
-    content: [{ type: "text", text: "Hari {hari}", styles: {} }],
+    content: [{ type: "text", text: "Day {day}", styles: {} }],
     children: [
       { type: "database", props: { databaseId: "a", viewId: "v" } },
       { type: "image", props: { url: `${FILE_SCHEME}1/x.png` } },
@@ -17,11 +17,11 @@ const blocks = [
 test("hanya bagian yang diminta yang diganti", () => {
   expect(rewriteBlocks(blocks, {})).toEqual(blocks)
   const [callout] = rewriteBlocks(blocks, {
-    text: (text) => text.replace("{hari}", "Senin"),
+    text: (text) => text.replace("{day}", "Monday"),
     database: (id) => `${id}-salinan`,
   }) as unknown as (typeof blocks)[number][]
   expect(callout.content).toEqual([
-    { type: "text", text: "Hari Senin", styles: {} },
+    { type: "text", text: "Day Monday", styles: {} },
   ])
   expect(callout.children).toEqual([
     { type: "database", props: { databaseId: "a-salinan", viewId: "v" } },
@@ -49,8 +49,8 @@ test("di luar aplikasi, isi kolom berurutan dan tanggal menjadi tulisan", () => 
   ] as unknown as Blocks) as unknown as ReturnType<typeof paragraph>[]
   expect(plain.map((b) => b.content.map((c) => "text" in c && c.text))).toEqual(
     [
-      ["a ", "24 Des 2026"],
-      ["b ", "24 Des 2026"],
+      ["a ", "Dec 24, 2026"],
+      ["b ", "Dec 24, 2026"],
     ]
   )
 })

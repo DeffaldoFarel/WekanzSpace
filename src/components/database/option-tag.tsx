@@ -16,6 +16,6 @@ export const OptionTag = ({
       className
     )}
   >
-    {option.name || "Tanpa nama"}
+    {option.name || "Untitled"}
   </span>
 )

@@ -96,7 +96,7 @@ export function findPages(
       path: ancestors(pages, page.id)
         .slice(1)
         .reverse()
-        .map((p) => p.title || "Tanpa judul")
+        .map((p) => p.title || "Untitled")
         .join(" / "),
     }))
 }

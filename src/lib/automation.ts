@@ -168,22 +168,22 @@ export function nextDay(repeat: Repeat, today: string): string | null {
 }
 
 export const WEEKDAYS = [
-  "Minggu",
-  "Senin",
-  "Selasa",
-  "Rabu",
-  "Kamis",
-  "Jumat",
-  "Sabtu",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ]
-const list = new Intl.ListFormat("id-ID")
+const list = new Intl.ListFormat("en-US")
 
 export function describeRepeat({ every, days }: Repeat): string {
-  if (every === "day") return "Setiap hari"
-  if (every === "month") return `Setiap tanggal ${days[0]}`
+  if (every === "day") return "Every day"
+  if (every === "month") return `Monthly on day ${days[0]}`
   // Minggu ditulis paling akhir, seperti di kalender kerja.
   const sorted = [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-  return `Setiap ${list.format(sorted.map((day) => WEEKDAYS[day]))}`
+  return `Every ${list.format(sorted.map((day) => WEEKDAYS[day]))}`
 }
 
 /** ID baris untuk satu hari. Dua perangkat tidak bisa membuatnya dua kali. */
@@ -200,10 +200,10 @@ const FORGET_AFTER = 30
 
 /** Pilihan berapa hari sebelumnya, untuk kolom tanggal dan tanggal di tulisan. */
 export const REMINDER_DAYS: [number, string][] = [
-  [0, "Pada harinya"],
-  [1, "1 hari sebelumnya"],
-  [3, "3 hari sebelumnya"],
-  [7, "1 minggu sebelumnya"],
+  [0, "On the day"],
+  [1, "1 day before"],
+  [3, "3 days before"],
+  [7, "1 week before"],
 ]
 
 /**

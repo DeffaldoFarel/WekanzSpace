@@ -47,7 +47,7 @@ const ColumnSelect = ({
 }) => (
   <NativeSelect
     size="sm"
-    aria-label="Kolom"
+    aria-label="Columns"
     className="w-32 shrink-0"
     value={value}
     onChange={(event) =>
@@ -56,7 +56,7 @@ const ColumnSelect = ({
   >
     {columns.map((column) => (
       <NativeSelectOption key={column.id} value={column.id}>
-        {column.name || "Tanpa nama"}
+        {column.name || "Untitled"}
       </NativeSelectOption>
     ))}
   </NativeSelect>
@@ -120,15 +120,15 @@ export function FilterControl({ databaseId, view, columns }: Props) {
       <PopoverContent align="end" className="w-[26rem] max-w-[95vw]">
         {view.filters.length === 0 && (
           <p className="text-muted-foreground">
-            Tampilkan hanya baris yang memenuhi syarat.
+            Show only rows that match the conditions.
           </p>
         )}
         {view.filters.length > 1 && (
           <label className="flex items-center gap-2 text-muted-foreground">
-            Tampilkan baris yang memenuhi
+            Show rows that match
             <NativeSelect
               size="sm"
-              aria-label="Kecocokan filter"
+              aria-label="Filter matching"
               className="text-foreground"
               value={view.match ?? "all"}
               onChange={(event) => {
@@ -139,8 +139,10 @@ export function FilterControl({ databaseId, view, columns }: Props) {
                 )
               }}
             >
-              <NativeSelectOption value="all">semua syarat</NativeSelectOption>
-              <NativeSelectOption value="any">salah satu</NativeSelectOption>
+              <NativeSelectOption value="all">
+                all conditions
+              </NativeSelectOption>
+              <NativeSelectOption value="any">any condition</NativeSelectOption>
             </NativeSelect>
           </label>
         )}
@@ -151,7 +153,7 @@ export function FilterControl({ databaseId, view, columns }: Props) {
             <div
               key={filter.id}
               role="group"
-              aria-label={`Filter ${column.name}`}
+              aria-label={`${column.name} filter`}
               className="flex items-center gap-1.5"
             >
               <ColumnSelect
@@ -163,7 +165,7 @@ export function FilterControl({ databaseId, view, columns }: Props) {
               />
               <NativeSelect
                 size="sm"
-                aria-label="Syarat"
+                aria-label="Condition"
                 className="shrink-0"
                 value={filter.operator}
                 onChange={(event) =>
@@ -184,7 +186,7 @@ export function FilterControl({ databaseId, view, columns }: Props) {
                 />
               )}
               <RemoveButton
-                label={`Hapus filter ${column.name}`}
+                label={`Remove ${column.name} filter`}
                 onClick={() =>
                   update((filters) => filters.filter((f) => f.id !== filter.id))
                 }
@@ -205,7 +207,7 @@ export function FilterControl({ databaseId, view, columns }: Props) {
             )
           }}
         >
-          <PlusIcon /> Tambah filter
+          <PlusIcon /> Add filter
         </Button>
       </PopoverContent>
     </Popover>
@@ -227,13 +229,13 @@ export function FilterValue({
       type !== "checkbox"
         ? (column.options ?? []).map((o) => [o.id, o.name])
         : [
-            ["true", "tercentang"],
-            ["false", "tidak tercentang"],
+            ["true", "checked"],
+            ["false", "unchecked"],
           ]
     return (
       <NativeSelect
         size="sm"
-        aria-label="Nilai"
+        aria-label="Value"
         className="min-w-0 flex-1"
         value={filter.value === null ? "" : String(filter.value)}
         onChange={(event) => {
@@ -242,7 +244,7 @@ export function FilterValue({
         }}
       >
         {type !== "checkbox" && (
-          <NativeSelectOption value="">Pilih…</NativeSelectOption>
+          <NativeSelectOption value="">Select…</NativeSelectOption>
         )}
         {choices.map(([value, label]) => (
           <NativeSelectOption key={value} value={value}>
@@ -258,7 +260,7 @@ export function FilterValue({
       key={column.id}
       type={type === "number" || type === "date" ? type : "text"}
       step="any"
-      aria-label="Nilai"
+      aria-label="Value"
       className="h-7 min-w-0 flex-1 dark:scheme-dark"
       defaultValue={filter.value === null ? "" : String(filter.value)}
       onChange={(event) => {
@@ -282,13 +284,13 @@ export function SortControl({ databaseId, view, columns }: Props) {
   )
   return (
     <Popover>
-      <ToolbarTrigger label="Urutkan" count={view.sorts.length}>
+      <ToolbarTrigger label="Sort" count={view.sorts.length}>
         <ArrowUpDownIcon />
       </ToolbarTrigger>
       <PopoverContent align="end" className="w-80 max-w-[95vw]">
         {view.sorts.length === 0 && (
           <p className="text-muted-foreground">
-            Tanpa urutan, baris bisa digeser sendiri dengan menariknya.
+            Without a sort, you can drag rows to reorder them.
           </p>
         )}
         {view.sorts.map((sort) => {
@@ -311,7 +313,7 @@ export function SortControl({ databaseId, view, columns }: Props) {
               />
               <NativeSelect
                 size="sm"
-                aria-label="Arah"
+                aria-label="Direction"
                 value={sort.direction}
                 onChange={(event) => {
                   const direction = event.target.value as Sort["direction"]
@@ -322,11 +324,11 @@ export function SortControl({ databaseId, view, columns }: Props) {
                   )
                 }}
               >
-                <NativeSelectOption value="asc">Naik</NativeSelectOption>
-                <NativeSelectOption value="desc">Turun</NativeSelectOption>
+                <NativeSelectOption value="asc">Ascending</NativeSelectOption>
+                <NativeSelectOption value="desc">Descending</NativeSelectOption>
               </NativeSelect>
               <RemoveButton
-                label={`Hapus urutan ${column.name}`}
+                label={`Remove ${column.name} sort`}
                 onClick={() =>
                   update((sorts) => sorts.filter((s) => s.column !== column.id))
                 }
@@ -348,7 +350,7 @@ export function SortControl({ databaseId, view, columns }: Props) {
               )
             }}
           >
-            <PlusIcon /> Tambah urutan
+            <PlusIcon /> Add sort
           </Button>
         )}
       </PopoverContent>
@@ -363,14 +365,14 @@ export function ColumnsControl({ databaseId, view, columns }: Props) {
   return (
     <Popover>
       <ToolbarTrigger
-        label={hidden.length > 0 ? "Kolom tersembunyi" : "Kolom yang tampil"}
+        label={hidden.length > 0 ? "Hidden columns" : "Visible columns"}
         count={hidden.length}
       >
         {hidden.length > 0 ? <EyeOffIcon /> : <EyeIcon />}
       </ToolbarTrigger>
       <PopoverContent align="end" className="w-60 gap-1 p-2">
         <p className="px-1 pb-1 text-muted-foreground">
-          Kolom yang tampil di “{view.name}”
+          Columns shown in “{view.name}”
         </p>
         <div className="max-h-72 overflow-y-auto">
           {others.map((column) => {
@@ -389,7 +391,7 @@ export function ColumnsControl({ databaseId, view, columns }: Props) {
                     )
                   }
                 />
-                <span className="truncate">{column.name || "Tanpa nama"}</span>
+                <span className="truncate">{column.name || "Untitled"}</span>
               </label>
             )
           })}
@@ -406,7 +408,7 @@ export function ColumnsControl({ databaseId, view, columns }: Props) {
               )
             }
           >
-            Tampilkan semua
+            Show all
           </Button>
         )}
       </PopoverContent>
@@ -432,8 +434,8 @@ export function SearchControl({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="Telusuri isi tabel"
-        title="Telusuri isi tabel"
+        aria-label="Search this table"
+        title="Search this table"
         onClick={() => setOpen(true)}
       >
         <SearchIcon />
@@ -445,8 +447,8 @@ export function SearchControl({
       <SearchIcon className="pointer-events-none absolute top-1.5 left-2 size-4 text-muted-foreground" />
       <Input
         autoFocus
-        aria-label="Telusuri isi tabel"
-        placeholder="Telusuri…"
+        aria-label="Search this table"
+        placeholder="Search…"
         maxLength={200}
         className="h-7 w-44 px-7"
         value={query}
@@ -464,7 +466,7 @@ export function SearchControl({
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label="Hapus penelusuran"
+          aria-label="Clear search"
           className="absolute top-0.5 right-0.5"
           onClick={close}
         >

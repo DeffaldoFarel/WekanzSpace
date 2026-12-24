@@ -23,8 +23,8 @@ function resizeHandle(own: HTMLElement, id: string, editor: Resizable) {
   handle.tabIndex = 0
   handle.setAttribute("role", "separator")
   handle.setAttribute("aria-orientation", "vertical")
-  handle.setAttribute("aria-label", "Atur lebar kolom")
-  handle.title = "Tarik untuk mengatur lebar, klik dua kali untuk menyamakan"
+  handle.setAttribute("aria-label", "Resize columns")
+  handle.title = "Drag to resize, double-click to even out"
 
   const pair = () => {
     const column = own.closest<HTMLElement>(".column")

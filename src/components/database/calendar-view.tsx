@@ -17,6 +17,7 @@ import {
   shiftMonth,
   shiftRange,
   timeOf,
+  formatTime,
   today,
 } from "@/lib/calendar"
 import { setValue } from "@/lib/databases"
@@ -30,13 +31,13 @@ const PER_LIST = 50
 const NONE: Row[] = []
 
 const utc = { timeZone: "UTC" } as const
-const monthName = new Intl.DateTimeFormat("id-ID", {
+const monthName = new Intl.DateTimeFormat("en-US", {
   month: "long",
   year: "numeric",
   ...utc,
 })
-const dayName = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", ...utc })
-const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short", ...utc })
+const dayName = new Intl.DateTimeFormat("en-US", { dateStyle: "long", ...utc })
+const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", ...utc })
 
 /** Bulan yang terakhir dilihat, supaya kembali dari halaman baris tidak melompat. */
 const lastMonth = new Map<string, string>()
@@ -122,12 +123,12 @@ export function CalendarView({
           {monthName.format(new Date(`${month}-01T00:00:00Z`))}
         </h2>
         <Button variant="ghost" size="sm" onClick={() => show(now.slice(0, 7))}>
-          Hari ini
+          Today
         </Button>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Bulan sebelumnya"
+          aria-label="Previous month"
           onClick={() => show(shiftMonth(month, -1))}
         >
           <ChevronLeftIcon />
@@ -135,7 +136,7 @@ export function CalendarView({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Bulan berikutnya"
+          aria-label="Next month"
           onClick={() => show(shiftMonth(month, 1))}
         >
           <ChevronRightIcon />
@@ -224,7 +225,7 @@ function Day({
       </span>
       <div className="flex h-6 justify-end pl-7">
         <QuickAdd
-          label={`Tambah baris pada ${name}`}
+          label={`Add row on ${name}`}
           className="size-6 justify-center opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           inputClassName="h-6 px-1.5"
           onAdd={onAdd}
@@ -250,7 +251,7 @@ function Day({
           className="justify-start font-normal text-muted-foreground"
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "Ringkas" : `${rows.length - PER_DAY} lagi`}
+          {expanded ? "Show less" : `${rows.length - PER_DAY} more`}
         </Button>
       )}
     </section>
@@ -261,7 +262,7 @@ function Day({
 function Undated({ column, rows }: { column: Column; rows: Row[] }) {
   const [limit, setLimit] = useState(PER_LIST)
   const { setNodeRef, isOver } = useDroppable({ id: "day:" })
-  const name = `Tanpa ${column.name || "tanggal"}`
+  const name = `No ${column.name || "date"}`
   return (
     <section
       ref={setNodeRef}
@@ -276,7 +277,7 @@ function Undated({ column, rows }: { column: Column; rows: Row[] }) {
       </h2>
       {rows.length === 0 ? (
         <p className="pt-1.5 text-muted-foreground">
-          Tarik baris ke sini untuk mengosongkan tanggalnya.
+          Drag rows here to clear their date.
         </p>
       ) : (
         <ul className="flex flex-wrap gap-1 pt-1.5">
@@ -292,7 +293,7 @@ function Undated({ column, rows }: { column: Column; rows: Row[] }) {
           className="mt-2"
           onClick={() => setLimit((n) => n + PER_LIST)}
         >
-          Tampilkan {Math.min(PER_LIST, rows.length - limit)} baris lagi
+          Show {Math.min(PER_LIST, rows.length - limit)} more rows
         </Button>
       )}
     </section>
@@ -325,7 +326,7 @@ const Entry = memo(function Entry({
       >
         {time && (
           <span className="mr-1 text-muted-foreground tabular-nums">
-            {time.replace(":", ".")}
+            {formatTime(time)}
           </span>
         )}
         <RowTitle row={row} />

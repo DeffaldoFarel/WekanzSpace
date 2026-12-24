@@ -11,8 +11,8 @@ export function Favorites({ pages }: { pages: Page[] }) {
   })
   if (favorites.length === 0) return null
   return (
-    <nav aria-label="Favorit" className="mb-2 border-b pb-2">
-      <p className="px-2 py-1.5 text-xs text-muted-foreground">Favorit</p>
+    <nav aria-label="Favorites" className="mb-2 border-b pb-2">
+      <p className="px-2 py-1.5 text-xs text-muted-foreground">Favorites</p>
       <ul>
         {favorites.map((page) => (
           <li key={page.id}>
@@ -23,7 +23,7 @@ export function Favorites({ pages }: { pages: Page[] }) {
               activeProps={{ className: "bg-sidebar-accent font-medium" }}
             >
               <PageIcon page={page} />
-              <span className="truncate">{page.title || "Tanpa judul"}</span>
+              <span className="truncate">{page.title || "Untitled"}</span>
             </Link>
           </li>
         ))}

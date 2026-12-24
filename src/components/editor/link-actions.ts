@@ -36,7 +36,7 @@ function writeBelow(editor: Editor, id: string) {
 async function canEmbed(url: string) {
   if (knownEmbed(url)) return true
   if (!url.startsWith("https:")) return false
-  const id = toast.loading("Memeriksa apakah situsnya bisa disematkan…")
+  const id = toast.loading("Checking whether the site can be embedded…")
   const preview = await queryClient
     .fetchQuery(linkPreview(url))
     .catch(() => null)
@@ -69,8 +69,8 @@ export async function showLink(
     update = { type: EMBED, props: { url } }
   } else {
     if (kind === "embed") {
-      toast.info("Situs ini tidak mengizinkan isinya disematkan.", {
-        description: "Tautannya ditampilkan sebagai kartu.",
+      toast.info("This site doesn’t allow embedding.", {
+        description: "The link is shown as a bookmark.",
       })
     }
     update = { type: BOOKMARK, props: { url } }

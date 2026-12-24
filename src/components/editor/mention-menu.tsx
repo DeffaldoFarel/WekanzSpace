@@ -23,7 +23,7 @@ function findMatches(pages: Page[], query: string, current: string): Match[] {
   const dates = suggestDates(query, thisMinute()).map((date): Match => ({
     kind: "date",
     key: `date:${date.title}`,
-    group: "Tanggal",
+    group: "Date",
     title: date.title,
     note: formatRange(date.date),
     date,
@@ -32,8 +32,8 @@ function findMatches(pages: Page[], query: string, current: string): Match[] {
     ({ page, path }): Match => ({
       kind: "page",
       key: page.id,
-      group: "Tautkan halaman",
-      title: page.title || "Tanpa judul",
+      group: "Link to page",
+      title: page.title || "Untitled",
       note: path,
       page,
     })
@@ -51,9 +51,9 @@ function findMatches(pages: Page[], query: string, current: string): Match[] {
           {
             kind: "new",
             key: "new",
-            group: "Halaman baru",
+            group: "New page",
             title,
-            note: "Sub-halaman di halaman ini",
+            note: "Sub-page in this page",
           } as const,
         ]
       : []),
@@ -120,7 +120,7 @@ function Matches({
     <div
       id="bn-suggestion-menu"
       role="listbox"
-      aria-label="Sebut tanggal atau halaman"
+      aria-label="Mention a date or page"
       className="max-h-80 w-72 overflow-y-auto bg-popover p-1 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10"
     >
       {items.map((item, index) => (
@@ -165,9 +165,7 @@ function Matches({
         </Fragment>
       ))}
       {items.length === 0 && (
-        <p className="px-2 py-1.5 text-muted-foreground">
-          Tidak ada yang cocok.
-        </p>
+        <p className="px-2 py-1.5 text-muted-foreground">No matches.</p>
       )}
     </div>
   )

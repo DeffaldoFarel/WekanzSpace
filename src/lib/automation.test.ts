@@ -23,20 +23,20 @@ import {
 
 const TODAY = "2026-12-24" // Kamis
 const columns: Column[] = [
-  { id: "title", name: "Nama", type: "title" },
+  { id: "title", name: "Name", type: "title" },
   {
     id: "s",
     name: "Status",
     type: "select",
     options: [
-      { id: "b", name: "Belum", color: "gray" },
-      { id: "x", name: "Selesai", color: "green" },
+      { id: "b", name: "Not started", color: "gray" },
+      { id: "x", name: "Done", color: "green" },
     ],
   },
   { id: "d", name: "Selesai pada", type: "date" },
   { id: "n", name: "Kali", type: "number" },
   { id: "c", name: "Beres", type: "checkbox" },
-  { id: "f", name: "Rumus", type: "formula", formula: "1" },
+  { id: "f", name: "Formula", type: "formula", formula: "1" },
 ]
 const set = (column: string, value: Value): Assignment => ({
   column,
@@ -139,9 +139,9 @@ describe("baris berulang", () => {
 
   test("jadwalnya dijelaskan", () => {
     expect(describeRepeat(repeat("week", [0, 4, 1], ""))).toBe(
-      "Setiap Senin, Kamis, dan Minggu"
+      "Every Monday, Thursday, and Sunday"
     )
-    expect(describeRepeat(repeat("month", [5], ""))).toBe("Setiap tanggal 5")
+    expect(describeRepeat(repeat("month", [5], ""))).toBe("Monthly on day 5")
   })
 })
 

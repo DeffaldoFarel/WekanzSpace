@@ -46,8 +46,8 @@ const byPath = (files: ReturnType<typeof exportFiles>) =>
 
 test("nama file sah di Windows dan tidak pernah kosong", () => {
   expect(safeName('Rapat 12/10: "final"?')).toBe("Rapat 12 10 final")
-  expect(safeName("...")).toBe("Tanpa judul")
-  expect(safeName("  ")).toBe("Tanpa judul")
+  expect(safeName("...")).toBe("Untitled")
+  expect(safeName("  ")).toBe("Untitled")
   expect(safeName("CON")).toBe("CON_")
   expect(safeName("titik.")).toBe("titik")
   expect([...safeName("😀".repeat(80))]).toHaveLength(60)
@@ -78,7 +78,7 @@ test("judul kembar dan lampiran kembar tidak saling menimpa", () => {
   )
   expect(files.map((f) => f.path).sort()).toEqual([
     "Ide.md",
-    "Ide/Tanpa judul.md",
+    "Ide/Untitled.md",
     "Ide/foto (2).png",
     "Ide/foto.png",
     "ide (2).md",
@@ -87,7 +87,7 @@ test("judul kembar dan lampiran kembar tidak saling menimpa", () => {
 })
 
 test("tautan halaman menuju file-nya, atau judulnya bila tidak ikut", () => {
-  const pages = [page("a", "Induk"), page("b", "Anak", "a"), page("c", "Lain")]
+  const pages = [page("a", "Parent"), page("b", "Anak", "a"), page("c", "Lain")]
   const contents = {
     b: [
       paragraph(text("Lihat "), mention("a")),
@@ -96,20 +96,20 @@ test("tautan halaman menuju file-nya, atau judulnya bila tidak ikut", () => {
     a: [paragraph(mention("c"), text(" dan "), mention("hilang"))],
   }
   const all = byPath(exportFiles(snapshot(pages, contents), markdown))
-  expect(all["Induk/Anak.md"]).toContain('"href":"../Induk.md"')
-  expect(all["Induk/Anak.md"]).not.toContain("/p/a")
-  expect(all["Induk.md"]).toContain('"href":"Lain.md"')
+  expect(all["Parent/Anak.md"]).toContain('"href":"../Parent.md"')
+  expect(all["Parent/Anak.md"]).not.toContain("/p/a")
+  expect(all["Parent.md"]).toContain('"href":"Lain.md"')
 
   const one = byPath(exportFiles(snapshot(pages, contents, "a"), markdown))
-  expect(one["Induk.md"]).toBe("# Induk\n\nLain dan Halaman yang dihapus\n")
+  expect(one["Parent.md"]).toBe("# Parent\n\nLain dan Deleted page\n")
 })
 
 test("tabel menjadi CSV, baris yang berisi tulisan juga menjadi halaman", () => {
   const pages = [
     page("t", "Tugas"),
-    page("r1", "Kosong", "t"),
+    page("r1", "Count empty", "t"),
     page("r2", "Berisi", "t"),
-    page("n", "Catatan"),
+    page("n", "Notes"),
   ]
   const data = snapshot(pages, {
     r1: [paragraph()],
@@ -121,12 +121,12 @@ test("tabel menjadi CSV, baris yang berisi tulisan juga menjadi halaman", () => 
     version: "",
     views: [],
     columns: [
-      { id: "title", name: "Nama", type: "title" },
+      { id: "title", name: "Name", type: "title" },
       {
         id: "s",
         name: "Status",
         type: "select",
-        options: [{ id: "x", name: "Selesai", color: "green" }],
+        options: [{ id: "x", name: "Done", color: "green" }],
       },
       { id: "c", name: "Penting", type: "checkbox" },
       { id: "n", name: "Harga", type: "number" },
@@ -135,17 +135,17 @@ test("tabel menjadi CSV, baris yang berisi tulisan juga menjadi halaman", () => 
   data.values.set("r2", { s: "x", c: true, n: 1500.5 } as Values)
   const files = byPath(exportFiles(data, markdown))
   expect(Object.keys(files).sort()).toEqual([
-    "Catatan.md",
+    "Notes.md",
     "Tugas.csv",
     "Tugas/Berisi.md",
   ])
   expect(files["Tugas.csv"]).toBe(
-    "\ufeffNama,Status,Penting,Harga\r\nKosong,,Tidak,\r\nBerisi,Selesai,Ya,1500.5\r\n"
+    "\ufeffName,Status,Penting,Harga\r\nCount empty,,No,\r\nBerisi,Done,Yes,1500.5\r\n"
   )
   expect(files["Tugas/Berisi.md"]).toBe(
-    "# Berisi\n\n- Status: Selesai\n- Penting: Ya\n- Harga: 1500.5\n\nrincian\n"
+    "# Berisi\n\n- Status: Done\n- Penting: Yes\n- Harga: 1500.5\n\nrincian\n"
   )
-  expect(files["Catatan.md"]).toContain('"href":"Tugas.csv"')
+  expect(files["Notes.md"]).toContain('"href":"Tugas.csv"')
 })
 
 test("blok sendiri diekspor sebagai Markdown biasa, tabel sebagai tautan", () => {
@@ -196,7 +196,7 @@ test("ikon ada di judul, dan sampul ikut sebagai lampiran", () => {
     )
   )
   expect(files["Liburan.md"]).toBe(
-    "![Sampul](Liburan/laut_x1.png)\n\n# 🏖️ Liburan\n"
+    "![Cover](Liburan/laut_x1.png)\n\n# 🏖️ Liburan\n"
   )
   expect(files["Liburan/laut_x1.png"]).toBe(cover)
   expect(files["Polos.md"]).toBe("# Polos\n")
@@ -214,7 +214,7 @@ test("template baris menjadi file sendiri, bukan baris data", () => {
     version: "",
     views: [],
     columns: [
-      { id: "title", name: "Nama", type: "title" },
+      { id: "title", name: "Name", type: "title" },
       {
         id: "l",
         name: "Label",
@@ -236,7 +236,7 @@ test("template baris menjadi file sendiri, bukan baris data", () => {
   data.values.set("r2", { l: ["x"] })
   const files = byPath(exportFiles(data, markdown))
   expect(files["Acara.csv"]).toBe(
-    '\ufeffNama,Label,Waktu,Situs\r\nPameran,"Seni, Kota",2026-12-24 09:00 → 2026-12-25 10:00,contoh.com\r\n'
+    '\ufeffName,Label,Waktu,Situs\r\nPameran,"Seni, Kota",2026-12-24 09:00 → 2026-12-25 10:00,contoh.com\r\n'
   )
   expect(files["Acara/Pola.md"]).toBe("# Pola\n\n- Label: Seni\n")
 })

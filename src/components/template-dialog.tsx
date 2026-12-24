@@ -31,10 +31,10 @@ export function TemplateDialog({
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[85svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
         <div className="flex flex-col gap-1 pr-6">
-          <DialogTitle>Halaman dari template</DialogTitle>
+          <DialogTitle>New page from a template</DialogTitle>
           <DialogDescription>
-            Halaman apa pun bisa dijadikan template lewat menu “…”-nya. Tulisan{" "}
-            {"{tanggal}"} dan {"{hari}"} di dalamnya diganti dengan hari ini.
+            Any page can become a template from its “…” menu. The text{" "}
+            {"{date}"} and {"{day}"} inside it are replaced with today’s date.
           </DialogDescription>
         </div>
         {target && (
@@ -82,19 +82,19 @@ function Choices({
   return (
     <>
       {own.length > 0 && (
-        <Group label="Template saya">
+        <Group label="My templates">
           {own.map((page) => (
             <Choice
               key={page.id}
               disabled={busy}
               icon={<PageIcon page={page} />}
-              name={page.title || "Tanpa judul"}
+              name={page.title || "Untitled"}
               onClick={() => void create(() => createFromPage(parent, page.id))}
             />
           ))}
         </Group>
       )}
-      <Group label="Bawaan">
+      <Group label="Built-in">
         {builtInTemplates.map((template) => (
           <Choice
             key={template.id}

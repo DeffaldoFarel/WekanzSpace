@@ -83,15 +83,24 @@ export function joinRange({ start, end }: DateRange): string {
 
 const toDate = (moment: string) =>
   new Date(`${dayOf(moment)}T${timeOf(moment) || "00:00"}:00Z`)
-const dateOnly = new Intl.DateTimeFormat("id-ID", {
+const dateOnly = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeZone: "UTC",
 })
-const dateAndTime = new Intl.DateTimeFormat("id-ID", {
+const dateAndTime = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "UTC",
 })
+
+const clock = new Intl.DateTimeFormat("en-US", {
+  timeStyle: "short",
+  timeZone: "UTC",
+})
+
+/** "14:30" menjadi "2:30 PM". */
+export const formatTime = (time: string) =>
+  clock.format(toDate(`2000-01-01T${time}`))
 
 export function formatRange(value: string): string {
   const range = parseRange(value)
@@ -142,20 +151,35 @@ const MONTHS =
 const MONTH_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 8, 8, 10, 12]
 
 function readMoment(text: string): string | null {
-  const [, date = "", hour, minute] =
-    text.trim().match(/^(.*?)(?:[T,\s]+(\d{1,2})[:.](\d{2}))?$/) ?? []
+  const [, date = "", typedHour, minute, half] =
+    text
+      .trim()
+      .match(
+        /^(.*?)(?:(?:[T,\s]|\sat\s)+(\d{1,2})[:.](\d{2})(?:\s*([ap])m)?)?$/i
+      ) ?? []
+  // Jam 12 pagi adalah 00, jam 12 siang tetap 12.
+  const hour =
+    half && typedHour
+      ? String((Number(typedHour) % 12) + (half.toLowerCase() === "p" ? 12 : 0))
+      : typedHour
   const iso = date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
   const short = date.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)
-  const long = date.match(/^(\d{1,2})\s+([a-z]{3,})\.?\s+(\d{4})$/i)
+  const dayFirst = date.match(/^(\d{1,2})\s+([a-z]{3,})\.?,?\s+(\d{4})$/i)
+  const monthFirst = date.match(/^([a-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})$/i)
+  const long = dayFirst
+    ? [dayFirst[1], dayFirst[2], dayFirst[3]]
+    : monthFirst && [monthFirst[2], monthFirst[1], monthFirst[3]]
   const month = long
-    ? MONTH_NUMBERS[MONTHS.indexOf(long[2].slice(0, 3).toLowerCase())]
+    ? MONTH_NUMBERS[MONTHS.indexOf(long[1].slice(0, 3).toLowerCase())]
     : undefined
+  // Bulan di depan seperti kebiasaan Inggris, kecuali angkanya tidak mungkin.
+  const swapped = short && Number(short[1]) > 12
   const parts = iso
     ? [iso[1], iso[2], iso[3]]
     : short
-      ? [short[3], short[2], short[1]]
+      ? [short[3], short[swapped ? 2 : 1], short[swapped ? 1 : 2]]
       : long && month
-        ? [long[3], String(month), long[1]]
+        ? [long[2], String(month), long[0]]
         : null
   if (!parts) return null
   const day = parts.map((part) => part.padStart(2, "0")).join("-")
@@ -164,8 +188,9 @@ function readMoment(text: string): string | null {
 }
 
 /**
- * Tanggal dari tulisan bebas, misalnya "24/12/2026" atau "24 Des 2026 09.00".
- * Hari selalu di depan bulan. Rentang ditulis dengan "→".
+ * Tanggal dari tulisan bebas, misalnya "12/24/2026" atau "Dec 24, 2026 9:00 AM".
+ * Bulan di depan hari, kecuali angka pertamanya di atas 12. Rentang ditulis
+ * dengan "→".
  */
 export function readRange(text: string): string | null {
   const [first, second, ...rest] = text.split("→")

@@ -57,9 +57,7 @@ export function ListView({
         />
       )}
       {rows.length === 0 && (
-        <p className="py-3 text-sm text-muted-foreground">
-          Tidak ada baris untuk ditampilkan.
-        </p>
+        <p className="py-3 text-sm text-muted-foreground">No rows to show.</p>
       )}
       {rows.length > limit && (
         <Button
@@ -68,7 +66,7 @@ export function ListView({
           className="mt-2"
           onClick={() => setLimit((n) => n + PAGE_SIZE)}
         >
-          Tampilkan {Math.min(PAGE_SIZE, rows.length - limit)} baris lagi
+          Show {Math.min(PAGE_SIZE, rows.length - limit)} more rows
         </Button>
       )}
     </>
@@ -79,8 +77,8 @@ const TrashButton = ({ row, className }: { row: Row; className: string }) => (
   <Button
     variant="outline"
     size="icon-xs"
-    aria-label={`Hapus ${rowName(row)}`}
-    title="Pindahkan ke sampah"
+    aria-label={`Delete ${rowName(row)}`}
+    title="Move to Trash"
     className={cn(
       "absolute bg-background opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 dark:bg-background pointer-coarse:opacity-100",
       className

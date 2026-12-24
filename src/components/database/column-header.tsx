@@ -95,18 +95,18 @@ import { optionColors } from "./cell-class"
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
 
 const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
-  title: { label: "Nama", icon: TypeIcon },
-  text: { label: "Teks", icon: TypeIcon },
-  number: { label: "Angka", icon: HashIcon },
-  select: { label: "Pilihan", icon: CircleChevronDownIcon },
-  multi: { label: "Pilihan ganda", icon: TagsIcon },
-  date: { label: "Tanggal", icon: CalendarIcon },
-  checkbox: { label: "Centang", icon: SquareCheckIcon },
-  url: { label: "Tautan", icon: LinkIcon },
-  relation: { label: "Relasi", icon: SquareArrowOutUpRightIcon },
-  rollup: { label: "Ringkasan", icon: ChartPieIcon },
-  formula: { label: "Rumus", icon: SigmaIcon },
-  button: { label: "Tombol", icon: MousePointerClickIcon },
+  title: { label: "Name", icon: TypeIcon },
+  text: { label: "Text", icon: TypeIcon },
+  number: { label: "Number", icon: HashIcon },
+  select: { label: "Select", icon: CircleChevronDownIcon },
+  multi: { label: "Multi-select", icon: TagsIcon },
+  date: { label: "Date", icon: CalendarIcon },
+  checkbox: { label: "Checkbox", icon: SquareCheckIcon },
+  url: { label: "URL", icon: LinkIcon },
+  relation: { label: "Relation", icon: SquareArrowOutUpRightIcon },
+  rollup: { label: "Rollup", icon: ChartPieIcon },
+  formula: { label: "Formula", icon: SigmaIcon },
+  button: { label: "Button", icon: MousePointerClickIcon },
 }
 const configuredTypes: ConfiguredType[] = [
   "relation",
@@ -115,9 +115,9 @@ const configuredTypes: ConfiguredType[] = [
   "button",
 ]
 const settingNames: Partial<Record<ColumnType, string>> = {
-  rollup: "Atur ringkasan",
-  formula: "Ubah rumus",
-  button: "Atur tombol",
+  rollup: "Edit rollup",
+  formula: "Edit formula",
+  button: "Edit button",
 }
 const isConfigured = (type: ColumnType): type is ConfiguredType =>
   (configuredTypes as ColumnType[]).includes(type)
@@ -155,7 +155,7 @@ export function AddColumnButton({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label="Tambah kolom"
+          aria-label="Add column"
           className="flex h-8 w-full items-center px-2 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <PlusIcon className="size-4" />
@@ -223,9 +223,9 @@ export function ColumnHeader({
   const hide = () => {
     onOpenChange(false)
     update(hideColumn(view.id, column.id, true))
-    toast(`Kolom “${column.name}” disembunyikan di tampilan ini.`, {
+    toast(`“${column.name}” is hidden in this view.`, {
       action: {
-        label: "Tampilkan",
+        label: "Show",
         onClick: () => update(hideColumn(view.id, column.id, false)),
       },
     })
@@ -237,24 +237,24 @@ export function ColumnHeader({
   }
   const duplicate = async () => {
     onOpenChange(false)
-    const id = toast.loading("Menduplikat kolom…")
+    const id = toast.loading("Duplicating column…")
     try {
       await duplicateColumn(databaseId, column.id)
-      toast.success(`Kolom “${column.name}” diduplikat.`, { id })
+      toast.success(`“${column.name}” was duplicated.`, { id })
     } catch (error) {
       toast.error(errorMessage(error), { id })
     }
   }
   const convert = async (conversion: Conversion) => {
-    const id = toast.loading("Mengganti jenis kolom…")
+    const id = toast.loading("Changing column type…")
     try {
       await applyConversion(databaseId, column.id, conversion)
       toast.success(
-        `“${column.name}” sekarang berjenis ${columnTypes[conversion.column.type].label}.`,
+        `“${column.name}” is now a ${columnTypes[conversion.column.type].label} column.`,
         {
           id,
           action: {
-            label: "Urungkan",
+            label: "Undo",
             // Isi lamanya masih ada di barisnya, di bawah ID kolom yang lama.
             onClick: () => swapColumn(databaseId, conversion.column.id, column),
           },
@@ -282,11 +282,11 @@ export function ColumnHeader({
     <>
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
-          aria-label={`Kolom ${column.name}`}
+          aria-label={`${column.name} column`}
           className="flex h-8 w-full items-center gap-1.5 px-2 text-xs font-normal text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <ColumnIcon type={column.type} />
-          <span className="truncate">{column.name || "Tanpa nama"}</span>
+          <span className="truncate">{column.name || "Untitled"}</span>
           {column.error && (
             <TriangleAlertIcon
               aria-label={column.error}
@@ -305,7 +305,7 @@ export function ColumnHeader({
           className="max-h-(--available-height) w-60 gap-1 overflow-y-auto p-2"
         >
           <LiveInput
-            aria-label="Nama kolom"
+            aria-label="Column name"
             maxLength={100}
             value={column.name}
             onFocus={(event) => event.currentTarget.select()}
@@ -320,7 +320,7 @@ export function ColumnHeader({
           )}
           {column.type === "relation" && !column.error && (
             <p className="px-1 py-1 text-muted-foreground">
-              Terhubung ke “{tables.title(column.relation!.table)}”
+              Linked to “{tables.title(column.relation!.table)}”
             </p>
           )}
           {column.type === "date" && (
@@ -343,10 +343,10 @@ export function ColumnHeader({
           )}
           {!isTitle && !isConfigured(column.type) && (
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
-              Jenis
+              Type
               <NativeSelect
                 size="sm"
-                aria-label="Jenis kolom"
+                aria-label="Column type"
                 className="w-36 text-foreground"
                 value={column.type}
                 onChange={(event) => {
@@ -368,37 +368,37 @@ export function ColumnHeader({
           {column.type !== "button" && (
             <>
               <Item onClick={() => sortBy("asc")}>
-                <ArrowUpIcon /> Urutkan naik
+                <ArrowUpIcon /> Sort ascending
               </Item>
               <Item onClick={() => sortBy("desc")}>
-                <ArrowDownIcon /> Urutkan turun
+                <ArrowDownIcon /> Sort descending
               </Item>
             </>
           )}
           <Item onClick={freeze}>
             <SnowflakeIcon />
-            {view.frozen === column.id ? "Lepas bekuan" : "Bekukan sampai sini"}
+            {view.frozen === column.id ? "Unfreeze" : "Freeze up to here"}
           </Item>
           {!isTitle && (
             <Item onClick={hide}>
-              <EyeOffIcon /> Sembunyikan
+              <EyeOffIcon /> Hide
             </Item>
           )}
           <Separator />
           {!isTitle && (
             <Item onClick={() => insert("left")}>
-              <BetweenVerticalEndIcon /> Sisipkan di kiri
+              <BetweenVerticalEndIcon /> Insert left
             </Item>
           )}
           <Item onClick={() => insert("right")}>
-            <BetweenVerticalStartIcon /> Sisipkan di kanan
+            <BetweenVerticalStartIcon /> Insert right
           </Item>
           {!isTitle && (
             <>
               {/* Sisi balik relasi milik tabel seberang, jadi tidak disalin. */}
               {!column.relation?.column && (
                 <Item onClick={() => void duplicate()}>
-                  <CopyIcon /> Duplikat
+                  <CopyIcon /> Duplicate
                 </Item>
               )}
               <Separator />
@@ -406,13 +406,13 @@ export function ColumnHeader({
                 disabled={index <= 1}
                 onClick={() => place(columns[index - 1].id)}
               >
-                <ArrowLeftIcon /> Geser ke kiri
+                <ArrowLeftIcon /> Move left
               </Item>
               <Item
                 disabled={index === columns.length - 1}
                 onClick={() => place(columns[index + 2]?.id ?? null)}
               >
-                <ArrowRightIcon /> Geser ke kanan
+                <ArrowRightIcon /> Move right
               </Item>
               <Item
                 className="text-destructive"
@@ -421,7 +421,7 @@ export function ColumnHeader({
                   setDeleting(true)
                 }}
               >
-                <Trash2Icon /> Hapus kolom
+                <Trash2Icon /> Delete column
               </Item>
             </>
           )}
@@ -430,13 +430,13 @@ export function ColumnHeader({
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus kolom “{column.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>Delete column “{column.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
               <DeleteWarning databaseId={databaseId} column={column} />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -444,7 +444,7 @@ export function ColumnHeader({
                 deleteColumn(databaseId, column.id)
               }}
             >
-              Hapus kolom
+              Delete column
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -456,23 +456,26 @@ export function ColumnHeader({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Ganti jenis kolom “{column.name}”?
+              Change the type of “{column.name}”?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {risky?.lost} sel berisi tulisan yang tidak bisa diubah seluruhnya
-              menjadi jenis {risky && columnTypes[risky.column.type].label},
-              jadi isinya akan kosong atau berkurang.
+              {risky?.lost === 1
+                ? "1 cell contains"
+                : `${risky?.lost} cells contain`}{" "}
+              text that can’t be fully converted to{" "}
+              {risky && columnTypes[risky.column.type].label}, so they’ll be
+              emptied or shortened.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (risky) void convert(risky)
                 setRisky(null)
               }}
             >
-              Ganti jenis
+              Change type
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -523,11 +526,11 @@ function ReminderSettings({
     <div className="mb-1 flex flex-col gap-1 px-1 text-muted-foreground">
       <label className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5">
-          <BellIcon className="size-3.5" /> Ingatkan
+          <BellIcon className="size-3.5" /> Remind
         </span>
         <NativeSelect
           size="sm"
-          aria-label="Ingatkan"
+          aria-label="Remind"
           className="w-36 text-foreground"
           value={reminder ? String(reminder.days) : ""}
           onChange={(event) => {
@@ -537,7 +540,7 @@ function ReminderSettings({
             )
           }}
         >
-          <NativeSelectOption value="">Tidak</NativeSelectOption>
+          <NativeSelectOption value="">Never</NativeSelectOption>
           {REMINDER_DAYS.map(([days, label]) => (
             <NativeSelectOption key={days} value={String(days)}>
               {label}
@@ -547,10 +550,10 @@ function ReminderSettings({
       </label>
       {reminder && endings.length > 0 && (
         <label className="flex items-center justify-between gap-2">
-          Kecuali
+          Except
           <NativeSelect
             size="sm"
-            aria-label="Kecuali bila"
+            aria-label="Except when"
             className="w-36 text-foreground"
             value={key(reminder.unless)}
             onChange={(event) =>
@@ -589,19 +592,15 @@ function DeleteWarning({
     column.id
   )
   if (column.type === "button") {
-    return "Isi kolom yang diubah tombol ini tidak ikut terhapus."
+    return "Values in columns changed by this button are kept."
   }
   if (isComputed(column)) {
-    return "Hanya hitungannya yang hilang; kolom yang dihitung tidak berubah."
+    return "Only the calculated values are lost. The source column doesn’t change."
   }
   if (column.relation?.column) {
-    return `Hubungannya tetap ada di tabel “${tables.title(column.relation.table)}”.`
+    return `The relation stays in the “${tables.title(column.relation.table)}” table.`
   }
-  return `Isi kolom ini di semua baris ikut hilang${
-    reverse
-      ? `, begitu juga kolom “${reverse.column.name}” di tabel “${tables.title(reverse.table)}”`
-      : ""
-  }. Tindakan ini tidak bisa dibatalkan.`
+  return `This column’s values in every row will be lost${reverse ? `, along with the “${reverse.column.name}” column in the “${tables.title(reverse.table)}” table` : ""}. This can’t be undone.`
 }
 
 const Item = ({ className, ...props }: React.ComponentProps<typeof Button>) => (
@@ -624,14 +623,14 @@ function Options({
   const options = column.options ?? []
   return (
     <div className="mb-1 flex flex-col gap-1 border-y py-2">
-      <p className="px-1 text-muted-foreground">Pilihan</p>
+      <p className="px-1 text-muted-foreground">Options</p>
       <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
         {options.map((option) => (
           <div key={option.id} className="flex items-center gap-1">
             <button
               type="button"
-              aria-label={`Ganti warna ${option.name}`}
-              title="Ganti warna"
+              aria-label={`Change color of ${option.name}`}
+              title="Change color"
               className={cn("size-6 shrink-0", optionColors[option.color])}
               onClick={() => {
                 const next =
@@ -646,7 +645,7 @@ function Options({
               }}
             />
             <LiveInput
-              aria-label={`Nama pilihan ${option.name}`}
+              aria-label={`Name of option ${option.name}`}
               maxLength={100}
               value={option.name}
               onType={(name) =>
@@ -660,7 +659,7 @@ function Options({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={`Hapus pilihan ${option.name}`}
+              aria-label={`Delete option ${option.name}`}
               onClick={() =>
                 updateDatabase(databaseId, removeOption(column.id, option.id))
               }
@@ -682,8 +681,8 @@ function Options({
         }}
       >
         <Input
-          aria-label="Pilihan baru"
-          placeholder="Tambah pilihan, lalu Enter"
+          aria-label="New option"
+          placeholder="Add an option, then Enter"
           maxLength={100}
           value={name}
           onChange={(event) => setName(event.target.value)}

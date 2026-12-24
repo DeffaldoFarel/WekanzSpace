@@ -228,21 +228,21 @@ const statusColumn = (): Column => ({
   name: "Status",
   type: "select",
   options: [
-    { id: newId(), name: "Belum", color: "gray" },
-    { id: newId(), name: "Dikerjakan", color: "blue" },
-    { id: newId(), name: "Selesai", color: "green" },
+    { id: newId(), name: "Not started", color: "gray" },
+    { id: newId(), name: "In progress", color: "blue" },
+    { id: newId(), name: "Done", color: "green" },
   ],
 })
 const dateColumn = (): Column => ({
   id: newId(),
-  name: "Tanggal",
+  name: "Date",
   type: "date",
 })
 
 export function defaultDatabase(type: ViewType = "table"): DatabaseConfig {
   return {
     columns: [
-      { id: TITLE_COLUMN, name: "Nama", type: "title" },
+      { id: TITLE_COLUMN, name: "Name", type: "title" },
       statusColumn(),
       dateColumn(),
     ],
@@ -318,10 +318,10 @@ export function changeMany(values: Value[], next: Value): Value[] {
 
 // ── Menampilkan dan membaca ketikan ──────────────────────────────────────────
 
-const numberFormat = new Intl.NumberFormat("id-ID", {
+const numberFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 10,
 })
-const percentFormat = new Intl.NumberFormat("id-ID", {
+const percentFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 })
 
@@ -361,14 +361,14 @@ export function formatValue(column: Column, value: Value): string {
   }
   if (type === "date") return formatRange(String(value))
   if (isChoice(type)) return optionNames(column, value)
-  if (type === "checkbox") return value ? "Ya" : "Tidak"
+  if (type === "checkbox") return value ? "Yes" : "No"
   return String(value)
 }
 
 /** Isi sel sebagai teks yang bisa dibaca program lain, untuk ekspor. */
 export function plainValue(column: Column, value: Value): string {
   const type = valueType(column)
-  if (type === "checkbox") return value ? "Ya" : "Tidak"
+  if (type === "checkbox") return value ? "Yes" : "No"
   if (value === null) return ""
   if (type === "date") {
     return String(value).replaceAll("T", " ").replace("/", " → ")
@@ -386,24 +386,18 @@ export function linkTarget(text: string): string | undefined {
 }
 
 /** Teks awal di kotak isian. */
-export const editText = (column: Column, value: Value) =>
-  value === null
-    ? ""
-    : column.type === "number"
-      ? String(value).replace(".", ",")
-      : String(value)
+export const editText = (value: Value) => (value === null ? "" : String(value))
 
 /**
- * Angka gaya Indonesia: koma untuk desimal, titik untuk ribuan. "1.500" berarti
- * seribu lima ratus, sedangkan "1.5" hanya masuk akal sebagai desimal.
+ * Angka gaya Inggris: titik untuk desimal, koma untuk ribuan. "1,500" berarti
+ * seribu lima ratus, sedangkan "1,5" bukan angka.
  * Mengembalikan undefined bila bukan angka.
  */
 export function parseNumber(text: string): number | undefined {
   let clean = text.replace(/\s/g, "")
-  if (/^[+-]?\d{1,3}(\.\d{3})+(,\d*)?$/.test(clean)) {
-    clean = clean.replaceAll(".", "")
+  if (/^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(clean)) {
+    clean = clean.replaceAll(",", "")
   }
-  clean = clean.replace(",", ".")
   if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(clean)) return undefined
   const number = Number(clean)
   return Number.isFinite(number) ? number : undefined
@@ -412,11 +406,11 @@ export function parseNumber(text: string): number | undefined {
 // ── Filter ───────────────────────────────────────────────────────────────────
 
 const textOperators: [Operator, string][] = [
-  ["contains", "berisi"],
-  ["notContains", "tidak berisi"],
-  ["is", "sama dengan"],
-  ["empty", "kosong"],
-  ["notEmpty", "tidak kosong"],
+  ["contains", "contains"],
+  ["notContains", "does not contain"],
+  ["is", "is"],
+  ["empty", "is empty"],
+  ["notEmpty", "is not empty"],
 ]
 const OPERATORS: Partial<Record<ColumnType, [Operator, string][]>> = {
   title: textOperators,
@@ -428,29 +422,29 @@ const OPERATORS: Partial<Record<ColumnType, [Operator, string][]>> = {
     ["gte", "≥"],
     ["lt", "<"],
     ["lte", "≤"],
-    ["empty", "kosong"],
-    ["notEmpty", "tidak kosong"],
+    ["empty", "is empty"],
+    ["notEmpty", "is not empty"],
   ],
   date: [
-    ["is", "pada"],
-    ["lt", "sebelum"],
-    ["gt", "sesudah"],
-    ["empty", "kosong"],
-    ["notEmpty", "tidak kosong"],
+    ["is", "is"],
+    ["lt", "is before"],
+    ["gt", "is after"],
+    ["empty", "is empty"],
+    ["notEmpty", "is not empty"],
   ],
   select: [
-    ["is", "adalah"],
-    ["isNot", "bukan"],
-    ["empty", "kosong"],
-    ["notEmpty", "tidak kosong"],
+    ["is", "is"],
+    ["isNot", "is not"],
+    ["empty", "is empty"],
+    ["notEmpty", "is not empty"],
   ],
   multi: [
-    ["contains", "berisi"],
-    ["notContains", "tidak berisi"],
-    ["empty", "kosong"],
-    ["notEmpty", "tidak kosong"],
+    ["contains", "contains"],
+    ["notContains", "does not contain"],
+    ["empty", "is empty"],
+    ["notEmpty", "is not empty"],
   ],
-  checkbox: [["is", "adalah"]],
+  checkbox: [["is", "is"]],
 }
 export const operatorsFor = (column: Column) =>
   OPERATORS[valueType(column)] ?? textOperators
@@ -476,7 +470,7 @@ export const isActive = (filter: Filter, columns: Column[]) =>
 export const activeFilters = (view: View, columns: Column[]) =>
   view.filters.filter((f) => isActive(f, columns))
 
-const lower = (text: string) => text.toLocaleLowerCase("id")
+const lower = (text: string) => text.toLocaleLowerCase("en")
 
 export function matches(row: Row, filter: Filter, column: Column): boolean {
   const value = getValue(row, column)
@@ -520,7 +514,7 @@ export function matches(row: Row, filter: Filter, column: Column): boolean {
 
 // ── Urutan ───────────────────────────────────────────────────────────────────
 
-const collator = new Intl.Collator("id", { numeric: true })
+const collator = new Intl.Collator("en", { numeric: true })
 
 function compare(a: Row, b: Row, { column, direction }: Sort, all: Column[]) {
   const definition = all.find((c) => c.id === column)
@@ -675,13 +669,13 @@ export function newView(
   name?: string
 ): View {
   const names: Record<ViewType, string> = {
-    table: "Tabel",
-    board: "Kanban",
-    calendar: "Kalender",
-    timeline: "Linimasa",
-    list: "Daftar",
-    gallery: "Galeri",
-    chart: "Grafik",
+    table: "Table",
+    board: "Board",
+    calendar: "Calendar",
+    timeline: "Timeline",
+    list: "List",
+    gallery: "Gallery",
+    chart: "Chart",
   }
   return {
     id: newId(),
@@ -961,10 +955,10 @@ export function convertColumn(
         ? { value: ids }
         : { value: ids[0], partial: ids.length > 1 }
     }
-    // Angka memakai koma desimal supaya terbaca lagi sebagai angka yang sama.
+    // Angka apa adanya, tanpa pemisah ribuan atau tanda persen.
     const text =
       column.type === "number"
-        ? editText(column, value)
+        ? editText(value)
         : plainValue(column, value).trim()
     switch (type) {
       case "number":

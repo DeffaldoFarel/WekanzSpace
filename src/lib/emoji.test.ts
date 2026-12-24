@@ -1,12 +1,12 @@
 import { expect, test } from "vitest"
 import { loadEmojis, searchEmojis } from "./emoji"
 
-test("emoji bisa dicari dalam bahasa Indonesia dan Inggris", async () => {
+test("emoji bisa dicari dengan kata bahasa Inggris", async () => {
   const groups = await loadEmojis()
   const find = (query: string) =>
     searchEmojis(groups, query).map((e) => e.emoji)
-  expect(find("rumah")).toContain("🏠")
-  expect(find("rumah sakit")).toEqual(["🏥"])
+  expect(find("house")).toContain("🏠")
+  expect(find("hospital health")).toContain("🏥")
   expect(find("notebook")).toContain("📓")
   expect(find("tidakadaemojiini")).toEqual([])
 })

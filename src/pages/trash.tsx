@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils"
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import {
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { deletePage, restorePage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
 
-const dateFormat = new Intl.DateTimeFormat("id-ID", {
+const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
 })
@@ -35,12 +36,12 @@ export function TrashPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="text-xl font-semibold tracking-tight">Sampah</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Trash</h1>
       <p className="mt-1 mb-6 text-xs text-muted-foreground">
-        Halaman di sini tetap tersimpan sampai Anda menghapusnya permanen.
+        Pages here are kept until you delete them permanently.
       </p>
       {trashed.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Sampah kosong.</p>
+        <p className="text-sm text-muted-foreground">Trash is empty.</p>
       ) : (
         <ul className="divide-y border-y">
           {trashed.map((page) => (
@@ -51,10 +52,10 @@ export function TrashPage() {
                 className="min-w-0 flex-1 hover:underline"
               >
                 <span className="block truncate">
-                  {page.title || "Tanpa judul"}
+                  {page.title || "Untitled"}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Dibuang {dateFormat.format(new Date(page.trashedAt!))}
+                  Deleted {dateFormat.format(new Date(page.trashedAt!))}
                 </span>
               </Link>
               <Button
@@ -62,14 +63,14 @@ export function TrashPage() {
                 variant="outline"
                 onClick={() => void restorePage(page)}
               >
-                Pulihkan
+                Restore
               </Button>
               <Button
                 size="sm"
                 variant="destructive"
                 onClick={() => setDeleting(page)}
               >
-                Hapus permanen
+                Delete permanently
               </Button>
             </li>
           ))}
@@ -81,16 +82,15 @@ export function TrashPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus permanen?</AlertDialogTitle>
+            <AlertDialogTitle>Delete permanently?</AlertDialogTitle>
             <AlertDialogDescription>
-              “{deleting?.title || "Tanpa judul"}”
-              {descendants > 0 && ` beserta ${descendants} sub-halamannya`} dan
-              semua file di dalamnya akan dihapus. Tindakan ini tidak bisa
-              dibatalkan.
+              “{deleting?.title || "Untitled"}”
+              {descendants > 0 && ` and its ${plural(descendants, "sub-page")}`}{" "}
+              and all files in it will be deleted. This can’t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -98,7 +98,7 @@ export function TrashPage() {
                 setDeleting(null)
               }}
             >
-              Hapus permanen
+              Delete permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

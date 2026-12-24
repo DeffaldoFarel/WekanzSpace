@@ -26,7 +26,7 @@ const page = (id: string, parent: string | null, more: Partial<Page> = {}) =>
     updated: "",
     ...more,
   }) as Page
-const title: Column = { id: "title", name: "Nama", type: "title" }
+const title: Column = { id: "title", name: "Name", type: "title" }
 
 const pages = [
   page("proyek", null),
@@ -55,8 +55,8 @@ const tugas: TableConfig = {
       name: "Status",
       type: "select",
       options: [
-        { id: "b", name: "Belum", color: "gray" },
-        { id: "x", name: "Selesai", color: "green" },
+        { id: "b", name: "Not started", color: "gray" },
+        { id: "x", name: "Done", color: "green" },
       ],
     },
     { id: "h", name: "Jam", type: "number" },
@@ -81,7 +81,7 @@ const proyek: TableConfig = {
     },
     {
       id: "total",
-      name: "Total",
+      name: "Sum",
       type: "rollup",
       rollup: { relation: "r", column: "biaya", calculation: "sum" },
     },
@@ -189,8 +189,8 @@ test("kolom yang tidak bisa dihitung memberi alasan, bukan macet", () => {
     ...tugas,
     columns: [title, formula("a", "{b} + 1"), formula("b", "{a} + 1")],
   }
-  expect(errorOf([loop], "tugas", "a")).toContain("dirinya sendiri")
-  expect(errorOf([loop], "tugas", "b")).toContain("dirinya sendiri")
+  expect(errorOf([loop], "tugas", "a")).toContain("reading itself")
+  expect(errorOf([loop], "tugas", "b")).toContain("reading itself")
   expect(open("tugas", [loop]).get("t1").a).toBeNull()
 
   // Lingkaran lewat tabel lain.
@@ -218,17 +218,17 @@ test("kolom yang tidak bisa dihitung memberi alasan, bukan macet", () => {
       },
     ],
   }
-  expect(errorOf([far, near], "proyek", "jam")).toContain("dirinya sendiri")
+  expect(errorOf([far, near], "proyek", "jam")).toContain("reading itself")
 
   const gone = removeColumn("p")({ ...tugas, views: [] })
   const without = [{ ...tugas, ...gone }, proyek]
-  expect(errorOf(without, "proyek", "r")).toContain("dihapus")
-  expect(errorOf(without, "proyek", "ket")).toContain("dihapus")
+  expect(errorOf(without, "proyek", "r")).toContain("deleted")
+  expect(errorOf(without, "proyek", "ket")).toContain("deleted")
   const trashed = pages.map((p) =>
     p.id === "tugas" ? { ...p, trashedAt: "2026-01-01" } : p
   )
   expect(open("proyek", [tugas, proyek], trashed).columns[1].error).toContain(
-    "sampah"
+    "Trash"
   )
 })
 
@@ -239,13 +239,13 @@ test("tabel yang berhubungan dengan dirinya sendiri", () => {
       title,
       {
         id: "p",
-        name: "Induk",
+        name: "Parent",
         type: "relation",
         relation: { table: "tugas" },
       },
       {
         id: "r",
-        name: "Bagian",
+        name: "Parts",
         type: "relation",
         relation: { table: "tugas", column: "p" },
       },
@@ -288,10 +288,10 @@ test("hitungan di bawah kolom", () => {
       rows.map((r) => r.values[id] ?? null)
     )?.text
   expect(foot("h", "sum")).toBe("10")
-  expect(foot("h", "average")).toBe("3,3333333333")
+  expect(foot("h", "average")).toBe("3.3333333333")
   expect(foot("h", "max")).toBe("5")
-  expect(foot("biaya", "sum")).toBe("1.000")
-  expect(foot("s", "percentIs:x")).toBe("66,7%")
+  expect(foot("biaya", "sum")).toBe("1,000")
+  expect(foot("s", "percentIs:x")).toBe("66.7%")
   expect(foot("s", "unique")).toBe("2")
   expect(foot("p", "empty")).toBe("1")
   // Hitungan yang tidak lagi cocok dengan jenis kolomnya diabaikan.
@@ -300,8 +300,8 @@ test("hitungan di bawah kolom", () => {
 
   const date: Column = { id: "d", name: "D", type: "date" }
   const days = ["2026-12-24/2026-12-30", null, "2026-12-20"]
-  expect(footerText("earliest", date, days)?.text).toContain("20 Des")
-  expect(footerText("latest", date, days)?.text).toContain("30 Des")
+  expect(footerText("earliest", date, days)?.text).toContain("Dec 20")
+  expect(footerText("latest", date, days)?.text).toContain("Dec 30")
   expect(footerText("latest", date, [])?.text).toBe("–")
 })
 

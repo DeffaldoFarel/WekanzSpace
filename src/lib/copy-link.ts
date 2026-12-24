@@ -7,8 +7,8 @@ export const copyLink = (page: string, block?: string) =>
 export async function copyUrl(url: string) {
   try {
     await navigator.clipboard.writeText(url)
-    toast.success("Tautan disalin.")
+    toast.success("Link copied.")
   } catch {
-    toast.error("Browser tidak mengizinkan menyalin.", { description: url })
+    toast.error("Your browser didn’t allow copying.", { description: url })
   }
 }

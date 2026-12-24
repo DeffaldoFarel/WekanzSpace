@@ -38,12 +38,12 @@ export function AssignmentList({
           <div
             key={column.id}
             role="group"
-            aria-label={`Isi ${column.name}`}
+            aria-label={`${column.name} value`}
             className="flex flex-wrap items-center gap-1.5"
           >
             <NativeSelect
               size="sm"
-              aria-label="Kolom yang diisi"
+              aria-label="Column to fill"
               className="w-36"
               value={column.id}
               onChange={(event) =>
@@ -57,7 +57,7 @@ export function AssignmentList({
             >
               {[column, ...unused].map((c) => (
                 <NativeSelectOption key={c.id} value={c.id}>
-                  {c.name || "Tanpa nama"}
+                  {c.name || "Untitled"}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -71,7 +71,7 @@ export function AssignmentList({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={`Hapus isian ${column.name}`}
+              aria-label={`Remove ${column.name} value`}
               className="ml-auto"
               onClick={() =>
                 onChange(assignments.filter((_, i) => i !== index))
@@ -84,7 +84,7 @@ export function AssignmentList({
       })}
       {available.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          Tabel ini belum punya kolom yang bisa diisi.
+          This table has no columns that can be filled yet.
         </p>
       ) : (
         <Button
@@ -97,7 +97,7 @@ export function AssignmentList({
             onChange([...assignments, newAssignment(next)])
           }}
         >
-          <PlusIcon /> Isi kolom
+          <PlusIcon /> Fill a column
         </Button>
       )}
     </div>
@@ -118,18 +118,15 @@ function AssignmentValue({
     const checkbox = column.type === "checkbox"
     const choices = checkbox
       ? [
-          ["true", "tercentang"],
-          ["false", "tidak tercentang"],
+          ["true", "checked"],
+          ["false", "unchecked"],
         ]
-      : [
-          ["", "(kosongkan)"],
-          ...(column.options ?? []).map((o) => [o.id, o.name]),
-        ]
+      : [["", "(clear)"], ...(column.options ?? []).map((o) => [o.id, o.name])]
     const current = Array.isArray(value) ? value[0] : value
     return (
       <NativeSelect
         size="sm"
-        aria-label="Isinya"
+        aria-label="Value"
         className="min-w-0 flex-1"
         value={current === null ? "" : String(current)}
         onChange={(event) => {
@@ -159,7 +156,7 @@ function AssignmentValue({
       <>
         <NativeSelect
           size="sm"
-          aria-label="Isinya"
+          aria-label="Value"
           value={mode}
           onChange={(event) => {
             const next = event.target.value
@@ -170,29 +167,29 @@ function AssignmentValue({
             )
           }}
         >
-          <NativeSelectOption value="today">hari ini</NativeSelectOption>
-          <NativeSelectOption value="date">tanggal tertentu</NativeSelectOption>
-          <NativeSelectOption value="clear">(kosongkan)</NativeSelectOption>
+          <NativeSelectOption value="today">today</NativeSelectOption>
+          <NativeSelectOption value="date">a specific date</NativeSelectOption>
+          <NativeSelectOption value="clear">(clear)</NativeSelectOption>
         </NativeSelect>
         {mode === "today" && (
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             +
             <Input
               type="number"
-              aria-label="Tambah hari"
+              aria-label="Add days"
               className="h-7 w-16"
               value={String(value ?? 0)}
               onChange={(event) =>
                 onChange({ value: number(event.target.value) ?? 0 })
               }
             />
-            hari
+            days
           </label>
         )}
         {mode === "date" && (
           <Input
             type="date"
-            aria-label="Tanggal isian"
+            aria-label="Date value"
             className="h-7 w-36 dark:scheme-dark"
             value={String(value)}
             onChange={(event) => onChange({ value: event.target.value })}
@@ -206,14 +203,14 @@ function AssignmentValue({
       {column.type === "number" && (
         <NativeSelect
           size="sm"
-          aria-label="Cara mengisi"
+          aria-label="How to fill"
           value={kind}
           onChange={(event) =>
             onChange({ kind: event.target.value as Assignment["kind"] })
           }
         >
-          <NativeSelectOption value="set">menjadi</NativeSelectOption>
-          <NativeSelectOption value="add">ditambah</NativeSelectOption>
+          <NativeSelectOption value="set">set to</NativeSelectOption>
+          <NativeSelectOption value="add">add</NativeSelectOption>
         </NativeSelect>
       )}
       <Input
@@ -222,8 +219,8 @@ function AssignmentValue({
         type={column.type === "number" ? "number" : "text"}
         step="any"
         maxLength={500}
-        aria-label="Isinya"
-        placeholder={kind === "set" ? "(kosongkan)" : "0"}
+        aria-label="Value"
+        placeholder={kind === "set" ? "(clear)" : "0"}
         className="h-7 min-w-0 flex-1"
         defaultValue={value === null ? "" : String(value)}
         onChange={(event) =>

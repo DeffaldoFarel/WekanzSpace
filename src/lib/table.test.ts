@@ -36,16 +36,16 @@ import {
 } from "./table"
 
 const columns: Column[] = [
-  { id: "title", name: "Nama", type: "title" },
+  { id: "title", name: "Name", type: "title" },
   { id: "harga", name: "Harga", type: "number" },
-  { id: "tgl", name: "Tanggal", type: "date" },
+  { id: "tgl", name: "Date", type: "date" },
   {
     id: "status",
     name: "Status",
     type: "select",
     options: [
-      { id: "z", name: "Belum", color: "gray" },
-      { id: "a", name: "Selesai", color: "green" },
+      { id: "z", name: "Not started", color: "gray" },
+      { id: "a", name: "Done", color: "green" },
     ],
   },
   { id: "lunas", name: "Lunas", type: "checkbox" },
@@ -153,15 +153,16 @@ describe("urutan", () => {
   })
 })
 
-test("membaca angka gaya Indonesia", () => {
+test("membaca angka gaya Inggris", () => {
   const cases: [string, number | undefined][] = [
-    ["1.500", 1500],
-    ["1.234.567,89", 1234567.89],
-    ["1,5", 1.5],
+    ["1,500", 1500],
+    ["1,234,567.89", 1234567.89],
     ["1.5", 1.5],
+    ["1.500", 1.5],
     ["-2", -2],
-    ["0,25", 0.25],
+    ["0.25", 0.25],
     ["10 000", 10000],
+    ["1,5", undefined],
     ["abc", undefined],
     ["1,2,3", undefined],
     ["", undefined],
@@ -169,8 +170,8 @@ test("membaca angka gaya Indonesia", () => {
   for (const [text, expected] of cases) {
     expect(parseNumber(text), text).toBe(expected)
   }
-  expect(formatValue(columns[1], 1234.5)).toBe("1.234,5")
-  expect(formatValue(columns[2], "2026-12-01")).toBe("1 Des 2026")
+  expect(formatValue(columns[1], 1234.5)).toBe("1,234.5")
+  expect(formatValue(columns[2], "2026-12-01")).toBe("Dec 1, 2026")
 })
 
 describe("susunan kolom", () => {
@@ -244,7 +245,7 @@ describe("kanban dan kalender", () => {
     const board = newView("board", config)
     const two = addView(board)(addView(board)(config))
     expect(two.views).toHaveLength(2)
-    expect(newView("board", two).name).toBe("Kanban 2")
+    expect(newView("board", two).name).toBe("Board 2")
     const one = removeView("v")(two)
     expect(one.views).toEqual([board])
     expect(removeView(board.id)(one).views).toEqual([board])
@@ -319,7 +320,7 @@ describe("pilihan ganda, tautan, dan rentang tanggal", () => {
     expect(search("urgen")).toEqual(["A"])
     expect(search("  URGEN rumah ")).toEqual(["A"])
     expect(search("urgen kantor")).toEqual([])
-    expect(search("24 des")).toEqual(["A"])
+    expect(search("dec 24")).toEqual(["A"])
     expect(search("2026-12-24")).toEqual(["A"])
     expect(search(" ")).toHaveLength(3)
     expect(search("urgen", new Set(["C"]))).toEqual(["A", "C"])
@@ -363,7 +364,7 @@ describe("mengganti jenis kolom", () => {
   }
 
   test("teks menjadi angka, tanggal, dan centang", () => {
-    const number = convert(text, "number", "1.500", "2,5", "abc", null)
+    const number = convert(text, "number", "1,500", "2.5", "abc", null)
     expect(number.values).toEqual({ 0: 1500, 1: 2.5 })
     expect(number.lost).toBe(1)
     expect(number.column).toMatchObject({ name: "T", width: 90 })
@@ -372,8 +373,8 @@ describe("mengganti jenis kolom", () => {
       convert(
         text,
         "date",
-        "24/12/2026",
-        "1 Des 2026 09.30",
+        "12/24/2026",
+        "Dec 1, 2026 9:30 AM",
         "2026-12-24 → 2026-12-20",
         "31/02/2026",
         "besok\nlusa"
@@ -386,7 +387,7 @@ describe("mengganti jenis kolom", () => {
       },
       lost: 2,
     })
-    expect(convert(text, "checkbox", "Ya", "tidak", "mungkin")).toMatchObject({
+    expect(convert(text, "checkbox", "Yes", "tidak", "mungkin")).toMatchObject({
       values: { 0: true, 1: false },
       lost: 1,
     })
@@ -410,7 +411,7 @@ describe("mengganti jenis kolom", () => {
     const single = convert(multi.column, "select", ["z", "a"], ["a"])
     expect(single.values).toEqual({ 0: "z", 1: "a" })
     expect(single.lost).toBe(1)
-    expect(convert(status, "text", "a").values).toEqual({ 0: "Selesai" })
+    expect(convert(status, "text", "a").values).toEqual({ 0: "Done" })
   })
 
   test("angka bolak-balik lewat teks tidak berubah", () => {
@@ -459,7 +460,7 @@ describe("kolom tersembunyi, beku, dan sisipan", () => {
   })
 
   test("kolom baru masuk tepat di sebelahnya, sekali saja", () => {
-    const added: Column = { id: "baru", name: "Baru", type: "text" }
+    const added: Column = { id: "baru", name: "New", type: "text" }
     const left = insertColumn(added, "left", "tgl")(config)
     expect(ids(left.columns).slice(1, 4)).toEqual(["harga", "baru", "tgl"])
     expect(insertColumn(added, "left", "tgl")(left)).toBe(left)
@@ -471,7 +472,7 @@ describe("kolom tersembunyi, beku, dan sisipan", () => {
   })
 
   test("mengikuti kolom yang diganti atau dihapus", () => {
-    const next: Column = { id: "baru", name: "Baru", type: "text" }
+    const next: Column = { id: "baru", name: "New", type: "text" }
     expect(replaceColumn("tgl", next)(config).views[0].hidden).toEqual(["baru"])
     expect(replaceColumn("status", next)(config).views[0].frozen).toBe("baru")
     expect(removeColumn("tgl")(config).views[0].hidden).toEqual([])

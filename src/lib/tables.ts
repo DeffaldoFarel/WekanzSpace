@@ -107,7 +107,7 @@ export class Tables {
   }
 
   title(id: string): string {
-    return this.pages.get(id)?.title || "Tanpa judul"
+    return this.pages.get(id)?.title || "Untitled"
   }
 
   /** Tabel yang masih bisa dihubungkan. */
@@ -161,7 +161,7 @@ export class Tables {
     if (known) return known
     if (this.resolving.has(key)) {
       throw new FormulaError(
-        `Kolom “${column.name}” akhirnya membaca dirinya sendiri.`
+        `The “${column.name}” column ends up reading itself.`
       )
     }
     this.resolving.add(key)
@@ -191,7 +191,7 @@ export class Tables {
   /** Kolom lain yang dipakai sebuah hitungan; melempar bila tidak bisa. */
   private use(table: string, id: string, needs: Set<string>): Column {
     const column = this.configs.get(table)?.columns.find((c) => c.id === id)
-    if (!column) throw new FormulaError("Kolom yang dipakainya sudah dihapus.")
+    if (!column) throw new FormulaError("A column it uses has been deleted.")
     const used = this.resolve(table, column)
     if (used.column.error) {
       // Pesan aslinya saja: merangkainya di tiap tingkat hanya membingungkan.
@@ -207,7 +207,7 @@ export class Tables {
       const { table: target, column: reverse } = column.relation ?? {}
       if (!target || !this.has(target)) {
         throw new FormulaError(
-          "Tabel yang dihubungkan sudah dihapus atau ada di sampah."
+          "The related table has been deleted or is in the Trash."
         )
       }
       if (reverse) {
@@ -215,30 +215,32 @@ export class Tables {
           .get(target)!
           .columns.find((c) => c.id === reverse)
         if (source?.relation?.table !== table) {
-          throw new FormulaError("Kolom relasi di seberangnya sudah dihapus.")
+          throw new FormulaError(
+            "The relation column on the other side has been deleted."
+          )
         }
         needs.delete(table)
         needs.add(target)
       }
       const options = this.rowPages(target).map((page) => ({
         id: page.id,
-        name: page.title || "Tanpa judul",
+        name: page.title || "Untitled",
         color: "gray" as const,
       }))
       return { column: { ...column, options }, needs }
     }
     if (column.type === "rollup") {
       const { rollup } = column
-      if (!rollup) throw new FormulaError("Ringkasan ini belum diatur.")
+      if (!rollup) throw new FormulaError("This rollup isn’t set up yet.")
       const relation = this.use(table, rollup.relation, needs)
       if (!relation.relation) {
-        throw new FormulaError("Ringkasan membutuhkan kolom relasi.")
+        throw new FormulaError("A rollup needs a relation column.")
       }
       const source = this.use(relation.relation.table, rollup.column, needs)
       const known = [showCalculation, ...calculationsFor(source)]
       if (!known.some(([id]) => id === rollup.calculation)) {
         throw new FormulaError(
-          `Hitungannya tidak cocok lagi untuk kolom “${source.name}”.`
+          `The calculation no longer fits the “${source.name}” column.`
         )
       }
       return {
@@ -250,7 +252,7 @@ export class Tables {
       const formula = compile(column.formula ?? "", (id) => {
         const used = this.use(table, id, needs)
         if (used.type === "button") {
-          throw new FormulaError(`Tombol “${used.name}” tidak punya isi.`)
+          throw new FormulaError(`The “${used.name}” button has no actions.`)
         }
         return formulaType(used)
       })

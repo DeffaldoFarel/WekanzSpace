@@ -21,17 +21,17 @@ import {
 } from "./table"
 
 const columns: Column[] = [
-  { id: "title", name: "Nama", type: "title" },
+  { id: "title", name: "Name", type: "title" },
   {
     id: "s",
     name: "Status",
     type: "select",
     options: [
-      { id: "b", name: "Belum", color: "gray" },
-      { id: "x", name: "Selesai", color: "green" },
+      { id: "b", name: "Not started", color: "gray" },
+      { id: "x", name: "Done", color: "green" },
     ],
   },
-  { id: "d", name: "Tanggal", type: "date" },
+  { id: "d", name: "Date", type: "date" },
   { id: "n", name: "Harga", type: "number" },
   { id: "t", name: "Toko", type: "text" },
   { id: "tombol", name: "Beres", type: "button" },
@@ -70,11 +70,11 @@ describe("grafik", () => {
       row({ s: "b" }),
     ])
     expect(list).toEqual([
-      ["Belum", 1],
-      ["Selesai", 2],
-      ["Tanpa Status", 1],
+      ["Not started", 1],
+      ["Done", 2],
+      ["No Status", 1],
     ])
-    expect(chart.title).toBe("Jumlah baris per Status")
+    expect(chart.title).toBe("Row count by Status")
   })
 
   test("waktu yang kosong tetap ada, dan yang tanpa tanggal disebutkan", () => {
@@ -86,12 +86,12 @@ describe("grafik", () => {
     ]
     const monthly = draw(rows, "d", sum)
     expect(monthly.list).toEqual([
-      ["Oktober 2026", 5],
+      ["October 2026", 5],
       ["November 2026", 0],
-      ["Desember 2026", 3.5],
+      ["December 2026", 3.5],
     ])
-    expect(monthly.notes).toEqual(["1 baris tanpa Tanggal."])
-    expect(monthly.chart.title).toBe("Total Harga per bulan")
+    expect(monthly.notes).toEqual(["1 row without Date."])
+    expect(monthly.chart.title).toBe("Sum Harga by month")
     const average = draw(rows, "d", { ...sum, calculation: "average" })
     expect(average.list[1]).toEqual(["November 2026", null])
     expect(draw(rows, "d", { interval: "year" }).list).toEqual([["2026", 3]])
@@ -109,7 +109,7 @@ describe("grafik", () => {
     )
     expect(points).toHaveLength(120)
     expect(points.at(-1)!.key).toBe("2026-12-24")
-    expect(notes).toEqual(["Hanya 120 hari terakhir."])
+    expect(notes).toEqual(["Only the last 120 days."])
   })
 
   test("teks diurutkan menurut besarnya, dan sisanya digabung", () => {
@@ -124,7 +124,7 @@ describe("grafik", () => {
       ["Toko 5", 5],
       ["Toko 4", 4],
       ["Toko 3", 3],
-      ["Lainnya (2)", 3],
+      ["Other (2)", 3],
     ])
     // Garis mengikuti urutan barisnya.
     const line = draw(rows, "t", { ...sum, kind: "line" })
@@ -144,7 +144,7 @@ describe("grafik", () => {
       measure: "s",
       calculation: "percentIs:x",
     })
-    expect(chart.title).toBe("Persen Selesai")
+    expect(chart.title).toBe("Percent Done")
     expect(chart.format(list[0][1])).toBe("50%")
   })
 

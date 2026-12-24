@@ -175,6 +175,6 @@ export async function signIn(page: Page) {
     ],
   })
   await page.goto("/")
-  await expect(page.getByRole("button", { name: "Menu akun" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible()
   return account
 }

@@ -21,11 +21,11 @@ export function useHeadings(editor: Editor) {
     parts
       .map((part) =>
         part.type === PAGE_LINK
-          ? pages.find((p) => p.id === part.pageId)?.title || "Tanpa judul"
+          ? pages.find((p) => p.id === part.pageId)?.title || "Untitled"
           : part.text
       )
       .join("")
-      .trim() || "Tanpa judul"
+      .trim() || "Untitled"
   const top = Math.min(...headings.map((h) => h.level))
   return headings.map((heading) => ({
     id: heading.id,

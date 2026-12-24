@@ -22,7 +22,7 @@ import { mergeReminders } from "./text-dates"
 import { copyRelations } from "./tables"
 
 const copyTitle = (page: Page) =>
-  `${(page.title || "Tanpa judul").slice(0, 480)} (salinan)`
+  `${(page.title || "Untitled").slice(0, 480)} (copy)`
 
 /**
  * File ikut disalin, karena file asli terhapus bersama halaman asalnya.
@@ -126,7 +126,7 @@ async function copyTree(
   const { roots, pages, contents, databases, values, calculated } =
     await takeSnapshot(id)
   const [root] = roots
-  if (!root) throw new Error("Halaman ini tidak ditemukan.")
+  if (!root) throw new Error("This page wasn’t found.")
   const userId = bf.auth.user!.id
   const copies = new Map(
     flatten(roots).map((node) => [

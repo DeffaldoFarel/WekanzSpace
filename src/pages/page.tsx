@@ -56,9 +56,9 @@ export function PageRoute() {
   if (!page) {
     return (
       <Centered>
-        <p>Halaman ini tidak ditemukan.</p>
+        <p>This page wasn’t found.</p>
         <Link to="/" className="underline underline-offset-4">
-          Kembali
+          Back
         </Link>
       </Centered>
     )
@@ -77,9 +77,9 @@ export function HomePage() {
   }
   return (
     <Centered>
-      <p className="font-medium">Belum ada halaman</p>
+      <p className="font-medium">No pages yet</p>
       <p className="text-muted-foreground">
-        Pilih “Halaman baru” di sidebar untuk mulai menulis.
+        Choose “New page” in the sidebar to start writing.
       </p>
     </Centered>
   )
@@ -111,7 +111,7 @@ export function RowPanel() {
   if (!shown) return null
   return (
     <aside
-      aria-label="Baris yang dibuka"
+      aria-label="Opened row"
       className="fixed inset-y-0 right-0 z-20 w-full overflow-y-auto border-l bg-background lg:static lg:w-[45%] lg:max-w-3xl lg:shrink-0"
     >
       <PageView
@@ -179,7 +179,7 @@ function PageView({
   }, [page.id, isPanel])
   useEffect(() => {
     if (isPanel) return
-    document.title = `${title || "Tanpa judul"} · WekanzSpace`
+    document.title = `${title || "Untitled"} · WekanzSpace`
     return () => {
       document.title = "WekanzSpace"
     }
@@ -200,8 +200,8 @@ function PageView({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Tutup panel"
-              title="Tutup"
+              aria-label="Close panel"
+              title="Close"
               onClick={onClose}
             >
               <ChevronsRightIcon />
@@ -209,8 +209,8 @@ function PageView({
             <Link
               to="/p/$pageId"
               params={{ pageId: page.id }}
-              aria-label="Buka sebagai halaman penuh"
-              title="Buka sebagai halaman penuh"
+              aria-label="Open as full page"
+              title="Open as full page"
               className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
             >
               <Maximize2Icon />
@@ -232,16 +232,14 @@ function PageView({
                   className="flex min-w-0 items-center gap-1 hover:text-foreground"
                 >
                   <PageEmoji page={parent} />
-                  <span className="truncate">
-                    {parent.title || "Tanpa judul"}
-                  </span>
+                  <span className="truncate">{parent.title || "Untitled"}</span>
                 </Link>
                 <span>/</span>
               </span>
             ))}
             <PageEmoji page={page} />
             <span className="truncate text-foreground">
-              {title || "Tanpa judul"}
+              {title || "Untitled"}
             </span>
             {page.template && (
               <span className="shrink-0 bg-muted px-1.5 py-0.5">Template</span>
@@ -252,11 +250,11 @@ function PageView({
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Buka kunci halaman"
-            title="Buka kunci halaman"
+            aria-label="Unlock page"
+            title="Unlock page"
             onClick={() => void updatePage(page.id, { locked: false })}
           >
-            <LockIcon /> Terkunci
+            <LockIcon /> Locked
           </Button>
         )}
         <SaveIndicator statuses={[contentStatus, titleStatus, editStatus]} />
@@ -264,8 +262,8 @@ function PageView({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Riwayat halaman"
-            title="Riwayat halaman"
+            aria-label="Page history"
+            title="Page history"
             onClick={() => setHistoryOpen(true)}
           >
             <HistoryIcon />
@@ -277,8 +275,8 @@ function PageView({
           >
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-sm" />}
-              aria-label="Menu halaman"
-              title="Menu halaman"
+              aria-label="Page menu"
+              title="Page menu"
             >
               <EllipsisIcon />
             </DropdownMenuTrigger>
@@ -289,8 +287,9 @@ function PageView({
                   <PageViewMenu page={page} />
                   <DropdownMenuSeparator />
                   <p className="px-2 py-1.5 text-xs text-muted-foreground tabular-nums">
-                    {(count?.words ?? 0).toLocaleString("id-ID")} kata ·{" "}
-                    {(count?.characters ?? 0).toLocaleString("id-ID")} huruf
+                    {(count?.words ?? 0).toLocaleString("en-US")} words ·{" "}
+                    {(count?.characters ?? 0).toLocaleString("en-US")}{" "}
+                    characters
                   </p>
                 </>
               )}
@@ -300,18 +299,18 @@ function PageView({
       </header>
       {trashed && (
         <div className="flex items-center justify-center gap-3 bg-muted p-2 text-xs">
-          Halaman ini ada di sampah.
+          This page is in the Trash.
           {page.trashedAt ? (
             <Button
               size="xs"
               variant="outline"
               onClick={() => void restorePage(page)}
             >
-              Pulihkan
+              Restore
             </Button>
           ) : (
             <Link to="/trash" className="underline underline-offset-4">
-              Buka sampah
+              Open Trash
             </Link>
           )}
         </div>
@@ -331,8 +330,8 @@ function PageView({
           <div className={cn("group/head", !page.cover && "pt-3 sm:pt-8")}>
             <PageLook page={page} editable={editable} />
             <textarea
-              aria-label="Judul halaman"
-              placeholder="Tanpa judul"
+              aria-label="Page title"
+              placeholder="Untitled"
               rows={1}
               maxLength={500}
               readOnly={!editable}
@@ -386,11 +385,11 @@ function PageView({
 }
 
 const labels: [SaveStatus, string][] = [
-  ["conflict", "Ada konflik"],
-  ["error", "Belum tersimpan, mencoba lagi…"],
-  ["saving", "Menyimpan…"],
-  ["dirty", "Menyimpan…"],
-  ["saved", "Tersimpan"],
+  ["conflict", "Conflict"],
+  ["error", "Not saved, retrying…"],
+  ["saving", "Saving…"],
+  ["dirty", "Saving…"],
+  ["saved", "Saved"],
 ]
 
 function SaveIndicator({ statuses }: { statuses: SaveStatus[] }) {

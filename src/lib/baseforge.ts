@@ -91,7 +91,7 @@ export async function fetchPrivateFile(url: string): Promise<Blob> {
   if (!response.ok) {
     throw new ClientResponseError(
       response.status,
-      `File gagal dimuat (${response.status})`
+      `Couldn’t load the file (${response.status})`
     )
   }
   return response.blob()
@@ -103,21 +103,20 @@ export const returnTo = (path: string) => ({
 })
 
 const messages: Record<string, string> = {
-  INVALID_CREDENTIALS: "Email atau kata sandi salah.",
-  INVALID_PASSWORD: "Kata sandi sekarang tidak cocok.",
-  EMAIL_TAKEN: "Email ini sudah terdaftar. Silakan masuk.",
-  SESSION_EXPIRED: "Sesi berakhir. Silakan masuk lagi.",
+  INVALID_CREDENTIALS: "Incorrect email or password.",
+  INVALID_PASSWORD: "Your current password is incorrect.",
+  EMAIL_TAKEN: "This email is already registered. Please log in.",
+  SESSION_EXPIRED: "Your session has expired. Please log in again.",
 }
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ClientResponseError) {
     if (error.code && messages[error.code]) return messages[error.code]
-    if (error.status === 0) return "Tidak bisa terhubung ke server."
-    if (error.status === 429)
-      return "Terlalu banyak percobaan. Tunggu sebentar."
+    if (error.status === 0) return "Couldn’t connect to the server."
+    if (error.status === 429) return "Too many attempts. Please wait a moment."
   }
   return error instanceof Error
     ? // Nomor operasi di dalam batch tidak berarti bagi pengguna.
       error.message.replace(/^requests\[\d+\]: /, "")
-    : "Terjadi kesalahan."
+    : "Something went wrong."
 }

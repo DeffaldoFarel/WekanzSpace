@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
@@ -83,7 +84,7 @@ function Workspace() {
       (tables) => {
         if (tables.length > 0) {
           toast.info(
-            `Baris berulang ditambahkan di ${[...new Set(tables)].join(", ")}.`
+            `Recurring rows added to ${[...new Set(tables)].join(", ")}.`
           )
         }
       },
@@ -133,7 +134,7 @@ function Workspace() {
         <>
           <button
             type="button"
-            aria-label="Tutup sidebar"
+            aria-label="Close sidebar"
             className="fixed inset-0 z-30 bg-black/20 md:hidden"
             onClick={() => setSidebar(false)}
           />
@@ -143,7 +144,7 @@ function Workspace() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Sembunyikan sidebar"
+                aria-label="Collapse sidebar"
                 onClick={() => setSidebar(false)}
               >
                 <PanelLeftIcon />
@@ -151,22 +152,22 @@ function Workspace() {
             </div>
             <div className="px-2 pb-2">
               <SidebarButton onClick={() => setSearching(true)}>
-                <SearchIcon /> Cari
+                <SearchIcon /> Search
                 <kbd className="ml-auto font-sans text-muted-foreground">
                   {isMac ? "⌘K" : "Ctrl K"}
                 </kbd>
               </SidebarButton>
               <SidebarButton onClick={() => void create(null)}>
-                <PlusIcon /> Halaman baru
+                <PlusIcon /> New page
               </SidebarButton>
               <SidebarButton onClick={() => setTemplate({ parent: null })}>
-                <LayoutTemplateIcon /> Dari template
+                <LayoutTemplateIcon /> Templates
               </SidebarButton>
               <Reminders items={reminders} trigger={<SidebarButton />} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
               {loaded && <Favorites pages={pages.data} />}
-              <nav aria-label="Halaman">
+              <nav aria-label="Pages">
                 {!loaded && !error ? (
                   <div className="flex flex-col gap-2 p-1">
                     <Skeleton className="h-5 w-4/5" />
@@ -191,7 +192,7 @@ function Workspace() {
                 className="flex h-7 items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent"
                 activeProps={{ className: "bg-sidebar-accent font-medium" }}
               >
-                <Trash2Icon className="size-4" /> Sampah
+                <Trash2Icon className="size-4" /> Trash
               </Link>
             </div>
           </aside>
@@ -205,14 +206,14 @@ function Workspace() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Tampilkan sidebar"
+            aria-label="Open sidebar"
             className="absolute top-2 left-2 z-20"
             onClick={() => setSidebar(true)}
           >
             <PanelLeftIcon />
             {reminders.length > 0 && (
               <span
-                title={`${reminders.length} pengingat`}
+                title={`${plural(reminders.length, "reminder")}`}
                 className="absolute top-1 right-1 size-1.5 bg-primary"
               />
             )}
@@ -231,7 +232,7 @@ function Workspace() {
                   void databases.refetch()
                 }}
               >
-                Coba lagi
+                Try again
               </Button>
             </div>
           ) : null}
@@ -272,15 +273,15 @@ function AccountMenu() {
   if (!user) return null
 
   const themes = [
-    { value: "light", label: "Terang", icon: SunIcon },
-    { value: "dark", label: "Gelap", icon: MoonIcon },
-    { value: "system", label: "Ikuti sistem", icon: MonitorIcon },
+    { value: "light", label: "Light", icon: SunIcon },
+    { value: "dark", label: "Dark", icon: MoonIcon },
+    { value: "system", label: "Use system setting", icon: MonitorIcon },
   ] as const
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Menu akun"
+        aria-label="Account menu"
         className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-left text-xs font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring"
       >
         <span className="truncate">{user.name || user.email}</span>
@@ -296,18 +297,18 @@ function AccountMenu() {
               toast.promise(
                 bf.auth.requestVerification(user.email, returnTo("/")),
                 {
-                  loading: "Mengirim…",
-                  success: "Tautan verifikasi dikirim ke email Anda.",
+                  loading: "Sending…",
+                  success: "A verification link was sent to your email.",
                   error: errorMessage,
                 }
               )
             }
           >
-            <MailCheckIcon /> Verifikasi email
+            <MailCheckIcon /> Verify email
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onClick={() => void navigate({ to: "/settings" })}>
-          <SettingsIcon /> Pengaturan
+          <SettingsIcon /> Settings
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {themes.map(({ value, label, icon: Icon }) => (
@@ -322,14 +323,14 @@ function AccountMenu() {
             await flushAll()
             if (hasUnsaved()) {
               toast.error(
-                "Ada perubahan yang belum tersimpan. Coba lagi saat terhubung ke server."
+                "Some changes aren’t saved yet. Try again once you’re connected to the server."
               )
               return
             }
             await signOut()
           }}
         >
-          <LogOutIcon /> Keluar
+          <LogOutIcon /> Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

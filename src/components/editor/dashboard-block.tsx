@@ -76,7 +76,7 @@ function Dashboard({
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          aria-label={`Menu kartu ${index + 1}`}
+                          aria-label={`Card ${index + 1} menu`}
                         />
                       }
                     >
@@ -93,19 +93,19 @@ function Dashboard({
                         }
                       >
                         {card.wide ? <Minimize2Icon /> : <Maximize2Icon />}
-                        {card.wide ? "Setengah lebar" : "Lebar penuh"}
+                        {card.wide ? "Half width" : "Full width"}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={index === 0}
                         onClick={() => onChange(moveCard(cards, card.id, -1))}
                       >
-                        <ArrowLeftIcon /> Geser ke depan
+                        <ArrowLeftIcon /> Move earlier
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={index === cards.length - 1}
                         onClick={() => onChange(moveCard(cards, card.id, 1))}
                       >
-                        <ArrowRightIcon /> Geser ke belakang
+                        <ArrowRightIcon /> Move later
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"
@@ -113,7 +113,7 @@ function Dashboard({
                           onChange(cards.filter((c) => c.id !== card.id))
                         }
                       >
-                        <Trash2Icon /> Hapus kartu
+                        <Trash2Icon /> Remove card
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -129,7 +129,7 @@ function Dashboard({
           onAdd={(card) => onChange([...cards, card])}
         />
       ) : (
-        cards.length === 0 && <Note>Ringkasan ini masih kosong.</Note>
+        cards.length === 0 && <Note>This dashboard is empty.</Note>
       )}
     </div>
   )
@@ -152,11 +152,11 @@ function CardBody({
   const view = database?.views.find((v) => v.id === card.view)
   const problem =
     !database || !page
-      ? "Tabel ini sudah dihapus."
+      ? "This table has been deleted."
       : isInTrash(pages, page.id)
-        ? `Tabel “${page.title || "Tanpa judul"}” ada di sampah.`
+        ? `The “${page.title || "Untitled"}” table is in the Trash.`
         : !view
-          ? "Tampilan ini sudah dihapus dari tabelnya."
+          ? "This view was deleted from its table."
           : null
   return (
     <>
@@ -166,12 +166,12 @@ function CardBody({
             to="/p/$pageId"
             params={{ pageId: page.id }}
             draggable={false}
-            title="Buka tabelnya"
+            title="Open table"
             className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline"
           >
             <PageIcon page={page} />
             <span className="truncate">
-              {page.title || "Tanpa judul"}
+              {page.title || "Untitled"}
               {/* Grafik sudah menuliskan judulnya sendiri. */}
               {view && view.type !== "chart" && ` · ${view.name}`}
             </span>
@@ -201,10 +201,10 @@ function CardBody({
 }
 
 const NEW_CHARTS: Record<ChartSettings["kind"], string> = {
-  bar: "Grafik batang",
-  line: "Grafik garis",
-  pie: "Grafik lingkaran",
-  number: "Angka",
+  bar: "Bar chart",
+  line: "Line chart",
+  pie: "Pie chart",
+  number: "Number",
 }
 const NEW = "baru:"
 
@@ -268,18 +268,17 @@ function AddCard({
           />
         }
       >
-        <PlusIcon /> Tambah kartu
+        <PlusIcon /> Add card
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 gap-2.5">
         {available.length === 0 ? (
           <p className="text-muted-foreground">
-            Belum ada tabel. Buat dulu dengan mengetik “/tabel” di sebuah
-            halaman.
+            No tables yet. Create one by typing “/table” on any page.
           </p>
         ) : (
           <>
             <label className="flex flex-col gap-1 text-xs">
-              <span className="text-muted-foreground">Dari tabel</span>
+              <span className="text-muted-foreground">Source table</span>
               <NativeSelect
                 size="sm"
                 className="w-full"
@@ -297,7 +296,7 @@ function AddCard({
               </NativeSelect>
             </label>
             <label className="flex flex-col gap-1 text-xs">
-              <span className="text-muted-foreground">Yang ditampilkan</span>
+              <span className="text-muted-foreground">What to show</span>
               <NativeSelect
                 size="sm"
                 className="w-full"
@@ -306,18 +305,18 @@ function AddCard({
               >
                 {Object.entries(NEW_CHARTS).map(([kind, label]) => (
                   <NativeSelectOption key={kind} value={NEW + kind}>
-                    {label} baru
+                    New {label.toLowerCase()}
                   </NativeSelectOption>
                 ))}
                 {database?.views.map((view) => (
                   <NativeSelectOption key={view.id} value={view.id}>
-                    Tampilan “{view.name || viewTypes[view.type].label}”
+                    View “{view.name || viewTypes[view.type].label}”
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
             </label>
             <Button size="sm" className="w-fit" onClick={add}>
-              Tambahkan
+              Add
             </Button>
           </>
         )}

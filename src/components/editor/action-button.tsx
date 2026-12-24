@@ -59,7 +59,7 @@ function ActionButton({
         disabled={!editable || !configured || busy}
         onClick={() => void run()}
       >
-        <MousePointerClickIcon /> {settings.label || "Tombol baru"}
+        <MousePointerClickIcon /> {settings.label || "New button"}
       </Button>
       {editable && (
         <Popover open={open} onOpenChange={setOpen}>
@@ -68,8 +68,8 @@ function ActionButton({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Atur tombol ${settings.label}`.trim()}
-                title="Atur tombol"
+                aria-label={`Edit button ${settings.label}`.trim()}
+                title="Edit button"
               />
             }
           >
@@ -135,11 +135,11 @@ function SettingsForm({
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="text-muted-foreground">Tulisan tombol</span>
+        <span className="text-muted-foreground">Button label</span>
         <Input
           autoFocus
           maxLength={100}
-          placeholder="Buat catatan hari ini"
+          placeholder="Create today’s note"
           value={draft.label}
           onChange={(event) =>
             setDraft({ ...draft, label: event.target.value })
@@ -147,7 +147,7 @@ function SettingsForm({
         />
       </label>
       <Field
-        label="Saat ditekan"
+        label="When clicked"
         value={draft.action}
         onChange={(event) => {
           const action = event.target.value
@@ -159,20 +159,20 @@ function SettingsForm({
           })
         }}
       >
-        <NativeSelectOption value="page">Buat halaman</NativeSelectOption>
+        <NativeSelectOption value="page">Create a page</NativeSelectOption>
         <NativeSelectOption value="row">
-          Tambah baris ke tabel
+          Add a row to a table
         </NativeSelectOption>
       </Field>
       {isRow ? (
         <Field
-          label="Tabel"
+          label="Table"
           value={draft.target}
           onChange={(event) =>
             setDraft({ ...draft, target: event.target.value, source: "" })
           }
         >
-          <NativeSelectOption value="">Pilih tabel…</NativeSelectOption>
+          <NativeSelectOption value="">Select a table…</NativeSelectOption>
           {tables.available().map((id) => (
             <NativeSelectOption key={id} value={id}>
               {tables.title(id)}
@@ -181,21 +181,21 @@ function SettingsForm({
         </Field>
       ) : (
         <Field
-          label="Letak halamannya"
+          label="Where to put the page"
           value={draft.target}
           onChange={(event) =>
             setDraft({ ...draft, target: event.target.value })
           }
         >
           <NativeSelectOption value={pageId}>
-            Di bawah halaman ini
+            Under this page
           </NativeSelectOption>
           {draft.target !== pageId && parent && (
             <NativeSelectOption value={parent.id}>
-              Di bawah {parent.title || "Tanpa judul"}
+              Under {parent.title || "Untitled"}
             </NativeSelectOption>
           )}
-          <NativeSelectOption value="">Di tingkat teratas</NativeSelectOption>
+          <NativeSelectOption value="">At the top level</NativeSelectOption>
         </Field>
       )}
       <Field
@@ -203,7 +203,7 @@ function SettingsForm({
         value={draft.source}
         onChange={(event) => setDraft({ ...draft, source: event.target.value })}
       >
-        <NativeSelectOption value="">Tanpa template</NativeSelectOption>
+        <NativeSelectOption value="">No template</NativeSelectOption>
         {!isRow &&
           builtInTemplates.map(({ id, name }) => (
             <NativeSelectOption key={id} value={id}>
@@ -212,18 +212,18 @@ function SettingsForm({
           ))}
         {templates.map((page) => (
           <NativeSelectOption key={page.id} value={page.id}>
-            {page.title || "Tanpa judul"}
+            {page.title || "Untitled"}
           </NativeSelectOption>
         ))}
       </Field>
       {!isRow && (
         <p className="text-muted-foreground">
-          Bila judul templatenya memuat {"{tanggal}"}, menekan tombol dua kali
-          di hari yang sama membuka halaman yang sudah ada.
+          If the template title contains {"{date}"}, pressing the button twice
+          on the same day opens the existing page.
         </p>
       )}
       <Button type="submit" size="sm" className="w-fit" disabled={!valid}>
-        Simpan
+        Save
       </Button>
     </form>
   )

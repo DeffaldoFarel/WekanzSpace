@@ -39,16 +39,16 @@ const forms = {
   [BOOKMARK]: {
     kind: "card",
     icon: PanelTopIcon,
-    label: "Alamat untuk kartu",
-    placeholder: "Tempel alamat web…",
-    submit: "Buat kartu",
+    label: "Bookmark URL",
+    placeholder: "Paste a web address…",
+    submit: "Create bookmark",
   },
   [EMBED]: {
     kind: "embed",
     icon: AppWindowIcon,
-    label: "Alamat untuk disematkan",
-    placeholder: "Tempel alamat YouTube, Google Maps, Spotify, Figma…",
-    submit: "Sematkan",
+    label: "Embed URL",
+    placeholder: "Paste a YouTube, Google Maps, Spotify, or Figma link…",
+    submit: "Embed",
   },
 } as const
 
@@ -103,7 +103,7 @@ function AddressForm({
       </Button>
       {error && (
         <p role="alert" className="w-full text-destructive">
-          Alamat ini tidak dikenali. Contoh: https://contoh.id/halaman
+          This address isn’t valid. Example: https://example.com/page
         </p>
       )}
     </form>
@@ -160,7 +160,7 @@ function Card({
           {title || hostOf(url)}
         </span>
         <span className="line-clamp-2 text-muted-foreground">
-          {loading ? "Memuat pratinjau…" : description}
+          {loading ? "Loading preview…" : description}
         </span>
         <span className="mt-auto flex items-center gap-1.5 pt-1">
           <RemoteImage
@@ -207,7 +207,7 @@ function Frame({
         style={shown ? { height: shown } : { aspectRatio: embed.ratio }}
       >
         <iframe
-          title={`Sematan ${embed.name}`}
+          title={`${embed.name} embed`}
           src={embed.src}
           loading="lazy"
           allow="fullscreen; encrypted-media; picture-in-picture; clipboard-write"
@@ -224,10 +224,10 @@ function Frame({
         <div
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Atur tinggi sematan"
+          aria-label="Resize embed"
           aria-valuenow={shown}
           tabIndex={0}
-          title="Tarik untuk mengatur tinggi, klik dua kali untuk mengembalikan"
+          title="Drag to resize, double-click to reset"
           className="group/resize absolute inset-x-0 -bottom-2 flex h-4 cursor-row-resize touch-none items-center justify-center outline-none"
           onPointerDown={(event) => {
             if (event.button !== 0) return
@@ -283,8 +283,8 @@ function LinkMenu({
           <Button
             variant="outline"
             size="icon-sm"
-            aria-label="Atur tautan"
-            title="Atur tautan"
+            aria-label="Link options"
+            title="Link options"
             className="absolute top-2 right-2 bg-background opacity-0 group-hover/link:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 dark:bg-background pointer-coarse:opacity-100"
           />
         }
@@ -295,31 +295,31 @@ function LinkMenu({
         <DropdownMenuItem
           render={<a href={url} target="_blank" rel="noopener noreferrer" />}
         >
-          <ExternalLinkIcon /> Buka di tab baru
+          <ExternalLinkIcon /> Open in new tab
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => void copyUrl(url)}>
-          <LinkIcon /> Salin alamat
+          <LinkIcon /> Copy URL
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {type === BOOKMARK ? (
           <DropdownMenuItem onClick={() => onShow("embed")}>
-            <AppWindowIcon /> Tampilkan isinya
+            <AppWindowIcon /> Show as embed
           </DropdownMenuItem>
         ) : (
           <DropdownMenuItem onClick={() => onShow("card")}>
-            <PanelTopIcon /> Tampilkan sebagai kartu
+            <PanelTopIcon /> Show as bookmark
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onClick={() => onShow("link")}>
-          <TypeIcon /> Jadikan tautan biasa
+          <TypeIcon /> Turn into plain link
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={onEdit}>
-          <PencilIcon /> Ganti alamat
+          <PencilIcon /> Replace URL
         </DropdownMenuItem>
         {type === BOOKMARK && (
           <DropdownMenuItem onClick={onReload}>
-            <RefreshCwIcon /> Muat ulang pratinjau
+            <RefreshCwIcon /> Reload preview
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
@@ -369,7 +369,7 @@ function LinkBlock({
   if (!url) {
     return (
       <p className="w-full border border-dashed px-3 py-2 text-sm text-muted-foreground">
-        Alamatnya belum diisi.
+        No URL yet.
       </p>
     )
   }

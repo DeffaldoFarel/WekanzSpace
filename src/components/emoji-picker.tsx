@@ -64,8 +64,8 @@ function Emojis({
       <div className="flex gap-1.5 border-b p-2">
         <Input
           autoFocus
-          aria-label="Cari emoji"
-          placeholder="Cari, misalnya “rumah”"
+          aria-label="Search emoji"
+          placeholder="Search, e.g. “house”"
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
@@ -76,20 +76,20 @@ function Emojis({
         />
         {onRemove && (
           <Button variant="outline" onClick={onRemove}>
-            Hapus ikon
+            Remove icon
           </Button>
         )}
       </div>
       <div className="h-64 overflow-y-auto p-2">
         {isError ? (
-          <Message>Emoji gagal dimuat. Coba lagi nanti.</Message>
+          <Message>Couldn’t load emoji. Try again later.</Message>
         ) : !groups ? (
-          <Message>Memuat…</Message>
+          <Message>Loading…</Message>
         ) : found ? (
           found.length > 0 ? (
             <Grid emojis={found.slice(0, 200)} onSelect={onSelect} />
           ) : (
-            <Message>Emoji tidak ditemukan.</Message>
+            <Message>No emoji found.</Message>
           )
         ) : (
           groups.map((group) => (
