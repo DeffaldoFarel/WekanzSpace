@@ -2,7 +2,6 @@ import { dayOf, formatRange, parseRange, readRange } from "./calendar"
 import {
   editNumber,
   formatNumber,
-  parseNumber,
   plainNumber,
   readNumber,
   type NumberFormat,
@@ -339,6 +338,13 @@ function common(values: Value[]): Value {
   }
   return rest.every((value) => value === first) ? first : null
 }
+
+export const sameValue = (a: Value | undefined, b: Value | undefined) =>
+  a === b ||
+  (Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((item, i) => item === b[i]))
 
 /** Isi kolom yang sama di semua baris, atau kosong bila berbeda-beda. */
 export const sharedValue = (rows: Row[], column: Column): Value =>
@@ -1093,18 +1099,34 @@ export type Conversion = {
   lost: number
 }
 
-/** Isi sel menurut jenis kolom yang baru. Tidak mengubah apa pun. */
-export function convertColumn(
-  column: Column,
-  type: ColumnType,
-  rows: Record<string, Values>
-): Conversion {
-  const options = [...(column.options ?? [])]
-  const byName = new Map(options.map((o) => [lower(o.name), o.id]))
+/**
+ * Membaca tulisan sebagai isi kolom berjenis `type`. Pilihan yang belum ada
+ * ditambahkan ke `options`, kecuali `known`: isinya baris tabel lain.
+ */
+export function textReader(
+  {
+    type,
+    options: existing = [],
+    format,
+  }: Pick<Column, "type" | "options" | "format">,
+  known = false
+) {
+  const options = [...existing]
+  const byName = new Map<string, string | null>()
+  for (const { id, name } of options) {
+    const key = lower(name)
+    // Dua baris bernama sama tidak bisa dibedakan dari tulisannya.
+    if (!byName.has(key)) byName.set(key, id)
+    else if (known) byName.set(key, null)
+  }
   const optionFor = (name: string): string | null => {
-    const known = byName.get(lower(name))
-    if (known) return known
-    if (name.length > MAX_OPTION_NAME || options.length >= MAX_OPTIONS) {
+    const found = byName.get(lower(name))
+    if (found !== undefined) return found
+    if (
+      known ||
+      name.length > MAX_OPTION_NAME ||
+      options.length >= MAX_OPTIONS
+    ) {
       return null
     }
     const option = createOption(name, options)
@@ -1112,6 +1134,47 @@ export function convertColumn(
     byName.set(lower(name), option.id)
     return option.id
   }
+
+  /** Hasil null berarti tidak terbaca. */
+  const read = (text: string): { value: Value; partial?: boolean } => {
+    switch (type) {
+      case "number":
+        return { value: readNumber(text, format) ?? null }
+      case "date":
+        return { value: readRange(text) }
+      case "checkbox":
+        if (/^(ya|yes|true|1|x|✓|✅)$/i.test(text)) return { value: true }
+        return { value: /^(tidak|no|false|0)$/i.test(text) ? false : null }
+      case "select":
+        return { value: optionFor(text) }
+      case "relation":
+      case "multi": {
+        // Namanya sendiri bisa berisi koma.
+        const whole = byName.get(lower(text))
+        const names = whole
+          ? [text]
+          : text.split(",").flatMap((name) => name.trim() || [])
+        const ids = names.map(optionFor)
+        const found = [...new Set(ids.filter((id) => id !== null))]
+        return {
+          value: found.length > 0 ? found : null,
+          partial: ids.includes(null),
+        }
+      }
+      default:
+        return { value: text || null }
+    }
+  }
+  return { options, read }
+}
+
+/** Isi sel menurut jenis kolom yang baru. Tidak mengubah apa pun. */
+export function convertColumn(
+  column: Column,
+  type: ColumnType,
+  rows: Record<string, Values>
+): Conversion {
+  const { options, read } = textReader({ type, options: column.options })
 
   /** Hasil null berarti tidak bisa diubah. */
   const convert = (value: Value): { value: Value; partial?: boolean } => {
@@ -1122,32 +1185,11 @@ export function convertColumn(
         : { value: ids[0], partial: ids.length > 1 }
     }
     // Angka apa adanya, tanpa pemisah ribuan atau tanda persen.
-    const text =
+    return read(
       column.type === "number"
         ? String(value)
         : plainValue(column, value).trim()
-    switch (type) {
-      case "number":
-        return { value: parseNumber(text) ?? null }
-      case "date":
-        return { value: readRange(text) }
-      case "checkbox":
-        if (/^(ya|yes|true|1|x|✓|✅)$/i.test(text)) return { value: true }
-        return { value: /^(tidak|no|false|0)$/i.test(text) ? false : null }
-      case "select":
-        return { value: optionFor(text) }
-      case "multi": {
-        const names = text.split(",").flatMap((name) => name.trim() || [])
-        const ids = names.map(optionFor)
-        const known = [...new Set(ids.filter((id) => id !== null))]
-        return {
-          value: known.length > 0 ? known : null,
-          partial: ids.includes(null),
-        }
-      }
-      default:
-        return { value: text || null }
-    }
+    )
   }
 
   const values: Record<string, Value> = {}

@@ -29,10 +29,10 @@ import {
   changeView,
   getValue,
   isStored,
+  sameValue,
   type Column,
   type ColumnType,
   type Row,
-  type Value,
   type Values,
   type View,
 } from "@/lib/table"
@@ -47,6 +47,7 @@ import { OptionTag } from "./option-tag"
 import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
+import { useCellRange, type RowPick } from "./use-cell-range"
 import { RowDropLine, RowGrip, RowOrderArea, useRowDrop } from "./row-drag"
 
 const PAGE_SIZE = 100
@@ -98,6 +99,7 @@ export function TableView({
   onNamed,
   adding,
   onAdd,
+  onCreate,
 }: {
   databaseId: string
   pages: Page[]
@@ -116,12 +118,15 @@ export function TableView({
   /** Baris sebelumnya masih dibuat. */
   adding: boolean
   onAdd: (values?: Values) => void
+  /** Banyak baris sekaligus, misalnya dari tempelan. */
+  onCreate: (rows: { title: string; values: Values }[]) => Promise<string[]>
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [openColumn, setOpenColumn] = useState<string | null>(null)
   const [marked, setMarked] = useState(NONE)
   const [area, areaWidth] = useWidth()
   const table = useRef<HTMLTableElement>(null)
+  const body = useRef<HTMLTableSectionElement>(null)
   const openedRow = useOpenedRow()
 
   const items = useMemo(
@@ -172,6 +177,31 @@ export function TableView({
     name.click()
     onNamed()
   }, [naming, onNamed, items, limit])
+
+  const last = visible.at(-1)
+  const cells = useCellRange({
+    databaseId,
+    body,
+    rows: visible.length > limit ? visible.slice(0, limit) : visible,
+    columns,
+    onCreate:
+      // Selama masih ada baris yang belum tampil, tempelannya tidak berlanjut
+      // ke bawah semuanya.
+      selectable && visible.length <= limit
+        ? (added) =>
+            onCreate(
+              grouping && isStored(grouping) && last
+                ? added.map((row) => ({
+                    ...row,
+                    values: {
+                      [grouping.id]: getValue(last, grouping),
+                      ...row.values,
+                    },
+                  }))
+                : added
+            )
+        : undefined,
+  })
 
   // Yang sudah tidak tampil tidak ikut diubah atau dihapus.
   const selected =
@@ -243,7 +273,10 @@ export function TableView({
             style={{
               width: totalWidth(columns) + 48 + (selectable ? GUTTER : 0),
             }}
-            className="min-w-full table-fixed border-separate border-spacing-0 text-left"
+            className={cn(
+              "min-w-full table-fixed border-separate border-spacing-0 text-left",
+              cells.many && "select-none"
+            )}
           >
             <colgroup>
               {selectable && <col style={{ width: GUTTER }} />}
@@ -316,7 +349,14 @@ export function TableView({
                 </th>
               </tr>
             </thead>
-            <tbody onKeyDown={moveInGrid}>
+            <tbody
+              ref={body}
+              {...cells.handlers}
+              onKeyDown={(event) => {
+                cells.onKeyDown(event)
+                moveInGrid(event)
+              }}
+            >
               {items.map((item) => {
                 if (shownRows >= limit) return null
                 if ("group" in item) {
@@ -351,8 +391,9 @@ export function TableView({
                     />
                   )
                 }
-                shownRows++
                 const { row } = item
+                const pick = cells.pickOf(shownRows)
+                shownRows++
                 return (
                   <TableRow
                     key={row.page.id}
@@ -367,6 +408,7 @@ export function TableView({
                     selecting={selected.length > 0}
                     opened={openedRow === row.page.id}
                     tints={paint(row)}
+                    {...pick}
                     onSelect={select}
                   />
                 )
@@ -377,6 +419,7 @@ export function TableView({
                   <td colSpan={columns.length + 1} className="border-b p-0">
                     <AddRowButton
                       data-cell
+                      data-new-row
                       // Bukan `disabled`, yang melepas fokusnya: menu sel yang
                       // sedang menutup akan merebutnya dari nama baris baru.
                       aria-disabled={adding}
@@ -595,13 +638,6 @@ function ResizeHandle({
   )
 }
 
-const sameValue = (a: Value | undefined, b: Value | undefined) =>
-  a === b ||
-  (Array.isArray(a) &&
-    Array.isArray(b) &&
-    a.length === b.length &&
-    a.every((item, i) => item === b[i]))
-
 const sameTints = (a: Tints = {}, b: Tints = {}) =>
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(a).every(([key, color]) => b[key] === color)
@@ -618,13 +654,16 @@ function sameRow(a: RowProps, b: RowProps) {
     a.selected === b.selected &&
     a.selecting === b.selecting &&
     a.opened === b.opened &&
+    a.pickFrom === b.pickFrom &&
+    a.pickTo === b.pickTo &&
+    a.handle === b.handle &&
     sameTints(a.tints, b.tints) &&
     (a.values === b.values ||
       a.columns.every(({ id }) => sameValue(a.values[id], b.values[id])))
   )
 }
 
-type RowProps = {
+type RowProps = RowPick & {
   databaseId: string
   columns: Column[]
   page: Page
@@ -653,6 +692,9 @@ const TableRow = memo(function TableRow({
   selecting,
   opened,
   tints,
+  pickFrom,
+  pickTo,
+  handle,
   onSelect,
 }: RowProps) {
   const name = page.title || "Untitled"
@@ -688,9 +730,12 @@ const TableRow = memo(function TableRow({
       {columns.map((column, index) => {
         const value = getValue({ page, values }, column)
         const pin = pinOf(columns, frozen, index)
+        const picked = index >= pickFrom && index <= pickTo
         return (
           <td
             key={column.id}
+            data-column={column.id}
+            data-picked={picked || undefined}
             data-name={column.type === "title" ? "" : undefined}
             style={pin.style}
             className={cn(
@@ -698,9 +743,24 @@ const TableRow = memo(function TableRow({
               // Isi selnya hanya bisa setinggi barisnya bila tingginya ditulis.
               lines !== 1 && "h-px",
               pin.className ?? cellLayers,
-              tints?.[column.id] && tintColors[tints[column.id]]
+              tints?.[column.id] && tintColors[tints[column.id]],
+              picked &&
+                "[--pick:color-mix(in_oklab,var(--color-blue-500)_16%,transparent)]",
+              index === handle && !pin.className && "relative",
+              index === handle && "group/fill"
             )}
           >
+            {index === handle && (
+              <span
+                data-fill
+                aria-hidden
+                title="Drag to fill"
+                className={cn(
+                  "absolute -right-1 -bottom-1 z-10 size-2 cursor-crosshair touch-none border border-background bg-blue-500 after:absolute after:-inset-1.5",
+                  !picked && "opacity-0 group-focus-within/fill:opacity-100"
+                )}
+              />
+            )}
             {column.type === "title" ? (
               <div
                 className={cn(

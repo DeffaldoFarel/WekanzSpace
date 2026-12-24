@@ -1,0 +1,494 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { toast } from "sonner"
+import { errorMessage } from "@/lib/baseforge"
+import {
+  clearCells,
+  copyCells,
+  fillCells,
+  gridHtml,
+  gridText,
+  parseGrid,
+  planPaste,
+  tileGrid,
+  typedColumns,
+  type CellEdit,
+  type Grid,
+  type Paste,
+} from "@/lib/cell-blocks"
+import { changeCells, setCell, updateDatabase } from "@/lib/databases"
+import { cachedPages, trashPage } from "@/lib/pages"
+import { addOption, type Column, type Row, type Values } from "@/lib/table"
+import { plural } from "@/lib/utils"
+import { inTurns } from "./cards"
+
+type Spot = { row: string; column: string }
+/** `from` sampai `to`, keduanya termasuk. */
+type Span = { from: number; to: number }
+type Box = { rows: Span; columns: Span }
+
+/** Yang perlu diketahui sebuah baris tentang blok yang dipilih. */
+export type RowPick = {
+  /** Kolom pertama dan terakhir yang diwarnai; -1 bila tidak ada. */
+  pickFrom: number
+  pickTo: number
+  /** Kolom yang membawa pegangan isi; -1 bila tidak ada. */
+  handle: number
+}
+const NO_PICK: RowPick = { pickFrom: -1, pickTo: -1, handle: -1 }
+
+const TOAST = "blok-sel"
+/** Tempelan lebih dari ini lebih mungkin salah salin. */
+const MAX_ROWS = 5000
+/** Di atas ini penyimpanannya terasa, jadi diberi tanda. */
+const SLOW = 40
+
+const isTyping = (element: Element | null) =>
+  element !== null && element.matches("input[type=text]")
+const same = (a: Spot | null, b: Spot | null) =>
+  a?.row === b?.row && a?.column === b?.column
+
+function spotOf(element: Element | null | undefined): Spot | null {
+  const td = element?.closest<HTMLElement>("td[data-column]")
+  const row = td?.closest<HTMLElement>("tr[data-row]")
+  return td && row
+    ? { row: row.dataset.row!, column: td.dataset.column! }
+    : null
+}
+
+const span = (a: number, b: number): Span => ({
+  from: Math.min(a, b),
+  to: Math.max(a, b),
+})
+const pick = <T>(list: T[], { from, to }: Span) => list.slice(from, to + 1)
+
+const STEPS: Record<string, [rows: number, columns: number]> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+}
+
+/**
+ * Blok sel di sebuah tabel: dipilih dengan menarik mouse, Shift+klik, atau
+ * Shift+panah; disalin, dipotong, ditempel, dikosongkan, dan ditarik untuk
+ * mengisi sel di atas atau bawahnya.
+ */
+export function useCellRange({
+  databaseId,
+  body,
+  rows,
+  columns,
+  onCreate,
+}: {
+  databaseId: string
+  body: React.RefObject<HTMLTableSectionElement | null>
+  /** Yang sedang tampil, urut. */
+  rows: Row[]
+  columns: Column[]
+  /** Kosong bila baris tidak bisa ditambah dari sini. */
+  onCreate?: (rows: { title: string; values: Values }[]) => Promise<string[]>
+}) {
+  const [range, setRange] = useState<{ anchor: Spot; head: Spot } | null>(null)
+  /** Baris yang sedang ditunjuk pegangan isi. */
+  const [fillTo, setFillTo] = useState<number | null>(null)
+  const busy = useRef(false)
+  const undo = useRef<(() => void) | null>(null)
+
+  const rowIndex = (id: string) => rows.findIndex((r) => r.page.id === id)
+  const columnIndex = (id: string) => columns.findIndex((c) => c.id === id)
+  const boxOf = (current: typeof range): Box | null => {
+    if (!current) return null
+    const { anchor, head } = current
+    const y = [rowIndex(anchor.row), rowIndex(head.row)]
+    const x = [columnIndex(anchor.column), columnIndex(head.column)]
+    // Barisnya bisa sudah dihapus, disaring, atau dilipat.
+    if ([...x, ...y].includes(-1)) return null
+    return { rows: span(y[0], y[1]), columns: span(x[0], x[1]) }
+  }
+  const box = boxOf(range)
+  const many =
+    box !== null &&
+    (box.rows.from !== box.rows.to || box.columns.from !== box.columns.to)
+  const fillable =
+    box !== null && typedColumns(pick(columns, box.columns)).length > 0
+  const filled = box && fillTo !== null ? span(box.rows.from, fillTo) : null
+  const tinted = box && {
+    from: Math.min(box.rows.from, filled?.from ?? box.rows.from),
+    to: Math.max(box.rows.to, filled?.to ?? box.rows.to),
+  }
+
+  const pickOf = (index: number): RowPick => {
+    if (!box || !tinted || index < tinted.from || index > tinted.to) {
+      return NO_PICK
+    }
+    const colored = many || fillTo !== null
+    return {
+      pickFrom: colored ? box.columns.from : -1,
+      pickTo: colored ? box.columns.to : -1,
+      handle: fillable && index === box.rows.to ? box.columns.to : -1,
+    }
+  }
+
+  const cellAt = ({ row, column }: Spot) =>
+    body.current?.querySelector<HTMLElement>(
+      `tr[data-row="${row}"] > td[data-column="${column}"]`
+    )
+  const focusCell = (spot: Spot) =>
+    cellAt(spot)
+      ?.querySelector<HTMLElement>("[data-cell]")
+      ?.focus({ preventScroll: true })
+
+  // ── Menjalankan perubahan ──────────────────────────────────────────────────
+
+  const run = async (
+    done: string,
+    { edits, rows: added = [], options = [], unread = 0 }: Partial<Paste>,
+    dropped = 0
+  ) => {
+    if (busy.current) return
+    const count = (edits?.length ?? 0) + added.length
+    const skipped = [
+      unread > 0 && `${plural(unread, "cell")} didn’t fit the column type.`,
+      dropped > 0 && `${plural(dropped, "row")} didn’t fit in the table.`,
+    ]
+      .filter(Boolean)
+      .join(" ")
+    if (count === 0) {
+      if (skipped) toast.error(skipped, { id: TOAST })
+      return
+    }
+    busy.current = true
+    if (count > SLOW) toast.loading("Saving cells…", { id: TOAST })
+    try {
+      for (const { column, option } of options) {
+        updateDatabase(databaseId, addOption(column, option))
+      }
+      if (edits?.length) await changeCells(databaseId, edits)
+      let created: string[] = []
+      if (added.length > 0 && onCreate) {
+        created = await onCreate(added)
+        added.forEach(({ links }, index) =>
+          links.forEach(([column, value]) =>
+            setCell(databaseId, created[index], column, value)
+          )
+        )
+      }
+      const revert = () => {
+        undo.current = null
+        toast.dismiss(TOAST)
+        const back = (edits ?? []).map((change): CellEdit => ({
+          ...change,
+          value: change.before,
+          before: change.value,
+        }))
+        const pages = cachedPages().filter((p) => created.includes(p.id))
+        void (async () => {
+          try {
+            await changeCells(databaseId, back)
+            await inTurns(pages, (page) => trashPage(page.id))
+          } catch (error) {
+            toast.error(errorMessage(error), { id: TOAST })
+          }
+        })()
+      }
+      undo.current = revert
+      toast(done, {
+        id: TOAST,
+        description: skipped || undefined,
+        action: { label: "Undo", onClick: revert },
+      })
+    } catch (error) {
+      toast.error(errorMessage(error), { id: TOAST })
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const clear = (area: Box, verb: string) => {
+    const edits = clearCells(pick(rows, area.rows), pick(columns, area.columns))
+    void run(`${verb} ${plural(edits.length, "cell")}.`, { edits })
+  }
+
+  /** Tempel mulai dari pojok kiri atas `area`, atau sebagai baris baru. */
+  const paste = (source: Grid, area: Box | null) => {
+    const grid = area
+      ? tileGrid(
+          source,
+          area.rows.to - area.rows.from + 1,
+          area.columns.to - area.columns.from + 1
+        )
+      : source
+    if (grid.length > MAX_ROWS) {
+      toast.error(
+        `Paste at most ${MAX_ROWS.toLocaleString("en")} rows at once.`
+      )
+      return
+    }
+    const top = area ? area.rows.from : rows.length
+    const left = area ? area.columns.from : 0
+    const plan = planPaste(grid, rows.slice(top), columns.slice(left))
+    const dropped = onCreate ? 0 : plan.rows.length
+    if (dropped) plan.rows = []
+    const pasted = grid.length * Math.min(grid[0].length, columns.length - left)
+    void run(`Pasted ${plural(pasted, "cell")}.`, plan, dropped)
+    const lastRow = rows[Math.min(top + grid.length, rows.length) - 1]
+    const lastColumn =
+      columns[Math.min(left + grid[0].length, columns.length) - 1]
+    if (area && lastRow) {
+      setRange({
+        anchor: { row: rows[top].page.id, column: columns[left].id },
+        head: { row: lastRow.page.id, column: lastColumn.id },
+      })
+    }
+  }
+
+  /** Isi baris di antara blok ini dan baris `to`. */
+  const fill = (area: Box, to: number) => {
+    const down = to > area.rows.to
+    if (!down && to >= area.rows.from) return
+    const source = pick(rows, area.rows)
+    const targets = down
+      ? rows.slice(area.rows.to + 1, to + 1)
+      : rows.slice(to, area.rows.from).reverse()
+    const edits = fillCells(
+      down ? source : source.reverse(),
+      targets,
+      pick(columns, area.columns)
+    )
+    void run(`Filled ${plural(edits.length, "cell")}.`, { edits })
+    setRange({
+      anchor: {
+        row: rows[Math.min(area.rows.from, to)].page.id,
+        column: columns[area.columns.from].id,
+      },
+      head: {
+        row: rows[Math.max(area.rows.to, to)].page.id,
+        column: columns[area.columns.to].id,
+      },
+    })
+  }
+
+  // ── Papan klip ─────────────────────────────────────────────────────────────
+  // Didengarkan di dokumen: tanpa tulisan yang disorot, browser mengirim
+  // peristiwanya ke tempat lain, bukan ke sel yang sedang fokus.
+
+  const onClipboard = useEffectEvent((event: ClipboardEvent) => {
+    const focused = document.activeElement
+    const data = event.clipboardData
+    if (!data || !focused || !body.current?.contains(focused)) return
+    if (event.defaultPrevented) return
+    const handled = () => {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    const spot = spotOf(focused)
+    const area = many ? box : spot && boxOf({ anchor: spot, head: spot })
+
+    if (event.type === "paste") {
+      const text = data.getData("text/plain")
+      if (!text) return
+      const grid = parseGrid(text)
+      if (isTyping(focused)) {
+        // Di kotak isian, hanya salinan tabel yang mengisi beberapa sel.
+        const table =
+          text.includes("\t") || data.getData("text/html").includes("<table")
+        if (!table || (grid.length === 1 && grid[0].length === 1)) return
+        focused.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+        )
+      } else if (!focused.matches("[data-cell]")) return
+      handled()
+      if (area) paste(grid, area)
+      else if (focused.matches("[data-new-row]")) paste(grid, null)
+      return
+    }
+
+    if (isTyping(focused) || !area) return
+    // Tulisan yang sedang disorot disalin apa adanya.
+    if (!many && !document.getSelection()?.isCollapsed) return
+    handled()
+    const grid = copyCells(pick(rows, area.rows), pick(columns, area.columns))
+    data.setData("text/plain", gridText(grid))
+    data.setData("text/html", gridHtml(grid))
+    if (event.type === "cut") clear(area, "Cut")
+  })
+  useEffect(() => {
+    const types = ["copy", "cut", "paste"] as const
+    const listen = (event: ClipboardEvent) => onClipboard(event)
+    types.forEach((type) => document.addEventListener(type, listen, true))
+    return () =>
+      types.forEach((type) => document.removeEventListener(type, listen, true))
+  }, [])
+
+  // Klik di luar tabel melepas pilihannya.
+  const selecting = range !== null
+  useEffect(() => {
+    if (!selecting) return
+    const release = (event: PointerEvent) => {
+      if (!body.current?.contains(event.target as Node)) setRange(null)
+    }
+    document.addEventListener("pointerdown", release)
+    return () => document.removeEventListener("pointerdown", release)
+  }, [selecting, body])
+
+  // ── Mouse dan papan ketik ──────────────────────────────────────────────────
+
+  /** Ikuti mouse sampai dilepas. `move` mendapat sel yang ditunjuk. */
+  const track = (move: (spot: Spot) => void, end: () => boolean) => {
+    const onMove = (event: PointerEvent) => {
+      const element = document.elementFromPoint(event.clientX, event.clientY)
+      if (!element || !body.current?.contains(element)) return
+      const spot = spotOf(element)
+      if (spot) move(spot)
+    }
+    const stop = () => {
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("pointerup", stop)
+      window.removeEventListener("pointercancel", stop)
+      if (!end()) return
+      // Melepas mouse di atas sebuah sel bukan berarti membukanya.
+      const block = (event: MouseEvent) => {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      window.addEventListener("click", block, true)
+      setTimeout(() => window.removeEventListener("click", block, true), 50)
+    }
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("pointerup", stop)
+    window.addEventListener("pointercancel", stop)
+  }
+  const reveal = (spot: Spot) =>
+    cellAt(spot)?.scrollIntoView({ block: "nearest", inline: "nearest" })
+
+  const extending = useRef(false)
+  const onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    const target = event.target as Element
+    extending.current = false
+    if (event.button !== 0 || event.pointerType === "touch") return
+    if (!event.currentTarget.contains(target) || isTyping(target)) return
+    const spot = spotOf(target)
+    if (!spot) return
+
+    if (target.closest("[data-fill]") && box) {
+      extending.current = true
+      let to = box.rows.to
+      track(
+        (next) => {
+          const index = rowIndex(next.row)
+          if (index < 0 || index === to) return
+          to = index
+          setFillTo(index)
+          reveal(next)
+        },
+        () => {
+          setFillTo(null)
+          fill(box, to)
+          return true
+        }
+      )
+      return
+    }
+
+    // Tombol lain di dalam sel, misalnya untuk membuka barisnya.
+    if (target.closest("a, button") && !target.closest("[data-cell]")) return
+    const anchor = event.shiftKey && range ? range.anchor : spot
+    let head = spot
+    let dragged = false
+    if (event.shiftKey && range) {
+      extending.current = true
+      dragged = true
+      setRange({ anchor, head })
+    }
+    track(
+      (next) => {
+        if (same(next, head)) return
+        head = next
+        dragged = true
+        document.getSelection()?.removeAllRanges()
+        setRange({ anchor, head })
+        reveal(next)
+      },
+      () => {
+        if (dragged) focusCell(anchor)
+        return dragged
+      }
+    )
+  }
+  /** Fokusnya tetap di sel awal selama bloknya diperluas. */
+  const onMouseDown = (event: React.MouseEvent) => {
+    if (extending.current) event.preventDefault()
+  }
+
+  const onFocus = (event: React.FocusEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.target)) return
+    const spot = spotOf(event.target)
+    if (!spot) return setRange(null)
+    setRange((current) =>
+      same(current?.anchor ?? null, spot)
+        ? current
+        : { anchor: spot, head: spot }
+    )
+  }
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const target = event.target as Element
+    if (event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (!event.currentTarget.contains(target)) return
+    if (!target.matches("[data-cell]") || !box || !range || event.altKey) return
+    const { key, shiftKey } = event
+    const act = (action: () => void) => {
+      event.preventDefault()
+      action()
+    }
+    if (event.ctrlKey || event.metaKey) {
+      if (shiftKey) return
+      const letter = key.toLowerCase()
+      if (letter === "a") {
+        const corner = (row: Row, column: Column) => ({
+          row: row.page.id,
+          column: column.id,
+        })
+        act(() =>
+          setRange({
+            anchor: range.anchor,
+            head: corner(rows.at(-1)!, columns.at(-1)!),
+          })
+        )
+      } else if (letter === "d") {
+        // Baris teratas blok diulang ke bawah, seperti di Excel.
+        act(() => {
+          const { from, to } = box.rows
+          if (from < to) fill({ ...box, rows: { from, to: from } }, to)
+        })
+      } else if (letter === "z" && undo.current) act(undo.current)
+      return
+    }
+    if (key === "Delete" || key === "Backspace") {
+      act(() => clear(box, "Cleared"))
+    } else if (key === "Escape" && many) {
+      act(() => setRange({ anchor: range.anchor, head: range.anchor }))
+    } else if (shiftKey && STEPS[key]) {
+      const [down, right] = STEPS[key]
+      const row = rows[rowIndex(range.head.row) + down]
+      const column = columns[columnIndex(range.head.column) + right]
+      act(() => {
+        if (!row || !column) return
+        const head = { row: row.page.id, column: column.id }
+        setRange({ anchor: range.anchor, head })
+        reveal(head)
+      })
+    } else if (many && STEPS[key]) {
+      // Panah biasa berangkat lagi dari sel awalnya.
+      setRange({ anchor: range.anchor, head: range.anchor })
+    }
+  }
+
+  return {
+    pickOf,
+    /** Lebih dari satu sel terpilih, jadi tulisannya tidak ikut tersorot. */
+    many: many || fillTo !== null,
+    handlers: { onPointerDown, onMouseDown, onFocus },
+    onKeyDown,
+  }
+}

@@ -170,13 +170,13 @@ function siblings(pages: Page[], parent: string | null, exclude?: string) {
     .sort(byPosition)
 }
 
+/** Posisi yang paling akhir di bawah `parent`. */
+export const lastSibling = (pages: Page[], parent: string | null) =>
+  siblings(pages, parent).at(-1)?.position ?? null
+
 /** Posisi baru di urutan paling akhir di bawah `parent`. */
-export function lastPosition(pages: Page[], parent: string | null): string {
-  return generateKeyBetween(
-    siblings(pages, parent).at(-1)?.position ?? null,
-    null
-  )
-}
+export const lastPosition = (pages: Page[], parent: string | null): string =>
+  generateKeyBetween(lastSibling(pages, parent), null)
 
 /** Induk dan posisi baru setelah halaman dijatuhkan, atau null bila tidak sah. */
 export function resolveDrop(

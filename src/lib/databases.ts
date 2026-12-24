@@ -1,9 +1,11 @@
 import { useMemo } from "react"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
-import { ClientResponseError } from "@wekanz/baseforge"
+import { ClientResponseError, type BatchRequest } from "@wekanz/baseforge"
+import { generateNKeysBetween } from "fractional-indexing"
 import { toast } from "sonner"
 import type { Stored } from "./auto-saver"
-import { bf, errorMessage, saveVersioned } from "./baseforge"
+import { bf, errorMessage, inTransactions, saveVersioned } from "./baseforge"
+import type { CellEdit } from "./cell-blocks"
 import { applyRules, assign, initialValues, seenKey } from "./automation"
 import { today } from "./calendar"
 import { useToday } from "./clock"
@@ -15,10 +17,12 @@ import {
   deletePage,
   pageCreated,
   queryClient,
+  refreshPages,
+  renamePage,
   startPage,
   usePages,
 } from "./pages"
-import type { Page } from "./page-tree"
+import { lastSibling, type Page } from "./page-tree"
 import {
   addColumn,
   changeColumn,
@@ -460,6 +464,66 @@ export const setCells = (
   column: Column,
   values: [row: string, value: Value][]
 ) => inBatches(values, ([row, value]) => setCell(database, row, column, value))
+
+/** Isi banyak sel di berbagai baris dan kolom. */
+export async function changeCells(database: string, edits: CellEdit[]) {
+  const rows = new Map<string, CellEdit[]>()
+  for (const change of edits) {
+    const known = rows.get(change.row)
+    if (known) known.push(change)
+    else rows.set(change.row, [change])
+  }
+  await inBatches([...rows], ([row, changes]) => {
+    const values: Values = {}
+    for (const { column, value } of changes) {
+      if (column.type === "title") renamePage(row, String(value ?? ""))
+      else if (column.type === "relation") setCell(database, row, column, value)
+      else values[column.id] = value
+    }
+    if (Object.keys(values).length > 0) setValues(database, row, values)
+  })
+}
+
+/** Banyak baris baru sekaligus, di urutan paling akhir. Mengembalikan ID-nya. */
+export async function createRows(
+  database: string,
+  rows: { title: string; values: Values }[]
+): Promise<string[]> {
+  await pageCreated(database)
+  const positions = generateNKeysBetween(
+    lastSibling(cachedPages(), database),
+    null,
+    rows.length
+  )
+  const requests: BatchRequest[] = []
+  const ids = rows.map(({ title, values }, index) => {
+    const page = crypto.randomUUID()
+    const properties = withRules(database, page, withInitial(database, values))
+    const create = (collection: string, data: object) =>
+      requests.push({
+        action: "create",
+        collection,
+        id: page,
+        data: { userId: userId(), ...data },
+      })
+    create("pages", { title, parent: database, position: positions[index] })
+    if (Object.keys(properties).length > 0) {
+      create("page_properties", { page, database, properties })
+    }
+    return page
+  })
+  try {
+    await inTransactions(requests)
+  } finally {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: valuesQuery(database).queryKey,
+      }),
+      refreshPages(),
+    ])
+  }
+  return ids
+}
 
 /** Salin kolom beserta isinya ke sebelah kanannya. Mengembalikan ID salinannya. */
 export async function duplicateColumn(database: string, id: string) {

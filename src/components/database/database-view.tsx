@@ -6,7 +6,13 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
-import { createRow, startRow, useTable, type Database } from "@/lib/databases"
+import {
+  createRow,
+  createRows,
+  startRow,
+  useTable,
+  type Database,
+} from "@/lib/databases"
 import { painter } from "@/lib/groups"
 import type { Page } from "@/lib/page-tree"
 import { useOpenRow } from "@/lib/row-panel"
@@ -143,8 +149,11 @@ export function DatabaseView({
 
   const onNamed = useCallback(() => setNaming(null), [])
   const defaults = valuesFromFilters(view, columns)
-  const keepShown = (id: string) =>
-    setFresh((current) => ({ ...current, ids: new Set([...current.ids, id]) }))
+  const keepShown = (...ids: string[]) =>
+    setFresh((current) => ({
+      ...current,
+      ids: new Set([...current.ids, ...ids]),
+    }))
   const addRow = async (template?: Page, values: Values = {}) => {
     if (adding) return
     if (!template && view.type === "table") {
@@ -332,6 +341,17 @@ export function DatabaseView({
           onNamed={onNamed}
           adding={adding}
           onAdd={(values) => void addRow(undefined, values)}
+          onCreate={async (added) => {
+            const ids = await createRows(
+              database.id,
+              added.map(({ title, values }) => ({
+                title,
+                values: { ...defaults, ...values },
+              }))
+            )
+            keepShown(...ids)
+            return ids
+          }}
         />
       ) : view.type === "list" || view.type === "gallery" ? (
         <ListView

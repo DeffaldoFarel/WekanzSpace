@@ -36,7 +36,7 @@ export async function trashRows(pages: Page[]) {
 }
 
 /** Berhenti di kegagalan pertama. Mengembalikan yang berhasil. */
-async function inTurns(
+export async function inTurns(
   pages: Page[],
   change: (page: Page) => Promise<boolean>
 ): Promise<Page[]> {

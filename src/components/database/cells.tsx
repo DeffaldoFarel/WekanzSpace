@@ -97,10 +97,18 @@ export function InputCell({
   onChange,
 }: Omit<CellProps, "onCreateOption">) {
   const [editing, setEditing] = useState(false)
+  /** Huruf pertama yang diketik saat selnya belum dibuka; mengganti isinya. */
+  const [typed, setTyped] = useState<string | null>(null)
   const display = useRef<HTMLButtonElement>(null)
   // Enter dan Escape menutup kotak isian, yang juga memicu onBlur.
   const finished = useRef(false)
   const text = formatValue(column, value)
+
+  const open = (first: string | null) => {
+    finished.current = false
+    setTyped(first)
+    setEditing(true)
+  }
 
   if (!editing) {
     return (
@@ -109,9 +117,13 @@ export function InputCell({
         type="button"
         data-cell
         aria-label={`${column.name}, ${rowName}: ${text || "empty"}`}
-        onClick={() => {
-          finished.current = false
-          setEditing(true)
+        onClick={() => open(null)}
+        onKeyDown={(event) => {
+          if (event.ctrlKey || event.metaKey || event.altKey) return
+          // Spasi menekan tombolnya, sama seperti Enter.
+          if (event.key.length !== 1 || event.key === " ") return
+          event.preventDefault()
+          open(event.key)
         }}
         className={cn(
           cellClass,
@@ -164,8 +176,11 @@ export function InputCell({
       }
       aria-label={`${column.name}, ${rowName}`}
       maxLength={column.type === "title" ? 500 : 5000}
-      defaultValue={editText(column, value)}
-      onFocus={(event) => event.currentTarget.select()}
+      defaultValue={typed ?? editText(column, value)}
+      onFocus={({ currentTarget }) => {
+        if (typed === null) currentTarget.select()
+        else currentTarget.setSelectionRange(typed.length, typed.length)
+      }}
       onBlur={(event) => finish(event.currentTarget.value, false)}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return
