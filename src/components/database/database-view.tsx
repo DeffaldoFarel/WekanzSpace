@@ -35,6 +35,7 @@ import { TimelineView } from "./timeline-view"
 import {
   ColumnsControl,
   FilterControl,
+  LayoutControl,
   SearchControl,
   SortControl,
 } from "./view-controls"
@@ -234,6 +235,13 @@ export function DatabaseView({
                   )}
                   {showsColumns(view) && (
                     <ColumnsControl
+                      databaseId={database.id}
+                      view={view}
+                      columns={columns}
+                    />
+                  )}
+                  {view.type === "table" && (
+                    <LayoutControl
                       databaseId={database.id}
                       view={view}
                       columns={columns}

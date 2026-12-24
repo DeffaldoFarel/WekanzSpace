@@ -89,6 +89,17 @@ export function assign(
   return result
 }
 
+/** Isi awal baris baru menurut pengaturan tiap kolomnya. */
+export const initialValues = (columns: Column[], today: string): Values =>
+  assign(
+    columns.flatMap(({ id, initial }) =>
+      initial ? [{ column: id, ...initial }] : []
+    ),
+    columns,
+    {},
+    today
+  )
+
 /** Syaratnya lengkap, dan masih cocok dengan jenis kolomnya. */
 export function isRuleActive({ when }: Rule, columns: Column[]): boolean {
   const column = assignableColumns(columns).find((c) => c.id === when.column)

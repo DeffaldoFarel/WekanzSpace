@@ -16,7 +16,7 @@ import {
 import { createRow, useTables } from "@/lib/databases"
 import { formatValue, selectedOptions } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { cellClass, readOnlyClass } from "./cell-class"
+import { cellClass, readOnlyClass, tagLines } from "./cell-class"
 import type { CellProps } from "./cells"
 import { OptionTag } from "./option-tag"
 
@@ -28,7 +28,7 @@ export function RelationCell({
   column,
   value,
   rowName,
-  wrap,
+  lines = 1,
   onChange,
 }: CellProps) {
   const [open, setOpen] = useState(false)
@@ -44,7 +44,7 @@ export function RelationCell({
         title={column.error}
         className={cn(readOnlyClass, "text-muted-foreground")}
       >
-        {wrap ? column.error : "–"}
+        {lines === 0 ? column.error : "–"}
       </p>
     )
   }
@@ -81,17 +81,13 @@ export function RelationCell({
       <PopoverTrigger
         data-cell
         aria-label={`${label}: ${formatValue(column, value) || "empty"}`}
-        className={cn(
-          cellClass,
-          "gap-1",
-          wrap ? "h-auto min-h-9 flex-wrap py-1" : "overflow-hidden"
-        )}
+        className={cn(cellClass, "gap-1", tagLines(lines))}
       >
         {selected.map((option) => (
           <OptionTag
             key={option.id}
             option={option}
-            className={wrap ? undefined : "shrink-0"}
+            className={lines === 1 ? "shrink-0" : undefined}
           />
         ))}
       </PopoverTrigger>

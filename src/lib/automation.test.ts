@@ -4,6 +4,7 @@ import {
   assign,
   describeRepeat,
   dueDay,
+  initialValues,
   dueReminders,
   nextDay,
 } from "./automation"
@@ -227,4 +228,23 @@ test("menghapus dan mengganti kolom ikut merapikan otomatisasinya", () => {
   expect(replaced.columns[1]).toEqual(next)
   // Mengurungkannya mengembalikan semuanya.
   expect(replaceColumn("baru", columns[1])(replaced)).toEqual(config)
+})
+
+test("isi awal baris baru mengikuti pengaturan kolomnya", () => {
+  const columns: Column[] = [
+    { id: "a", name: "A", type: "number", initial: { kind: "set", value: 5 } },
+    { id: "b", name: "B", type: "date", initial: { kind: "today", value: 2 } },
+    // Pilihannya sudah dihapus.
+    {
+      id: "c",
+      name: "C",
+      type: "select",
+      initial: { kind: "set", value: "x" },
+    },
+    { id: "d", name: "D", type: "text" },
+  ]
+  expect(initialValues(columns, "2026-12-30")).toEqual({
+    a: 5,
+    b: "2027-01-01",
+  })
 })

@@ -59,16 +59,24 @@ export const showCalculation: [Calculation, string] = ["show", LABELS.show]
 export function resultOf(
   calculation: Calculation,
   column: Column
-): Pick<Column, "result" | "percent"> {
+): Pick<Column, "result" | "format"> {
   if (calculation === "show") return { result: "text" }
   if (calculation === "earliest" || calculation === "latest") {
     return { result: "date" }
   }
-  const kept = ["average", "min", "max"].includes(calculation)
-  return {
-    result: "number",
-    percent: calculation.startsWith("percent") || (kept && column.percent),
+  if (calculation.startsWith("percent")) {
+    return { result: "number", format: { style: "progress" } }
   }
+  const { format } = column
+  const style = valueType(column) === "number" ? format?.style : undefined
+  // Jumlah beberapa persen bukan persen, dan rata-rata bintang bisa pecahan.
+  const kept =
+    calculation === "sum"
+      ? style === "currency" || style === "duration"
+      : calculation === "average"
+        ? style !== "rating"
+        : calculation === "min" || calculation === "max"
+  return { result: "number", format: kept ? format : undefined }
 }
 
 const isFilled = (value: Value) => value !== null && value !== false

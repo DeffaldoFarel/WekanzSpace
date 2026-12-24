@@ -247,6 +247,7 @@ export function TableView({
                   columns={columns}
                   page={row.page}
                   values={row.values}
+                  lines={view.lines ?? 1}
                   frozen={frozen}
                   selectable={selectable}
                   selected={marked.has(row.page.id)}
@@ -398,6 +399,7 @@ function sameRow(a: RowProps, b: RowProps) {
     a.databaseId === b.databaseId &&
     a.columns === b.columns &&
     a.page === b.page &&
+    a.lines === b.lines &&
     a.frozen === b.frozen &&
     a.selectable === b.selectable &&
     a.selected === b.selected &&
@@ -413,6 +415,7 @@ type RowProps = {
   columns: Column[]
   page: Page
   values: Values
+  lines: number
   frozen: number
   selectable: boolean
   selected: boolean
@@ -428,6 +431,7 @@ const TableRow = memo(function TableRow({
   columns,
   page,
   values,
+  lines,
   frozen,
   selectable,
   selected,
@@ -474,11 +478,18 @@ const TableRow = memo(function TableRow({
             style={pin.style}
             className={cn(
               "border-r border-b p-0",
+              // Isi selnya hanya bisa setinggi barisnya bila tingginya ditulis.
+              lines !== 1 && "h-px",
               pin.className ?? "bg-(--row,transparent)"
             )}
           >
             {column.type === "title" ? (
-              <div className="relative flex items-center">
+              <div
+                className={cn(
+                  "relative flex",
+                  lines === 1 ? "items-center" : "h-full items-start"
+                )}
+              >
                 <RowGrip
                   row={{ page, values }}
                   className={cn(
@@ -487,17 +498,21 @@ const TableRow = memo(function TableRow({
                   )}
                 />
                 {page.icon && (
-                  <span aria-hidden className="pl-2 text-sm">
+                  <span
+                    aria-hidden
+                    className={cn("pl-2 text-sm", lines !== 1 && "pt-2")}
+                  >
                     {page.icon}
                   </span>
                 )}
                 <InputCell
+                  lines={lines}
                   column={column}
                   value={value}
                   rowName={name}
                   onChange={(next) => renamePage(page.id, String(next ?? ""))}
                 />
-                <div className="absolute inset-y-0 right-1 flex items-center gap-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
+                <div className="absolute top-0 right-1 flex h-9 items-center gap-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
                   <RowLink
                     id={page.id}
                     aria-label={`Open ${name}`}
@@ -530,6 +545,7 @@ const TableRow = memo(function TableRow({
               />
             ) : (
               <Cell
+                lines={lines}
                 column={column}
                 value={value}
                 rowName={name}

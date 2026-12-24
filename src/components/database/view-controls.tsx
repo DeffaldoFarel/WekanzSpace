@@ -5,6 +5,7 @@ import {
   EyeOffIcon,
   ListFilterIcon,
   PlusIcon,
+  Rows3Icon,
   SearchIcon,
   XIcon,
 } from "lucide-react"
@@ -261,6 +262,11 @@ export function FilterValue({
       type={type === "number" || type === "date" ? type : "text"}
       step="any"
       aria-label="Value"
+      placeholder={
+        type === "number" && column.format?.style === "duration"
+          ? "minutes"
+          : undefined
+      }
       className="h-7 min-w-0 flex-1 dark:scheme-dark"
       defaultValue={filter.value === null ? "" : String(filter.value)}
       onChange={(event) => {
@@ -357,6 +363,66 @@ export function SortControl({ databaseId, view, columns }: Props) {
     </Popover>
   )
 }
+
+const ROW_HEIGHTS: [lines: number, label: string][] = [
+  [1, "Short"],
+  [2, "Medium"],
+  [4, "Tall"],
+  [0, "Fit content"],
+]
+
+/** Susunan baris di tampilan tabel. */
+export function LayoutControl({ databaseId, view }: Props) {
+  const update = (patch: Partial<View>) =>
+    updateDatabase(
+      databaseId,
+      changeView(view.id, () => patch)
+    )
+  return (
+    <Popover>
+      <ToolbarTrigger label="Table layout" count={0}>
+        <Rows3Icon />
+      </ToolbarTrigger>
+      <PopoverContent align="end" className="w-72 gap-2 p-2.5">
+        <LayoutChoice
+          label="Row height"
+          value={String(view.lines ?? 1)}
+          options={ROW_HEIGHTS.map(([lines, label]) => [String(lines), label])}
+          onChange={(value) => update({ lines: Number(value) })}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+const LayoutChoice = ({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: [value: string, label: string][]
+  onChange: (value: string) => void
+}) => (
+  <label className="flex items-center justify-between gap-2 text-muted-foreground">
+    {label}
+    <NativeSelect
+      size="sm"
+      aria-label={label}
+      className="w-40 text-foreground"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {options.map(([id, name]) => (
+        <NativeSelectOption key={id} value={id}>
+          {name}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  </label>
+)
 
 /** Memilih kolom yang tampil. Yang disembunyikan hanya di tampilan ini. */
 export function ColumnsControl({ databaseId, view, columns }: Props) {

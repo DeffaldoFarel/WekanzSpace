@@ -9,6 +9,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
+import { initialValues } from "@/lib/automation"
+import { today } from "@/lib/calendar"
 import { createRow, setCell, updateDatabase } from "@/lib/databases"
 import { useOpenRow } from "@/lib/row-panel"
 import {
@@ -24,7 +26,12 @@ import {
 import { cn } from "@/lib/utils"
 import { Cell } from "./cells"
 
-const TYPED = ["title", "text", "number", "url"]
+/** Diketik di kotak isian biasa; bintang dipilih seperti di tabel. */
+const isTyped = ({ type, format }: Column) =>
+  type === "title" ||
+  type === "text" ||
+  type === "url" ||
+  (type === "number" && format?.style !== "rating")
 
 /** Mengisi satu baris baru lewat pertanyaan, satu untuk tiap kolom. */
 export function FormView({
@@ -39,7 +46,8 @@ export function FormView({
   const id = useId()
   const form = useRef<HTMLFormElement>(null)
   const openRow = useOpenRow()
-  const [answers, setAnswers] = useState<Answers>({})
+  const first = () => initialValues(columns, today())
+  const [answers, setAnswers] = useState<Answers>(first)
   /** Kesalahan baru ditunjukkan setelah tombol kirim ditekan. */
   const [checked, setChecked] = useState(false)
   const [sending, setSending] = useState(false)
@@ -60,13 +68,16 @@ export function FormView({
         ?.focus()
       return
     }
+    // Yang sengaja dikosongkan tidak terisi lagi oleh isi awal kolomnya.
+    const cleared = questions.filter((c) => c.initial && !(c.id in values))
     // Isi sisi balik relasi disimpan di tabel seberang, setelah barisnya ada.
     const reverse = questions.filter((c) => c.relation?.column)
-    const own = Object.fromEntries(
-      Object.entries(values).filter(([key]) =>
+    const own = Object.fromEntries([
+      ...cleared.map((c) => [c.id, null]),
+      ...Object.entries(values).filter(([key]) =>
         reverse.every((column) => column.id !== key)
-      )
-    )
+      ),
+    ])
     setSending(true)
     const page = await createRow(databaseId, own, title)
     setSending(false)
@@ -76,7 +87,7 @@ export function FormView({
       const value = values[column.id]
       if (value) setCell(databaseId, page.id, column, value)
     }
-    setAnswers({})
+    setAnswers(first())
     setChecked(false)
     setSent(page.id)
   }
@@ -140,7 +151,7 @@ export function FormView({
             data-question={column.id}
             className="flex flex-col gap-1.5"
           >
-            {TYPED.includes(column.type) ? (
+            {isTyped(column) ? (
               <>
                 <label htmlFor={field} className="font-medium">
                   {label}
@@ -150,7 +161,8 @@ export function FormView({
                   value={String(answers[column.id] ?? "")}
                   onChange={(event) => answer(event.target.value)}
                   inputMode={
-                    column.type === "number"
+                    column.type === "number" &&
+                    column.format?.style !== "duration"
                       ? "decimal"
                       : column.type === "url"
                         ? "url"
@@ -174,7 +186,7 @@ export function FormView({
                   )}
                 >
                   <Cell
-                    wrap
+                    lines={0}
                     column={column}
                     value={answers[column.id] ?? null}
                     rowName="new response"

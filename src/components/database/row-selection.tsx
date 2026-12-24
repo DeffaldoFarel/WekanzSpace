@@ -106,12 +106,12 @@ export function RowSelection({
             {editable.map((column) => (
               <div key={column.id} className="flex items-center" inert={busy}>
                 <div className="flex w-28 shrink-0 items-center gap-1.5 text-muted-foreground">
-                  <ColumnIcon type={column.type} />
+                  <ColumnIcon {...column} />
                   <span className="truncate">{column.name || "Untitled"}</span>
                 </div>
                 <div className="min-w-0 flex-1 border-b hover:bg-muted">
                   <Cell
-                    wrap
+                    lines={0}
                     column={column}
                     value={sharedValue(rows, column)}
                     rowName={`${plural(rows.length, "row")}`}

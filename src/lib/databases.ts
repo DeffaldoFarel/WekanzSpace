@@ -4,7 +4,7 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import type { Stored } from "./auto-saver"
 import { bf, errorMessage, saveVersioned } from "./baseforge"
-import { applyRules, assign, seenKey } from "./automation"
+import { applyRules, assign, initialValues, seenKey } from "./automation"
 import { today } from "./calendar"
 import { useToday } from "./clock"
 import { saveEverything } from "./documents"
@@ -392,18 +392,24 @@ export const dismissReminder = (
   value: string
 ) => setValue(database, row, seenKey(column), value)
 
+/** `values` ditambah isi awal kolom yang tidak disebut di sana. */
+function withInitial(database: string, values: Values): Values {
+  const config = cachedDatabases().find((d) => d.id === database)
+  return { ...initialValues(config?.columns ?? [], today()), ...values }
+}
+
 export async function createRow(database: string, values: Values, title = "") {
   const page = await createPage(database, title)
-  if (page && Object.keys(values).length > 0) {
-    setValues(database, page.id, values)
-  }
+  const all = withInitial(database, values)
+  if (page && Object.keys(all).length > 0) setValues(database, page.id, all)
   return page
 }
 
 /** Baris kosong yang langsung bisa diisi, tanpa menunggu server. */
 export function startRow(database: string, values: Values): string {
   const id = startPage(database)
-  if (Object.keys(values).length > 0) setValues(database, id, values)
+  const all = withInitial(database, values)
+  if (Object.keys(all).length > 0) setValues(database, id, all)
   return id
 }
 

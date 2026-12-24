@@ -333,3 +333,23 @@ test("salinan tabel membawa relasinya", () => {
     r: ["t1", "t2"],
   })
 })
+
+test("format angka terbawa sampai ke hitungannya", () => {
+  const harga: Column = {
+    id: "h",
+    name: "Harga",
+    type: "number",
+    format: { style: "currency", currency: "USD" },
+  }
+  const bintang: Column = { ...harga, format: { style: "rating" } }
+  const text = (calculation: string, column: Column, values: number[]) =>
+    footerText(calculation, column, values)?.text
+  expect(text("sum", harga, [1, 2.5])).toBe("$3.50")
+  expect(text("percentFilled", harga, [1, 2])).toBe("100%")
+  expect(text("max", bintang, [2, 4])).toBe("★★★★☆")
+  expect(text("average", bintang, [2, 3])).toBe("2.5")
+  // Beberapa persen dijumlahkan bukan lagi persen dari satu hal.
+  expect(
+    text("sum", { ...harga, format: { style: "percent" } }, [40, 70])
+  ).toBe("110")
+})

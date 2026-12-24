@@ -1,10 +1,33 @@
 import type { OptionColor } from "@/lib/table"
+import { cn } from "@/lib/utils"
 
 const focusClass =
   "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 export const cellClass = `flex h-9 w-full items-center px-2 text-left text-sm ${focusClass}`
 /** Sel yang tidak bisa diubah, tetapi tetap bisa dilewati dengan panah. */
 export const readOnlyClass = `flex min-h-9 items-center px-2 text-sm ${focusClass}`
+
+/**
+ * Isi sel bisa memakai beberapa baris tulisan: `lines` paling banyak sekian,
+ * atau 0 untuk semuanya. Di tabel, selnya setinggi barisnya.
+ */
+export const boxLines = (lines: number) =>
+  lines === 1 ? "" : "h-full min-h-9 items-start py-2"
+export const textLines = (lines: number) =>
+  cn(
+    lines === 1 ? "truncate" : "min-w-0 break-words whitespace-pre-wrap",
+    lines === 2 && "line-clamp-2",
+    lines === 4 && "line-clamp-4"
+  )
+/** Untuk deretan pilihan, yang tingginya lebih dari satu baris tulisan. */
+export const tagLines = (lines: number) =>
+  lines === 1
+    ? "overflow-hidden"
+    : cn(
+        "h-full min-h-9 flex-wrap content-start py-1.5",
+        lines === 2 && "max-h-15 overflow-hidden",
+        lines === 4 && "max-h-28 overflow-hidden"
+      )
 
 export const optionColors: Record<OptionColor, string> = {
   gray: "bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100",

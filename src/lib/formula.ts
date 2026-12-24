@@ -10,13 +10,8 @@ import {
   shiftRange,
   timeOf,
 } from "./calendar"
-import {
-  formatValue,
-  parseNumber,
-  uniqueName,
-  type Column,
-  type Value,
-} from "./table"
+import { parseNumber } from "./number-format"
+import { formatValue, uniqueName, type Column, type Value } from "./table"
 
 // Bahasa rumus kecil. Jenis tiap bagian diperiksa saat rumusnya ditulis, jadi
 // kesalahan ketahuan sebelum disimpan dan hasilnya selalu satu jenis.

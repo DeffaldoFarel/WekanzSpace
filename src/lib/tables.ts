@@ -243,8 +243,13 @@ export class Tables {
           `The calculation no longer fits the “${source.name}” column.`
         )
       }
+      const result = resultOf(rollup.calculation, source)
       return {
-        column: { ...column, ...resultOf(rollup.calculation, source) },
+        column: {
+          ...column,
+          ...result,
+          format: column.format ?? result.format,
+        },
         needs,
       }
     }

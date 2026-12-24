@@ -15,7 +15,6 @@ import {
   linkTarget,
   missingColumn,
   newView,
-  parseNumber,
   plainValue,
   placeColumn,
   readAnswers,
@@ -37,6 +36,7 @@ import {
   type Values,
   type View,
 } from "./table"
+import { parseNumber } from "./number-format"
 
 const columns: Column[] = [
   { id: "title", name: "Name", type: "title" },

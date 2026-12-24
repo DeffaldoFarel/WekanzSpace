@@ -55,6 +55,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { REMINDER_DAYS } from "@/lib/automation"
+import type { NumberFormat } from "@/lib/number-format"
 import { errorMessage } from "@/lib/baseforge"
 import {
   applyConversion,
@@ -70,6 +71,7 @@ import {
   OPTION_COLORS,
   addColumn,
   addOption,
+  assignableColumns,
   changeColumn,
   changeOption,
   changeView,
@@ -82,6 +84,7 @@ import {
   placeColumn,
   removeOption,
   uniqueName,
+  valueType,
   type Column,
   type ColumnType,
   type Reminder,
@@ -92,6 +95,12 @@ import {
 import { reverseColumns } from "@/lib/tables"
 import { cn } from "@/lib/utils"
 import { optionColors } from "./cell-class"
+import {
+  InitialValue,
+  NumberSettings,
+  formatStyles,
+  newFormat,
+} from "./column-settings"
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
 
 const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
@@ -126,8 +135,26 @@ const simpleTypes = (Object.keys(columnTypes) as ColumnType[]).filter(
   (type) => type !== "title" && !isConfigured(type)
 )
 
-export function ColumnIcon({ type }: { type: ColumnType }) {
-  const Icon = columnTypes[type].icon
+/** Yang bisa ditambahkan: angka berformat ditawarkan seperti jenis sendiri. */
+const newColumns: {
+  label: string
+  type: ColumnType
+  style?: NumberFormat["style"]
+}[] = [...simpleTypes, ...configuredTypes].flatMap((type) => [
+  { type, label: columnTypes[type].label },
+  ...(type === "number"
+    ? Object.entries(formatStyles).map(([style, { label }]) => ({
+        type,
+        label,
+        style: style as NumberFormat["style"],
+      }))
+    : []),
+])
+
+export function ColumnIcon({ type, format }: Pick<Column, "type" | "format">) {
+  const Icon =
+    (type === "number" && format && formatStyles[format.style].icon) ||
+    columnTypes[type].icon
   return <Icon className="size-3.5 shrink-0 text-muted-foreground" />
 }
 
@@ -141,13 +168,17 @@ export function AddColumnButton({
   onAdded: (id: string) => void
 }) {
   const [dialog, setDialog] = useState<ConfiguredType | null>(null)
-  const add = (type: ColumnType) => {
+  const add = ({ type, label, style }: (typeof newColumns)[number]) => {
     if (isConfigured(type)) {
       setDialog(type)
       return
     }
-    const name = uniqueName(columnTypes[type].label, columns)
-    const column: Column = { id: newId(), name, type }
+    const column: Column = {
+      id: newId(),
+      name: uniqueName(label, columns),
+      type,
+      ...(style && { format: newFormat(style) }),
+    }
     updateDatabase(databaseId, addColumn(column))
     onAdded(column.id)
   }
@@ -161,9 +192,13 @@ export function AddColumnButton({
           <PlusIcon className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-40">
-          {[...simpleTypes, ...configuredTypes].map((type) => (
-            <DropdownMenuItem key={type} onClick={() => add(type)}>
-              <ColumnIcon type={type} /> {columnTypes[type].label}
+          {newColumns.map((kind) => (
+            <DropdownMenuItem key={kind.label} onClick={() => add(kind)}>
+              <ColumnIcon
+                type={kind.type}
+                format={kind.style && { style: kind.style }}
+              />
+              {kind.label}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -285,7 +320,7 @@ export function ColumnHeader({
           aria-label={`${column.name} column`}
           className="flex h-8 w-full items-center gap-1.5 px-2 text-xs font-normal text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          <ColumnIcon type={column.type} />
+          <ColumnIcon {...column} />
           <span className="truncate">{column.name || "Untitled"}</span>
           {column.error && (
             <TriangleAlertIcon
@@ -362,8 +397,14 @@ export function ColumnHeader({
               </NativeSelect>
             </label>
           )}
+          {valueType(column) === "number" && (
+            <NumberSettings databaseId={databaseId} column={column} />
+          )}
           {isChoice(column.type) && (
             <Options databaseId={databaseId} column={column} />
+          )}
+          {assignableColumns([column]).length > 0 && (
+            <InitialValue databaseId={databaseId} column={column} />
           )}
           {column.type !== "button" && (
             <>

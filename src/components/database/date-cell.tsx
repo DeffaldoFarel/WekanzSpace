@@ -58,6 +58,7 @@ export function DateCell({
   remind,
   icon,
   className,
+  textClass = "truncate",
   onChange,
 }: {
   name: string
@@ -67,6 +68,7 @@ export function DateCell({
   remind?: string
   icon?: React.ReactNode
   className: string
+  textClass?: string
   onChange: (value: Value, remind: string) => void
 }) {
   const ownReminder = remind !== undefined
@@ -104,7 +106,7 @@ export function DateCell({
         className={className}
       >
         {icon}
-        <span className="truncate">{text}</span>
+        <span className={textClass}>{text}</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64">
         <form

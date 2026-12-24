@@ -1,4 +1,12 @@
 import { dayOf, formatRange, parseRange, readRange } from "./calendar"
+import {
+  editNumber,
+  formatNumber,
+  parseNumber,
+  plainNumber,
+  readNumber,
+  type NumberFormat,
+} from "./number-format"
 import { byPosition, type Page } from "./page-tree"
 
 export type ColumnType =
@@ -34,6 +42,10 @@ export type Column = {
   type: ColumnType
   width?: number
   options?: SelectOption[]
+  /** Untuk angka, juga yang berasal dari rumus atau ringkasan. */
+  format?: NumberFormat
+  /** Isi awal baris baru. */
+  initial?: Pick<Assignment, "kind" | "value">
   /**
    * Baris di tabel `table`. Dengan `column`, kolom ini sisi baliknya: isinya
    * dibaca dari kolom relasi itu di sana, dan tidak disimpan dua kali.
@@ -52,7 +64,6 @@ export type Column = {
   // sana berisi baris tabel tujuannya.
   /** Jenis hasil rumus atau ringkasan. */
   result?: ColumnType
-  percent?: boolean
   /** Alasan kolom ini tidak bisa dihitung. */
   error?: string
 }
@@ -168,6 +179,8 @@ export type View = {
   hidden?: string[]
   /** Kolom ini dan semua di kirinya tetap terlihat saat tabelnya digulir. */
   frozen?: string
+  /** Baris tulisan paling banyak di tiap sel tabel; 0 berarti semuanya. */
+  lines?: number
 }
 export type DatabaseConfig = {
   columns: Column[]
@@ -329,13 +342,6 @@ export function changeMany(values: Value[], next: Value): Value[] {
 
 // ── Menampilkan dan membaca ketikan ──────────────────────────────────────────
 
-const numberFormat = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 10,
-})
-const percentFormat = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 1,
-})
-
 export const isChoice = (type: ColumnType) =>
   type === "select" || type === "multi"
 
@@ -365,11 +371,7 @@ const optionNames = (column: Column, value: Value) =>
 export function formatValue(column: Column, value: Value): string {
   if (value === null) return ""
   const type = valueType(column)
-  if (type === "number") {
-    return column.percent
-      ? `${percentFormat.format(value as number)}%`
-      : numberFormat.format(value as number)
-  }
+  if (type === "number") return formatNumber(value as number, column.format)
   if (type === "date") return formatRange(String(value))
   if (isChoice(type)) return optionNames(column, value)
   if (type === "checkbox") return value ? "Yes" : "No"
@@ -385,7 +387,7 @@ export function plainValue(column: Column, value: Value): string {
     return String(value).replaceAll("T", " ").replace("/", " → ")
   }
   if (isChoice(type)) return optionNames(column, value)
-  if (column.percent) return `${Math.round(Number(value) * 10) / 10}%`
+  if (type === "number") return plainNumber(value as number, column.format)
   return String(value)
 }
 
@@ -397,22 +399,12 @@ export function linkTarget(text: string): string | undefined {
 }
 
 /** Teks awal di kotak isian. */
-export const editText = (value: Value) => (value === null ? "" : String(value))
-
-/**
- * Angka gaya Inggris: titik untuk desimal, koma untuk ribuan. "1,500" berarti
- * seribu lima ratus, sedangkan "1,5" bukan angka.
- * Mengembalikan undefined bila bukan angka.
- */
-export function parseNumber(text: string): number | undefined {
-  let clean = text.replace(/\s/g, "")
-  if (/^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(clean)) {
-    clean = clean.replaceAll(",", "")
-  }
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(clean)) return undefined
-  const number = Number(clean)
-  return Number.isFinite(number) ? number : undefined
-}
+export const editText = (column: Column, value: Value) =>
+  typeof value === "number"
+    ? editNumber(value, column.format)
+    : value === null
+      ? ""
+      : String(value)
 
 // ── Filter ───────────────────────────────────────────────────────────────────
 
@@ -655,6 +647,10 @@ export const formColumns = (view: View, columns: Column[]) =>
     (c) => !isComputed(c) && !c.error && c.type !== "button"
   )
 
+/** Sebutan untuk yang diharapkan di kolom angka ini. */
+export const numberName = (format?: NumberFormat) =>
+  format?.style === "duration" ? "duration, such as 1:30 or 45m" : "number"
+
 /** Isian formulir per ID kolom. Angka masih berupa ketikannya. */
 export type Answers = Record<string, Value>
 
@@ -667,12 +663,14 @@ export function readAnswers(
   const values: Values = {}
   const errors: Record<string, string> = {}
   let title = ""
-  for (const { id, type } of questions) {
+  for (const { id, type, format } of questions) {
     const answer = answers[id] ?? null
     let value = typeof answer === "string" ? answer.trim() || null : answer
     if (type === "number" && typeof value === "string") {
-      const number = parseNumber(value)
-      if (number === undefined) errors[id] = "Enter a number."
+      const number = readNumber(value, format)
+      if (number === undefined) {
+        errors[id] = `Enter a ${numberName(format)}.`
+      }
       value = number ?? null
     }
     const empty =
@@ -1023,7 +1021,7 @@ export function convertColumn(
     // Angka apa adanya, tanpa pemisah ribuan atau tanda persen.
     const text =
       column.type === "number"
-        ? editText(value)
+        ? String(value)
         : plainValue(column, value).trim()
     switch (type) {
       case "number":
@@ -1059,6 +1057,9 @@ export function convertColumn(
     if (result.value !== null) values[row] = result.value
   }
   const next: Column = { ...column, id: newId(), type }
+  // Keduanya hanya berarti untuk jenis yang lama.
+  delete next.format
+  delete next.initial
   if (options.length > 0) next.options = options
   return { column: next, values, lost }
 }

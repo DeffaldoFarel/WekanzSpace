@@ -104,14 +104,17 @@ export function AssignmentList({
   )
 }
 
-function AssignmentValue({
+export function AssignmentValue({
   column,
   assignment: { kind, value },
+  additive = true,
   onChange,
 }: {
   column: Column
-  assignment: Assignment
-  onChange: (change: Partial<Assignment>) => void
+  assignment: Pick<Assignment, "kind" | "value">
+  /** Angka boleh ditambahkan ke isi yang sudah ada. */
+  additive?: boolean
+  onChange: (change: Partial<Pick<Assignment, "kind" | "value">>) => void
 }) {
   const number = (text: string) => (text === "" ? null : Number(text))
   if (column.type === "checkbox" || isChoice(column.type)) {
@@ -200,7 +203,7 @@ function AssignmentValue({
   }
   return (
     <>
-      {column.type === "number" && (
+      {column.type === "number" && additive && (
         <NativeSelect
           size="sm"
           aria-label="How to fill"
@@ -220,7 +223,13 @@ function AssignmentValue({
         step="any"
         maxLength={500}
         aria-label="Value"
-        placeholder={kind === "set" ? "(clear)" : "0"}
+        placeholder={
+          column.format?.style === "duration"
+            ? "minutes"
+            : kind === "set"
+              ? "(clear)"
+              : "0"
+        }
         className="h-7 min-w-0 flex-1"
         defaultValue={value === null ? "" : String(value)}
         onChange={(event) =>

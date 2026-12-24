@@ -1,5 +1,11 @@
 import { useRef, useState } from "react"
-import { CheckIcon, ExternalLinkIcon, PlusIcon, XIcon } from "lucide-react"
+import {
+  CheckIcon,
+  ExternalLinkIcon,
+  PlusIcon,
+  StarIcon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -14,23 +20,24 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { maxRating, readNumber } from "@/lib/number-format"
 import {
   createOption,
   editText,
   formatValue,
   isComputed,
   linkTarget,
-  parseNumber,
+  numberName,
   selectedOptions,
   type Column,
   type SelectOption,
   type Value,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { ComputedCell } from "./computed-cell"
+import { ComputedCell, ProgressBar } from "./computed-cell"
 import { DateCell } from "./date-cell"
 import { OptionTag } from "./option-tag"
-import { cellClass } from "./cell-class"
+import { boxLines, cellClass, tagLines, textLines } from "./cell-class"
 import { RelationCell } from "./relation-cell"
 
 export type CellProps = {
@@ -38,14 +45,14 @@ export type CellProps = {
   value: Value
   /** Nama baris, supaya pembaca layar tahu sel mana yang dibuka. */
   rowName: string
-  /** Pilihan ganda boleh memakai beberapa baris; di tabel cukup satu. */
-  wrap?: boolean
+  /** Baris tulisan paling banyak; 0 berarti semuanya. Bawaannya satu. */
+  lines?: number
   onChange: (value: Value) => void
   onCreateOption: (option: SelectOption) => void
 }
 
 export function Cell(props: CellProps) {
-  const { column, value, rowName, onChange } = props
+  const { column, value, rowName, lines = 1, onChange } = props
   if (isComputed(column)) return <ComputedCell {...props} />
   if (column.type === "relation") return <RelationCell {...props} />
   if (column.type === "checkbox") {
@@ -69,10 +76,14 @@ export function Cell(props: CellProps) {
         name={`${column.name}, ${rowName}`}
         text={formatValue(column, value)}
         value={value}
-        className={cellClass}
+        className={cn(cellClass, boxLines(lines))}
+        textClass={textLines(lines)}
         onChange={onChange}
       />
     )
+  }
+  if (column.format?.style === "rating" && column.type === "number") {
+    return <RatingCell {...props} />
   }
   if (column.type === "url") return <LinkCell {...props} />
   return <InputCell {...props} />
@@ -82,8 +93,9 @@ export function InputCell({
   column,
   value,
   rowName,
+  lines = 1,
   onChange,
-}: Omit<CellProps, "onCreateOption" | "wrap">) {
+}: Omit<CellProps, "onCreateOption">) {
   const [editing, setEditing] = useState(false)
   const display = useRef<HTMLButtonElement>(null)
   // Enter dan Escape menutup kotak isian, yang juga memicu onBlur.
@@ -103,12 +115,14 @@ export function InputCell({
         }}
         className={cn(
           cellClass,
+          boxLines(lines),
           column.type === "title" && "font-medium",
-          column.type === "number" && "tabular-nums",
+          column.type === "number" && "gap-2 tabular-nums",
           column.type === "url" && "underline underline-offset-2"
         )}
       >
-        <span className="truncate">{text}</span>
+        <ProgressBar format={column.format} value={value} />
+        <span className={textLines(lines)}>{text}</span>
       </button>
     )
   }
@@ -122,9 +136,11 @@ export function InputCell({
     const trimmed = input.trim()
     let next: Value = trimmed || null
     if (column.type === "number" && trimmed) {
-      const number = parseNumber(trimmed)
+      const number = readNumber(trimmed, column.format)
       if (number === undefined) {
-        toast.error(`“${trimmed}” isn’t a number, so it wasn’t saved.`)
+        toast.error(
+          `“${trimmed}” isn’t a ${numberName(column.format)}, so it wasn’t saved.`
+        )
         return
       }
       next = number
@@ -138,14 +154,17 @@ export function InputCell({
       type="text"
       inputMode={
         column.type === "number"
-          ? "decimal"
+          ? // Durasi ditulis dengan titik dua atau satuan.
+            column.format?.style === "duration"
+            ? undefined
+            : "decimal"
           : column.type === "url"
             ? "url"
             : undefined
       }
       aria-label={`${column.name}, ${rowName}`}
       maxLength={column.type === "title" ? 500 : 5000}
-      defaultValue={editText(value)}
+      defaultValue={editText(column, value)}
       onFocus={(event) => event.currentTarget.select()}
       onBlur={(event) => finish(event.currentTarget.value, false)}
       onKeyDown={(event) => {
@@ -163,11 +182,55 @@ export function InputCell({
   )
 }
 
+/** Bintang: klik atau ketik angkanya. Bintang yang sama mengosongkannya. */
+function RatingCell({ column, value, rowName, onChange }: CellProps) {
+  const max = maxRating(column.format!)
+  const stars = typeof value === "number" ? value : 0
+  const rate = (next: number) =>
+    onChange(next === stars || next === 0 ? null : Math.min(next, max))
+  return (
+    <div
+      data-cell
+      tabIndex={0}
+      role="group"
+      aria-label={`${column.name}, ${rowName}: ${stars ? `${stars} of ${max}` : "empty"}`}
+      onKeyDown={(event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return
+        if (!/^\d$/.test(event.key)) return
+        event.preventDefault()
+        const next = Number(event.key)
+        if (next !== stars) rate(next)
+      }}
+      className={cn(cellClass, "group/rating")}
+    >
+      {Array.from({ length: max }, (_, index) => (
+        <button
+          key={index}
+          type="button"
+          tabIndex={-1}
+          aria-label={`Rate ${index + 1}`}
+          onClick={() => rate(index + 1)}
+          className={cn(
+            "px-px py-1 outline-none",
+            index < stars
+              ? "text-amber-500"
+              : "text-muted-foreground/40 hover:text-amber-500/70"
+          )}
+        >
+          <StarIcon
+            className={cn("size-3.5", index < stars && "fill-current")}
+          />
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Klik mengubah isinya, tombol di kanannya membuka tautannya. */
 function LinkCell(props: CellProps) {
   const url = props.value === null ? undefined : linkTarget(String(props.value))
   return (
-    <div className="group/link relative">
+    <div className="group/link relative h-full">
       <InputCell {...props} />
       {url && (
         <a
@@ -193,7 +256,7 @@ function SelectCell({
   column,
   value,
   rowName,
-  wrap,
+  lines = 1,
   onChange,
   onCreateOption,
 }: CellProps) {
@@ -231,17 +294,13 @@ function SelectCell({
       <PopoverTrigger
         data-cell
         aria-label={`${column.name}, ${rowName}: ${formatValue(column, value) || "empty"}`}
-        className={cn(
-          cellClass,
-          "gap-1",
-          wrap ? "h-auto min-h-9 flex-wrap py-1" : "overflow-hidden"
-        )}
+        className={cn(cellClass, "gap-1", tagLines(lines))}
       >
         {selected.map((option) => (
           <OptionTag
             key={option.id}
             option={option}
-            className={multiple && !wrap ? "shrink-0" : undefined}
+            className={multiple && lines === 1 ? "shrink-0" : undefined}
           />
         ))}
       </PopoverTrigger>

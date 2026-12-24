@@ -50,7 +50,7 @@ export function RowProperties({
       {columns.map((column) => (
         <div key={column.id} className="flex items-center">
           <div className="flex w-36 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <ColumnIcon type={column.type} />
+            <ColumnIcon {...column} />
             <span className="truncate">{column.name || "Untitled"}</span>
           </div>
           <div className="min-w-0 flex-1 hover:bg-muted/40">
@@ -63,7 +63,7 @@ export function RowProperties({
               />
             ) : (
               <Cell
-                wrap
+                lines={0}
                 column={column}
                 value={getValue(row, column)}
                 rowName={page.title || "Untitled"}
