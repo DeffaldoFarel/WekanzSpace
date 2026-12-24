@@ -141,16 +141,20 @@ export const builtInTemplates: BuiltInTemplate[] = [
   },
 ]
 
+/** Isi template bawaan dengan tanggal hari ini. */
+export const builtInContent = ({ blocks }: BuiltInTemplate): Blocks =>
+  rewriteBlocks(blocks as Blocks, { text: fillDates })
+
 /** Buat halaman dari template bawaan. Null bila gagal. */
 export async function createFromBuiltIn(
   parent: string | null,
-  { icon, title, blocks }: BuiltInTemplate
+  template: BuiltInTemplate
 ): Promise<Page | null> {
+  const { icon, title } = template
   const page = await createPage(parent, fillDates(title), { icon })
   if (!page) return null
   try {
-    const content = rewriteBlocks(blocks as Blocks, { text: fillDates })
-    await saveContent(page.id, content, "")
+    await saveContent(page.id, builtInContent(template), "")
     return page
   } catch (error) {
     void deletePage(page.id)

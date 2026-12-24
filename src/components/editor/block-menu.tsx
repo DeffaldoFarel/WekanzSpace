@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react"
+import { createContext, useContext } from "react"
 import { SideMenuExtension } from "@blocknote/core/extensions"
 import {
   BlockColorsItem,
@@ -29,53 +29,42 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
-import { PageIcon } from "@/components/page-icon"
-import {
-  Command,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { errorMessage } from "@/lib/baseforge"
 import { COLUMN, COLUMNS } from "@/lib/blocks"
 import { copyLink } from "@/lib/copy-link"
 import { useDatabaseIds } from "@/lib/databases"
 import type { Blocks } from "@/lib/documents"
 import { moveTables, sendBlocks } from "@/lib/move-blocks"
-import { findPages, type Page } from "@/lib/page-tree"
-import { usePages } from "@/lib/pages"
+import type { Page } from "@/lib/page-tree"
 import { useCurrentPage, useOpenedRow } from "@/lib/row-panel"
 import { isInColumn } from "./columns"
+import {
+  duplicateBlocks,
+  isKind,
+  turnIntoItems,
+  type Block,
+} from "./block-actions"
 import { onlyLink, showLink } from "./link-actions"
-import { turnIntoItems } from "./menus"
+import { PagePickerDialog } from "./page-picker"
 import type { Editor } from "./schema"
-
-type Block = Editor["document"][number]
-type NewBlock = Omit<Block, "id" | "children"> & { children: NewBlock[] }
-
-/** Tanpa ID, supaya tiap salinannya mendapat ID sendiri. */
-const withoutId = ({ type, props, content, children }: Block): NewBlock =>
-  ({
-    type,
-    props,
-    content,
-    children: (children as Block[]).map(withoutId),
-  }) as NewBlock
 
 const MoveContext = createContext<(blocks: string[]) => void>(() => {})
 
 /** Gagang di kiri tiap blok, dengan menu yang lengkap. */
-export function BlockMenu({ editor }: { editor: Editor }) {
-  const [moving, setMoving] = useState<string[]>([])
+export function BlockMenu({
+  editor,
+  moving,
+  onMove,
+}: {
+  editor: Editor
+  /** Blok yang menunggu halaman tujuan; menu "/" juga mengisinya. */
+  moving: string[]
+  onMove: (blocks: string[]) => void
+}) {
   return (
-    <MoveContext value={setMoving}>
+    <MoveContext value={onMove}>
       <SideMenuController sideMenu={BlockSideMenu} />
-      <MoveDialog
-        editor={editor}
-        blocks={moving}
-        onClose={() => setMoving([])}
-      />
+      <MoveDialog editor={editor} blocks={moving} onClose={() => onMove([])} />
     </MoveContext>
   )
 }
@@ -99,14 +88,6 @@ function BlockMenuItems() {
     const selected = editor.getSelection()?.blocks ?? []
     return selected.some(({ id }) => id === block.id) ? selected : [block]
   }
-  const duplicate = () => {
-    const blocks = targets()
-    editor.insertBlocks(
-      blocks.map(withoutId) as Block[],
-      blocks.at(-1)!,
-      "after"
-    )
-  }
 
   return (
     <DragHandleMenu>
@@ -124,7 +105,10 @@ function BlockMenuItems() {
       >
         <LinkIcon /> Copy link to block
       </Item>
-      <Item className="bn-menu-item" onClick={duplicate}>
+      <Item
+        className="bn-menu-item"
+        onClick={() => duplicateBlocks(editor, targets())}
+      >
         <CopyIcon /> Duplicate
       </Item>
       <Item
@@ -139,12 +123,6 @@ function BlockMenuItems() {
     </DragHandleMenu>
   )
 }
-
-const isKind = (block: Block, type: string, props: object = {}) =>
-  block.type === type &&
-  Object.entries(props).every(
-    ([key, value]) => (block.props as Record<string, unknown>)[key] === value
-  )
 
 /** Mengubah jenis blok, atau menaruhnya di kolom pertama dari beberapa. */
 function TurnInto({
@@ -259,6 +237,10 @@ function MoveDialog({
 }) {
   const source = useCurrentPage()
   const navigate = useNavigate()
+  const databases = useDatabaseIds()
+  const { pageId } = useParams({ strict: false })
+  // Halaman yang sedang tampil punya editornya sendiri, yang akan menimpanya.
+  const shown = [source, useOpenedRow(), pageId]
 
   const send = async (target: Page) => {
     onClose()
@@ -289,66 +271,16 @@ function MoveDialog({
   }
 
   return (
-    <Dialog
+    <PagePickerDialog
       open={blocks.length > 0}
-      onOpenChange={(open) => !open && onClose()}
-    >
-      <DialogContent
-        showCloseButton={false}
-        className="top-1/4 translate-y-0 overflow-hidden p-0 sm:max-w-md"
-      >
-        <DialogTitle className="sr-only">Move to page</DialogTitle>
-        <Destinations onSelect={(page) => void send(page)} />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function Destinations({ onSelect }: { onSelect: (page: Page) => void }) {
-  const pages = usePages().data ?? []
-  const databases = useDatabaseIds()
-  const { pageId } = useParams({ strict: false })
-  // Halaman yang sedang tampil punya editornya sendiri, yang akan menimpanya.
-  const shown = [useCurrentPage(), useOpenedRow(), pageId]
-  const [query, setQuery] = useState("")
-  const found = findPages(
-    pages,
-    query,
-    (page) =>
-      !shown.includes(page.id) && !databases.has(page.id) && !page.locked
-  )
-  return (
-    <Command shouldFilter={false} loop>
-      <CommandInput
-        aria-label="Search for a destination page"
-        placeholder="Move to page…"
-        value={query}
-        onValueChange={setQuery}
-      />
-      <CommandList className="max-h-80 p-1">
-        {found.map(({ page, path }) => (
-          <CommandItem
-            key={page.id}
-            value={page.id}
-            onSelect={() => onSelect(page)}
-          >
-            <PageIcon page={page} />
-            <span className="min-w-0">
-              <span className="block truncate">{page.title || "Untitled"}</span>
-              {path && (
-                <span className="block truncate text-muted-foreground">
-                  {path}
-                </span>
-              )}
-            </span>
-          </CommandItem>
-        ))}
-        {found.length === 0 && (
-          <p className="py-6 text-center text-xs text-muted-foreground">
-            No matching pages.
-          </p>
-        )}
-      </CommandList>
-    </Command>
+      onClose={onClose}
+      title="Move to page"
+      label="Search for a destination page"
+      placeholder="Move to page…"
+      allowed={(page) =>
+        !shown.includes(page.id) && !databases.has(page.id) && !page.locked
+      }
+      onSelect={(page) => void send(page)}
+    />
   )
 }

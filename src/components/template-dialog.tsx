@@ -22,10 +22,13 @@ export function TemplateDialog({
   pages,
   target,
   onClose,
+  onCreated,
 }: {
   pages: Page[]
   target: { parent: string | null } | null
   onClose: () => void
+  /** Dipanggil sebelum halaman barunya dibuka. */
+  onCreated?: (pageId: string) => void
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
@@ -38,7 +41,12 @@ export function TemplateDialog({
           </DialogDescription>
         </div>
         {target && (
-          <Choices pages={pages} parent={target.parent} onClose={onClose} />
+          <Choices
+            pages={pages}
+            parent={target.parent}
+            onClose={onClose}
+            onCreated={onCreated}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -49,10 +57,12 @@ function Choices({
   pages,
   parent,
   onClose,
+  onCreated,
 }: {
   pages: Page[]
   parent: string | null
   onClose: () => void
+  onCreated?: (pageId: string) => void
 }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
@@ -70,6 +80,7 @@ function Choices({
     try {
       const pageId = await make()
       if (!pageId) return
+      onCreated?.(pageId)
       onClose()
       await navigate({ to: "/p/$pageId", params: { pageId } })
     } catch (error) {

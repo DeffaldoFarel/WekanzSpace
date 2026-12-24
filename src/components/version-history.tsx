@@ -1,3 +1,4 @@
+import { syntaxHighlighter } from "@blocknote/code-block"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useCreateBlockNote } from "@blocknote/react"
@@ -175,6 +176,7 @@ function Preview({ blocks }: { blocks: Blocks }) {
     initialContent: initialContent(blocks),
     dictionary,
     resolveFileUrl,
+    extensions: [syntaxHighlighter],
   })
   return (
     <BlockNoteView

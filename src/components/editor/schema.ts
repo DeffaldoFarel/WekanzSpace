@@ -1,5 +1,7 @@
+import { codeBlockOptions } from "@blocknote/code-block"
 import {
   BlockNoteSchema,
+  createCodeBlockSpec,
   defaultBlockSpecs,
   defaultInlineContentSpecs,
 } from "@blocknote/core"
@@ -31,6 +33,11 @@ import { toc } from "./toc"
 export const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
+    // Bahasa bawaan tetap "text", supaya blok lama tidak berubah warnanya.
+    codeBlock: createCodeBlockSpec({
+      ...codeBlockOptions,
+      defaultLanguage: "text",
+    }),
     [CALLOUT]: callout(),
     [TOC]: toc(),
     [DATABASE]: databaseBlock(),

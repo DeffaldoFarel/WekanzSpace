@@ -6,6 +6,7 @@ import {
 } from "react"
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
+import { syntaxHighlighter } from "@blocknote/code-block"
 import { useNavigate } from "@tanstack/react-router"
 import { BlockMenu } from "@/components/editor/block-menu"
 import { LinkedBlock } from "@/components/editor/linked-block"
@@ -126,6 +127,7 @@ function LoadedEditor({
   const { width, hideOutline } = layoutOf(page)
   const status = useSyncExternalStore(saver.subscribe, saver.getStatus)
   const [pasted, setPasted] = useState<PastedLink>()
+  const [moving, setMoving] = useState<string[]>([])
   const editor = useCreateBlockNote({
     schema,
     initialContent: initialContent(blocks),
@@ -133,6 +135,7 @@ function LoadedEditor({
     uploadFile: (file) => uploadFile(page.id, file),
     resolveFileUrl,
     pasteHandler: offerAfterPaste(setPasted),
+    extensions: [syntaxHighlighter],
   })
 
   useEffect(() => onStatus(status), [status, onStatus])
@@ -184,10 +187,10 @@ function LoadedEditor({
         sideMenu={false}
         onChange={() => saver.change(editor.document as Blocks)}
       >
-        <SlashMenu editor={editor} pageId={page.id} />
+        <SlashMenu editor={editor} pageId={page.id} onMove={setMoving} />
         <TextToolbar editor={editor} />
         <MentionMenu editor={editor} pageId={page.id} />
-        <BlockMenu editor={editor} />
+        <BlockMenu editor={editor} moving={moving} onMove={setMoving} />
         <PastedLinkMenu
           editor={editor}
           pasted={pasted}
