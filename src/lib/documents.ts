@@ -201,7 +201,14 @@ export async function saveContent(
   return record.updated
 }
 
+let beforeOpen: ((page: string) => Promise<void>) | undefined
+/** Ditunggu sebelum sebuah halaman dibuka. */
+export const onBeforeOpen = (wait: typeof beforeOpen) => {
+  beforeOpen = wait
+}
+
 async function open(page: string): Promise<OpenedDocument> {
+  await beforeOpen?.(page)
   const user = userId()
   const existing = documents.get(page)
   if (existing) {

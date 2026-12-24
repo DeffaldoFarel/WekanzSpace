@@ -1,8 +1,9 @@
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
-import { bf, errorMessage, onUserChange } from "./baseforge"
-import { edit, pendingValue } from "./edits"
+import { bf, errorMessage, onUserChange, saveVersioned } from "./baseforge"
+import { onBeforeOpen } from "./documents"
+import { edit, finish, pendingValue } from "./edits"
 import { isInTrash, lastPosition, type Page } from "./page-tree"
 
 export const queryClient = new QueryClient({
@@ -24,6 +25,7 @@ const collection = () => bf.collection("pages")
 const userId = () => bf.auth.user?.id ?? ""
 
 const titleKey = (id: string) => `title:${id}`
+const newKey = (id: string) => `new:${id}`
 
 /** Judul yang sedang diketik di halamannya dan belum sampai ke server. */
 const typedTitles = new Map<string, string>()
@@ -39,7 +41,11 @@ const pagesQuery = () =>
       const pages = await collection().getFullList<Page>(500, {
         sort: "created",
       })
-      return pages.map((page) => ({
+      const known = new Set(pages.map((page) => page.id))
+      const creating = allCachedPages().filter(
+        ({ id }) => !known.has(id) && pendingValue(newKey(id))
+      )
+      return [...pages, ...creating].map((page) => ({
         ...page,
         title:
           pendingValue<string>(titleKey(page.id)) ??
@@ -61,8 +67,8 @@ export const useSyncedPages = () =>
   useQuery({ ...pagesQuery(), select: hidden }).data
 /** Termasuk tempat isi synced block. */
 export const fetchAllPages = () => queryClient.fetchQuery(pagesQuery())
-export const allCachedPages = () =>
-  queryClient.getQueryData(pagesQuery().queryKey) ?? []
+export const allCachedPages = (): Page[] =>
+  queryClient.getQueryData<Page[]>(["pages", userId()]) ?? []
 
 function setPages(update: (pages: Page[]) => Page[]) {
   queryClient.setQueryData(pagesQuery().queryKey, (pages) =>
@@ -76,12 +82,20 @@ export const refreshPages = () =>
 export const patchCachedPage = (id: string, patch: Partial<Page>) =>
   setPages((pages) => pages.map((p) => (p.id === id ? { ...p, ...patch } : p)))
 
+/**
+ * Halaman dari `startPage` harus ada di server sebelum apa pun disimpan
+ * untuknya. Halaman lain tidak perlu menunggu.
+ */
+export const pageCreated = (id: string) => finish(newKey(id))
+onBeforeOpen(pageCreated)
+
 /** Langsung tampil di layar; dikembalikan ke data server bila gagal disimpan. */
 export async function updatePage(id: string, patch: Partial<Page>) {
   // Pemuatan daftar yang sedang berjalan akan menimpa perubahan ini.
   await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
   patchCachedPage(id, patch)
   try {
+    await pageCreated(id)
     const { updated } = await collection().update<Page>(id, patch)
     // Hanya yang diubah: judul di server bisa lebih lama dari yang diketik.
     patchCachedPage(id, { ...patch, updated })
@@ -99,6 +113,7 @@ export function typeTitle(id: string, title: string) {
 }
 
 export async function saveTitle(id: string, title: string) {
+  await pageCreated(id)
   const { updated } = await collection().update<Page>(id, { title })
   if (typedTitles.get(id) === title) {
     // Pemuatan yang dimulai sebelum ini bisa membawa judul lama.
@@ -128,12 +143,68 @@ export function renamePage(id: string, title: string) {
   )
 }
 
+/**
+ * Halaman kosong yang langsung tampil dan bisa diisi, sementara pembuatannya di
+ * server menyusul dan dicoba lagi bila koneksinya terputus.
+ */
+export function startPage(parent: string): string {
+  const id = crypto.randomUUID()
+  const now = new Date().toISOString()
+  const page: Page = {
+    id,
+    title: "",
+    parent,
+    position: lastPosition(cachedPages(), parent),
+    trashedAt: null,
+    created: now,
+    updated: now,
+  }
+  const { title, position } = page
+  edit<Page | null>(
+    newKey(id),
+    () => ({
+      value: null,
+      version: "",
+      save: async (_, version) => {
+        // Percobaan sebelumnya ternyata sampai, hanya jawabannya yang hilang.
+        if (version) return version
+        await pageCreated(parent)
+        const { created, updated } = await saveVersioned(() =>
+          collection().createWithId<Page>(id, {
+            userId: userId(),
+            title,
+            parent,
+            position,
+          })
+        )
+        // Pemuatan yang dimulai sebelum ini belum berisi halamannya.
+        await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+        patchCachedPage(id, { created, updated })
+        return updated
+      },
+      load: async () => {
+        const stored = await collection().getOne<Page>(id)
+        return { value: stored, version: stored.updated }
+      },
+      // Judulnya bisa sudah diketik; yang sudah tampil tidak ditimpa.
+      onChange: ({ value }) =>
+        setPages((pages) => {
+          if (!value) return pages.filter((p) => p.id !== id)
+          return pages.some((p) => p.id === id) ? pages : [...pages, value]
+        }),
+    }),
+    () => page
+  )
+  return id
+}
+
 export async function createPage(
   parent: string | null,
   title = "",
   look: Pick<Page, "icon" | "cover" | "template" | "layout" | "synced"> = {}
 ): Promise<Page | null> {
   try {
+    if (parent) await pageCreated(parent)
     const page = await collection().create<Page>({
       userId: userId(),
       title,
@@ -171,6 +242,7 @@ export function restorePage(page: Page) {
 
 export async function deletePage(id: string) {
   try {
+    await pageCreated(id)
     await collection().delete(id)
     setPages((pages) => pages.filter((p) => p.id !== id))
   } catch (error) {

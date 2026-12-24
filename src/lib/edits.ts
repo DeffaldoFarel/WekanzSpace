@@ -55,6 +55,14 @@ export function edit<T>(key: string, target: () => Target<T>, change: Edit<T>) {
 export const pendingValue = <T>(key: string): T | undefined =>
   queues.get(key)?.value as T | undefined
 
+/** Tunggu sampai perubahan `key` tersimpan. Gagal bila server tak terjangkau. */
+export async function finish(key: string) {
+  const queue = queues.get(key)
+  if (!queue) return
+  await queue.flush()
+  if (queue.unsaved) throw new ClientResponseError(0, "Not saved yet.")
+}
+
 function currentStatus(): SaveStatus {
   const statuses = [...queues.values()].map((queue) => queue.status)
   if (statuses.includes("error")) return "error"

@@ -6,7 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
-import { createRow, useTable, type Database } from "@/lib/databases"
+import { createRow, startRow, useTable, type Database } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
 import { useOpenRow } from "@/lib/row-panel"
 import { createRowFromTemplate } from "@/lib/templates"
@@ -142,6 +142,12 @@ export function DatabaseView({
     setFresh((current) => ({ ...current, ids: new Set([...current.ids, id]) }))
   const addRow = async (template?: Page) => {
     if (adding) return
+    if (!template && view.type === "table") {
+      // Ketikan pertama tidak boleh hilang karena menunggu server.
+      const id = startRow(database.id, defaults)
+      keepShown(id)
+      return setNaming(id)
+    }
     const dated = view.type === "calendar" || view.type === "timeline"
     const extra = dated && column ? { [column.id]: today() } : {}
     setAdding(true)

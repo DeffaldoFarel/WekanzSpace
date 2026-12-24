@@ -294,26 +294,76 @@ test("menu kolom: sisipkan, duplikat, sembunyikan, dan bekukan", async ({
   await expect.poll(() => left("Name")).toBeLessThan(before.name)
 })
 
-test("tombol baris baru memegang fokus sampai barisnya siap dinamai", async ({
+test("baris baru langsung bisa diketik walau servernya lambat", async ({
   page,
 }) => {
   await signIn(page)
   await createTable(page, "Lambat")
   await page.route("**/collections/pages/records*", async (route) => {
-    if (route.request().method() === "POST") await page.waitForTimeout(600)
+    if (route.request().method() === "POST") await page.waitForTimeout(1500)
     await route.fallback()
   })
+  const add = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click()
   for (const name of ["New row", "New"]) {
-    const button = page.getByRole("button", { name, exact: true })
-    await button.click()
-    // Fokus yang lepas akan direbut menu sel yang sedang menutup.
-    await expect(button).toBeDisabled()
-    await expect(button).toBeFocused()
-    await button.click({ force: true })
-    await expect(page.locator('input[aria-label^="Name, "]')).toBeFocused()
+    await add(name)
     await page.keyboard.type(`Lewat ${name}`)
     await page.keyboard.press("Enter")
   }
-  // Klik kedua selama menunggu tidak membuat baris lagi.
   await expect(rowNames(page)).toHaveText(["Lewat New row", "Lewat New"])
+
+  // Menu sel yang sedang menutup tidak merebut fokusnya.
+  await cell(page, "Status", "Lewat New").click()
+  await expect(page.getByRole("combobox")).toBeFocused()
+  await add("New row")
+  await page.waitForTimeout(300)
+  await page.keyboard.type("Setelah menu")
+  await page.keyboard.press("Enter")
+
+  // Yang belum sampai ke server pun bisa dibuka dan dihapus.
+  await add("New row")
+  await page.keyboard.type("Salah")
+  await page.keyboard.press("Enter")
+  await cell(page, "Name", "Salah").hover()
+  await page.getByRole("button", { name: "Delete Salah" }).click()
+  await add("New row")
+  await page.keyboard.type("Dibuka")
+  await page.keyboard.press("Enter")
+  await cell(page, "Name", "Dibuka").hover()
+  await page.getByRole("link", { name: "Open Dibuka" }).click()
+  await editor(panel(page)).click()
+  await page.keyboard.type("Isi barisnya")
+  await expectSaved(page)
+
+  await page.reload()
+  await expect(rowNames(page)).toHaveText([
+    "Lewat New row",
+    "Lewat New",
+    "Setelah menu",
+    "Dibuka",
+  ])
+  await expect(panel(page)).toContainText("Isi barisnya")
+})
+
+test("baris baru saat koneksi terputus tersimpan setelah tersambung lagi", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Luring")
+  await expectSaved(page)
+  let online = false
+  await page.route("**/collections/**", (route) =>
+    online || route.request().method() === "GET"
+      ? route.fallback()
+      : route.abort()
+  )
+  await page.getByRole("button", { name: "New row" }).click()
+  await page.keyboard.type("Ditulis luring")
+  await page.keyboard.press("Enter")
+  await expect(rowNames(page)).toHaveText(["Ditulis luring"])
+  await page.waitForTimeout(1000)
+  online = true
+  await expectSaved(page)
+  await page.reload()
+  await expect(rowNames(page)).toHaveText(["Ditulis luring"])
 })

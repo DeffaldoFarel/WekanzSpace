@@ -13,7 +13,9 @@ import {
   cachedPages,
   createPage,
   deletePage,
+  pageCreated,
   queryClient,
+  startPage,
   usePages,
 } from "./pages"
 import type { Page } from "./page-tree"
@@ -302,6 +304,7 @@ export function setValues(database: string, row: string, change: Values) {
         version: "",
       }),
       save: async (value, version) => {
+        await pageCreated(row)
         const data = { database, properties: value }
         const record = await saveVersioned(() =>
           version
@@ -395,6 +398,13 @@ export async function createRow(database: string, values: Values, title = "") {
     setValues(database, page.id, values)
   }
   return page
+}
+
+/** Baris kosong yang langsung bisa diisi, tanpa menunggu server. */
+export function startRow(database: string, values: Values): string {
+  const id = startPage(database)
+  if (Object.keys(values).length > 0) setValues(database, id, values)
+  return id
 }
 
 // ── Mengganti jenis kolom ────────────────────────────────────────────────────
