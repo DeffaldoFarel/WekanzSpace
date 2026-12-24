@@ -3,10 +3,18 @@ import {
   defaultBlockSpecs,
   defaultInlineContentSpecs,
 } from "@blocknote/core"
-import { BUTTON, CALLOUT, DATABASE, PAGE_LINK, TOC } from "@/lib/blocks"
+import {
+  BUTTON,
+  CALLOUT,
+  DASHBOARD,
+  DATABASE,
+  PAGE_LINK,
+  TOC,
+} from "@/lib/blocks"
 import type { Blocks } from "@/lib/documents"
 import { actionButton } from "./action-button"
 import { callout } from "./callout"
+import { dashboardBlock } from "./dashboard-block"
 import { databaseBlock } from "./database-block"
 import { pageLink } from "./page-link"
 import { toc } from "./toc"
@@ -18,6 +26,7 @@ export const schema = BlockNoteSchema.create({
     [CALLOUT]: callout(),
     [TOC]: toc(),
     [DATABASE]: databaseBlock(),
+    [DASHBOARD]: dashboardBlock(),
     [BUTTON]: actionButton(),
   },
   inlineContentSpecs: { ...defaultInlineContentSpecs, [PAGE_LINK]: pageLink },

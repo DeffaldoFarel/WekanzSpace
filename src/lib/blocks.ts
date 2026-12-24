@@ -1,3 +1,4 @@
+import { parseCards } from "./dashboard"
 import type { Blocks } from "./documents"
 
 /** Alamat file yang diunggah: `wekanz-file:<id record>/<nama file>`. */
@@ -11,6 +12,7 @@ export const CALLOUT = "callout"
 export const TOC = "toc"
 export const DATABASE = "database"
 export const BUTTON = "actionButton"
+export const DASHBOARD = "dashboard"
 
 type Node = Record<string, unknown>
 const isNode = (value: unknown): value is Node =>
@@ -63,7 +65,8 @@ export const isBlank = (blocks: Blocks) =>
 
 /**
  * Ubah blok buatan sendiri menjadi blok biasa, untuk dibaca di luar aplikasi.
- * Daftar isi dan tombol dihilangkan, dan tabel menjadi tautan ke tabelnya.
+ * Daftar isi dan tombol dihilangkan, sedangkan tabel dan ringkasan menjadi
+ * tautan ke tabelnya.
  */
 export function plainBlocks(blocks: Blocks): Blocks {
   return (blocks as Node[]).flatMap((block): Node[] => {
@@ -75,6 +78,15 @@ export function plainBlocks(blocks: Blocks): Blocks {
       if (!props.databaseId) return []
       const link = { type: PAGE_LINK, props: { pageId: props.databaseId } }
       return [{ type: "paragraph", props: {}, content: [link], children }]
+    }
+    if (block.type === DASHBOARD) {
+      const tables = new Set(parseCards(props.cards).map((card) => card.table))
+      return [...tables].map((pageId) => ({
+        type: "paragraph",
+        props: {},
+        content: [{ type: PAGE_LINK, props: { pageId } }],
+        children: [],
+      }))
     }
     if (block.type === CALLOUT) {
       const content = Array.isArray(block.content) ? block.content : []
@@ -91,7 +103,7 @@ export function plainBlocks(blocks: Blocks): Blocks {
 type Rewrite = {
   text?: (text: string) => string
   file?: (url: string) => string
-  /** Pengganti ID tabel dan template yang dipakai blok tabel dan tombol. */
+  /** Pengganti ID tabel dan template di blok tabel, ringkasan, dan tombol. */
   database?: (id: string) => string
   /** Pengganti tautan ke halaman, baik `@` maupun tautan biasa. */
   page?: (id: string, original: Node) => Node
@@ -114,6 +126,14 @@ export function rewriteBlocks(
         ...value,
         props: { ...props, databaseId: database(String(props.databaseId)) },
       }
+    }
+    if (database && value.type === DASHBOARD) {
+      const props = value.props as Node
+      const cards = parseCards(props.cards).map((card) => ({
+        ...card,
+        table: database(card.table),
+      }))
+      return { ...value, props: { ...props, cards: JSON.stringify(cards) } }
     }
     if (database && value.type === BUTTON) {
       const props = value.props as Node

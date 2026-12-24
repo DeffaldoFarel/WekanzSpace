@@ -1,5 +1,5 @@
 import { createExtension, type BlockNoteEditor } from "@blocknote/core"
-import { DATABASE } from "@/lib/blocks"
+import { DASHBOARD, DATABASE } from "@/lib/blocks"
 
 type AnyBlock = { type: string; children: AnyBlock[] }
 
@@ -28,7 +28,7 @@ function guard(
   const { block, prevBlock, nextBlock } = editor.getTextCursorPosition()
   const neighbor =
     side === "before" ? prevBlock && lastInside(prevBlock) : nextBlock
-  if (neighbor?.type !== DATABASE) return false
+  if (neighbor?.type !== DATABASE && neighbor?.type !== DASHBOARD) return false
   if (side === "after" && block.children.length > 0) return false
 
   const empty = parent.content.size === 0 && block.children.length === 0

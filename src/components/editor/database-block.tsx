@@ -28,11 +28,12 @@ import {
   addView,
   missingColumn,
   newView,
+  VIEW_TYPES,
   type ViewType,
 } from "@/lib/table"
 import { keepDatabase } from "./keep-database"
 
-const Note = ({ children }: { children: React.ReactNode }) => (
+export const Note = ({ children }: { children: React.ReactNode }) => (
   <p className="w-full border border-dashed px-3 py-2 text-sm text-muted-foreground">
     {children}
   </p>
@@ -174,7 +175,7 @@ export const databaseBlock = createReactBlockSpec(
       // Jenis tampilan yang diminta, dipakai sampai tabelnya dipilih.
       viewType: {
         default: "table",
-        values: ["table", "board", "calendar", "list", "gallery"],
+        values: VIEW_TYPES,
       },
     },
     content: "none",

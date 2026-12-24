@@ -1,6 +1,6 @@
 import { ClientResponseError } from "@wekanz/baseforge"
 import { dueDay, repeatId } from "./automation"
-import { CALLOUT, TOC, rewriteBlocks } from "./blocks"
+import { CALLOUT, DASHBOARD, TOC, rewriteBlocks } from "./blocks"
 import { today } from "./calendar"
 import { copyTemplate } from "./copy-pages"
 import {
@@ -125,6 +125,14 @@ export const builtInTemplates: BuiltInTemplate[] = [
       heading("Tautan dan bahan"),
       bullet(),
     ],
+  },
+  {
+    id: "ringkasan",
+    icon: "📊",
+    name: "Halaman ringkasan",
+    description: "Grafik, angka, dan tabel berdampingan",
+    title: "Ringkasan",
+    blocks: [block(DASHBOARD), block("paragraph")],
   },
 ]
 

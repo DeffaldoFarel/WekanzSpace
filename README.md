@@ -1,7 +1,7 @@
 # WekanzSpace
 
-Aplikasi catatan ala Notion: halaman bertingkat, editor blok, tabel (juga sebagai kanban, kalender, daftar, dan galeri),
-relasi, rumus, otomatisasi, tautan antar halaman, pencarian, dan ekspor ke Markdown dan CSV.
+Aplikasi catatan ala Notion: halaman bertingkat, editor blok, tabel (juga sebagai kanban, kalender, linimasa, daftar, galeri, dan grafik),
+relasi, rumus, otomatisasi, halaman ringkasan, tautan antar halaman, pencarian, dan ekspor ke Markdown dan CSV.
 Frontend React + Vite, backend [BaseForge](https://github.com/DeffaldoFarel/WekanzBaseForge).
 
 ## Menjalankan di komputer sendiri
@@ -51,6 +51,8 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/formula.ts` | Bahasa rumus: membaca, memeriksa jenis, dan daftar fungsinya |
 | `src/lib/summary.ts` | Hitungan atas satu kolom, untuk ringkasan dan bagian bawah tabel |
 | `src/lib/automation.ts` | Hitungan untuk tombol, aturan, baris berulang, dan pengingat |
+| `src/lib/chart.ts` | Isi dan sumbu grafik, serta rentang waktu linimasa |
+| `src/lib/dashboard.ts` | Susunan kartu di halaman ringkasan |
 | `src/lib/calendar.ts` | Hitungan hari dan bulan, serta bentuk isi sel tanggal |
 | `src/lib/snapshot.ts` | Membaca halaman beserta seluruh isinya, untuk ekspor dan duplikat |
 | `src/lib/export-files.ts`, `export.ts` | Susunan file ekspor, lalu pembuatan ZIP |
@@ -60,7 +62,7 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/components/editor/` | Skema editor dan blok sendiri: tautan `@`, sorotan, daftar isi, tabel di tengah tulisan |
 | `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
-| `src/components/database/` | Tampilan tabel, kanban, kalender, daftar, galeri, dan kolom di halaman baris |
+| `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, dan kolom di halaman baris |
 | `src/lib/baseforge.ts` | Sesi login |
 
 SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya cek versi record,

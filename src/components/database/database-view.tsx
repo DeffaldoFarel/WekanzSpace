@@ -12,6 +12,7 @@ import { createRowFromTemplate } from "@/lib/templates"
 import {
   activeFilters,
   applyView,
+  colorColumn,
   dataColumns,
   searchRows,
   valuesFromFilters,
@@ -20,12 +21,15 @@ import {
 } from "@/lib/table"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
+import { ChartView } from "./chart-view"
 import { ListView } from "./list-view"
 import { RowTemplates } from "./row-templates"
 import { RulesControl } from "./rules-dialog"
 import { TableView } from "./table-view"
+import { TimelineView } from "./timeline-view"
 import { FilterControl, SearchControl, SortControl } from "./view-controls"
 import { ViewTabs, addMissingColumn } from "./view-tabs"
+import { viewTypes } from "./view-types"
 
 /** Tabel sebagai halamannya sendiri. Tampilan terakhir diingat di perangkat. */
 export function DatabasePage(
@@ -54,6 +58,8 @@ export type DatabaseViewProps = {
   viewId: string | null
   onSelectView: (id: string) => void
   className: string
+  /** Isinya saja, untuk kartu di halaman ringkasan. */
+  bare?: boolean
 }
 
 export function DatabaseView({
@@ -63,6 +69,7 @@ export function DatabaseView({
   viewId,
   onSelectView,
   className,
+  bare = false,
 }: DatabaseViewProps) {
   const { views } = database
   const {
@@ -127,8 +134,8 @@ export function DatabaseView({
   const keepShown = (id: string) =>
     setFresh((current) => ({ ...current, ids: new Set([...current.ids, id]) }))
   const addRow = async (template?: Page) => {
-    const extra =
-      view.type === "calendar" && column ? { [column.id]: today() } : {}
+    const dated = view.type === "calendar" || view.type === "timeline"
+    const extra = dated && column ? { [column.id]: today() } : {}
     setAdding(true)
     try {
       const id = template
@@ -161,32 +168,34 @@ export function DatabaseView({
 
   return (
     <div inert={!editable} className={className}>
-      <div className="flex flex-wrap items-center justify-end gap-1 border-b pb-1.5">
-        <ViewTabs database={database} active={view} onSelect={onSelectView} />
-        <SearchControl query={query} onChange={setQuery} />
-        <FilterControl
-          databaseId={database.id}
-          view={view}
-          columns={dataColumns(columns)}
-        />
-        <SortControl
-          databaseId={database.id}
-          view={view}
-          columns={dataColumns(columns)}
-        />
-        <RulesControl database={database} />
-        <div className="flex">
-          <Button size="sm" disabled={adding} onClick={() => void addRow()}>
-            <PlusIcon /> Baris baru
-          </Button>
-          <RowTemplates
-            database={database}
-            templates={templates}
-            disabled={adding}
-            onUse={(template) => void addRow(template)}
+      {!bare && (
+        <div className="flex flex-wrap items-center justify-end gap-1 border-b pb-1.5">
+          <ViewTabs database={database} active={view} onSelect={onSelectView} />
+          <SearchControl query={query} onChange={setQuery} />
+          <FilterControl
+            databaseId={database.id}
+            view={view}
+            columns={dataColumns(columns)}
           />
+          <SortControl
+            databaseId={database.id}
+            view={view}
+            columns={dataColumns(columns)}
+          />
+          <RulesControl database={database} />
+          <div className="flex">
+            <Button size="sm" disabled={adding} onClick={() => void addRow()}>
+              <PlusIcon /> Baris baru
+            </Button>
+            <RowTemplates
+              database={database}
+              templates={templates}
+              disabled={adding}
+              onUse={(template) => void addRow(template)}
+            />
+          </div>
         </div>
-      </div>
+      )}
       {view.type === "table" ? (
         <TableView
           key={view.id}
@@ -205,12 +214,20 @@ export function DatabaseView({
           rows={shown}
           sorted={sorted}
         />
+      ) : view.type === "chart" ? (
+        <ChartView
+          key={view.id}
+          databaseId={database.id}
+          view={view}
+          columns={columns}
+          rows={shown}
+        />
       ) : !column ? (
         <div className="flex flex-col items-start gap-3 py-6 text-sm">
           <p>
             {view.type === "board"
               ? "Kanban membutuhkan kolom pilihan untuk mengelompokkan kartu."
-              : "Kalender membutuhkan kolom tanggal."}
+              : `${viewTypes[view.type].label} membutuhkan kolom tanggal.`}
           </p>
           <Button
             variant="outline"
@@ -219,6 +236,16 @@ export function DatabaseView({
             <PlusIcon /> Tambah kolomnya
           </Button>
         </div>
+      ) : view.type === "timeline" ? (
+        <TimelineView
+          key={view.id}
+          databaseId={database.id}
+          view={view}
+          column={column}
+          color={colorColumn(view, columns)}
+          rows={shown}
+          onAdd={addCard}
+        />
       ) : view.type === "calendar" ? (
         <CalendarView
           key={view.id}
@@ -240,11 +267,13 @@ export function DatabaseView({
           onAdd={addCard}
         />
       )}
-      <p className="py-2 text-xs text-muted-foreground">
-        {filtered
-          ? `${shown.length} dari ${rows.length} baris`
-          : `${rows.length} baris`}
-      </p>
+      {!bare && (
+        <p className="py-2 text-xs text-muted-foreground">
+          {filtered
+            ? `${shown.length} dari ${rows.length} baris`
+            : `${rows.length} baris`}
+        </p>
+      )}
     </div>
   )
 }

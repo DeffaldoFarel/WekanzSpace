@@ -19,11 +19,6 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -70,11 +65,16 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Warna grafik, dipilih supaya tetap terbedakan bagi yang buta warna. */
+  --chart-blue: #257de0;
+  --chart-orange: #f47230;
+  --chart-aqua: #00b894;
+  --chart-yellow: #f2a600;
+  --chart-pink: #ee7fac;
+  --chart-green: #008a17;
+  --chart-purple: #6a4ce2;
+  --chart-red: #ec4647;
+  --chart-gray: #8a8a8a;
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -105,11 +105,15 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --chart-blue: #338ced;
+  --chart-orange: #e76624;
+  --chart-aqua: #00a888;
+  --chart-yellow: #d28e05;
+  --chart-pink: #e24d8b;
+  --chart-green: #0aac23;
+  --chart-purple: #9887ef;
+  --chart-red: #eb6263;
+  --chart-gray: #7d7d7d;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -180,12 +184,15 @@
     display: none;
   }
 }
-/* Tabel dan tombol di tengah tulisan memakai gaya aplikasi, bukan gaya teks editor.
+/* Tabel, ringkasan, dan tombol di tengah tulisan memakai gaya aplikasi, bukan gaya teks editor.
    Gaya aplikasi ada di dalam @layer, sedangkan gaya editor tidak. */
-.page-editor .bn-editor :is(.database-block, .action-button) {
+.page-editor .bn-editor :is(.database-block, .dashboard-block, .action-button) {
   white-space: normal;
 }
-.page-editor .bn-editor :is(.database-block, .action-button) * {
+.page-editor
+  .bn-editor
+  :is(.database-block, .dashboard-block, .action-button)
+  * {
   &,
   &::before,
   &::after {

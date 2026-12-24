@@ -19,6 +19,7 @@ import {
   addColumn,
   addView,
   changeView,
+  colorColumn,
   missingColumn,
   newView,
   removeView,
@@ -156,6 +157,26 @@ function ActiveTab({ database, view }: { database: Database; view: View }) {
                   {column.name || "Tanpa nama"}
                 </NativeSelectOption>
               ))}
+            </NativeSelect>
+          </label>
+        )}
+        {view.type === "timeline" && (
+          <label className="flex items-center justify-between gap-2 text-muted-foreground">
+            Warna dari
+            <NativeSelect
+              size="sm"
+              className="w-28 text-foreground"
+              value={colorColumn(view, database.columns)?.id ?? ""}
+              onChange={(event) => update({ color: event.target.value })}
+            >
+              <NativeSelectOption value="">Tanpa warna</NativeSelectOption>
+              {database.columns
+                .filter((c) => c.type === "select")
+                .map((column) => (
+                  <NativeSelectOption key={column.id} value={column.id}>
+                    {column.name || "Tanpa nama"}
+                  </NativeSelectOption>
+                ))}
             </NativeSelect>
           </label>
         )}

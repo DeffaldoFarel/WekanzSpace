@@ -118,6 +118,23 @@ export function shiftRange(value: string, days: number): string {
   })
 }
 
+/** Geser satu ujungnya. Ujung itu berhenti di ujung lainnya. */
+export function resizeRange(
+  value: string,
+  edge: "start" | "end",
+  days: number
+): string {
+  const range = parseRange(value)
+  if (!range || days === 0) return value
+  const { start, end } = range
+  const moved = shiftRange((edge === "end" && end) || start, days)
+  if (edge === "start") {
+    const last = end ?? start
+    return joinRange({ start: moved < last ? moved : last, end: last })
+  }
+  return joinRange({ start, end: moved > start ? moved : start })
+}
+
 const MONTHS =
   "jan feb mar apr mei jun jul agu sep okt nov des may aug ags oct dec".split(
     " "

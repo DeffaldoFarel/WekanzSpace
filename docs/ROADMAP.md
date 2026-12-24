@@ -17,7 +17,7 @@ Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Co
 | Template | ✅ | ✅ | ✅ | 4 |
 | Relasi antar tabel | ✅ | ✅ ¹ | ✅ | 6 |
 | Filter "dan" / "atau" | ✅ bertingkat | ❔ | 🟡 salah satu, tanpa tingkat | 5 |
-| Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | 🟡 daftar, galeri | 5 dan 8 |
+| Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | ✅ daftar, galeri, linimasa, grafik | 5 dan 8 |
 | Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
 | Offline | 🟡 per halaman, hanya di aplikasi | ❔ | ❌ | ditunda |
 | Rumus | ✅ | ✅ | ✅ | 6 |
@@ -68,10 +68,8 @@ Tombol di baris dan di halaman, pengingat tanggal di dalam aplikasi, baris berul
 
 Semuanya berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada, dengan fungsi terjadwal BaseForge.
 
-### 8. Melihat gambaran besar (ukuran: sedang)
-1. Tampilan linimasa untuk proyek dengan rentang tanggal.
-2. Grafik batang, garis, dan lingkaran dari isi tabel.
-3. Halaman ringkasan yang menggabungkan beberapa grafik dan tabel.
+### 8. Melihat gambaran besar: selesai
+Tampilan linimasa, grafik batang, garis, lingkaran, dan angka tunggal dari isi tabel, serta halaman ringkasan yang menyandingkan semuanya.
 
 ### 9. AI (ukuran: sedang)
 1. Merangkum dan memperbaiki tulisan di editor.

@@ -12,12 +12,13 @@ import {
   type DefaultReactSuggestionItem,
 } from "@blocknote/react"
 import {
+  LayoutDashboardIcon,
   LightbulbIcon,
   ListTreeIcon,
   MousePointerClickIcon,
 } from "lucide-react"
 import { viewTypes } from "@/components/database/view-types"
-import { BUTTON, CALLOUT, DATABASE, TOC } from "@/lib/blocks"
+import { BUTTON, CALLOUT, DASHBOARD, DATABASE, TOC } from "@/lib/blocks"
 import type { ViewType } from "@/lib/table"
 import type { Editor } from "./schema"
 
@@ -27,6 +28,8 @@ const views: Record<ViewType, { title: string; aliases: string[] }> = {
   calendar: { title: "Kalender", aliases: ["calendar", "database"] },
   list: { title: "Daftar baris", aliases: ["list view", "database"] },
   gallery: { title: "Galeri", aliases: ["gallery", "database"] },
+  timeline: { title: "Linimasa", aliases: ["timeline", "gantt", "database"] },
+  chart: { title: "Grafik", aliases: ["chart", "diagram", "database"] },
 }
 
 function slashItems(editor: Editor): DefaultReactSuggestionItem[] {
@@ -66,6 +69,17 @@ function slashItems(editor: Editor): DefaultReactSuggestionItem[] {
       icon: <MousePointerClickIcon size={18} />,
       onItemClick: () => {
         insertOrUpdateBlockForSlashMenu(editor, { type: BUTTON })
+      },
+    },
+  ])
+  insert("Lanjutan", [
+    {
+      title: "Ringkasan",
+      subtext: "Beberapa grafik dan tabel berdampingan",
+      aliases: ["dashboard", "dasbor", "summary"],
+      icon: <LayoutDashboardIcon size={18} />,
+      onItemClick: () => {
+        insertOrUpdateBlockForSlashMenu(editor, { type: DASHBOARD })
       },
     },
   ])

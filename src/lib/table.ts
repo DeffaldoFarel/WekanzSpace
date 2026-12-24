@@ -120,13 +120,36 @@ export type Filter = {
   value: Value
 }
 export type Sort = { column: string; direction: "asc" | "desc" }
-export type ViewType = "table" | "board" | "calendar" | "list" | "gallery"
+export const VIEW_TYPES = [
+  "table",
+  "board",
+  "calendar",
+  "timeline",
+  "list",
+  "gallery",
+  "chart",
+] as const
+export type ViewType = (typeof VIEW_TYPES)[number]
+
+export type ChartSettings = {
+  kind: "bar" | "line" | "pie" | "number"
+  /** Untuk kelompok tanggal. */
+  interval: "day" | "week" | "month" | "year"
+  /** Kolom yang dihitung; kosong berarti jumlah barisnya. */
+  measure?: string
+  calculation: Calculation
+}
 export type View = {
   id: string
   name: string
   type: ViewType
-  /** Kolom pilihan untuk kelompok kanban, atau kolom tanggal untuk kalender. */
+  /** Kolom kelompok kanban dan grafik, atau tanggal kalender dan linimasa. */
   column?: string
+  /** Kolom pilihan yang mewarnai linimasa; "" berarti tanpa warna. */
+  color?: string
+  /** Panjang waktu yang terlihat di linimasa. */
+  scale?: "month" | "quarter" | "year"
+  chart?: ChartSettings
   filters: Filter[]
   /** "any": cukup satu filter yang cocok. Bawaannya semua harus cocok. */
   match?: "all" | "any"
@@ -549,11 +572,12 @@ export function valuesFromFilters(view: View, columns: Column[]): Values {
   return values
 }
 
-// ── Kanban dan kalender ──────────────────────────────────────────────────────
+// ── Tampilan yang disusun menurut sebuah kolom ───────────────────────────────
 
 const VIEW_COLUMN: Partial<Record<ViewType, ColumnType>> = {
   board: "select",
   calendar: "date",
+  timeline: "date",
 }
 
 /** Kolom yang bisa dipakai tampilan ini untuk menyusun barisnya. */
@@ -564,6 +588,13 @@ export const viewColumns = (view: View, columns: Column[]) =>
 export function viewColumn(view: View, columns: Column[]): Column | undefined {
   const candidates = viewColumns(view, columns)
   return candidates.find((c) => c.id === view.column) ?? candidates[0]
+}
+
+/** Kolom pilihan yang mewarnai linimasa; bawaannya yang pertama. */
+export function colorColumn(view: View, columns: Column[]): Column | undefined {
+  if (view.color === "") return undefined
+  const candidates = columns.filter((c) => c.type === "select")
+  return candidates.find((c) => c.id === view.color) ?? candidates[0]
 }
 
 /** Baris per nilai kolomnya, dengan urutan yang dipertahankan. */
@@ -578,17 +609,23 @@ export function groupRows(rows: Row[], column: Column): Map<Value, Row[]> {
   return groups
 }
 
-export function newView(type: ViewType, { views }: DatabaseConfig): View {
+export function newView(
+  type: ViewType,
+  { views }: DatabaseConfig,
+  name?: string
+): View {
   const names: Record<ViewType, string> = {
     table: "Tabel",
     board: "Kanban",
     calendar: "Kalender",
+    timeline: "Linimasa",
     list: "Daftar",
     gallery: "Galeri",
+    chart: "Grafik",
   }
   return {
     id: newId(),
-    name: uniqueName(names[type], views),
+    name: uniqueName(name ?? names[type], views),
     type,
     filters: [],
     sorts: [],
@@ -657,10 +694,21 @@ export const placeColumn =
 
 /** Hitungan bawah kolom `id` dipindah ke kolom `next`, atau dibuang. */
 function moveCalculation(view: View, id: string, next?: string): View {
-  if (!view.calculations?.[id]) return view
+  if (!view.calculations?.[id]) return { ...view }
   const { [id]: moved, ...calculations } = view.calculations
   if (next) calculations[next] = moved
   return { ...view, calculations }
+}
+
+/** Tampilan yang memakai kolom `id` memakai penggantinya. */
+function moveView(view: View, id: string, next: string): View {
+  const moved = moveCalculation(view, id, next)
+  if (view.column === id) moved.column = next
+  if (view.color === id) moved.color = next
+  if (view.chart?.measure === id) {
+    moved.chart = { ...view.chart, measure: next }
+  }
+  return moved
 }
 
 /**
@@ -719,7 +767,7 @@ export const replaceColumn =
             : c
       ),
       views: config.views.map((view) => ({
-        ...moveCalculation(view, id, column.id),
+        ...moveView(view, id, column.id),
         sorts: view.sorts.map((s) =>
           s.column === id ? { ...s, column: column.id } : s
         ),
