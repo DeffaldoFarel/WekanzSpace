@@ -174,16 +174,29 @@ export const onContent = (listener: typeof contentListener) => {
   contentListener = listener
 }
 
+const contentData = (value: Blocks) => ({
+  content: value,
+  text: blocksToText(value),
+})
+
+/** Record isi untuk halaman yang belum punya isi. ID-nya sama dengan halamannya. */
+export const newContent = (page: string, value: Blocks) => ({
+  ...contentData(value),
+  userId: userId(),
+  page,
+})
+
 export async function saveContent(
   page: string,
   value: Blocks,
   version: string
 ): Promise<string> {
-  const data = { content: value, text: blocksToText(value) }
   const record = await saveVersioned(() =>
     version
-      ? contents().update(page, data, { expectedUpdated: version })
-      : contents().createWithId(page, { ...data, userId: userId(), page })
+      ? contents().update(page, contentData(value), {
+          expectedUpdated: version,
+        })
+      : contents().createWithId(page, newContent(page, value))
   )
   return record.updated
 }

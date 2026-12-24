@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { Field } from "@/components/form"
 import { Button } from "@/components/ui/button"
-import { bf, requestEmail, useCurrentUser } from "@/lib/baseforge"
+import { bf, returnTo, useCurrentUser } from "@/lib/baseforge"
 import { useSubmit } from "@/lib/use-submit"
 
 function AuthForm({
@@ -111,7 +111,9 @@ export function RegisterPage() {
       title="Buat akun"
       action="Daftar"
       onSubmit={async ({ name, email, password }) => {
-        await bf.auth.register(email, password, name)
+        // Link verifikasi di email otomatis kembali ke aplikasi ini.
+        const back = returnTo("/")
+        await bf.auth.register(email, password, name, undefined, back)
       }}
       footer={
         <span>
@@ -157,7 +159,7 @@ export function ForgotPasswordPage() {
       title="Lupa kata sandi"
       action="Kirim tautan"
       onSubmit={async ({ email }) => {
-        await requestEmail("request-password-reset", email, "/reset-password")
+        await bf.auth.requestPasswordReset(email, returnTo("/reset-password"))
         setSentTo(email)
       }}
       footer={back}

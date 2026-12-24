@@ -4,6 +4,7 @@ import {
   ClientResponseError,
   LocalStorageAuthStore,
   type AuthUser,
+  type BatchRequest,
 } from "@wekanz/baseforge"
 import { ConflictError } from "./auto-saver"
 
@@ -22,40 +23,8 @@ export async function saveVersioned<T>(save: () => Promise<T>): Promise<T> {
   }
 }
 
-const STORAGE_KEY = "wekanzspace_auth"
-
 /** Sesi login yang sama di semua tab. */
-class SharedAuthStore extends LocalStorageAuthStore {
-  /** Refresh terakhir gagal karena jaringan, bukan karena sesinya ditolak. */
-  keepSession = false
-
-  constructor() {
-    super(STORAGE_KEY)
-    window.addEventListener("storage", (event) => {
-      if (event.key === STORAGE_KEY || event.key === null) this.reload()
-    })
-  }
-
-  reload() {
-    this._token = ""
-    this._refreshToken = ""
-    this._user = null
-    this.load()
-    this.notify()
-  }
-
-  override clear() {
-    // SDK mengosongkan sesi setiap kali refresh gagal, termasuk saat internet
-    // putus. Pengguna tidak boleh keluar hanya karena itu.
-    if (this.keepSession) {
-      this.keepSession = false
-      return
-    }
-    super.clear()
-  }
-}
-
-const store = new SharedAuthStore()
+const store = new LocalStorageAuthStore("wekanzspace_auth")
 
 export const bf = new BaseForge({
   baseUrl: import.meta.env.VITE_BASEFORGE_URL,
@@ -63,39 +32,30 @@ export const bf = new BaseForge({
   authStore: store,
 })
 
-// Refresh token hanya berlaku sekali. Tanpa kunci antar-tab, dua tab yang
-// memakainya bersamaan membuat salah satunya ditolak dan pengguna keluar.
-const refresh = bf.auth.refresh.bind(bf.auth)
-bf.auth.refresh = () => {
-  const stale = store.refreshToken
-  return navigator.locks.request("wekanzspace-refresh", async () => {
-    store.keepSession = false
-    store.reload()
-    if (store.user && store.refreshToken && store.refreshToken !== stale) {
-      return {
-        user: store.user,
-        accessToken: store.token,
-        refreshToken: store.refreshToken,
-        expiresIn: 0,
-      }
-    }
-    try {
-      return await refresh()
-    } catch (error) {
-      store.keepSession =
-        error instanceof ClientResponseError &&
-        (error.status === 0 || error.status === 429 || error.status >= 500)
-      throw error
-    }
-  })
-}
-
 export async function signOut() {
-  store.keepSession = false
   // Bila server tak terjangkau, SDK tetap menghapus sesi di perangkat ini.
   await bf.auth.logout().catch(() => {})
-  store.keepSession = false
-  store.clear()
+}
+
+/**
+ * Jalankan banyak perubahan dalam transaksi: sekaligus bila muat, selain itu
+ * bertahap dengan urutan yang sama. `onCommit` dipanggil tiap satu tersimpan.
+ */
+export async function inTransactions(
+  requests: BatchRequest[],
+  onCommit?: () => void
+) {
+  for (let start = 0; start < requests.length;) {
+    // Batas server: 200 operasi dan isi permintaan 10 MB.
+    let end = start
+    for (let size = 0; end < requests.length; end++) {
+      size += JSON.stringify(requests[end]).length
+      if (end > start && (end - start === 200 || size > 3_000_000)) break
+    }
+    await bf.batch(requests.slice(start, end))
+    onCommit?.()
+    start = end
+  }
 }
 
 const currentUser = () => (store.isValid ? store.user : null)
@@ -137,29 +97,10 @@ export async function fetchPrivateFile(url: string): Promise<Blob> {
   return response.blob()
 }
 
-/** Meminta email dengan tautan yang kembali ke aplikasi ini. */
-export async function requestEmail(
-  kind: "request-verification" | "request-password-reset",
-  email: string,
-  returnTo: string
-) {
-  let response: Response
-  try {
-    response = await fetch(`${bf.baseUrl}/api/p/${bf.projectId}/auth/${kind}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email,
-        redirectTo: new URL(returnTo, window.location.origin).href,
-      }),
-    })
-  } catch {
-    throw new ClientResponseError(0, "Network request failed")
-  }
-  if (!response.ok) {
-    throw new ClientResponseError(response.status, response.statusText)
-  }
-}
+/** Tautan di email kembali ke halaman `path` aplikasi ini. */
+export const returnTo = (path: string) => ({
+  redirectTo: new URL(path, window.location.origin).href,
+})
 
 const messages: Record<string, string> = {
   INVALID_CREDENTIALS: "Email atau kata sandi salah.",
@@ -175,5 +116,8 @@ export function errorMessage(error: unknown): string {
     if (error.status === 429)
       return "Terlalu banyak percobaan. Tunggu sebentar."
   }
-  return error instanceof Error ? error.message : "Terjadi kesalahan."
+  return error instanceof Error
+    ? // Nomor operasi di dalam batch tidak berarti bagi pengguna.
+      error.message.replace(/^requests\[\d+\]: /, "")
+    : "Terjadi kesalahan."
 }

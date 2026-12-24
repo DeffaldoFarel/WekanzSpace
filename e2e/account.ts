@@ -19,6 +19,13 @@ type Item = { id: string }
 const RECORDS =
   /\/api\/p\/[^/]+\/collections\/(\w+)\/records(?:\/([^/?]+))?(?:\?|$)/
 
+const BATCH = /\/api\/p\/[^/]+\/batch$/
+type BatchRequest = {
+  action: "create" | "update" | "delete"
+  collection: string
+  id?: string
+}
+
 /** Record yang dibuat di tiap jendela uji. */
 const created = new WeakMap<
   BrowserContext,
@@ -65,6 +72,41 @@ async function isolate(context: BrowserContext) {
     }
   }
 
+  const note = (collection: string, id: string) => {
+    own.records.add(id)
+    if (collection === "pages") {
+      own.pages.push(id)
+      noteCreated(id)
+    }
+  }
+
+  await context.route(BATCH, async (route) => {
+    const { requests } = route.request().postDataJSON() as {
+      requests: BatchRequest[]
+    }
+    const added = new Set(
+      requests.filter((r) => r.action === "create").map((r) => r.id)
+    )
+    const strayed = requests.filter(
+      (r) =>
+        r.action !== "create" && !own.records.has(r.id!) && !added.has(r.id)
+    )
+    if (strayed.length > 0) {
+      own.strayed.push(
+        ...strayed.map((r) => `${r.action} ${r.collection}/${r.id}`)
+      )
+      return route.abort()
+    }
+    const response = await route.fetch()
+    if (response.ok()) {
+      const { results } = await response.json()
+      requests.forEach((r, i) => {
+        if (r.action === "create") note(r.collection, results[i].record.id)
+      })
+    }
+    return route.fulfill({ response })
+  })
+
   await context.route(RECORDS, async (route) => {
     const request = route.request()
     const [, collection, id] = request.url().match(RECORDS)!
@@ -76,11 +118,7 @@ async function isolate(context: BrowserContext) {
       const response = await route.fetch()
       if (response.ok()) {
         const { record } = await response.json()
-        own.records.add(record.id)
-        if (collection === "pages") {
-          own.pages.push(record.id)
-          noteCreated(record.id)
-        }
+        note(collection, record.id)
       }
       return route.fulfill({ response })
     }

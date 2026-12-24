@@ -1,9 +1,15 @@
-import { ClientResponseError } from "@wekanz/baseforge"
+import { ClientResponseError, type BatchRequest } from "@wekanz/baseforge"
 import { toast } from "sonner"
-import { bf, errorMessage } from "./baseforge"
+import { bf, errorMessage, inTransactions } from "./baseforge"
 import { PAGE_LINK, fileRefs, isBlank, rewriteBlocks } from "./blocks"
 import { isCoverFile } from "./covers"
-import { downloadFile, saveContent, uploadFile, type Blocks } from "./documents"
+import {
+  downloadFile,
+  newContent,
+  saveContent,
+  uploadFile,
+  type Blocks,
+} from "./documents"
 import { createPage, deletePage, queryClient } from "./pages"
 import {
   lastPosition,
@@ -53,21 +59,13 @@ type ContentOptions = {
   text?: (text: string) => string
 }
 
-/**
- * Simpan `blocks` sebagai isi halaman baru `page`. Tautan ke halaman yang juga
- * disalin diarahkan ke salinannya.
- */
-async function copyContent(
+/** Arahkan tautan ke halaman dan file salinannya. */
+const relink = (
   blocks: Blocks,
-  page: string,
-  { copies = new Map(), text }: ContentOptions = {}
-) {
-  const files = new Map<string, string>()
-  for (const { url, name } of fileRefs(blocks)) {
-    const copy = await copyFile(url, name, page)
-    if (copy) files.set(url, copy)
-  }
-  const copied = rewriteBlocks(blocks, {
+  { copies = new Map(), text }: ContentOptions,
+  files: ReadonlyMap<string, string> = new Map()
+) =>
+  rewriteBlocks(blocks, {
     text,
     file: (url) => files.get(url) ?? url,
     database: (id) => copies.get(id) ?? id,
@@ -82,7 +80,19 @@ async function copyContent(
       return { ...original, href: `/p/${copy}${block ? `#${block}` : ""}` }
     },
   })
-  await saveContent(page, copied, "")
+
+/** Simpan `blocks` beserta salinan filenya sebagai isi halaman baru `page`. */
+async function copyContent(
+  blocks: Blocks,
+  page: string,
+  options: ContentOptions = {}
+) {
+  const files = new Map<string, string>()
+  for (const { url, name } of fileRefs(blocks)) {
+    const copy = await copyFile(url, name, page)
+    if (copy) files.set(url, copy)
+  }
+  await saveContent(page, relink(blocks, options, files), "")
 }
 
 /** Menyimpan `blocks` sebagai halaman baru di sebelah halaman asalnya. */
@@ -131,11 +141,29 @@ async function copyTree(
       .map(({ id, columns }) => [id, copyRelations(columns, copies)])
   )
 
-  let started = false
-  const copy = async (node: PageNode) => {
+  // Induk harus ada sebelum anaknya, jadi satu tingkat demi satu tingkat.
+  const nodes: PageNode[] = []
+  for (
+    let level = roots;
+    level.length > 0;
+    level = level.flatMap((node) => node.children)
+  ) {
+    nodes.push(...level)
+  }
+
+  const requests: BatchRequest[] = []
+  const create = (
+    collection: string,
+    id: string,
+    data: Record<string, unknown>
+  ) => requests.push({ action: "create", collection, id, data })
+  /** Yang punya file menyusul: file hanya bisa diunggah ke halaman yang ada. */
+  const withFiles: (() => Promise<void>)[] = []
+
+  for (const node of nodes) {
     const page = copies.get(node.id)!
     const blocks = contents.get(node.id) ?? []
-    await bf.collection("pages").createWithId(page, {
+    create("pages", page, {
       userId,
       ...look(node),
       reminders:
@@ -152,11 +180,9 @@ async function copyTree(
             template: Boolean(node.template && databases.has(node.parent!)),
           }),
     })
-    started = true
-    await copyCover(node, page)
     const database = databases.get(node.id)
     if (database) {
-      await bf.collection("databases").createWithId(page, {
+      create("databases", page, {
         userId,
         page,
         columns: relations.get(node.id)!.columns,
@@ -175,24 +201,31 @@ async function copyTree(
           calculated.values.get(node.id) ?? {}
         ) ?? values.get(node.id)
     if (properties && Object.keys(properties).length > 0) {
-      await bf.collection("page_properties").createWithId(page, {
+      create("page_properties", page, {
         userId,
         page,
         database: copies.get(node.parent!) ?? node.parent,
         properties,
       })
     }
-    if (!isBlank(blocks)) await copyContent(blocks, page, { copies, text })
+    if (isCoverFile(node.cover)) withFiles.push(() => copyCover(node, page))
+    if (isBlank(blocks)) continue
+    if (fileRefs(blocks).length > 0) {
+      withFiles.push(() => copyContent(blocks, page, { copies, text }))
+    } else {
+      create(
+        "page_contents",
+        page,
+        newContent(page, relink(blocks, { copies, text }))
+      )
+    }
   }
 
+  let started = false
   try {
-    // Induk harus ada sebelum anaknya, jadi satu tingkat demi satu tingkat.
-    let level = roots
-    while (level.length > 0) {
-      for (let i = 0; i < level.length; i += 6) {
-        await Promise.all(level.slice(i, i + 6).map(copy))
-      }
-      level = level.flatMap((node) => node.children)
+    await inTransactions(requests, () => (started = true))
+    for (let i = 0; i < withFiles.length; i += 6) {
+      await Promise.all(withFiles.slice(i, i + 6).map((copy) => copy()))
     }
   } catch (error) {
     // Salinan setengah jadi ikut terhapus bersama induknya. Bila induknya pun

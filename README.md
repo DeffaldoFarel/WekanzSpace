@@ -75,7 +75,10 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
 | `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, dan kolom di halaman baris |
-| `src/lib/baseforge.ts` | Sesi login |
+| `src/lib/baseforge.ts` | Sesi login dan perubahan banyak sekaligus dalam transaksi |
 
 SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya cek versi record,
-ganti kata sandi, dan hapus akun. Server BaseForge-nya juga harus versi yang punya ketiganya.
+ganti kata sandi, hapus akun, sesi yang aman antar-tab, dan batch. Server BaseForge-nya juga harus
+versi yang punya semuanya, termasuk `POST /api/p/:pid/batch`.
+
+Setelah SDK atau server BaseForge diperbarui, matikan lalu nyalakan lagi `npm run dev`.

@@ -40,7 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import {
   bf,
   errorMessage,
-  requestEmail,
+  returnTo,
   signOut,
   useCurrentUser,
 } from "@/lib/baseforge"
@@ -294,7 +294,7 @@ function AccountMenu() {
           <DropdownMenuItem
             onClick={() =>
               toast.promise(
-                requestEmail("request-verification", user.email, "/"),
+                bf.auth.requestVerification(user.email, returnTo("/")),
                 {
                   loading: "Mengirim…",
                   success: "Tautan verifikasi dikirim ke email Anda.",

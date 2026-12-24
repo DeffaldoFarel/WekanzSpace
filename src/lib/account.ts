@@ -1,5 +1,5 @@
 import { ClientResponseError } from "@wekanz/baseforge"
-import { bf } from "./baseforge"
+import { bf, inTransactions } from "./baseforge"
 import { clearDrafts } from "./documents"
 import { fetchPages } from "./pages"
 
@@ -22,9 +22,13 @@ export async function deleteAccount(password: string) {
     const ids = new Set(pages.map((page) => page.id))
     const roots = pages.filter((page) => !page.parent || !ids.has(page.parent))
     // Isi, file, dan sub-halamannya ikut terhapus di server.
-    for (const { id } of roots.length > 0 ? roots : pages.slice(0, 1)) {
-      await bf.collection("pages").delete(id)
-    }
+    await inTransactions(
+      (roots.length > 0 ? roots : pages.slice(0, 1)).map(({ id }) => ({
+        action: "delete",
+        collection: "pages",
+        id,
+      }))
+    )
   }
   await bf.auth.deleteAccount(password)
   clearDrafts(user.id)
