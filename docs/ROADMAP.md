@@ -9,7 +9,7 @@ Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan 
 | Fitur | Notion | Superhuman Docs | WekanzSpace | Tahap |
 | --- | --- | --- | --- | --- |
 | Halaman bertingkat dan editor blok | ✅ | ✅ | ✅ | 1 |
-| Riwayat halaman | ✅ ¹ | ❔ | ✅ 100 versi | 1 |
+| Riwayat halaman | ✅ ¹ | 🟡 versi lama bisa disalin; memulihkan seluruh dokumen lewat tim mereka | ✅ 100 versi | 1 |
 | Tampilan tabel, kanban, kalender | ✅ | ✅ | ✅ | 2 |
 | Ekspor | ✅ Markdown, CSV, HTML, PDF | 🟡 PDF, CSV | ✅ Markdown, CSV | 3 |
 | Tautan antar halaman | ✅ dengan backlink | ✅ | ✅ dengan backlink | 3 |
@@ -22,19 +22,28 @@ Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan 
 | Kunci halaman | ✅ | ❔ | ✅ | 4 |
 | Relasi antar tabel | ✅ | ✅ ¹ | ✅ | 6 |
 | Filter "dan" / "atau" | ✅ bertingkat | ❔ | ✅ bertingkat | 5 |
-| Kelompok baris, subtotal, warna otomatis ¹ | ✅ | ✅ | ✅ | 5 |
-| Blok sel, tempel dari Excel, tarik untuk mengisi ¹ | ✅ | ✅ | ✅ | 5 |
-| Sub-baris ¹ | ✅ | ✅ | ✅ | 5 |
-| Kolom gambar dan file ¹ | ✅ | ✅ | ✅ | 5 |
-| Tabel pivot | ❔ | ❔ | ✅ | 8 |
+| Impor | ✅ CSV, Word, Google Docs, Evernote, dan lain-lain | ✅ Excel, Notion | ❌ hanya tempel ke tabel | 5 |
+| Kelompok baris | ✅ dua tingkat | ✅ ke bawah dan ke samping | 🟡 satu tingkat | 5 |
+| Subtotal per kelompok | ❔ | ✅ | ✅ | 5 |
+| Warna otomatis | ✅ baris atau sel | ✅ | ✅ baris atau sel | 5 |
+| Memilih banyak sel dan mengisinya sekaligus | ✅ Ctrl+D, Ctrl+R | 🟡 salin lalu tempel | ✅ juga ditarik dan ditempel dari Excel | 5 |
+| Sub-baris | ✅ | ✅ | ✅ | 5 |
+| Ketergantungan antar tugas di linimasa | ✅ ¹ | ✅ | ❌ | usulan |
+| Kolom gambar dan file | ✅ | ✅ | ✅ | 5 |
+| Kolom waktu dibuat, waktu diubah, dan nomor otomatis | ✅ | ✅ ¹ | ❌ | usulan |
+| Tabel pivot dengan total baris dan kolom | ❔ | ❌ hanya kelompok | ✅ | 8 |
 | Rumus yang membaca tabel lain langsung ¹ | 🟡 lewat relasi | ✅ | ✅ | 6 |
-| Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | ✅ daftar, galeri, linimasa, grafik | 5 dan 8 |
+| Rumus dan kontrol di tengah tulisan | ❔ | ✅ kontrol; rumus ¹ | ❌ | usulan |
+| Fungsi daftar (map, filter) dan regex di rumus | ✅ | ✅ ¹ | ❌ | usulan |
+| Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta, feed | ✅ kartu, detail, linimasa, grafik, awan kata | ✅ daftar, galeri, linimasa, grafik, pivot | 5 dan 8 |
 | Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
-| Offline | 🟡 per halaman, hanya di aplikasi | ❔ | ❌ | ditunda |
+| Offline | 🟡 per halaman, hanya di aplikasi | 🟡 aplikasi macOS dan mobile | ❌ | ditunda |
 | Rumus | ✅ | ✅ | ✅ | 6 |
 | Tombol dan otomatisasi | ✅ | ✅ | ✅ | 7 |
-| Formulir | ✅ | ✅ | 🟡 hanya untuk diisi sendiri | 5 |
-| Tab, blok tersinkron, rumus matematika, Mermaid ¹ | ✅ | ❔ | ✅ | 4 |
+| Otomatisasi terjadwal tanpa aplikasi terbuka | ✅ harian, mingguan | ✅ per jam, harian, mingguan | ❌ | usulan |
+| Formulir | ✅ | ✅ pertanyaan bersyarat (berbayar) | 🟡 hanya untuk diisi sendiri | 5 |
+| Tab, blok tersinkron, rumus matematika, Mermaid | ✅ ¹ | ❔ | ✅ | 4 |
+| Jumlah kata | ✅ | ❔ | ❌ | usulan |
 | AI | ✅ agen otomatis | ✅ | ❌ | 9 |
 | Sambungan ke layanan lain | ✅ | ✅ ratusan Packs | ❌ | 9 |
 | Terbitkan halaman ke publik | ✅ ¹ | ✅ | ❌ | pilihan |
@@ -125,5 +134,5 @@ Pemasangan di VPS, aplikasi desktop dan mobile (Tauri), dan mode offline. Selama
 Ketiganya dibuat untuk perusahaan, sedangkan WekanzSpace saat ini dipakai sendiri.
 
 ## Sumber
-- Notion: [ekspor](https://www.notion.com/help/export-your-content), [tampilan dan filter](https://www.notion.com/help/views-filters-and-sorts), [backlink](https://www.notion.com/help/create-links-and-backlinks), [offline](https://www.notion.com/help/guides/working-offline-in-notion-everything-you-need-to-know), [fitur](https://www.notion.com/product/all-features), [rilis Oktober 2026](https://www.notion.com/releases/2026-10-19)
-- Superhuman Docs: [perubahan nama](https://blog.superhuman.com/introducing-superhuman-docs/), [ekspor](https://help.superhuman.com/hc/en-us/articles/46210158886157-Overview-Export-data-from-Coda), [aplikasi desktop](https://help.superhuman.com/hc/en-us/articles/46875595711117-Superhuman-Docs-desktop-app), [aplikasi mobile](https://help.superhuman.com/hc/en-us/articles/46210352203021-Use-the-Superhuman-Docs-mobile-app), [tautan](https://help.coda.io/en/articles/10372044-add-links-to-docs-pages-tables-and-headings), [pembaruan Juli 2026](https://connect.superhuman.com/t/changelog-july-2026/61169)
+- Notion: [jenis kolom](https://www.notion.com/help/database-properties), [pintasan](https://www.notion.com/help/keyboard-shortcuts), [fungsi rumus](https://www.notion.com/help/formula-syntax), [impor](https://www.notion.com/help/import-data-into-notion), [otomatisasi](https://www.notion.com/help/database-automations), [rilis 16 Desember 2026](https://www.notion.com/releases/2026-12-16), [ekspor](https://www.notion.com/help/export-your-content), [tampilan dan filter](https://www.notion.com/help/views-filters-and-sorts), [backlink](https://www.notion.com/help/create-links-and-backlinks), [offline](https://www.notion.com/help/guides/working-offline-in-notion-everything-you-need-to-know), [fitur](https://www.notion.com/product/all-features), [rilis Oktober 2026](https://www.notion.com/releases/2026-10-19)
+- Superhuman Docs: [sub-baris](https://help.coda.io/hc/en-us/articles/39555859957517-Add-subitems-within-your-table), [kelompok](https://help.coda.io/hc/en-us/articles/39555998163725-Group-your-table-data), [subtotal](https://help.coda.io/hc/en-us/articles/39555846704269-Summarize-table-data), [linimasa](https://help.coda.io/hc/en-us/articles/39555914336781-Create-a-timeline-chart), [otomatisasi](https://help.coda.io/hc/en-us/articles/39555778179853-Automations-in-Coda), [kontrol](https://help.coda.io/en/articles/1223567-canvas-control-basics), [riwayat](https://help.coda.io/en/articles/1334915-view-and-copy-doc-history), [impor Notion](https://help.coda.io/hc/en-us/articles/39555877558925-Import-Notion-data-into-Coda), [tabel Agustus 2026](https://connect.superhuman.com/t/new-in-docs-6-table-updates-that-make-building-easier/61269), [formulir September 2026](https://connect.superhuman.com/t/new-in-docs-forms-and-layouts-updates/61470), [ringkasan rilis pihak ketiga](https://releasebot.io/updates/coda), [perubahan nama](https://blog.superhuman.com/introducing-superhuman-docs/), [ekspor](https://help.superhuman.com/hc/en-us/articles/46210158886157-Overview-Export-data-from-Coda), [aplikasi desktop](https://help.superhuman.com/hc/en-us/articles/46875595711117-Superhuman-Docs-desktop-app), [aplikasi mobile](https://help.superhuman.com/hc/en-us/articles/46210352203021-Use-the-Superhuman-Docs-mobile-app), [tautan](https://help.coda.io/en/articles/10372044-add-links-to-docs-pages-tables-and-headings), [pembaruan Juli 2026](https://connect.superhuman.com/t/changelog-july-2026/61169)
