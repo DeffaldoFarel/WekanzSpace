@@ -15,7 +15,7 @@ npm run dev
 ```
 
 Buka http://localhost:5173. Perintah itu sekaligus menyalakan BaseForge di port 5120 dan
-menyiapkan koleksinya. Datanya ada di `.baseforge/`, terpisah dari BaseForge lain.
+menyiapkan koleksinya, juga setiap kali isi `backend/` berubah. Datanya ada di `.baseforge/`, terpisah dari BaseForge lain.
 
 Email tidak benar-benar dikirim saat lokal; isinya masuk kotak keluar BaseForge.
 
