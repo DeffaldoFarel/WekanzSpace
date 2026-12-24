@@ -149,6 +149,7 @@ function PageView({
   const table = databases.find((d) => d.id === page.parent)
   const editStatus = useEditStatus()
   const editor = useRef<EditorHandle>(null)
+  const article = useRef<HTMLElement>(null)
   const [count, setCount] = useState<ReturnType<EditorHandle["count"]>>()
   const [contentStatus, setContentStatus] = useState<SaveStatus>("saved")
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -317,9 +318,19 @@ function PageView({
       )}
       {/* Kerangka tulisan menempati ruang di samping artikelnya. Sampulnya ikut
           di sini, supaya ikon yang menjorok ke sana tidak menutupi tombolnya. */}
-      <div className="relative">
+      <div
+        className={cn("relative", editable && "min-h-[calc(100%-2.75rem)]")}
+        // Klik di ruang kosong bawah tulisan melanjutkan menulis di sana.
+        onMouseDown={(event) => {
+          const { target, currentTarget, button, clientY } = event
+          const blank = target === currentTarget || target === article.current
+          if (!editable || button !== 0 || !blank) return
+          if (editor.current?.focusBelow(clientY)) event.preventDefault()
+        }}
+      >
         <PageCover page={page} editable={editable} />
         <article
+          ref={article}
           data-font={database ? undefined : layout.font}
           data-small={(!database && layout.small) || undefined}
           className={cn(

@@ -25,6 +25,7 @@ import { VersionHistory } from "@/components/version-history"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { blocksToText, countText } from "@/lib/block-text"
+import { isBlank } from "@/lib/blocks"
 import {
   discardDocument,
   hasNewerVersion,
@@ -43,6 +44,8 @@ import type { SaveStatus } from "@/lib/auto-saver"
 
 export type EditorHandle = {
   focus: () => void
+  /** Lanjut menulis di baris kosong terakhir, bila `y` ada di bawah tulisan. */
+  focusBelow: (y: number) => boolean
   count: () => ReturnType<typeof countText>
 }
 
@@ -145,6 +148,17 @@ function LoadedEditor({
       focus: () => {
         editor.setTextCursorPosition(editor.document[0], "start")
         editor.focus()
+      },
+      focusBelow: (y) => {
+        const bottom = editor.domElement?.getBoundingClientRect().bottom
+        if (bottom === undefined || y < bottom) return false
+        const last = editor.document[editor.document.length - 1]
+        const line = isBlank([last] as Blocks)
+          ? last
+          : editor.insertBlocks([{ type: "paragraph" }], last, "after")[0]
+        editor.setTextCursorPosition(line, "start")
+        editor.focus()
+        return true
       },
       count: () => countText(blocksToText(editor.document)),
     }

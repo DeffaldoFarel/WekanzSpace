@@ -448,3 +448,39 @@ test("Delete di atas tabel tidak menghapusnya; di sampah hanya bisa dilihat", as
   await expect(editor(page)).toContainText("is in the Trash")
   await expect(page.getByRole("button", { name: "Add icon" })).toHaveCount(0)
 })
+
+test("klik ruang kosong di bawah tulisan melanjutkan di baris baru", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createPage(page, "Kosong", "Baris satu")
+  const blocks = editor(page).locator(".bn-block-outer")
+  const { width, height } = page.viewportSize()!
+  const click = () => page.mouse.click(width / 2, height - 20)
+
+  await click()
+  await expect(blocks).toHaveCount(2)
+  await click()
+  await page.keyboard.type("Baris dua")
+  await expect(blocks).toHaveText(["Baris satu", "Baris dua"])
+
+  // Di samping tulisan, klik tidak menambah apa pun.
+  await blocks.first().click()
+  const { y } = (await blocks.first().boundingBox())!
+  await page.mouse.click(width - 30, y + 10)
+  await expect(blocks).toHaveCount(2)
+
+  // Setelah blok yang bukan tulisan.
+  await blocks.last().click()
+  await page.keyboard.press("Control+End")
+  await page.keyboard.press("Enter")
+  await slash(page, "divider", /^Divider/)
+  await click()
+  await page.keyboard.type("Setelah garis")
+  await expect(blocks.last()).toHaveText("Setelah garis")
+  await expectSaved(page)
+
+  await pageMenu(page, "Lock page")
+  await click()
+  await expect(blocks.last()).toHaveText("Setelah garis")
+})
