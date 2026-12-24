@@ -46,9 +46,7 @@ test("tabel langsung jadi di halaman, dan namanya diketik di judulnya", async ({
 
   // Satu tampilan: tanpa tab, dan toolbarnya baru terlihat saat disorot.
   await expect(block.getByRole("group", { name: "Display" })).toHaveCount(0)
-  await block.getByRole("button", { name: "New row" }).click()
-  await page.keyboard.type("Beras")
-  await page.keyboard.press("Enter")
+  await addRow(page, "Beras")
   await expect(rowNames(page)).toHaveText(["Beras"])
   const filter = block.getByRole("button", { name: "Filter" })
   const opacity = () =>

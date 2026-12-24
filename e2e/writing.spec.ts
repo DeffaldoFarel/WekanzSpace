@@ -205,9 +205,15 @@ test("sorotan: isi di dalam kotak, ganti ikon, dan keluar dengan Enter", async (
   await expect(box).toContainText("baris kedua")
   await expect(box).not.toContainText("di luar kotak")
 
+  // Enter sebelum daftar emojinya selesai dimuat tetap memilih.
+  await page.route(/emoji-data/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.continue()
+  })
   await page.getByRole("button", { name: /Change callout icon/ }).click()
   await page.getByLabel("Search emoji").fill("warning")
   await page.keyboard.press("Enter")
+  await expect(page.getByText("Loading…")).toBeVisible()
   await expect(box).toContainText("⚠️")
   await expectSaved(page)
   await page.reload()

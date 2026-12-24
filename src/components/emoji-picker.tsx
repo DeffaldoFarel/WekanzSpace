@@ -1,5 +1,5 @@
 import { memo, useDeferredValue, useState, type ReactElement } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -8,6 +8,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { loadEmojis, searchEmojis, type Emoji } from "@/lib/emoji"
+
+const emojisQuery = queryOptions({
+  queryKey: ["emojis"],
+  queryFn: loadEmojis,
+  staleTime: Infinity,
+})
 
 /** Tombol `trigger` yang membuka pilihan emoji. */
 export function EmojiPicker({
@@ -53,12 +59,20 @@ function Emojis({
 }) {
   const [input, setInput] = useState("")
   const query = useDeferredValue(input.trim())
-  const { data: groups, isError } = useQuery({
-    queryKey: ["emojis"],
-    queryFn: loadEmojis,
-    staleTime: Infinity,
-  })
+  const { data: groups, isError } = useQuery(emojisQuery)
   const found = groups && query ? searchEmojis(groups, query) : null
+
+  const client = useQueryClient()
+  /** Pilih yang teratas; bila daftarnya belum dimuat, tunggu dulu. */
+  const pickFirst = async (box: HTMLInputElement) => {
+    const text = box.value
+    if (!text.trim()) return
+    const all = await client.ensureQueryData(emojisQuery).catch(() => [])
+    // Sementara menunggu, pilihannya bisa sudah ditutup atau diganti.
+    if (!box.isConnected || box.value !== text) return
+    const first = searchEmojis(all, text.trim())[0]
+    if (first) onSelect(first.emoji)
+  }
   return (
     <>
       <div className="flex gap-1.5 border-b p-2">
@@ -69,9 +83,9 @@ function Emojis({
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key !== "Enter" || !found?.[0]) return
+            if (event.key !== "Enter") return
             event.preventDefault()
-            onSelect(found[0].emoji)
+            void pickFirst(event.currentTarget)
           }}
         />
         {onRemove && (
