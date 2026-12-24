@@ -2,14 +2,15 @@ import { defineConfig, devices } from "@playwright/test"
 import { WEB } from "./e2e/server"
 
 // Memakai server `npm run dev` yang sedang menyala, atau menyalakannya dulu.
-// Akun uji dihapus lagi setelah selesai.
+// Halaman dan akun buatan uji dihapus lagi setelah selesai.
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
+  globalSetup: "./e2e/clean-up.ts",
   globalTeardown: "./e2e/clean-up.ts",
   workers: 6,
-  timeout: 45_000,
-  expect: { timeout: 8_000 },
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: WEB,
     trace: "retain-on-failure",

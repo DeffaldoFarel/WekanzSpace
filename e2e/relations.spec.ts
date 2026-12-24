@@ -1,5 +1,5 @@
 import fs from "node:fs"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
@@ -9,9 +9,10 @@ import {
   fill,
   openRow,
   panel,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 async function openDialog(page: Page, type: "Relasi" | "Ringkasan" | "Rumus") {
@@ -72,7 +73,7 @@ const open = async (page: Page, name: string) => {
 
 /** Tabel Proyek berisi Rumah dan Toko, dan Tugas yang terhubung dengannya. */
 async function projects(page: Page) {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Proyek")
   await addRow(page, "Rumah")
   await addRow(page, "Toko")
@@ -144,7 +145,7 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
 test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Belanja")
   await addColumn(page, "Angka", "Harga")
   await addColumn(page, "Angka", "Jumlah")
@@ -231,7 +232,7 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
 test("hitungan di bawah kolom mengikuti filter dan tersimpan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Kas")
   await addColumn(page, "Angka", "Nominal")
   for (const [name, value] of [

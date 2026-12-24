@@ -1,5 +1,5 @@
 import fs from "node:fs"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { strFromU8, unzipSync } from "fflate"
 import {
   PASSWORD,
@@ -15,6 +15,8 @@ import {
   sidebar,
   titleBox,
   uploadImage,
+  signIn,
+  test,
 } from "./helpers"
 
 const link = (page: Page, name: string) =>
@@ -61,7 +63,7 @@ test("tautan @: pilih, buka, ikut berganti nama, dan tautan balik", async ({
 }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
-  await register(page)
+  await signIn(page)
   await createPage(page, "Proyek Alfa")
   await createPage(page, "Proyek Beta")
   await createPage(page, "Rapat", "Kirim ke budi@contoh.com lalu")
@@ -98,7 +100,7 @@ test("tautan @: pilih, buka, ikut berganti nama, dan tautan balik", async ({
 test("tautan @ bertahan saat disalin, dan halaman yang hilang tidak merusak", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Tujuan")
   await createPage(page, "Sumber", "awal")
   await writeMention(page, "Tujuan")
@@ -128,7 +130,7 @@ test("tautan @ bertahan saat disalin, dan halaman yang hilang tidak merusak", as
 test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Satu")
   await createPage(page, "Dua")
   await expect(favorites(page)).toHaveCount(0)
@@ -152,7 +154,7 @@ test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
 test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Induk", "tulisan induk")
   await uploadImage(page)
   await addSubPage(page, "Induk", "Anak")
@@ -203,7 +205,7 @@ test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async (
 })
 
 test("ekspor satu halaman menjadi satu file Markdown", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Resep: nasi", "Bumbu halus")
   await page.keyboard.press("Enter")
   await page.keyboard.type("- bawang")
@@ -217,7 +219,7 @@ test("ekspor satu halaman menjadi satu file Markdown", async ({ page }) => {
 test("ekspor semua: halaman, tabel, lampiran, dan tautan antar file", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Induk", "tulisan induk")
   await uploadImage(page)
   await addSubPage(page, "Induk", "Anak")
@@ -330,13 +332,13 @@ test("hapus akun butuh kata sandi dan menghapus semuanya", async ({ page }) => {
 test("daftar halaman yang dimuat ulang tidak mengembalikan judul lama", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Lama")
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route("**/collections/pages/records/*", async (route) => {
     if (route.request().method() === "PATCH") await held
-    await route.continue()
+    await route.fallback()
   })
   await titleBox(page).fill("Baru")
   // Kembali ke tab ini memuat ulang daftarnya sebelum judulnya tersimpan.

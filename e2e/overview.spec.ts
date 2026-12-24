@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
@@ -10,9 +10,10 @@ import {
   fill,
   nameTable,
   panel,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const pad = (n: number) => String(n).padStart(2, "0")
@@ -34,7 +35,7 @@ const setStatus = async (page: Page, row: string, name: string) => {
 
 /** Tabel Belanja dengan status, tanggal, dan harga. */
 async function shopping(page: Page) {
-  await register(page)
+  await signIn(page)
   const url = await createTable(page, "Belanja")
   await addColumn(page, "Angka", "Harga")
   for (const [name, price, status] of [
@@ -215,7 +216,7 @@ test("halaman ringkasan menggabungkan grafik dan tabel", async ({ page }) => {
 })
 
 test("blok ringkasan ikut saat halamannya diduplikat", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Proyek")
   await editor(page).locator("p").last().click()
   await page.keyboard.type("/tabel data")

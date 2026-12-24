@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
@@ -12,6 +12,8 @@ import {
   saveStatus,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -20,7 +22,7 @@ const rowNames = (page: Page) =>
 test("mengisi semua jenis kolom dan bertahan setelah dimuat ulang", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Belanja")
   await addColumn(page, "Angka", "Harga")
   await addColumn(page, "Centang", "Lunas")
@@ -54,7 +56,7 @@ test("mengisi semua jenis kolom dan bertahan setelah dimuat ulang", async ({
 test("filter, urutan, dan baris baru yang mengikuti filter", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Tugas")
   await addColumn(page, "Angka", "Bobot")
   for (const [name, weight] of [
@@ -90,7 +92,7 @@ test("filter, urutan, dan baris baru yang mengikuti filter", async ({
 test("baris dibuka sebagai halaman lengkap dan tidak memenuhi sidebar", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   const table = await createTable(page, "Buku")
   await addRow(page, "Laskar Pelangi")
   await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah", "Buku"])
@@ -117,7 +119,7 @@ test("dua tab mengubah sel berbeda di baris yang sama", async ({
   page,
   context,
 }) => {
-  await register(page)
+  await signIn(page)
   const url = await createTable(page, "Bersama")
   await addColumn(page, "Teks", "Satu")
   await addColumn(page, "Teks", "Dua")
@@ -140,7 +142,7 @@ test("dua tab mengubah sel berbeda di baris yang sama", async ({
 })
 
 test("sel tersimpan setelah server kembali terhubung", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Putus")
   await addColumn(page, "Teks", "Isi")
   await addRow(page, "Baris")
@@ -158,7 +160,7 @@ test("sel tersimpan setelah server kembali terhubung", async ({ page }) => {
 test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Atur")
   await addRow(page, "Pertama")
   const headers = page.locator("thead button[aria-label^='Kolom']")
@@ -227,7 +229,7 @@ test("tabel tidak bisa dibaca atau diubah pengguna lain", async ({
     return seen
   }
   const owner = track(page)
-  await register(page)
+  await signIn(page)
   const id = (await createTable(page, "Rahasia")).split("/").pop()!
   await addColumn(page, "Teks", "Isi")
   await addRow(page, "Baris")

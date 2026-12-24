@@ -1,12 +1,13 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   createPage,
   editor,
   expectSaved,
   PNG,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 import { API } from "./server"
 
@@ -68,7 +69,7 @@ test.beforeEach(async ({ context }) => {
 
 test("tautan yang ditempel menjadi kartu, dan tersimpan", async ({ page }) => {
   const asked = await fakeSites(page, { [ARTICLE]: {} })
-  await register(page)
+  await signIn(page)
   await createPage(page, "Bacaan", "Pembuka")
   await page.keyboard.press("Enter")
   await paste(page, ARTICLE)
@@ -117,7 +118,7 @@ test("mengetik terus setelah menempel membiarkan tautannya", async ({
   page,
 }) => {
   const asked = await fakeSites(page)
-  await register(page)
+  await signIn(page)
   await createPage(page, "Catatan", "Lihat ")
   await paste(page, ARTICLE)
   await page.waitForTimeout(300)
@@ -140,7 +141,7 @@ test("video disematkan, diatur tingginya, dan diganti alamatnya", async ({
   page,
 }) => {
   await fakeSites(page, { "https://youtu.be/abc": {} })
-  await register(page)
+  await signIn(page)
   await createPage(page, "Tontonan", "/youtube")
   await page.getByRole("option", { name: /^Sematan/ }).click()
   const address = page.getByLabel("Alamat untuk disematkan")
@@ -191,7 +192,7 @@ test("situs yang melarang disematkan menjadi kartu", async ({ page }) => {
     [ARTICLE]: { frame: false },
     "https://bingkai.example/a": { frame: true },
   })
-  await register(page)
+  await signIn(page)
   await createPage(page, "Sumber", "Awal")
   await page.keyboard.press("Enter")
   await paste(page, ARTICLE)
@@ -208,7 +209,7 @@ test("situs yang melarang disematkan menjadi kartu", async ({ page }) => {
 
 test("alamat halaman sendiri menjadi tautan berjudul", async ({ page }) => {
   await fakeSites(page)
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Rencana")
   await createPage(page, "Indeks", "Awal")
   await page.keyboard.press("Enter")
@@ -222,7 +223,7 @@ test("halaman terkunci menampilkan kartu tanpa mengubahnya", async ({
   page,
 }) => {
   const asked = await fakeSites(page, { [ARTICLE]: {} })
-  await register(page)
+  await signIn(page)
   await createPage(page, "Kunci", ARTICLE)
   await page.keyboard.press("Space")
   await editor(page).locator(".bn-block-outer").first().hover()
@@ -242,7 +243,7 @@ test("halaman terkunci menampilkan kartu tanpa mengubahnya", async ({
 test("server menolak alamat internal dan yang belum masuk", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   const [request] = await Promise.all([
     page.waitForRequest(/\/api\/p\/[^/]+\/collections\//),
     page.reload(),

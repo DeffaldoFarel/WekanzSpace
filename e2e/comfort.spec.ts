@@ -1,12 +1,13 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import {
   createPage,
   editor,
   expectSaved,
   insertTable,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const blockWith = (page: Page | Locator, text: string) =>
@@ -37,7 +38,7 @@ test.beforeEach(async ({ context }) => {
 test("menu blok: ubah jenis, duplikat, dan tautan ke blok", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Catatan", "Belanja")
   await page.keyboard.press("Enter")
   await page.keyboard.type("Terakhir")
@@ -63,7 +64,7 @@ test("menu blok: ubah jenis, duplikat, dan tautan ke blok", async ({
 })
 
 test("blok pindah ke halaman lain beserta tabelnya", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Tujuan", "Isi lama")
   await createPage(page, "Asal", "Kalimat pindahan")
   const source = page.url()
@@ -96,7 +97,7 @@ test("blok pindah ke halaman lain beserta tabelnya", async ({ page }) => {
 })
 
 test("tanggal dan pengingat di tengah tulisan", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Rapat", "Kirim laporan ")
   await page.keyboard.type("@besok")
   await choose(page, /^Besok/)
@@ -133,7 +134,7 @@ test("tanggal dan pengingat di tengah tulisan", async ({ page }) => {
 })
 
 test("sub-halaman dari menu / dan dari @", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Induk", "Isi")
   await page.keyboard.press("Enter")
   await page.keyboard.type("/halaman")
@@ -161,7 +162,7 @@ test("sub-halaman dari menu / dan dari @", async ({ page }) => {
 })
 
 test("halaman: salin tautan, jumlah kata, dan kunci", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Resep", "Dua sendok gula pasir")
   await pageMenu(page, "Salin tautan")
   await expect(page.getByText("Tautan disalin.")).toBeVisible()
@@ -184,7 +185,7 @@ test("halaman: salin tautan, jumlah kata, dan kunci", async ({ page }) => {
 })
 
 test("kolom: buat, isi, atur lebar, dan bubar", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Banding", "Pembuka")
   await page.keyboard.press("Enter")
   await page.keyboard.type("/2 kolom")
@@ -264,7 +265,7 @@ test("tampilan halaman: lebar, huruf, dan kerangka di samping", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1700, height: 700 })
-  await register(page)
+  await signIn(page)
   await createPage(page, "Panduan", "# Persiapan")
   for (const line of [...Array(25).fill("Langkah"), "## Penutup"]) {
     await page.keyboard.press("Enter")

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   PNG,
   addColumn,
@@ -12,9 +12,10 @@ import {
   expectSaved,
   fill,
   panel,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -27,7 +28,7 @@ const changeType = async (page: Page, column: string, type: string) => {
 test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Acara")
   await addColumn(page, "Pilihan ganda", "Label")
   await addColumn(page, "Tautan", "Situs")
@@ -86,7 +87,7 @@ test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
 test("mengganti jenis kolom, dengan peringatan dan urungkan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Ubah")
   await addColumn(page, "Teks", "Nilai")
   for (const [name, value] of [
@@ -126,14 +127,14 @@ test("mengganti jenis kolom, dengan peringatan dan urungkan", async ({
 test("jenis kolom tidak berubah bila penyimpanan terputus", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Putus")
   await addColumn(page, "Teks", "Nilai")
   await addRow(page, "Satu")
   await fill(page, "Nilai", "Satu", "12")
   await expectSaved(page)
   await page.route("**/page_properties/records/**", (route) =>
-    route.request().method() === "PATCH" ? route.abort() : route.continue()
+    route.request().method() === "PATCH" ? route.abort() : route.fallback()
   )
   await changeType(page, "Nilai", "Angka")
   await expect(
@@ -148,7 +149,7 @@ test("jenis kolom tidak berubah bila penyimpanan terputus", async ({
 })
 
 test("baris digeser dengan mouse dan papan ketik", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Urut")
   for (const name of ["Satu", "Dua", "Tiga"]) await addRow(page, name)
   const row = (name: string) => page.locator("tr", { hasText: name })
@@ -174,7 +175,7 @@ test("baris digeser dengan mouse dan papan ketik", async ({ page }) => {
 })
 
 test("filter salah satu syarat, dan menelusuri isi sel", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Cari")
   await addColumn(page, "Teks", "Catatan")
   for (const [name, note] of [
@@ -206,7 +207,7 @@ test("filter salah satu syarat, dan menelusuri isi sel", async ({ page }) => {
 })
 
 test("tampilan daftar dan galeri", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Buku")
   for (const name of ["Satu", "Dua", "Tiga"]) await addRow(page, name)
   await cell(page, "Status", "Dua").click()
@@ -259,7 +260,7 @@ test("tampilan daftar dan galeri", async ({ page }) => {
 test("template baris mengisi kolom dan tulisan baris baru", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   const table = await createTable(page, "Bug")
   await page.getByRole("button", { name: "Template baris" }).click()
   await page.getByRole("button", { name: "Buat template" }).click()

@@ -1,5 +1,5 @@
 import fs from "node:fs"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { strFromU8, unzipSync } from "fflate"
 import {
   PNG,
@@ -11,9 +11,10 @@ import {
   expectSaved,
   fill,
   nameTable,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const cover = (page: Page) => page.getByTestId("cover")
@@ -53,7 +54,7 @@ async function uploadCover(page: Page) {
 test("ikon dan sampul: pasang, ganti, hapus, dan urungkan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Rumah")
   await setIcon(page, "rumah", "🏠")
   await expect(link(page, "Rumah")).toContainText("🏠")
@@ -83,13 +84,13 @@ test("ikon dan sampul: pasang, ganti, hapus, dan urungkan", async ({
 test("menambah ikon tidak mengembalikan judul yang sedang diketik", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Lama")
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route("**/collections/pages/records/*", async (route) => {
     if (route.request().postData()?.includes('"title"')) await held
-    await route.continue()
+    await route.fallback()
   })
   await titleBox(page).fill("Baru")
   await setIcon(page, "buku", "📕")
@@ -103,7 +104,7 @@ test("menambah ikon tidak mengembalikan judul yang sedang diketik", async ({
 })
 
 test("duplikat punya salinan sampulnya sendiri", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Asli")
   await uploadCover(page)
   await setIcon(page, "pantai", "🏖️")
@@ -130,7 +131,7 @@ test("duplikat punya salinan sampulnya sendiri", async ({ page }) => {
 })
 
 test("template bawaan mengisi tanggal hari ini", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await page.getByRole("button", { name: "Dari template" }).click()
   await page.getByRole("button", { name: /Jurnal harian/ }).click()
   const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "long" })
@@ -152,7 +153,7 @@ test("template bawaan mengisi tanggal hari ini", async ({ page }) => {
 test("template sendiri membawa sub-halaman dan masuk ke halaman tujuan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Laporan {tanggal}", "Ditulis hari {hari}")
   await link(page, "Laporan {tanggal}").hover()
   await page
@@ -189,7 +190,7 @@ test("template sendiri membawa sub-halaman dan masuk ke halaman tujuan", async (
 test("sorotan: isi di dalam kotak, ganti ikon, dan keluar dengan Enter", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Catatan")
   await titleBox(page).press("Enter")
   await slash(page, "sorotan", /Sorotan/)
@@ -216,7 +217,7 @@ test("sorotan: isi di dalam kotak, ganti ikon, dan keluar dengan Enter", async (
 })
 
 test("daftar isi mengikuti judul dan menggulir ke sana", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Panduan")
   await titleBox(page).press("Enter")
   await slash(page, "daftar isi", /Daftar isi/)
@@ -243,7 +244,7 @@ test("daftar isi mengikuti judul dan menggulir ke sana", async ({ page }) => {
 test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Beranda", "Sebelum tabel")
   await page.keyboard.press("Enter")
   await slash(page, "tabel data", /Tabel data/)
@@ -282,7 +283,7 @@ test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async
 test("kanban dan kalender dari tabel yang ada; pilihannya diingat halaman", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Tugas")
   await addRow(page, "Rapat")
   await createPage(page, "Beranda")
@@ -322,7 +323,7 @@ test("tabel yang ditampilkan: duplikat, ekspor, sampah, dan salin-tempel", async
 }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
-  await register(page)
+  await signIn(page)
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
   await slash(page, "tabel data", /Tabel data/)
@@ -367,7 +368,7 @@ test("tabel yang ditampilkan: duplikat, ekspor, sampah, dan salin-tempel", async
 test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Beranda")
   await titleBox(page).press("Enter")
   await slash(page, "tabel data", /Tabel data/)
@@ -403,7 +404,7 @@ test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async (
 })
 
 test("teks yang dipilih bisa diubah menjadi sorotan", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Catatan", "Ingat ini")
   await page.keyboard.press("Shift+Home")
   await page.locator(".bn-formatting-toolbar").getByRole("combobox").click()
@@ -415,7 +416,7 @@ test("teks yang dipilih bisa diubah menjadi sorotan", async ({ page }) => {
 test("Delete di atas tabel tidak menghapusnya; di sampah hanya bisa dilihat", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Beranda", "atas")
   await page.keyboard.press("Enter")
   await slash(page, "tabel data", /Tabel data/)

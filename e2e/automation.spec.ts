@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
@@ -8,9 +8,10 @@ import {
   editor,
   expectSaved,
   openRow,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const open = async (page: Page, name: string) => {
@@ -23,7 +24,7 @@ const setStatus = async (page: Page, row: string, name: string) => {
 }
 
 test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   const table = await createTable(page, "Tugas")
   await addColumn(page, "Tanggal", "Selesai pada")
   await addColumn(page, "Angka", "Kali")
@@ -102,7 +103,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
 })
 
 test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   const table = await createTable(page, "Rutin")
   await addColumn(page, "Tanggal", "Tenggat")
   await expectSaved(page)
@@ -155,7 +156,7 @@ test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {
 })
 
 test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Tagihan")
   await addColumn(page, "Tanggal", "Tenggat")
   await addRow(page, "Listrik")
@@ -212,7 +213,7 @@ test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {
 })
 
 test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Ide")
   const home = await createPage(page, "Beranda")
   const insert = async () => {

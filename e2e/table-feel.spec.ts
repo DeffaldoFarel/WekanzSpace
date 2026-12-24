@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
@@ -11,9 +11,10 @@ import {
   fill,
   nameTable,
   panel,
-  register,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -30,7 +31,7 @@ const columnMenu = async (page: Page, column: string, item: string) => {
 test("tabel langsung jadi di halaman, dan namanya diketik di judulnya", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Rumah")
   await titleBox(page).press("Enter")
   await page.keyboard.type("/tabel")
@@ -71,7 +72,7 @@ test("tabel langsung jadi di halaman, dan namanya diketik di judulnya", async ({
 })
 
 test("baris dibuka di panel samping, lalu diperbesar", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   const table = await createTable(page, "Buku")
   await addRow(page, "Satu")
   await addRow(page, "Dua")
@@ -117,7 +118,7 @@ test("baris dibuka di panel samping, lalu diperbesar", async ({ page }) => {
 })
 
 test("di layar sempit baris dibuka sebagai halaman", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Buku")
   await addRow(page, "Satu")
   await page.getByRole("button", { name: "Sembunyikan sidebar" }).click()
@@ -128,7 +129,7 @@ test("di layar sempit baris dibuka sebagai halaman", async ({ page }) => {
 })
 
 test("papan ketik: panah berpindah sel, Enter membukanya", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Belanja")
   await addColumn(page, "Angka", "Harga")
   await addColumn(page, "Centang", "Lunas")
@@ -176,7 +177,7 @@ test("papan ketik: panah berpindah sel, Enter membukanya", async ({ page }) => {
 test("banyak baris: ubah dan hapus sekaligus, lalu urungkan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Tugas")
   await addColumn(page, "Pilihan ganda", "Label")
   for (const name of ["Satu", "Dua", "Tiga"]) await addRow(page, name)
@@ -231,7 +232,7 @@ test("banyak baris: ubah dan hapus sekaligus, lalu urungkan", async ({
 test("menu kolom: sisipkan, duplikat, sembunyikan, dan bekukan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Belanja")
   await addRow(page, "Beras")
   await cell(page, "Status", "Beras").click()

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   addRow,
   addView,
@@ -8,8 +8,9 @@ import {
   expectSaved,
   fill,
   panel,
-  register,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 // Seluruh bulan dan daftar tanpa tanggal muat di layar, jadi bisa ditarik.
@@ -30,7 +31,7 @@ const undated = (page: Page) =>
   page.getByRole("region", { name: "Tanpa Tanggal" })
 
 test("baris dijadwalkan, digeser, dan dilepas tanggalnya", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Jadwal")
   await addRow(page, "Rapat")
   await fill(page, "Tanggal", "Rapat", `${month}-10`)
@@ -66,7 +67,7 @@ test("baris dijadwalkan, digeser, dan dilepas tanggalnya", async ({ page }) => {
 test("menambah di kalender, hari yang penuh, dan pindah bulan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Acara")
   await addView(page, "Kalender")
   const target = day(page, `${month}-15`)
@@ -114,7 +115,7 @@ test("menambah di kalender, hari yang penuh, dan pindah bulan", async ({
 })
 
 test("rentang tampil di setiap harinya dan digeser utuh", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Cuti")
   await addRow(page, "Liburan")
   await cell(page, "Tanggal", "Liburan").click()

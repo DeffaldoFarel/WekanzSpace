@@ -26,8 +26,10 @@ npm test          # logika inti
 npm run test:e2e  # alur lengkap di Chrome
 ```
 
-Uji di Chrome memakai server `npm run dev` yang sedang menyala, atau menyalakannya dulu. Tiap uji
-membuat akun `uji-…@example.com` sendiri, dan semuanya dihapus lagi beserta halamannya setelah selesai.
+Uji di Chrome memakai server `npm run dev` yang sedang menyala, atau menyalakannya dulu. Hampir semuanya
+masuk dengan satu akun dari `.baseforge/test-account.json` (`email` dan `password`, dibuat otomatis bila
+belum ada; boleh diisi akun sendiri). Uji hanya melihat dan menghapus halaman buatannya sendiri. Uji yang
+mengubah akun atau butuh pengguna lain memakai akun sekali pakai `uji-…@example.com`.
 
 Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 

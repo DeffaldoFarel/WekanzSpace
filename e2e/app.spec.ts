@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 import {
-  PASSWORD,
   PNG,
   createPage,
   editor,
@@ -10,12 +9,14 @@ import {
   saveStatus,
   sidebar,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 test("menulis, memuat ulang, keluar, lalu masuk lagi", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
-  const email = await register(page)
+  const { email, password } = await signIn(page)
   await createPage(page, "Catatan rapat", "Anggaran disetujui")
 
   await page.reload()
@@ -32,14 +33,14 @@ test("menulis, memuat ulang, keluar, lalu masuk lagi", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText(
     "Email atau kata sandi salah."
   )
-  await page.getByLabel("Kata sandi").fill(PASSWORD)
+  await page.getByLabel("Kata sandi").fill(password)
   await page.getByRole("button", { name: "Masuk" }).click()
   await expect(editor(page)).toContainText("Anggaran disetujui")
   expect(errors).toEqual([])
 })
 
 test("membuka halaman saja tidak menyimpan apa pun", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Diam", "isi")
   const writes: string[] = []
   page.on("request", (request) => {
@@ -52,7 +53,7 @@ test("membuka halaman saja tidak menyimpan apa pun", async ({ page }) => {
 })
 
 test("halaman bertingkat, seret, dan urutan bertahan", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Proyek")
   await createPage(page, "Ide")
   await createPage(page, "Arsip")
@@ -94,7 +95,7 @@ test("halaman bertingkat, seret, dan urutan bertahan", async ({ page }) => {
 })
 
 test("mencari judul dan isi, tanpa halaman di sampah", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Resep", "Nasi goreng kampung pedas")
   await createPage(page, "Belanja", "Beli kecap")
   await page.keyboard.press("Control+k")
@@ -115,7 +116,7 @@ test("mencari judul dan isi, tanpa halaman di sampah", async ({ page }) => {
 })
 
 test("sampah: pulihkan dan hapus permanen beserta isinya", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Induk")
   await sidebar(page).getByRole("link", { name: "Induk" }).hover()
   await page
@@ -151,7 +152,7 @@ test("gambar tampil lagi setelah dimuat ulang dan tidak bisa dibuka tanpa login"
   page,
   request,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Album")
   await titleBox(page).press("Enter")
   await page.keyboard.type("/gambar")
@@ -181,7 +182,7 @@ test("dua tab: perubahan yang lebih baru tidak pernah tertimpa diam-diam", async
   page,
   context,
 }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Bersama", "awal")
   const other = await context.newPage()
   await other.goto(url)
@@ -210,7 +211,7 @@ test("dua tab: perubahan yang lebih baru tidak pernah tertimpa diam-diam", async
 test("server terputus: tulisan bertahan walau tab dimuat ulang", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Kereta", "sebelum")
   await page.route("**/api/p/**", (route) => route.abort())
   await editor(page).getByText("sebelum").click()
@@ -231,7 +232,7 @@ test("server terputus: tulisan bertahan walau tab dimuat ulang", async ({
 })
 
 test("pengguna lain tidak bisa membuka halaman", async ({ page, browser }) => {
-  await register(page, "Ani")
+  await signIn(page)
   const url = await createPage(page, "Rahasia", "isi rahasia")
   const context = await browser.newContext()
   const stranger = await context.newPage()
@@ -246,7 +247,7 @@ test("sesi yang kedaluwarsa diperpanjang bersamaan di dua tab", async ({
   page,
   context,
 }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Sesi", "isi")
   const other = await context.newPage()
   await other.goto(url)
@@ -302,7 +303,7 @@ test("kembali ke tab lama memuat perubahan dari tab lain", async ({
   page,
   context,
 }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Segar", "awal")
   const other = await context.newPage()
   await other.goto(url)
@@ -327,7 +328,7 @@ const LONG =
 test("riwayat: isi yang terhapus bisa dilihat dan dipulihkan", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createPage(page, "Rendang", LONG)
   const history = page.getByRole("button", { name: "Riwayat halaman" })
   const dialog = page.getByRole("dialog")
@@ -369,7 +370,7 @@ test("riwayat: versi tab lain yang ditimpa tetap tersimpan", async ({
   page,
   context,
 }) => {
-  await register(page)
+  await signIn(page)
   const url = await createPage(page, "Timpa", "awal")
   const other = await context.newPage()
   await other.goto(url)

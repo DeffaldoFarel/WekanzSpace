@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { expect, type Locator, type Page } from "@playwright/test"
-import { admin } from "./server"
+import { admin, randomIp } from "./server"
+
+export { signIn, test } from "./account"
 
 export const PASSWORD = "rahasia-123"
 
@@ -10,16 +12,16 @@ export const PNG = Buffer.from(
   "base64"
 )
 
+/** Akun baru sekali pakai, untuk uji yang mengubah akun atau butuh orang lain. */
 export async function register(page: Page, name = "Uji") {
   // Bentuk alamat ini yang dibersihkan setelah uji selesai (clean-up.ts).
   const email = `uji-${randomUUID()}@example.com`
-  // BaseForge membatasi pendaftaran per alamat IP; tiap akun uji memakai IP sendiri.
-  const ip = Array.from({ length: 3 }, () => Math.floor(Math.random() * 256))
+  const ip = randomIp()
   await page.route("**/auth/register", (route) =>
     route.continue({
       headers: {
         ...route.request().headers(),
-        "x-forwarded-for": `10.${ip.join(".")}`,
+        "x-forwarded-for": ip,
       },
     })
   )

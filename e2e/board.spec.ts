@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   addRow,
   addView,
@@ -7,9 +7,10 @@ import {
   drag,
   expectSaved,
   panel,
-  register,
   saveStatus,
   titleBox,
+  signIn,
+  test,
 } from "./helpers"
 
 const group = (page: Page, name: string) =>
@@ -32,7 +33,7 @@ async function addCard(page: Page, to: string, ...names: string[]) {
 test("kartu dipindah antar kelompok dan diurutkan, lalu tampil di tabel", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Papan")
   await addRow(page, "Lama")
   await addView(page, "Kanban")
@@ -65,7 +66,7 @@ test("kartu dipindah antar kelompok dan diurutkan, lalu tampil di tabel", async 
 })
 
 test("menu kartu, kelompok baru, dan membuka kartu", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Menu")
   await addView(page, "Kanban")
   await addCard(page, "Belum", "Tugas")
@@ -97,7 +98,7 @@ test("menu kartu, kelompok baru, dan membuka kartu", async ({ page }) => {
 test("tampilan bisa diatur, dan kolom kelompok dibuat bila belum ada", async ({
   page,
 }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Atur")
   await page.getByRole("button", { name: "Kolom Status" }).click()
   await page.getByRole("button", { name: "Hapus kolom" }).click()
@@ -123,7 +124,7 @@ test("tampilan bisa diatur, dan kolom kelompok dibuat bila belum ada", async ({
 })
 
 test("pemindahan kartu tersimpan setelah koneksi pulih", async ({ page }) => {
-  await register(page)
+  await signIn(page)
   await createTable(page, "Putus")
   await addView(page, "Kanban")
   await addCard(page, "Belum", "Kartu")
