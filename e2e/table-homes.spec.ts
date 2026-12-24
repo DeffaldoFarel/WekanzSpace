@@ -1,0 +1,215 @@
+import { expect, type Page } from "@playwright/test"
+import {
+  addRow,
+  cell,
+  createPage,
+  editor,
+  expectSaved,
+  nameTable,
+  sidebar,
+  signIn,
+  test,
+  titleBox,
+} from "./helpers"
+
+const link = (page: Page, name: string) =>
+  sidebar(page).getByRole("link", { name, exact: true })
+const table = (page: Page) =>
+  editor(page).first().getByRole("region", { name: "Table Tugas" })
+const synced = (page: Page) =>
+  page.getByRole("region", { name: "Synced block" })
+const trashedToast = (page: Page) => page.getByText("“Tugas” moved to Trash.")
+const expand = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Expand ${name}`, exact: true }).click()
+
+async function slash(page: Page, query: string, option: RegExp) {
+  await page.keyboard.type(`/${query}`)
+  await page.getByRole("option", { name: option }).first().click()
+}
+
+/** Halaman "Rumah" dengan tabel "Tugas" yang terlihat di sidebar. */
+async function pageWithTable(page: Page) {
+  await createPage(page, "Rumah")
+  await titleBox(page).press("Enter")
+  await slash(page, "table view", /^Table view/)
+  await nameTable(page, "Tugas")
+  await addRow(page, "Satu")
+  await expectSaved(page)
+  await expand(page, "Rumah")
+  await expect(link(page, "Tugas")).toBeVisible()
+}
+
+async function blockMenu(page: Page, item: string) {
+  await table(page).getByLabel("Table name").hover()
+  await page.getByRole("button", { name: "Open block menu" }).click()
+  await page.getByRole("menuitem", { name: item, exact: true }).click()
+}
+
+/** Dua kali: yang pertama hanya memilih isi bloknya. */
+async function selectAll(page: Page) {
+  await titleBox(page).press("Enter")
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("ControlOrMeta+a")
+}
+
+test("tabel yang dihapus dari halaman hilang dari sidebar, dan bisa kembali", async ({
+  page,
+}) => {
+  await signIn(page)
+  await pageWithTable(page)
+
+  await blockMenu(page, "Delete")
+  await expect(table(page)).toHaveCount(0)
+  await expect(trashedToast(page)).toBeVisible()
+  await expect(link(page, "Tugas")).toHaveCount(0)
+
+  // Dari pemberitahuannya.
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expect(link(page, "Tugas")).toBeVisible()
+  await expectSaved(page)
+
+  // Dengan Ctrl+Z.
+  await blockMenu(page, "Delete")
+  await expect(link(page, "Tugas")).toHaveCount(0)
+  await editor(page).locator(".bn-block-outer").last().click()
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expect(link(page, "Tugas")).toBeVisible()
+  await expectSaved(page)
+
+  // Setelah menulis lagi, tabelnya kembali tanpa membuang tulisan itu.
+  await blockMenu(page, "Delete")
+  await expect(trashedToast(page).last()).toBeVisible()
+  await editor(page).locator(".bn-block-outer").last().click()
+  await page.keyboard.type("Tulisan baru")
+  await page.getByRole("button", { name: "Undo", exact: true }).last().click()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expect(link(page, "Tugas")).toBeVisible()
+  await expect(editor(page)).toContainText("Tulisan baru")
+
+  await expectSaved(page)
+  await blockMenu(page, "Delete")
+  await expect(link(page, "Tugas")).toHaveCount(0)
+  await expectSaved(page)
+  await page.getByRole("link", { name: "Trash" }).click()
+  await expect(page.getByRole("link", { name: /^Tugas Deleted/ })).toBeVisible()
+})
+
+test("tabel yang dipotong lalu ditempel pindah ke halaman barunya", async ({
+  page,
+}) => {
+  await signIn(page)
+  await pageWithTable(page)
+  await selectAll(page)
+  await page.keyboard.press("ControlOrMeta+x")
+  await expect(link(page, "Tugas")).toHaveCount(0)
+
+  await createPage(page, "Tujuan")
+  await titleBox(page).press("Enter")
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expand(page, "Tujuan")
+  await expect(link(page, "Tugas")).toHaveCount(1)
+  await table(page).getByRole("link", { name: "Open as full page" }).click()
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Tujuan" })
+  ).toBeVisible()
+})
+
+test("tabel yang masih tampil di halaman lain tidak dibuang", async ({
+  page,
+}) => {
+  await signIn(page)
+  await pageWithTable(page)
+  await createPage(page, "Lain")
+  const linkTable = async () => {
+    await slash(page, "linked view", /^Linked view/)
+    await page.keyboard.type("Tugas")
+    await page.getByRole("option", { name: "Tugas", exact: true }).click()
+    await expect(cell(page, "Name", "Satu")).toBeVisible()
+    await expectSaved(page)
+  }
+  await titleBox(page).press("Enter")
+  await linkTable()
+
+  // Yang dihapus hanya tampilannya.
+  await blockMenu(page, "Delete")
+  await expect(table(page)).toHaveCount(0)
+  await expectSaved(page)
+  await page.waitForTimeout(1500)
+  await expect(link(page, "Tugas")).toBeVisible()
+  await expect(trashedToast(page)).toHaveCount(0)
+  await editor(page).locator(".bn-block-outer").last().click()
+  await linkTable()
+
+  // Yang dihapus rumahnya: tabelnya pindah ke halaman yang menampilkannya.
+  await link(page, "Rumah").click()
+  await expect(titleBox(page)).toHaveValue("Rumah")
+  await blockMenu(page, "Delete")
+  await expect(
+    page.getByText("“Tugas” moved to “Lain”, which still shows it.")
+  ).toBeVisible()
+  await expand(page, "Lain")
+  await link(page, "Tugas").click()
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Lain" })
+  ).toBeVisible()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+})
+
+test("tabel di synced block ikut terbuang hanya bila synced block-nya hilang", async ({
+  page,
+}) => {
+  await signIn(page)
+  await pageWithTable(page)
+  await table(page).getByLabel("Table name").hover()
+  await page.getByRole("button", { name: "Open block menu" }).click()
+  await page.getByRole("menuitem", { name: "Turn into" }).hover()
+  await page.getByRole("menuitem", { name: "Synced block" }).click()
+  await expect(synced(page)).toBeVisible()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expectSaved(page)
+  await page.waitForTimeout(1500)
+  await expect(link(page, "Tugas")).toBeVisible()
+
+  await synced(page)
+    .getByRole("button", { name: "Synced", exact: true })
+    .hover()
+  await page.getByRole("button", { name: "Open block menu" }).click()
+  await page.getByRole("menuitem", { name: "Delete" }).click()
+  await expect(synced(page)).toHaveCount(0)
+  await expect(link(page, "Tugas")).toHaveCount(0)
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expect(link(page, "Tugas")).toBeVisible()
+})
+
+test("memulihkan versi lama halaman ikut mengembalikan tabelnya", async ({
+  page,
+}) => {
+  await signIn(page)
+  await pageWithTable(page)
+  await editor(page).locator(".bn-block-outer").last().click()
+  await page.keyboard.type(
+    "Catatan yang cukup panjang supaya versinya tercatat"
+  )
+  await expectSaved(page)
+
+  const recorded = page.waitForResponse(
+    (r) =>
+      r.url().includes("/page_versions/") &&
+      r.request().method() === "POST" &&
+      r.ok()
+  )
+  await selectAll(page)
+  await page.keyboard.press("Backspace")
+  await recorded
+  await expect(link(page, "Tugas")).toHaveCount(0)
+  await expectSaved(page)
+
+  await page.getByRole("button", { name: "Page history" }).click()
+  await page.getByRole("button", { name: "Restore this version" }).click()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expect(link(page, "Tugas")).toBeVisible()
+})

@@ -19,6 +19,7 @@ import {
   type PastedLink,
 } from "@/components/editor/paste-link"
 import { initialContent, schema } from "@/components/editor/schema"
+import { useTableHomes } from "@/components/editor/use-table-homes"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { VersionHistory } from "@/components/version-history"
@@ -142,6 +143,7 @@ function LoadedEditor({
     extensions: [syntaxHighlighter],
   })
 
+  useTableHomes(editor, page.id)
   useEffect(() => onStatus(status), [status, onStatus])
 
   useEffect(() => {

@@ -110,6 +110,31 @@ export function syncedRefs(blocks: Blocks): string[] {
   return [...found]
 }
 
+/** Tabel dan synced block yang tampil sebagai blok, masing-masing sekali. */
+export type ShownRefs = { tables: string[]; synced: string[] }
+
+export function shownRefs(blocks: Blocks): ShownRefs {
+  const tables = new Set<string>()
+  visit(blocks, ({ type, props }) => {
+    if (type !== DATABASE) return
+    const { databaseId } = props as Node
+    if (databaseId) tables.add(String(databaseId))
+  })
+  return { tables: [...tables], synced: syncedRefs(blocks) }
+}
+
+/** Apakah `blocks` menampilkan tabel `id`, sendiri atau di ringkasan? */
+export function showsTable(blocks: Blocks, id: string): boolean {
+  let found = false
+  visit(blocks, ({ type, props }) => {
+    if (type === DATABASE) found ||= (props as Node).databaseId === id
+    if (type === DASHBOARD) {
+      found ||= parseCards((props as Node).cards).some((c) => c.table === id)
+    }
+  })
+  return found
+}
+
 /**
  * Ganti tiap synced block dengan isinya. Yang isinya tidak ada, atau yang
  * memuat dirinya sendiri, dihilangkan.

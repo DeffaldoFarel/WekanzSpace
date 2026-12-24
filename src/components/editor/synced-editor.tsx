@@ -16,6 +16,7 @@ import { takeUnfocused } from "./new-synced"
 import { offerAfterPaste, PastedLinkMenu, type PastedLink } from "./paste-link"
 import { initialContent, schema, type Editor } from "./schema"
 import { ENTER_SYNCED, LEAVE_SYNCED, type Direction } from "./synced-keys"
+import { useTableHomes } from "./use-table-homes"
 
 const lastInside = (block: Block): Block => {
   const child = (block.children as Block[]).at(-1)
@@ -104,6 +105,7 @@ export default function SyncedEditor({
     // Baris kosong di akhirnya akan ikut tampil di semua tempat.
     trailingBlock: false,
   })
+  useTableHomes(editor, pageId)
 
   useEffect(
     () =>

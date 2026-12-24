@@ -1,6 +1,7 @@
 import { insertOrUpdateBlockForSlashMenu } from "@blocknote/core"
 import { DATABASE } from "@/lib/blocks"
 import { createDatabase } from "@/lib/databases"
+import { deletePage } from "@/lib/pages"
 import type { ViewType } from "@/lib/table"
 import type { Editor } from "./schema"
 
@@ -36,7 +37,10 @@ export async function insertNewTable(
   const created = await createDatabase(pageId, { type: viewType })
   done()
   // Bloknya bisa saja sudah dihapus atau diurungkan sementara itu.
-  if (!editor.getBlock(block)) return
+  if (!editor.getBlock(block)) {
+    if (created) await deletePage(created.id)
+    return
+  }
   if (!created) {
     editor.removeBlocks([block])
     return

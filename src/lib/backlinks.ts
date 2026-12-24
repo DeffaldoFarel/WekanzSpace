@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { bf } from "./baseforge"
-import { flushAll } from "./documents"
+import { showsTable } from "./blocks"
+import { flushAll, type Blocks } from "./documents"
 import { allCachedPages } from "./pages"
 
 const userId = () => bf.auth.user?.id ?? ""
@@ -25,6 +26,20 @@ async function findUses(id: string, seen = new Set([id])): Promise<string[]> {
     else found.push(page)
   }
   return found
+}
+
+/** ID halaman yang menampilkan tabel `id`; yang hanya menautkannya tidak. */
+export async function findTableHosts(id: string): Promise<string[]> {
+  const records = await bf.collection("page_contents").getFullList(50, {
+    filter: `content ~ "${id}"`,
+    sort: "created",
+  })
+  const hosts = await Promise.all(
+    records
+      .filter(({ content }) => showsTable((content ?? []) as Blocks, id))
+      .map(({ id: page }) => (isSynced(page) ? findUses(page) : [page]))
+  )
+  return [...new Set(hosts.flat())]
 }
 
 /** ID halaman yang isinya menautkan ke `page`. */

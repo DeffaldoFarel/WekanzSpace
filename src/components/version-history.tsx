@@ -5,6 +5,7 @@ import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
 import { toast } from "sonner"
 import { initialContent, schema } from "@/components/editor/schema"
+import { trashedMessage } from "@/components/editor/use-table-homes"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,7 +16,9 @@ import {
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
+import { shownRefs } from "@/lib/blocks"
 import {
+  loadContent,
   resolveFileUrl,
   restoreVersion,
   type Blocks,
@@ -23,6 +26,7 @@ import {
 } from "@/lib/documents"
 import { dictionary } from "@/lib/editor-dictionary"
 import { listVersions, loadVersion } from "@/lib/history"
+import { followTables } from "@/lib/table-homes"
 import { cn } from "@/lib/utils"
 
 type Props = {
@@ -114,8 +118,16 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
     if (!content.data) return
     setBusy(true)
     try {
+      await saver.flush()
+      const { value: previous } = await loadContent(pageId)
       // Bila belum tersimpan, status di atas halaman yang menjelaskannya.
       if (await restoreVersion(pageId, saver, content.data)) {
+        followTables({
+          page: pageId,
+          before: shownRefs(previous),
+          after: shownRefs(content.data),
+          onTrashed: (tables) => toast(trashedMessage(tables)),
+        })
         toast.success(
           "Version restored. The previous content is in the history."
         )

@@ -406,16 +406,12 @@ test("tabel tidak terhapus oleh Backspace, tetapi bisa lewat menu blok", async (
   await page.reload()
   await expect(cell(page, "Name", "Satu")).toBeVisible()
 
-  // Blok bisa dihapus lewat menunya; tabelnya sendiri tetap ada.
+  // Blok bisa dihapus lewat menunya.
   await block.getByLabel("Table name").hover()
   await page.getByRole("button", { name: "Open block menu" }).click()
   await page.getByRole("menuitem", { name: "Delete" }).click()
   await expect(block).toHaveCount(0)
   await expectSaved(page)
-  await page
-    .getByRole("button", { name: "Expand Beranda", exact: true })
-    .click()
-  await expect(link(page, "Tugas")).toBeVisible()
 })
 
 test("teks yang dipilih bisa diubah menjadi sorotan", async ({ page }) => {
