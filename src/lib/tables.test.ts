@@ -1,0 +1,335 @@
+import { expect, test } from "vitest"
+import type { Page } from "./page-tree"
+import { footerText } from "./summary"
+import {
+  applyView,
+  convertColumn,
+  removeColumn,
+  replaceColumn,
+  searchRows,
+  valuesFromFilters,
+  type Column,
+  type Row,
+  type Values,
+  type View,
+} from "./table"
+import { Tables, copyRelations, type TableConfig } from "./tables"
+
+const page = (id: string, parent: string | null, more: Partial<Page> = {}) =>
+  ({
+    id,
+    title: id,
+    parent,
+    position: id,
+    trashedAt: null,
+    created: "",
+    updated: "",
+    ...more,
+  }) as Page
+const title: Column = { id: "title", name: "Nama", type: "title" }
+
+const pages = [
+  page("proyek", null),
+  page("tugas", null),
+  page("Rumah", "proyek"),
+  page("Toko", "proyek"),
+  page("Lama", "proyek", { trashedAt: "2026-01-01" }),
+  page("t1", "tugas"),
+  page("t2", "tugas"),
+  page("t3", "tugas"),
+  page("t4", "tugas", { trashedAt: "2026-01-01" }),
+  page("t5", "tugas", { template: true }),
+]
+const tugas: TableConfig = {
+  id: "tugas",
+  columns: [
+    title,
+    {
+      id: "p",
+      name: "Proyek",
+      type: "relation",
+      relation: { table: "proyek" },
+    },
+    {
+      id: "s",
+      name: "Status",
+      type: "select",
+      options: [
+        { id: "b", name: "Belum", color: "gray" },
+        { id: "x", name: "Selesai", color: "green" },
+      ],
+    },
+    { id: "h", name: "Jam", type: "number" },
+    { id: "biaya", name: "Biaya", type: "formula", formula: "{h} * 100" },
+  ],
+}
+const proyek: TableConfig = {
+  id: "proyek",
+  columns: [
+    title,
+    {
+      id: "r",
+      name: "Tugas",
+      type: "relation",
+      relation: { table: "tugas", column: "p" },
+    },
+    {
+      id: "maju",
+      name: "Kemajuan",
+      type: "rollup",
+      rollup: { relation: "r", column: "s", calculation: "percentIs:x" },
+    },
+    {
+      id: "total",
+      name: "Total",
+      type: "rollup",
+      rollup: { relation: "r", column: "biaya", calculation: "sum" },
+    },
+    {
+      id: "ket",
+      name: "Keterangan",
+      type: "formula",
+      formula: 'jika({maju} = 100, "Beres", "Sisa " + banyak({r}))',
+    },
+  ],
+}
+const stored = new Map<string, Record<string, Values>>([
+  [
+    "tugas",
+    {
+      t1: { p: ["Rumah"], s: "x", h: 2 },
+      t2: { p: ["Rumah", "Toko", "Lama", "entah"], s: "b", h: 3 },
+      t3: { s: "x", h: 5 },
+      t4: { p: ["Rumah"], s: "x", h: 100 },
+      t5: { p: ["Rumah"], s: "x", h: 100 },
+    },
+  ],
+])
+
+function open(id: string, configs = [tugas, proyek], all = pages) {
+  const tables = new Tables(configs, all)
+  const row = tables.evaluator(
+    (table, id) => stored.get(table)?.[id],
+    "2026-12-24"
+  )
+  const rows = tables.rowPages(id).map((p) => row(id, p))
+  return {
+    tables,
+    rows,
+    columns: tables.columns(id),
+    get: (name: string) => rows.find((r) => r.page.id === name)!.values,
+  }
+}
+const errorOf = (configs: TableConfig[], id: string, column: string) =>
+  open(id, configs).columns.find((c) => c.id === column)!.error
+
+test("proyek merangkum tugasnya, tanpa yang di sampah dan template", () => {
+  const { get, tables } = open("proyek")
+  expect(get("Rumah")).toEqual({
+    r: ["t1", "t2"],
+    maju: 50,
+    total: 500,
+    ket: "Sisa 2",
+  })
+  expect(get("Toko")).toMatchObject({ r: ["t2"], maju: 0, total: 300 })
+  expect(tables.needs("proyek").sort()).toEqual(["proyek", "tugas"])
+  // Relasi maju cukup nama baris tujuannya, tidak perlu isinya.
+  expect(tables.needs("tugas")).toEqual(["tugas"])
+  expect(open("tugas").get("t2")).toMatchObject({
+    p: ["Rumah", "Toko"],
+    biaya: 300,
+  })
+  expect(open("tugas").get("t3").p).toBeNull()
+})
+
+test("hasilnya bisa disaring, diurutkan, dan dicari", () => {
+  const { rows, columns } = open("proyek")
+  const view = (more: Partial<View>): View => ({
+    id: "v",
+    name: "",
+    type: "table",
+    filters: [],
+    sorts: [],
+    ...more,
+  })
+  const ids = (list: Row[]) => list.map((r) => r.page.id)
+  const by = (column: string, operator: "gte" | "contains", value: never) =>
+    view({ filters: [{ id: "f", column, operator, value }] })
+  expect(ids(applyView(rows, by("maju", "gte", 50 as never), columns))).toEqual(
+    ["Rumah"]
+  )
+  expect(
+    ids(applyView(rows, by("r", "contains", "t1" as never), columns))
+  ).toEqual(["Rumah"])
+  const sorts = [{ column: "total", direction: "asc" as const }]
+  expect(ids(applyView(rows, view({ sorts }), columns))).toEqual([
+    "Toko",
+    "Rumah",
+  ])
+  expect(ids(searchRows(rows, "t1", columns))).toEqual(["Rumah"])
+  // Baris baru mengikuti filter relasi, tetapi tidak bisa mengisi hitungan
+  // atau relasi yang disimpan di tabel lain.
+  const other = open("tugas").columns
+  expect(
+    valuesFromFilters(by("p", "contains", "Toko" as never), other)
+  ).toEqual({ p: ["Toko"] })
+  expect(
+    valuesFromFilters(by("r", "contains", "t1" as never), columns)
+  ).toEqual({})
+})
+
+test("kolom yang tidak bisa dihitung memberi alasan, bukan macet", () => {
+  const formula = (id: string, text: string): Column => ({
+    id,
+    name: id,
+    type: "formula",
+    formula: text,
+  })
+  const loop = {
+    ...tugas,
+    columns: [title, formula("a", "{b} + 1"), formula("b", "{a} + 1")],
+  }
+  expect(errorOf([loop], "tugas", "a")).toContain("dirinya sendiri")
+  expect(errorOf([loop], "tugas", "b")).toContain("dirinya sendiri")
+  expect(open("tugas", [loop]).get("t1").a).toBeNull()
+
+  // Lingkaran lewat tabel lain.
+  const far = {
+    ...tugas,
+    columns: [
+      ...tugas.columns,
+      {
+        id: "balik",
+        name: "Balik",
+        type: "rollup" as const,
+        rollup: { relation: "p", column: "jam", calculation: "sum" },
+      },
+    ],
+  }
+  const near = {
+    ...proyek,
+    columns: [
+      ...proyek.columns,
+      {
+        id: "jam",
+        name: "Jam",
+        type: "rollup" as const,
+        rollup: { relation: "r", column: "balik", calculation: "sum" },
+      },
+    ],
+  }
+  expect(errorOf([far, near], "proyek", "jam")).toContain("dirinya sendiri")
+
+  const gone = removeColumn("p")({ ...tugas, views: [] })
+  const without = [{ ...tugas, ...gone }, proyek]
+  expect(errorOf(without, "proyek", "r")).toContain("dihapus")
+  expect(errorOf(without, "proyek", "ket")).toContain("dihapus")
+  const trashed = pages.map((p) =>
+    p.id === "tugas" ? { ...p, trashedAt: "2026-01-01" } : p
+  )
+  expect(open("proyek", [tugas, proyek], trashed).columns[1].error).toContain(
+    "sampah"
+  )
+})
+
+test("tabel yang berhubungan dengan dirinya sendiri", () => {
+  const self: TableConfig = {
+    id: "tugas",
+    columns: [
+      title,
+      {
+        id: "p",
+        name: "Induk",
+        type: "relation",
+        relation: { table: "tugas" },
+      },
+      {
+        id: "r",
+        name: "Bagian",
+        type: "relation",
+        relation: { table: "tugas", column: "p" },
+      },
+    ],
+  }
+  const tables = new Tables([self], pages)
+  const row = tables.evaluator(
+    (_, id) => ({ t2: { p: ["t1"] }, t3: { p: ["t1"] } })[id],
+    ""
+  )
+  expect(row("tugas", pages[5]).values.r).toEqual(["t2", "t3"])
+})
+
+test("mengganti jenis kolom ikut membetulkan rumus dan hitungan", () => {
+  const { column } = convertColumn(tugas.columns[3], "text", {})
+  const views: View[] = [
+    {
+      id: "v",
+      name: "",
+      type: "table",
+      filters: [],
+      sorts: [],
+      calculations: { h: "sum", s: "count" },
+    },
+  ]
+  const next = replaceColumn("h", column)({ columns: tugas.columns, views })
+  expect(next.columns.at(-1)!.formula).toBe(`{${column.id}} * 100`)
+  expect(next.views[0].calculations).toEqual({ [column.id]: "sum", s: "count" })
+  expect(removeColumn("h")({ columns: [], views }).views[0]).toMatchObject({
+    calculations: { s: "count" },
+  })
+})
+
+test("hitungan di bawah kolom", () => {
+  const { rows, columns } = open("tugas")
+  const foot = (id: string, calculation: string) =>
+    footerText(
+      calculation,
+      columns.find((c) => c.id === id)!,
+      rows.map((r) => r.values[id] ?? null)
+    )?.text
+  expect(foot("h", "sum")).toBe("10")
+  expect(foot("h", "average")).toBe("3,3333333333")
+  expect(foot("h", "max")).toBe("5")
+  expect(foot("biaya", "sum")).toBe("1.000")
+  expect(foot("s", "percentIs:x")).toBe("66,7%")
+  expect(foot("s", "unique")).toBe("2")
+  expect(foot("p", "empty")).toBe("1")
+  // Hitungan yang tidak lagi cocok dengan jenis kolomnya diabaikan.
+  expect(foot("s", "sum")).toBeUndefined()
+  expect(foot("s", "percentIs:hilang")).toBeUndefined()
+
+  const date: Column = { id: "d", name: "D", type: "date" }
+  const days = ["2026-12-24/2026-12-30", null, "2026-12-20"]
+  expect(footerText("earliest", date, days)?.text).toContain("20 Des")
+  expect(footerText("latest", date, days)?.text).toContain("30 Des")
+  expect(footerText("latest", date, [])?.text).toBe("–")
+})
+
+test("salinan tabel membawa relasinya", () => {
+  const copies = new Map(
+    ["proyek", "tugas", "Rumah", "t1", "t2"].map((id) => [id, `${id}'`])
+  )
+  const both = copyRelations(tugas.columns, copies)
+  expect(both.columns[1].relation).toEqual({ table: "proyek'" })
+  expect(both.values({ p: ["Rumah"], s: "x" }, {})).toEqual({
+    p: ["Rumah'"],
+    s: "x",
+  })
+  expect(copyRelations(proyek.columns, copies).columns[1].relation).toEqual({
+    table: "tugas'",
+    column: "p",
+  })
+
+  // Hanya Proyek: tugasnya tetap terlihat di salinannya.
+  const alone = copyRelations(
+    proyek.columns,
+    new Map([
+      ["proyek", "proyek'"],
+      ["Rumah", "Rumah'"],
+    ])
+  )
+  expect(alone.columns[1].relation).toEqual({ table: "tugas" })
+  expect(alone.values({}, open("proyek").get("Rumah"))).toEqual({
+    r: ["t1", "t2"],
+  })
+})

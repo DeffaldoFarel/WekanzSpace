@@ -15,12 +15,12 @@ Disusun 24 Desember 2026. Pembandingnya Notion dan Superhuman Docs (nama baru Co
 | Tautan antar halaman | ✅ dengan backlink | ✅ | ✅ dengan backlink | 3 |
 | Favorit | ✅ | ✅ | ✅ | 3 |
 | Template | ✅ | ✅ | ✅ | 4 |
-| Relasi antar tabel | ✅ | ✅ ¹ | ❌ | 6 |
+| Relasi antar tabel | ✅ | ✅ ¹ | ✅ | 6 |
 | Filter "dan" / "atau" | ✅ bertingkat | ❔ | 🟡 salah satu, tanpa tingkat | 5 |
 | Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta | ✅ kartu, linimasa, grafik | 🟡 daftar, galeri | 5 dan 8 |
 | Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
 | Offline | 🟡 per halaman, hanya di aplikasi | ❔ | ❌ | ditunda |
-| Rumus | ✅ | ✅ | ❌ | 6 |
+| Rumus | ✅ | ✅ | ✅ | 6 |
 | Tombol dan otomatisasi | ✅ | ✅ | ❌ | 7 |
 | Formulir | ✅ | ✅ | ❌ | pilihan |
 | AI | ✅ agen otomatis | ✅ | ❌ | 9 |
@@ -60,14 +60,8 @@ Belum: impor dari ekspor Notion (Markdown dan CSV).
 
 Selesai bila: tabel Notion yang tidak memakai relasi atau rumus bisa dipindahkan ke sini.
 
-### 6. Relasi dan rumus (ukuran: besar)
-1. Relasi antar tabel, misalnya Tugas ke Proyek.
-2. Ringkasan dari relasi: jumlah, total, persentase selesai.
-3. Hitungan di bawah kolom: total, rata-rata, jumlah terisi.
-4. Kolom rumus.
-
-Dikerjakan setelah tahap 5 karena rumus harus mengenal semua jenis kolom.
-Selesai bila: tabel Proyek bisa menampilkan kemajuan dari tabel Tugas secara otomatis.
+### 6. Relasi dan rumus: selesai
+Relasi dua arah antar tabel, ringkasan dari baris yang terhubung (misalnya persentase tugas selesai di tiap proyek), hitungan di bawah kolom, dan kolom rumus.
 
 ### 7. Tombol dan otomatisasi (ukuran: besar)
 1. Tombol di baris dan di halaman, misalnya "Tandai selesai" atau "Buat catatan hari ini".

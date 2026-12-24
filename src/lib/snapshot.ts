@@ -1,8 +1,14 @@
-import { fetchDatabases, fetchRowValues, type Database } from "./databases"
+import { today } from "./calendar"
+import {
+  fetchDatabases,
+  fetchRowValues,
+  getTables,
+  type Database,
+} from "./databases"
 import { loadContents, saveEverything, type Blocks } from "./documents"
 import { fetchPages } from "./pages"
 import { buildTree, type Page, type PageNode } from "./page-tree"
-import type { Values } from "./table"
+import type { Column, Values } from "./table"
 
 /** Halaman beserta seluruh isinya, untuk diekspor atau disalin. */
 export type Snapshot = {
@@ -14,13 +20,32 @@ export type Snapshot = {
   /** Isi kolom per halaman baris. */
   values: Map<string, Values>
 }
+export type FullSnapshot = Snapshot & {
+  /** Kolom dan isi baris dengan rumus, ringkasan, dan relasinya terhitung. */
+  calculated: { columns: Map<string, Column[]>; values: Map<string, Values> }
+}
+
+/** Seperti yang tampil di layar, untuk dibaca di luar aplikasi. */
+export const withResults = ({
+  calculated,
+  ...snapshot
+}: FullSnapshot): Snapshot => ({
+  ...snapshot,
+  values: calculated.values,
+  databases: new Map(
+    [...snapshot.databases].map(([id, database]) => [
+      id,
+      { ...database, columns: calculated.columns.get(id)! },
+    ])
+  ),
+})
 
 /** Halaman di `nodes` dan semua di bawahnya, induk selalu lebih dulu. */
 export const flatten = (nodes: PageNode[]): PageNode[] =>
   nodes.flatMap((node) => [node, ...flatten(node.children)])
 
 /** Baca `pageId` dan sub-halamannya, atau semuanya. Isi sampah tidak ikut. */
-export async function takeSnapshot(pageId?: string): Promise<Snapshot> {
+export async function takeSnapshot(pageId?: string): Promise<FullSnapshot> {
   await saveEverything()
   const [pages, allDatabases] = await Promise.all([
     fetchPages(),
@@ -37,21 +62,34 @@ export async function takeSnapshot(pageId?: string): Promise<Snapshot> {
   const databases = allDatabases.filter(
     (d) => ids.has(d.id) || parents.has(d.id)
   )
+  const tables = getTables(allDatabases, pages)
+  const needs = [...new Set(databases.flatMap((d) => tables.needs(d.id)))]
   const [contents, ...rows] = await Promise.all([
     loadContents([...ids]),
-    ...databases.map((d) => fetchRowValues(d.id)),
+    ...needs.map((id) => fetchRowValues(id)),
   ])
+  const stored = new Map(needs.map((id, i) => [id, rows[i]]))
+  const read = (table: string, row: string) => stored.get(table)?.[row]?.value
+  const row = tables.evaluator(read, today())
+  const tableRows = included.filter(
+    (node) => node.parent && stored.has(node.parent)
+  )
   return {
     roots,
     pages,
     contents,
     databases: new Map(databases.map((d) => [d.id, d])),
     values: new Map(
-      included.flatMap((node) => {
-        const table = databases.findIndex((d) => d.id === node.parent)
-        const stored = rows[table]?.[node.id]
-        return stored ? [[node.id, stored.value]] : []
+      tableRows.flatMap((node) => {
+        const values = read(node.parent!, node.id)
+        return values ? [[node.id, values]] : []
       })
     ),
+    calculated: {
+      columns: new Map(databases.map((d) => [d.id, tables.columns(d.id)])),
+      values: new Map(
+        tableRows.map((node) => [node.id, row(node.parent!, node).values])
+      ),
+    },
   }
 }

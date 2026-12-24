@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
-import { createRow, useRowValues, type Database } from "@/lib/databases"
+import { createRow, useTable, type Database } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
 import { createRowFromTemplate } from "@/lib/templates"
 import {
@@ -24,8 +24,6 @@ import { RowTemplates } from "./row-templates"
 import { TableView } from "./table-view"
 import { FilterControl, SearchControl, SortControl } from "./view-controls"
 import { ViewTabs, addMissingColumn } from "./view-tabs"
-
-const EMPTY: Values = {}
 
 /** Tabel sebagai halamannya sendiri. Tampilan terakhir diingat di perangkat. */
 export function DatabasePage(
@@ -64,10 +62,16 @@ export function DatabaseView({
   onSelectView,
   className,
 }: DatabaseViewProps) {
-  const { columns, views } = database
+  const { views } = database
+  const {
+    columns,
+    pages: rowPages,
+    readRow,
+    error,
+    retry,
+  } = useTable(database.id)
   const view = views.find((v) => v.id === viewId) ?? views[0]
   const column = viewColumn(view, columns)
-  const values = useRowValues(database.id)
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState("")
@@ -78,19 +82,16 @@ export function DatabaseView({
   const [fresh, setFresh] = useState({ filterKey, ids: new Set<string>() })
   if (fresh.filterKey !== filterKey) setFresh({ filterKey, ids: new Set() })
 
-  const children = useMemo(
-    () => pages.filter((p) => p.parent === database.id && !p.trashedAt),
+  const templates = useMemo(
+    () =>
+      pages.filter(
+        (p) => p.parent === database.id && p.template && !p.trashedAt
+      ),
     [pages, database.id]
   )
   const rows = useMemo(
-    () =>
-      children
-        .filter((p) => !p.template)
-        .map((page) => ({
-          page,
-          values: values.data?.[page.id]?.value ?? EMPTY,
-        })),
-    [children, values.data]
+    () => (readRow ? rowPages.map(readRow) : []),
+    [rowPages, readRow]
   )
   const shown = useMemo(
     () =>
@@ -103,13 +104,13 @@ export function DatabaseView({
     [rows, view, columns, fresh, query]
   )
 
-  if (!values.data) {
+  if (!readRow) {
     return (
       <div className={className}>
-        {values.isError ? (
+        {error ? (
           <div className="flex flex-col items-start gap-3 text-sm">
-            <p>Isi tabel gagal dimuat. {errorMessage(values.error)}</p>
-            <Button variant="outline" onClick={() => void values.refetch()}>
+            <p>Isi tabel gagal dimuat. {errorMessage(error)}</p>
+            <Button variant="outline" onClick={retry}>
               Coba lagi
             </Button>
           </div>
@@ -169,7 +170,7 @@ export function DatabaseView({
           </Button>
           <RowTemplates
             databaseId={database.id}
-            templates={children.filter((p) => p.template)}
+            templates={templates}
             disabled={adding}
             onUse={(template) => void addRow(template)}
           />

@@ -16,12 +16,13 @@ import {
 } from "@/components/ui/popover"
 import { updateDatabase } from "@/lib/databases"
 import {
-  OPERATORS,
   activeFilters,
   changeView,
   isChoice,
   needsValue,
   newFilter,
+  operatorsFor,
+  valueType,
   type Column,
   type Filter,
   type Operator,
@@ -141,7 +142,7 @@ export function FilterControl({ databaseId, view, columns }: Props) {
                   patch(filter.id, { operator: event.target.value as Operator })
                 }
               >
-                {OPERATORS[column.type].map(([operator, label]) => (
+                {operatorsFor(column).map(([operator, label]) => (
                   <NativeSelectOption key={operator} value={operator}>
                     {label}
                   </NativeSelectOption>
@@ -192,9 +193,10 @@ function FilterValue({
   filter: Filter
   onChange: (value: Filter["value"]) => void
 }) {
-  if (isChoice(column.type) || column.type === "checkbox") {
+  const type = valueType(column)
+  if (isChoice(type) || type === "checkbox") {
     const choices =
-      column.type !== "checkbox"
+      type !== "checkbox"
         ? (column.options ?? []).map((o) => [o.id, o.name])
         : [
             ["true", "tercentang"],
@@ -208,10 +210,10 @@ function FilterValue({
         value={filter.value === null ? "" : String(filter.value)}
         onChange={(event) => {
           const value = event.target.value
-          onChange(column.type === "checkbox" ? value === "true" : value)
+          onChange(type === "checkbox" ? value === "true" : value)
         }}
       >
-        {column.type !== "checkbox" && (
+        {type !== "checkbox" && (
           <NativeSelectOption value="">Pilih…</NativeSelectOption>
         )}
         {choices.map(([value, label]) => (
@@ -222,12 +224,11 @@ function FilterValue({
       </NativeSelect>
     )
   }
-  const type = { number: "number", date: "date" }[column.type as string]
   return (
     <Input
       // Tipe input berganti mengikuti kolom, jadi mulai dari kotak baru.
       key={column.id}
-      type={type ?? "text"}
+      type={type === "number" || type === "date" ? type : "text"}
       step="any"
       aria-label="Nilai"
       className="h-7 min-w-0 flex-1 dark:scheme-dark"
@@ -235,7 +236,7 @@ function FilterValue({
       onChange={(event) => {
         const { value } = event.target
         onChange(
-          value === "" ? null : column.type === "number" ? Number(value) : value
+          value === "" ? null : type === "number" ? Number(value) : value
         )
       }}
     />

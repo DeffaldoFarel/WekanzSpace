@@ -9,11 +9,12 @@ import {
   getValue,
   isChoice,
   selectedOptions,
+  valueType,
   type Column,
   type Row,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { OptionTag } from "./cells"
+import { OptionTag } from "./option-tag"
 
 export async function trashRow(page: Page, kind = "Baris") {
   if (!(await trashPage(page.id))) return
@@ -59,11 +60,11 @@ export function CardValues({
         <div key={column.id} title={column.name} className="flex max-w-full">
           <dt className="sr-only">{column.name}</dt>
           <dd className="flex min-w-0 flex-wrap items-center gap-1">
-            {isChoice(column.type) ? (
+            {isChoice(valueType(column)) ? (
               selectedOptions(column, value).map((option) => (
                 <OptionTag key={option.id} option={option} />
               ))
-            ) : column.type === "checkbox" ? (
+            ) : valueType(column) === "checkbox" ? (
               <>
                 <SquareCheckIcon className="size-3.5 shrink-0" />
                 <span className="truncate">{column.name}</span>

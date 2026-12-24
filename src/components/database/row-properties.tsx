@@ -1,8 +1,8 @@
 import { errorMessage } from "@/lib/baseforge"
 import {
-  setValue,
+  setCell,
   updateDatabase,
-  useRowValues,
+  useTable,
   type Database,
 } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
@@ -20,17 +20,22 @@ export function RowProperties({
   page: Page
   editable: boolean
 }) {
-  const rows = useRowValues(database.id)
-  if (rows.isError && !rows.data) {
+  const table = useTable(database.id)
+  if (table.error) {
     return (
       <p className="mb-6 px-5 text-sm text-muted-foreground sm:px-14">
-        Kolom gagal dimuat. {errorMessage(rows.error)}
+        Kolom gagal dimuat. {errorMessage(table.error)}
       </p>
     )
   }
-  if (!rows.data) return null
-  const values = rows.data[page.id]?.value ?? {}
-  const columns = database.columns.filter((c) => c.type !== "title")
+  if (!table.readRow) return null
+  const row = table.readRow(page)
+  const columns = table.columns.filter(
+    (column) =>
+      column.type !== "title" &&
+      // Isi sisi balik ada di baris lain, jadi tidak bisa menjadi pola.
+      !(page.template && column.relation?.column)
+  )
   if (columns.length === 0) return null
 
   return (
@@ -50,11 +55,9 @@ export function RowProperties({
             <Cell
               wrap
               column={column}
-              value={getValue({ page, values }, column)}
+              value={getValue(row, column)}
               rowName={page.title || "Tanpa judul"}
-              onChange={(next) =>
-                setValue(database.id, page.id, column.id, next)
-              }
+              onChange={(next) => setCell(database.id, page.id, column, next)}
               onCreateOption={(option) =>
                 updateDatabase(database.id, addOption(column.id, option))
               }

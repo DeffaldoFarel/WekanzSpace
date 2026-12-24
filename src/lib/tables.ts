@@ -1,0 +1,434 @@
+import {
+  FormulaError,
+  compile,
+  type Formula,
+  type FormulaType,
+} from "./formula"
+import { byPosition, isInTrash, type Page } from "./page-tree"
+import {
+  calculationsFor,
+  resultOf,
+  showCalculation,
+  summarize,
+} from "./summary"
+import {
+  getValue,
+  isComputed,
+  selectedOptions,
+  valueType,
+  type Column,
+  type Row,
+  type Value,
+  type Values,
+} from "./table"
+
+// Relasi, ringkasan, dan rumus membaca kolom dan tabel lain. Di sini semuanya
+// dihitung lebih dulu, sehingga tampilan, filter, dan ekspor cukup membaca
+// kolom dan baris biasa.
+
+export type TableConfig = { id: string; columns: Column[] }
+/** Isi tersimpan sebuah baris, bila ada. */
+export type ReadStored = (table: string, row: string) => Values | undefined
+
+type Resolved = {
+  column: Column
+  formula?: Formula
+  /** Tabel yang isinya dibutuhkan untuk menghitung kolom ini. */
+  needs: ReadonlySet<string>
+}
+
+const NONE: Page[] = []
+const EMPTY: Values = {}
+
+const formulaType = (column: Column): FormulaType => {
+  const type = valueType(column)
+  switch (type) {
+    case "number":
+    case "date":
+    case "checkbox":
+      return type
+    case "multi":
+      return "list"
+    default:
+      return "text"
+  }
+}
+
+/** Pilihan dan baris yang terhubung dibaca rumus lewat namanya. */
+export function formulaValue(column: Column, value: Value): Value {
+  const type = valueType(column)
+  if (type !== "select" && type !== "multi") return value
+  const names = selectedOptions(column, value).map((o) => o.name)
+  if (names.length === 0) return null
+  return type === "multi" ? names : names[0]
+}
+
+export const relatedColumns = (columns: Column[]) =>
+  columns.filter((c) => c.type === "relation")
+
+/** Relasi yang disimpan di `table` dan ditunjuk oleh kolom sisi balik ini. */
+const isReverseOf = (column: Column, table: string, id: string) =>
+  column.relation?.table === table && column.relation.column === id
+
+/** Kolom sisi balik dari relasi `id` di `table`, di tabel mana pun. */
+export const reverseColumns = (
+  configs: TableConfig[],
+  table: string,
+  id: string
+) =>
+  configs.flatMap((config) =>
+    config.columns
+      .filter((column) => isReverseOf(column, table, id))
+      .map((column) => ({ table: config.id, column }))
+  )
+
+export class Tables {
+  private configs: Map<string, TableConfig>
+  private allPages: Page[]
+  private pages: Map<string, Page>
+  private children = new Map<string, Page[]>()
+  private resolved = new Map<string, Resolved>()
+  private resolving = new Set<string>()
+  private columnCache = new Map<string, Column[]>()
+  private needsCache = new Map<string, string[]>()
+
+  constructor(configs: TableConfig[], allPages: Page[]) {
+    this.allPages = allPages
+    this.configs = new Map(configs.map((config) => [config.id, config]))
+    this.pages = new Map(allPages.map((page) => [page.id, page]))
+    for (const page of allPages) {
+      if (!page.parent || !this.configs.has(page.parent)) continue
+      if (page.trashedAt || page.template) continue
+      const rows = this.children.get(page.parent)
+      if (rows) rows.push(page)
+      else this.children.set(page.parent, [page])
+    }
+    this.children.forEach((rows) => rows.sort(byPosition))
+  }
+
+  title(id: string): string {
+    return this.pages.get(id)?.title || "Tanpa judul"
+  }
+
+  /** Tabel yang masih bisa dihubungkan. */
+  available(): string[] {
+    return [...this.configs.keys()].filter((id) => this.has(id))
+  }
+
+  private has(id: string) {
+    return (
+      this.configs.has(id) &&
+      this.pages.has(id) &&
+      !isInTrash(this.allPages, id)
+    )
+  }
+
+  rowPages(id: string): Page[] {
+    return this.children.get(id) ?? NONE
+  }
+
+  /** Kolom tabel dengan jenis hasil dan pilihan relasinya. */
+  columns(id: string): Column[] {
+    let columns = this.columnCache.get(id)
+    if (!columns) {
+      const original = this.configs.get(id)?.columns ?? []
+      columns = original.map((column) => this.resolve(id, column).column)
+      // Daftar yang sama untuk tabel biasa, supaya tidak digambar ulang.
+      if (columns.every((column, i) => column === original[i])) {
+        columns = original
+      }
+      this.columnCache.set(id, columns)
+    }
+    return columns
+  }
+
+  /** Semua tabel yang isinya harus dimuat untuk menampilkan tabel ini. */
+  needs(id: string): string[] {
+    const known = this.needsCache.get(id)
+    if (known) return known
+    const needs = new Set([id])
+    for (const column of this.configs.get(id)?.columns ?? []) {
+      this.resolve(id, column).needs.forEach((other) => needs.add(other))
+    }
+    const list = [...needs]
+    this.needsCache.set(id, list)
+    return list
+  }
+
+  resolve(table: string, column: Column): Resolved {
+    const key = `${table}/${column.id}`
+    const known = this.resolved.get(key)
+    if (known) return known
+    if (this.resolving.has(key)) {
+      throw new FormulaError(
+        `Kolom “${column.name}” akhirnya membaca dirinya sendiri.`
+      )
+    }
+    this.resolving.add(key)
+    let resolved: Resolved
+    try {
+      resolved = this.compute(table, column)
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error
+      resolved = {
+        column: {
+          ...column,
+          // Relasi tanpa tujuan tetap relasi, hanya tidak punya pilihan.
+          ...(column.type === "relation"
+            ? { options: [] }
+            : { result: "text" as const }),
+          error: error.message,
+        },
+        needs: new Set(),
+      }
+    } finally {
+      this.resolving.delete(key)
+    }
+    this.resolved.set(key, resolved)
+    return resolved
+  }
+
+  /** Kolom lain yang dipakai sebuah hitungan; melempar bila tidak bisa. */
+  private use(table: string, id: string, needs: Set<string>): Column {
+    const column = this.configs.get(table)?.columns.find((c) => c.id === id)
+    if (!column) throw new FormulaError("Kolom yang dipakainya sudah dihapus.")
+    const used = this.resolve(table, column)
+    if (used.column.error) {
+      // Pesan aslinya saja: merangkainya di tiap tingkat hanya membingungkan.
+      throw new FormulaError(used.column.error)
+    }
+    used.needs.forEach((other) => needs.add(other))
+    return used.column
+  }
+
+  private compute(table: string, column: Column): Resolved {
+    const needs = new Set([table])
+    if (column.type === "relation") {
+      const { table: target, column: reverse } = column.relation ?? {}
+      if (!target || !this.has(target)) {
+        throw new FormulaError(
+          "Tabel yang dihubungkan sudah dihapus atau ada di sampah."
+        )
+      }
+      if (reverse) {
+        const source = this.configs
+          .get(target)!
+          .columns.find((c) => c.id === reverse)
+        if (source?.relation?.table !== table) {
+          throw new FormulaError("Kolom relasi di seberangnya sudah dihapus.")
+        }
+        needs.delete(table)
+        needs.add(target)
+      }
+      const options = this.rowPages(target).map((page) => ({
+        id: page.id,
+        name: page.title || "Tanpa judul",
+        color: "gray" as const,
+      }))
+      return { column: { ...column, options }, needs }
+    }
+    if (column.type === "rollup") {
+      const { rollup } = column
+      if (!rollup) throw new FormulaError("Ringkasan ini belum diatur.")
+      const relation = this.use(table, rollup.relation, needs)
+      if (!relation.relation) {
+        throw new FormulaError("Ringkasan membutuhkan kolom relasi.")
+      }
+      const source = this.use(relation.relation.table, rollup.column, needs)
+      const known = [showCalculation, ...calculationsFor(source)]
+      if (!known.some(([id]) => id === rollup.calculation)) {
+        throw new FormulaError(
+          `Hitungannya tidak cocok lagi untuk kolom “${source.name}”.`
+        )
+      }
+      return {
+        column: { ...column, ...resultOf(rollup.calculation, source) },
+        needs,
+      }
+    }
+    if (column.type === "formula") {
+      const formula = compile(column.formula ?? "", (id) =>
+        formulaType(this.use(table, id, needs))
+      )
+      return { column: { ...column, result: formula.type }, formula, needs }
+    }
+    return { column, needs }
+  }
+
+  /**
+   * Penghitung isi sel dari isi tersimpan tabel-tabel di `needs`.
+   * Tiap sel dihitung sekali, walau dipakai banyak kolom.
+   */
+  evaluator(
+    read: ReadStored,
+    today: string
+  ): (table: string, page: Page) => Row {
+    const cells = new Map<string, Value>()
+    const reversed = new Map<string, Map<string, string[]>>()
+    const targets = new Map<string, Map<string, Page>>()
+
+    const valuesOf = (table: string, row: string) => read(table, row) ?? EMPTY
+    const linkedIds = (values: Values, column: string) => {
+      const ids = values[column]
+      return Array.isArray(ids) ? ids : []
+    }
+    /** Baris yang menunjuk tiap baris lewat kolom relasi `column`. */
+    const reverseIndex = (table: string, column: string) => {
+      const key = `${table}/${column}`
+      let index = reversed.get(key)
+      if (!index) {
+        index = new Map()
+        for (const { id } of this.rowPages(table)) {
+          for (const target of new Set(
+            linkedIds(valuesOf(table, id), column)
+          )) {
+            const sources = index.get(target)
+            if (sources) sources.push(id)
+            else index.set(target, [id])
+          }
+        }
+        reversed.set(key, index)
+      }
+      return index
+    }
+    const rowsOf = (table: string) => {
+      let rows = targets.get(table)
+      if (!rows) {
+        rows = new Map(this.rowPages(table).map((page) => [page.id, page]))
+        targets.set(table, rows)
+      }
+      return rows
+    }
+    const linked = (page: Page, table: string, column: Column): Page[] => {
+      const { table: target, column: reverse } = column.relation!
+      const ids = reverse
+        ? (reverseIndex(target, reverse).get(page.id) ?? [])
+        : linkedIds(valuesOf(table, page.id), column.id)
+      const rows = rowsOf(target)
+      return ids.flatMap((id) => rows.get(id) ?? [])
+    }
+
+    const cell = (table: string, page: Page, column: Column): Value => {
+      if (column.type !== "relation" && !isComputed(column)) {
+        return getValue({ page, values: valuesOf(table, page.id) }, column)
+      }
+      const key = `${table}/${page.id}/${column.id}`
+      const known = cells.get(key)
+      if (known !== undefined) return known
+      const value = calculate(table, page, column)
+      cells.set(key, value)
+      return value
+    }
+    const find = (table: string, id: string) => {
+      const column = this.configs.get(table)!.columns.find((c) => c.id === id)!
+      return this.resolve(table, column).column
+    }
+    const calculate = (table: string, page: Page, column: Column): Value => {
+      if (column.error) return null
+      if (column.type === "relation") {
+        const ids = linked(page, table, column).map(({ id }) => id)
+        return ids.length > 0 ? ids : null
+      }
+      if (column.type === "rollup") {
+        const { relation, column: id, calculation } = column.rollup!
+        const link = find(table, relation)
+        const target = link.relation!.table
+        const source = find(target, id)
+        return summarize(
+          calculation,
+          source,
+          linked(page, table, link).map((row) => cell(target, row, source))
+        )
+      }
+      return this.resolve(table, column).formula!.run({
+        today,
+        read: (id) => {
+          const used = find(table, id)
+          return formulaValue(used, cell(table, page, used))
+        },
+      })
+    }
+
+    return (table, page) => {
+      const values = valuesOf(table, page.id)
+      const derived = this.columns(table).filter(
+        (column) => column.type === "relation" || isComputed(column)
+      )
+      // Tabel biasa memakai objek aslinya, jadi barisnya tidak digambar ulang.
+      if (derived.length === 0) return { page, values }
+      return {
+        page,
+        values: {
+          ...values,
+          ...Object.fromEntries(
+            derived.map((column) => [column.id, cell(table, page, column)])
+          ),
+        },
+      }
+    }
+  }
+}
+
+/**
+ * Coba kolom baru atau kolom yang diubah tanpa menyimpannya. Kesalahannya ada
+ * di `column.error`.
+ */
+export function tryColumn(
+  configs: TableConfig[],
+  pages: Page[],
+  table: string,
+  draft: Column
+) {
+  const tables = new Tables(
+    configs.map((config) =>
+      config.id !== table
+        ? config
+        : {
+            ...config,
+            columns: config.columns.some((c) => c.id === draft.id)
+              ? config.columns.map((c) => (c.id === draft.id ? draft : c))
+              : [...config.columns, draft],
+          }
+    ),
+    pages
+  )
+  const column = tables.columns(table).find((c) => c.id === draft.id)!
+  return { tables, column }
+}
+
+/**
+ * Kolom relasi untuk salinan tabel. `copies` berisi ID salinan tiap halaman.
+ * Relasi antar tabel yang sama-sama disalin mengarah ke salinannya. Sisi balik
+ * dari tabel yang tidak ikut menjadi relasi biasa, karena tabel itu tidak
+ * mengenal salinannya.
+ */
+export function copyRelations(
+  columns: Column[],
+  copies: ReadonlyMap<string, string>
+) {
+  const relations = relatedColumns(columns).filter((c) => c.relation)
+  const detached = relations.filter(
+    ({ relation }) => relation!.column && !copies.has(relation!.table)
+  )
+  return {
+    columns: columns.map((column) => {
+      if (!column.relation) return column
+      const table = copies.get(column.relation.table)
+      if (table) return { ...column, relation: { ...column.relation, table } }
+      return { ...column, relation: { table: column.relation.table } }
+    }),
+    /** `calculated` adalah isi baris yang sudah dihitung Tables. */
+    values(stored: Values, calculated: Values): Values {
+      const values = { ...stored }
+      for (const { id, relation } of relations) {
+        const ids = values[id]
+        if (!copies.has(relation!.table) || !Array.isArray(ids)) continue
+        values[id] = ids.map((row) => copies.get(row) ?? row)
+      }
+      for (const { id } of detached) {
+        if (calculated[id]) values[id] = calculated[id]
+      }
+      return values
+    },
+  }
+}

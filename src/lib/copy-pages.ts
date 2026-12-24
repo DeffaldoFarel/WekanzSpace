@@ -12,6 +12,7 @@ import {
   type PageNode,
 } from "./page-tree"
 import { flatten, takeSnapshot } from "./snapshot"
+import { copyRelations } from "./tables"
 
 const copyTitle = (page: Page) =>
   `${(page.title || "Tanpa judul").slice(0, 480)} (salinan)`
@@ -105,7 +106,8 @@ async function copyTree(
   place: (root: Page, pages: Page[], copy: string) => Place,
   text: (text: string) => string = (value) => value
 ): Promise<string> {
-  const { roots, pages, contents, databases, values } = await takeSnapshot(id)
+  const { roots, pages, contents, databases, values, calculated } =
+    await takeSnapshot(id)
   const [root] = roots
   if (!root) throw new Error("Halaman ini tidak ditemukan.")
   const userId = bf.auth.user!.id
@@ -113,6 +115,12 @@ async function copyTree(
     flatten(roots).map((node) => [node.id, crypto.randomUUID()])
   )
   const rootCopy = copies.get(id)!
+  // Baris yang disalin sendirian tetap di tabelnya, jadi relasinya tidak berubah.
+  const relations = new Map(
+    [...databases.values()]
+      .filter((database) => copies.has(database.id))
+      .map(({ id, columns }) => [id, copyRelations(columns, copies)])
+  )
 
   const copy = async (node: PageNode) => {
     const page = copies.get(node.id)!
@@ -135,12 +143,18 @@ async function copyTree(
       await bf.collection("databases").createWithId(page, {
         userId,
         page,
-        columns: database.columns,
+        columns: relations.get(node.id)!.columns,
         views: database.views,
       })
     }
-    const properties = values.get(node.id)
-    if (properties) {
+    const properties =
+      relations
+        .get(node.parent!)
+        ?.values(
+          values.get(node.id) ?? {},
+          calculated.values.get(node.id) ?? {}
+        ) ?? values.get(node.id)
+    if (properties && Object.keys(properties).length > 0) {
       await bf.collection("page_properties").createWithId(page, {
         userId,
         page,

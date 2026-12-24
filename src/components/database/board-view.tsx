@@ -35,7 +35,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { CardValues, QuickAdd, RowTitle, rowName, trashRow } from "./cards"
-import { OptionTag } from "./cells"
+import { OptionTag } from "./option-tag"
 
 const PAGE_SIZE = 50
 const NONE: Row[] = []

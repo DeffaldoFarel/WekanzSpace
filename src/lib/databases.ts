@@ -1,16 +1,23 @@
 import { useMemo } from "react"
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
 import { toast } from "sonner"
 import type { Stored } from "./auto-saver"
 import { bf, errorMessage, saveVersioned } from "./baseforge"
+import { today } from "./calendar"
 import { saveEverything } from "./documents"
 import { edit, pendingValue } from "./edits"
-import { createPage, deletePage, queryClient } from "./pages"
+import { createPage, deletePage, queryClient, usePages } from "./pages"
+import type { Page } from "./page-tree"
 import {
+  addColumn,
+  changeColumn,
   convertColumn,
   defaultDatabase,
+  newId,
+  removeColumn,
   replaceColumn,
+  uniqueName,
   type Column,
   type ColumnType,
   type Conversion,
@@ -19,6 +26,7 @@ import {
   type Values,
   type ViewType,
 } from "./table"
+import { Tables, reverseColumns } from "./tables"
 
 export type Database = DatabaseConfig & { id: string; version: string }
 
@@ -62,6 +70,9 @@ export function useDatabaseIds(): ReadonlySet<string> {
   return useMemo(() => new Set(list.map((d) => d.id)), [list])
 }
 
+const cachedDatabases = () =>
+  queryClient.getQueryData(databasesQuery().queryKey) ?? NONE
+
 const setDatabases = (update: (list: Database[]) => Database[]) =>
   queryClient.setQueryData(
     databasesQuery().queryKey,
@@ -97,9 +108,7 @@ export function updateDatabase(
   edit<DatabaseConfig>(
     configKey(id),
     () => {
-      const current = queryClient
-        .getQueryData(databasesQuery().queryKey)
-        ?.find((d) => d.id === id)
+      const current = cachedDatabases().find((d) => d.id === id)
       if (!current) throw new Error("Tabel ini belum dimuat.")
       const { columns, views, version } = current
       return {
@@ -165,10 +174,70 @@ const valuesQuery = (database: string) =>
     },
   })
 
-export const useRowValues = (database: string) =>
-  useQuery(valuesQuery(database))
 export const fetchRowValues = (database: string) =>
   queryClient.fetchQuery(valuesQuery(database))
+
+// ── Tabel yang sudah dihitung ────────────────────────────────────────────────
+
+const NO_PAGES: Page[] = []
+const tablesCache = new WeakMap<
+  Page[],
+  { databases: Database[]; tables: Tables }
+>()
+
+/** Dipakai bersama oleh semua tampilan selama datanya belum berubah. */
+export function getTables(databases: Database[], pages: Page[]): Tables {
+  const known = tablesCache.get(pages)
+  if (known?.databases === databases) return known.tables
+  const tables = new Tables(databases, pages)
+  tablesCache.set(pages, { databases, tables })
+  return tables
+}
+
+export const useTables = () =>
+  getTables(useDatabases().data ?? NONE, usePages().data ?? NO_PAGES)
+
+type ValuesResult = { data?: RowValues; error: Error | null }
+const combineValues = (results: ValuesResult[]) => {
+  const data = results.flatMap((r) => (r.data ? [r.data] : []))
+  return {
+    data: data.length === results.length ? data : undefined,
+    error: results.find((result) => !result.data && result.error)?.error,
+  }
+}
+
+/** Kolom dan pembaca baris sebuah tabel, termasuk rumus dan relasinya. */
+export function useTable(id: string) {
+  const tables = useTables()
+  const needs = tables.needs(id)
+  const { data, error } = useQueries({
+    queries: needs.map(valuesQuery),
+    combine: combineValues,
+  })
+  const day = today()
+  const readRow = useMemo(() => {
+    if (!data || data.length !== needs.length) return undefined
+    const byTable = new Map(needs.map((table, i) => [table, data[i]]))
+    const row = tables.evaluator(
+      (table, page) => byTable.get(table)?.[page]?.value,
+      day
+    )
+    return (page: Page) => row(id, page)
+  }, [tables, needs, data, day, id])
+  return {
+    columns: tables.columns(id),
+    pages: tables.rowPages(id),
+    /** Undefined selama isinya masih dimuat. */
+    readRow,
+    error,
+    retry: () =>
+      needs.forEach((table) => {
+        void queryClient.refetchQueries({
+          queryKey: valuesQuery(table).queryKey,
+        })
+      }),
+  }
+}
 
 async function loadValues(
   database: string,
@@ -228,6 +297,47 @@ export const setValue = (
   value: Value
 ) => setValues(database, row, { [column]: value })
 
+const idList = (value: Value | undefined) => (Array.isArray(value) ? value : [])
+/** Isi baris yang sudah dimuat, dengan perubahan yang belum tersimpan. */
+export const cachedValues = (database: string, row: string) =>
+  queryClient.getQueryData(valuesQuery(database).queryKey)?.[row]?.value
+
+/** Isi sebuah sel. `column` adalah kolom dari useTable. */
+export function setCell(
+  database: string,
+  row: string,
+  column: Column,
+  value: Value
+) {
+  const { id, relation, options = [] } = column
+  if (!relation) return setValue(database, row, id, value)
+  const chosen = idList(value)
+  if (!relation.column) {
+    // Tautan ke baris yang sedang di sampah tetap disimpan.
+    const known = new Set(options.map((option) => option.id))
+    const hidden = idList(cachedValues(database, row)?.[id]).filter(
+      (other) => !known.has(other)
+    )
+    return setValue(database, row, id, [...chosen, ...hidden])
+  }
+  // Sisi baliknya disimpan di baris-baris tabel seberang.
+  // Baris yang baru saja dibuat belum ada di pilihannya.
+  const sources = new Set([...options.map((option) => option.id), ...chosen])
+  for (const source of sources) {
+    const linked = idList(
+      cachedValues(relation.table, source)?.[relation.column]
+    )
+    const wanted = chosen.includes(source)
+    if (linked.includes(row) === wanted) continue
+    setValue(
+      relation.table,
+      source,
+      relation.column,
+      wanted ? [...linked, row] : linked.filter((other) => other !== row)
+    )
+  }
+}
+
 export async function createRow(database: string, values: Values, title = "") {
   const page = await createPage(database, title)
   if (page && Object.keys(values).length > 0) {
@@ -270,5 +380,62 @@ export async function applyConversion(
     }
     await saveEverything()
   }
+  swapColumn(database, id, column)
+}
+
+/** Ganti kolom `id`, juga di ringkasan tabel lain yang membacanya. */
+export function swapColumn(database: string, id: string, column: Column) {
   updateDatabase(database, replaceColumn(id, column))
+  for (const other of cachedDatabases()) {
+    for (const { id: user, rollup } of other.columns) {
+      const relation = other.columns.find((c) => c.id === rollup?.relation)
+      if (rollup?.column !== id || relation?.relation?.table !== database) {
+        continue
+      }
+      updateDatabase(
+        other.id,
+        changeColumn(user, (current) => ({
+          rollup: { ...current.rollup!, column: column.id },
+        }))
+      )
+    }
+  }
+}
+
+// ── Relasi ───────────────────────────────────────────────────────────────────
+
+/** Hubungkan dua tabel. Mengembalikan ID kolomnya di `database`. */
+export function addRelation(
+  database: string,
+  target: string,
+  { name, reverseName }: { name: string; reverseName?: string }
+): string {
+  const columnsOf = (id: string) =>
+    cachedDatabases().find((d) => d.id === id)?.columns ?? []
+  const column: Column = {
+    id: newId(),
+    name: uniqueName(name, columnsOf(database)),
+    type: "relation",
+    relation: { table: target },
+  }
+  updateDatabase(database, addColumn(column))
+  if (reverseName) {
+    const reverse: Column = {
+      id: newId(),
+      name: uniqueName(reverseName, columnsOf(target)),
+      type: "relation",
+      relation: { table: database, column: column.id },
+    }
+    updateDatabase(target, addColumn(reverse))
+  }
+  return column.id
+}
+
+/** Hapus kolom. Sisi balik sebuah relasi ikut terhapus. */
+export function deleteColumn(database: string, id: string) {
+  const reverses = reverseColumns(cachedDatabases(), database, id)
+  updateDatabase(database, removeColumn(id))
+  for (const { table, column } of reverses) {
+    updateDatabase(table, removeColumn(column.id))
+  }
 }

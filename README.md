@@ -47,6 +47,9 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/pages.ts`, `page-tree.ts` | Daftar halaman, urutan, dan pemindahan |
 | `src/lib/databases.ts` | Tabel dan isi selnya; tiap baris adalah halaman biasa di bawah halaman tabelnya |
 | `src/lib/table.ts` | Jenis kolom dan penggantiannya, filter, pencarian, urutan, dan perubahan susunan tabel |
+| `src/lib/tables.ts` | Menghitung relasi, ringkasan, dan rumus sebelum tabelnya ditampilkan atau diekspor |
+| `src/lib/formula.ts` | Bahasa rumus: membaca, memeriksa jenis, dan daftar fungsinya |
+| `src/lib/summary.ts` | Hitungan atas satu kolom, untuk ringkasan dan bagian bawah tabel |
 | `src/lib/calendar.ts` | Hitungan hari dan bulan, serta bentuk isi sel tanggal |
 | `src/lib/snapshot.ts` | Membaca halaman beserta seluruh isinya, untuk ekspor dan duplikat |
 | `src/lib/export-files.ts`, `export.ts` | Susunan file ekspor, lalu pembuatan ZIP |

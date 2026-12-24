@@ -6,13 +6,18 @@ import {
   ArrowRightIcon,
   ArrowUpIcon,
   CalendarIcon,
+  ChartPieIcon,
   CircleChevronDownIcon,
   HashIcon,
   LinkIcon,
   PlusIcon,
+  SettingsIcon,
+  SigmaIcon,
+  SquareArrowOutUpRightIcon,
   SquareCheckIcon,
   TagsIcon,
   Trash2Icon,
+  TriangleAlertIcon,
   TypeIcon,
   XIcon,
   type LucideIcon,
@@ -44,8 +49,12 @@ import {
 import { errorMessage } from "@/lib/baseforge"
 import {
   applyConversion,
+  deleteColumn,
   planConversion,
+  swapColumn,
   updateDatabase,
+  useDatabases,
+  useTables,
 } from "@/lib/databases"
 import {
   OPTION_COLORS,
@@ -56,19 +65,20 @@ import {
   changeView,
   createOption,
   isChoice,
+  isComputed,
   newId,
   placeColumn,
-  removeColumn,
   removeOption,
-  replaceColumn,
   uniqueName,
   type Column,
   type ColumnType,
   type Conversion,
   type Sort,
 } from "@/lib/table"
+import { reverseColumns } from "@/lib/tables"
 import { cn } from "@/lib/utils"
-import { optionColors } from "./cells"
+import { optionColors } from "./cell-class"
+import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
 
 const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
   title: { label: "Nama", icon: TypeIcon },
@@ -79,9 +89,16 @@ const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
   date: { label: "Tanggal", icon: CalendarIcon },
   checkbox: { label: "Centang", icon: SquareCheckIcon },
   url: { label: "Tautan", icon: LinkIcon },
+  relation: { label: "Relasi", icon: SquareArrowOutUpRightIcon },
+  rollup: { label: "Ringkasan", icon: ChartPieIcon },
+  formula: { label: "Rumus", icon: SigmaIcon },
 }
-const newColumnTypes = (Object.keys(columnTypes) as ColumnType[]).filter(
-  (type) => type !== "title"
+const configuredTypes: ConfiguredType[] = ["relation", "rollup", "formula"]
+const isConfigured = (type: ColumnType): type is ConfiguredType =>
+  (configuredTypes as ColumnType[]).includes(type)
+/** Jenis yang isinya diketik, dan bisa diganti menjadi satu sama lain. */
+const simpleTypes = (Object.keys(columnTypes) as ColumnType[]).filter(
+  (type) => type !== "title" && !isConfigured(type)
 )
 
 export function ColumnIcon({ type }: { type: ColumnType }) {
@@ -98,28 +115,41 @@ export function AddColumnButton({
   columns: Column[]
   onAdded: (id: string) => void
 }) {
+  const [dialog, setDialog] = useState<ConfiguredType | null>(null)
   const add = (type: ColumnType) => {
+    if (isConfigured(type)) {
+      setDialog(type)
+      return
+    }
     const name = uniqueName(columnTypes[type].label, columns)
     const column: Column = { id: newId(), name, type }
     updateDatabase(databaseId, addColumn(column))
     onAdded(column.id)
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label="Tambah kolom"
-        className="flex h-8 w-full items-center px-2 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
-      >
-        <PlusIcon className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-40">
-        {newColumnTypes.map((type) => (
-          <DropdownMenuItem key={type} onClick={() => add(type)}>
-            <ColumnIcon type={type} /> {columnTypes[type].label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label="Tambah kolom"
+          className="flex h-8 w-full items-center px-2 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <PlusIcon className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-40">
+          {[...simpleTypes, ...configuredTypes].map((type) => (
+            <DropdownMenuItem key={type} onClick={() => add(type)}>
+              <ColumnIcon type={type} /> {columnTypes[type].label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ColumnDialog
+        type={dialog}
+        databaseId={databaseId}
+        onClose={() => setDialog(null)}
+        onSaved={onAdded}
+      />
+    </>
   )
 }
 
@@ -142,6 +172,8 @@ export function ColumnHeader({
 }) {
   const [deleting, setDeleting] = useState(false)
   const [risky, setRisky] = useState<Conversion | null>(null)
+  const [settings, setSettings] = useState<ConfiguredType | null>(null)
+  const tables = useTables()
   const index = columns.indexOf(column)
   const isTitle = column.type === "title"
   const update = (change: Parameters<typeof updateDatabase>[1]) =>
@@ -163,7 +195,7 @@ export function ColumnHeader({
           action: {
             label: "Urungkan",
             // Isi lamanya masih ada di barisnya, di bawah ID kolom yang lama.
-            onClick: () => update(replaceColumn(conversion.column.id, column)),
+            onClick: () => swapColumn(databaseId, conversion.column.id, column),
           },
         }
       )
@@ -194,6 +226,12 @@ export function ColumnHeader({
         >
           <ColumnIcon type={column.type} />
           <span className="truncate">{column.name || "Tanpa nama"}</span>
+          {column.error && (
+            <TriangleAlertIcon
+              aria-label={column.error}
+              className="size-3 shrink-0 text-destructive"
+            />
+          )}
           {sort &&
             (sort.direction === "asc" ? (
               <ArrowUpIcon className="size-3 shrink-0" />
@@ -216,7 +254,26 @@ export function ColumnHeader({
             }}
             className="mb-1"
           />
-          {!isTitle && (
+          {column.error && (
+            <p className="px-1 py-1 text-destructive">{column.error}</p>
+          )}
+          {column.type === "relation" && !column.error && (
+            <p className="px-1 py-1 text-muted-foreground">
+              Terhubung ke “{tables.title(column.relation!.table)}”
+            </p>
+          )}
+          {isComputed(column) && (
+            <Item
+              onClick={() => {
+                onOpenChange(false)
+                setSettings(column.type as ConfiguredType)
+              }}
+            >
+              <SettingsIcon />
+              {column.type === "formula" ? "Ubah rumus" : "Atur ringkasan"}
+            </Item>
+          )}
+          {!isTitle && !isConfigured(column.type) && (
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
               Jenis
               <NativeSelect
@@ -229,7 +286,7 @@ export function ColumnHeader({
                   void onConvert(event.target.value as ColumnType)
                 }}
               >
-                {newColumnTypes.map((type) => (
+                {simpleTypes.map((type) => (
                   <NativeSelectOption key={type} value={type}>
                     {columnTypes[type].label}
                   </NativeSelectOption>
@@ -278,8 +335,7 @@ export function ColumnHeader({
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus kolom “{column.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              Isi kolom ini di semua baris ikut hilang. Tindakan ini tidak bisa
-              dibatalkan.
+              <DeleteWarning databaseId={databaseId} column={column} />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -288,7 +344,7 @@ export function ColumnHeader({
               variant="destructive"
               onClick={() => {
                 setDeleting(false)
-                update(removeColumn(column.id))
+                deleteColumn(databaseId, column.id)
               }}
             >
               Hapus kolom
@@ -324,8 +380,40 @@ export function ColumnHeader({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <ColumnDialog
+        type={settings}
+        databaseId={databaseId}
+        column={column}
+        onClose={() => setSettings(null)}
+      />
     </>
   )
+}
+
+function DeleteWarning({
+  databaseId,
+  column,
+}: {
+  databaseId: string
+  column: Column
+}) {
+  const tables = useTables()
+  const [reverse] = reverseColumns(
+    useDatabases().data ?? [],
+    databaseId,
+    column.id
+  )
+  if (isComputed(column)) {
+    return "Hanya hitungannya yang hilang; kolom yang dihitung tidak berubah."
+  }
+  if (column.relation?.column) {
+    return `Hubungannya tetap ada di tabel “${tables.title(column.relation.table)}”.`
+  }
+  return `Isi kolom ini di semua baris ikut hilang${
+    reverse
+      ? `, begitu juga kolom “${reverse.column.name}” di tabel “${tables.title(reverse.table)}”`
+      : ""
+  }. Tindakan ini tidak bisa dibatalkan.`
 }
 
 const Item = ({ className, ...props }: React.ComponentProps<typeof Button>) => (

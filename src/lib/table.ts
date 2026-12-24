@@ -2,7 +2,17 @@ import { dayOf, formatRange, parseRange, readRange } from "./calendar"
 import { byPosition, type Page } from "./page-tree"
 
 export type ColumnType =
-  "title" | "text" | "number" | "select" | "multi" | "date" | "checkbox" | "url"
+  | "title"
+  | "text"
+  | "number"
+  | "select"
+  | "multi"
+  | "date"
+  | "checkbox"
+  | "url"
+  | "relation"
+  | "rollup"
+  | "formula"
 
 export const OPTION_COLORS = [
   "gray",
@@ -23,11 +33,31 @@ export type Column = {
   type: ColumnType
   width?: number
   options?: SelectOption[]
+  /**
+   * Baris di tabel `table`. Dengan `column`, kolom ini sisi baliknya: isinya
+   * dibaca dari kolom relasi itu di sana, dan tidak disimpan dua kali.
+   */
+  relation?: { table: string; column?: string }
+  /** Hitungan atas kolom `column` milik baris yang terhubung. */
+  rollup?: { relation: string; column: string; calculation: Calculation }
+  /** Kolom lain ditulis sebagai {ID}, supaya bisa berganti nama. */
+  formula?: string
+
+  // Hanya diisi tables.ts, tidak pernah disimpan. Untuk relasi, `options` di
+  // sana berisi baris tabel tujuannya.
+  /** Jenis hasil rumus atau ringkasan. */
+  result?: ColumnType
+  percent?: boolean
+  /** Alasan kolom ini tidak bisa dihitung. */
+  error?: string
 }
+
+/** Lihat summary.ts. Yang menyangkut satu pilihan ditulis "percentIs:ID". */
+export type Calculation = string
 
 /**
  * Tanggal disimpan seperti di calendar.ts, pilihan sebagai ID-nya, dan pilihan
- * ganda sebagai daftar ID.
+ * ganda serta relasi sebagai daftar ID.
  */
 export type Value = string | number | boolean | string[] | null
 export type Values = Record<string, Value>
@@ -62,8 +92,26 @@ export type View = {
   /** "any": cukup satu filter yang cocok. Bawaannya semua harus cocok. */
   match?: "all" | "any"
   sorts: Sort[]
+  /** Hitungan di bawah kolom, per ID kolom. */
+  calculations?: Record<string, Calculation>
 }
 export type DatabaseConfig = { columns: Column[]; views: View[] }
+
+/** Jenis isinya: hasil rumus diperlakukan seperti kolom biasa sejenisnya. */
+export const valueType = (column: Column): ColumnType =>
+  column.type === "relation"
+    ? "multi"
+    : column.type === "formula" || column.type === "rollup"
+      ? (column.result ?? "text")
+      : column.type
+
+/** Hasil hitungan tidak bisa diketik. */
+export const isComputed = ({ type }: Column) =>
+  type === "formula" || type === "rollup"
+
+/** Isinya ada di barisnya sendiri, bukan hasil hitungan atau milik tabel lain. */
+const isStored = (column: Column) =>
+  !isComputed(column) && !column.relation?.column
 
 export const TITLE_COLUMN = "title"
 export const newId = () => crypto.randomUUID().slice(0, 8)
@@ -121,7 +169,7 @@ export const getValue = (row: Row, column: Column): Value =>
 
 function readValue(values: Values, column: Column): Value {
   const value = values[column.id] ?? null
-  switch (column.type) {
+  switch (valueType(column)) {
     case "checkbox":
       return value === true
     case "number":
@@ -130,9 +178,7 @@ function readValue(values: Values, column: Column): Value {
       return column.options?.some((o) => o.id === value) ? value : null
     case "multi": {
       if (!Array.isArray(value)) return null
-      const known = value.filter((id) =>
-        column.options?.some((o) => o.id === id)
-      )
+      const known = selectedOptions(column, value).map((o) => o.id)
       return known.length > 0 ? known : null
     }
     case "date":
@@ -147,15 +193,29 @@ function readValue(values: Values, column: Column): Value {
 const numberFormat = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 10,
 })
+const percentFormat = new Intl.NumberFormat("id-ID", {
+  maximumFractionDigits: 1,
+})
 
 export const isChoice = (type: ColumnType) =>
   type === "select" || type === "multi"
 
-/** Pilihan yang terpasang di sebuah sel, untuk kolom tunggal maupun ganda. */
-export function selectedOptions(column: Column, value: Value): SelectOption[] {
+/** Letak tiap pilihan. Relasi bisa punya ribuan, jadi tidak dicari berulang. */
+const optionIndexes = new WeakMap<SelectOption[], Map<Value, number>>()
+function indexesOf({ options }: Column, value: Value): number[] {
+  if (!options) return []
+  let index = optionIndexes.get(options)
+  if (!index) {
+    index = new Map(options.map((option, i) => [option.id, i]))
+    optionIndexes.set(options, index)
+  }
   const ids = Array.isArray(value) ? value : [value]
-  return ids.flatMap((id) => column.options?.find((o) => o.id === id) ?? [])
+  return ids.flatMap((id) => index.get(id) ?? [])
 }
+
+/** Pilihan yang terpasang di sebuah sel, untuk kolom tunggal maupun ganda. */
+export const selectedOptions = (column: Column, value: Value): SelectOption[] =>
+  indexesOf(column, value).map((i) => column.options![i])
 
 const optionNames = (column: Column, value: Value) =>
   selectedOptions(column, value)
@@ -165,20 +225,28 @@ const optionNames = (column: Column, value: Value) =>
 /** Isi sel seperti yang tampil di layar. */
 export function formatValue(column: Column, value: Value): string {
   if (value === null) return ""
-  if (column.type === "number") return numberFormat.format(value as number)
-  if (column.type === "date") return formatRange(String(value))
-  if (isChoice(column.type)) return optionNames(column, value)
+  const type = valueType(column)
+  if (type === "number") {
+    return column.percent
+      ? `${percentFormat.format(value as number)}%`
+      : numberFormat.format(value as number)
+  }
+  if (type === "date") return formatRange(String(value))
+  if (isChoice(type)) return optionNames(column, value)
+  if (type === "checkbox") return value ? "Ya" : "Tidak"
   return String(value)
 }
 
 /** Isi sel sebagai teks yang bisa dibaca program lain, untuk ekspor. */
 export function plainValue(column: Column, value: Value): string {
-  if (column.type === "checkbox") return value ? "Ya" : "Tidak"
+  const type = valueType(column)
+  if (type === "checkbox") return value ? "Ya" : "Tidak"
   if (value === null) return ""
-  if (column.type === "date") {
+  if (type === "date") {
     return String(value).replaceAll("T", " ").replace("/", " → ")
   }
-  if (isChoice(column.type)) return optionNames(column, value)
+  if (isChoice(type)) return optionNames(column, value)
+  if (column.percent) return `${Math.round(Number(value) * 10) / 10}%`
   return String(value)
 }
 
@@ -222,7 +290,7 @@ const textOperators: [Operator, string][] = [
   ["empty", "kosong"],
   ["notEmpty", "tidak kosong"],
 ]
-export const OPERATORS: Record<ColumnType, [Operator, string][]> = {
+const OPERATORS: Partial<Record<ColumnType, [Operator, string][]>> = {
   title: textOperators,
   text: textOperators,
   url: textOperators,
@@ -256,6 +324,8 @@ export const OPERATORS: Record<ColumnType, [Operator, string][]> = {
   ],
   checkbox: [["is", "adalah"]],
 }
+export const operatorsFor = (column: Column) =>
+  OPERATORS[valueType(column)] ?? textOperators
 
 export const needsValue = (operator: Operator) =>
   operator !== "empty" && operator !== "notEmpty"
@@ -264,8 +334,8 @@ export function newFilter(column: Column): Filter {
   return {
     id: newId(),
     column: column.id,
-    operator: OPERATORS[column.type][0][0],
-    value: column.type === "checkbox" ? true : null,
+    operator: operatorsFor(column)[0][0],
+    value: valueType(column) === "checkbox" ? true : null,
   }
 }
 
@@ -282,6 +352,7 @@ const lower = (text: string) => text.toLocaleLowerCase("id")
 
 function matches(row: Row, filter: Filter, column: Column): boolean {
   const value = getValue(row, column)
+  const type = valueType(column)
   if (filter.operator === "empty") return value === null
   if (filter.operator === "notEmpty") return value !== null
   if (filter.operator === "isNot") return value !== filter.value
@@ -290,7 +361,7 @@ function matches(row: Row, filter: Filter, column: Column): boolean {
   }
   if (value === null) return false
   if (Array.isArray(value)) return value.includes(String(filter.value))
-  if (column.type === "date") {
+  if (type === "date") {
     const { start, end } = parseRange(value)!
     const day = String(filter.value)
     // Rentang cocok "pada" setiap hari yang dilewatinya.
@@ -300,7 +371,7 @@ function matches(row: Row, filter: Filter, column: Column): boolean {
     return filter.operator === "lt" ? dayOf(start) < day : dayOf(start) > day
   }
 
-  const isText = typeof value === "string" && column.type !== "select"
+  const isText = typeof value === "string" && type !== "select"
   const left = isText ? lower(value) : value
   const right = isText ? lower(String(filter.value)) : filter.value!
   switch (filter.operator) {
@@ -333,16 +404,13 @@ function compare(a: Row, b: Row, { column, direction }: Sort, all: Column[]) {
     return Number(left === null) - Number(right === null)
   }
   let result: number
-  if (isChoice(definition.type)) {
-    const order = (value: Value) =>
-      selectedOptions(definition, value).map((o) =>
-        definition.options!.indexOf(o)
-      )
-    const [a, b] = [order(left), order(right)]
+  const type = valueType(definition)
+  if (isChoice(type)) {
+    const [a, b] = [left, right].map((v) => indexesOf(definition, v))
     const index = a.findIndex((n, i) => n !== b[i])
     // Daftar yang menjadi awalan daftar lain didahulukan.
     result = index < 0 ? a.length - b.length : a[index] - (b[index] ?? -1)
-  } else if (definition.type === "date") {
+  } else if (type === "date") {
     result = left < right ? -1 : left > right ? 1 : 0
   } else if (typeof left === "string") {
     result = collator.compare(left, String(right))
@@ -413,7 +481,8 @@ export function valuesFromFilters(view: View, columns: Column[]): Values {
   const values: Values = {}
   for (const filter of activeFilters(view, columns)) {
     const column = columns.find((c) => c.id === filter.column)!
-    if (column.type === "multi" && filter.operator === "contains") {
+    if (!isStored(column)) continue
+    if (valueType(column) === "multi" && filter.operator === "contains") {
       const chosen = (values[column.id] ?? []) as string[]
       values[column.id] = [...chosen, String(filter.value)]
     } else if (filter.operator === "is" && column.type !== "title") {
@@ -531,13 +600,27 @@ export const placeColumn =
     return { ...config, columns }
   }
 
-/** Ganti kolom `id` di tempatnya; urutan yang memakainya ikut berpindah. */
+/** Hitungan bawah kolom `id` dipindah ke kolom `next`, atau dibuang. */
+function moveCalculation(view: View, id: string, next?: string): View {
+  if (!view.calculations?.[id]) return view
+  const { [id]: moved, ...calculations } = view.calculations
+  if (next) calculations[next] = moved
+  return { ...view, calculations }
+}
+
+/** Ganti kolom `id` di tempatnya; yang memakainya di tabel ini ikut berpindah. */
 export const replaceColumn =
   (id: string, column: Column): Change =>
   (config) => ({
-    columns: config.columns.map((c) => (c.id === id ? column : c)),
+    columns: config.columns.map((c) =>
+      c.id === id
+        ? column
+        : c.formula
+          ? { ...c, formula: c.formula.replaceAll(`{${id}}`, `{${column.id}}`) }
+          : c
+    ),
     views: config.views.map((view) => ({
-      ...view,
+      ...moveCalculation(view, id, column.id),
       sorts: view.sorts.map((s) =>
         s.column === id ? { ...s, column: column.id } : s
       ),
@@ -549,7 +632,7 @@ export const removeColumn =
   (config) => ({
     columns: config.columns.filter((c) => c.id !== id || c.type === "title"),
     views: config.views.map((view) => ({
-      ...view,
+      ...moveCalculation(view, id),
       filters: view.filters.filter((f) => f.column !== id),
       sorts: view.sorts.filter((s) => s.column !== id),
     })),

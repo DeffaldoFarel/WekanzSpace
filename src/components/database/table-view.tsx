@@ -2,7 +2,7 @@ import { memo, useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { Maximize2Icon, Trash2Icon } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { setValue, updateDatabase } from "@/lib/databases"
+import { setCell, updateDatabase } from "@/lib/databases"
 import { renamePage } from "@/lib/pages"
 import type { Page } from "@/lib/page-tree"
 import {
@@ -12,6 +12,7 @@ import {
   type Column,
   type ColumnType,
   type Row,
+  type Value,
   type Values,
   type View,
 } from "@/lib/table"
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils"
 import { Cell, InputCell } from "./cells"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { trashRow } from "./cards"
+import { TableFooter } from "./table-footer"
 import { RowDropLine, RowGrip, RowOrderArea, useRowDrop } from "./row-drag"
 
 const PAGE_SIZE = 100
@@ -32,6 +34,9 @@ const defaultWidths: Record<ColumnType, number> = {
   multi: 200,
   checkbox: 110,
   url: 200,
+  relation: 200,
+  rollup: 150,
+  formula: 150,
 }
 
 const widthOf = (column: Column) => column.width ?? defaultWidths[column.type]
@@ -115,6 +120,12 @@ export function TableView({
               />
             ))}
           </tbody>
+          <TableFooter
+            databaseId={databaseId}
+            view={view}
+            columns={columns}
+            rows={rows}
+          />
         </table>
       </div>
 
@@ -179,17 +190,37 @@ function ResizeHandle({
   )
 }
 
+const sameValue = (a: Value | undefined, b: Value | undefined) =>
+  a === b ||
+  (Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((item, i) => item === b[i]))
+
+/** Hasil hitungan selalu objek baru, jadi yang dibandingkan isinya. */
+function sameRow(a: RowProps, b: RowProps) {
+  return (
+    a.databaseId === b.databaseId &&
+    a.columns === b.columns &&
+    a.page === b.page &&
+    (a.values === b.values ||
+      a.columns.every(({ id }) => sameValue(a.values[id], b.values[id])))
+  )
+}
+
+type RowProps = {
+  databaseId: string
+  columns: Column[]
+  page: Page
+  values: Values
+}
+
 const TableRow = memo(function TableRow({
   databaseId,
   columns,
   page,
   values,
-}: {
-  databaseId: string
-  columns: Column[]
-  page: Page
-  values: Values
-}) {
+}: RowProps) {
   const name = page.title || "Tanpa judul"
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
   return (
@@ -251,9 +282,7 @@ const TableRow = memo(function TableRow({
                 column={column}
                 value={value}
                 rowName={name}
-                onChange={(next) =>
-                  setValue(databaseId, page.id, column.id, next)
-                }
+                onChange={(next) => setCell(databaseId, page.id, column, next)}
                 onCreateOption={(option) =>
                   updateDatabase(databaseId, addOption(column.id, option))
                 }
@@ -267,4 +296,4 @@ const TableRow = memo(function TableRow({
       </td>
     </tr>
   )
-})
+}, sameRow)
