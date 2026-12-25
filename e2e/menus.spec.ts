@@ -263,3 +263,53 @@ test("dialog tombol dan rumus bertanya sebelum membuang perubahan", async ({
   await page.getByRole("button", { name: "Cancel" }).click()
   await expect(dialogs).toHaveCount(0)
 })
+
+test("panel baris: petunjuk kolom kosong dan pindah ke baris sebelahnya", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Belanja")
+  await addColumn(page, "Text", "Toko")
+  await addColumn(page, "Checkbox", "Lunas")
+  for (const name of ["Beras", "Gula", "Teh"]) await addRow(page, name)
+  await fill(page, "Toko", "Beras", "Pasar")
+  const opened = panel(page)
+  const title = opened.getByRole("textbox", { name: "Page title" })
+  const step = (name: string) => opened.getByRole("button", { name })
+  const open = async (row: string) => {
+    await cell(page, "Name", row).click({ button: "right" })
+    await item(page, "Open in side peek").click()
+    await expect(title).toHaveValue(row)
+  }
+
+  await open("Beras")
+  // Status dan tanggal kosong; toko terisi, dan kotak centang tidak pernah kosong.
+  await expect(opened.getByText("Empty", { exact: true })).toHaveCount(2)
+  await opened.getByLabel(/^Toko, Beras/).click()
+  await page.keyboard.press("Control+A")
+  await page.keyboard.press("Delete")
+  await expect(opened.getByText("Empty", { exact: true })).toHaveCount(2)
+  await page.keyboard.press("Enter")
+  await expect(opened.getByText("Empty", { exact: true })).toHaveCount(3)
+
+  await expect(step("Previous row")).toBeDisabled()
+  await step("Next row").click()
+  await expect(title).toHaveValue("Gula")
+  await step("Next row").click()
+  await expect(title).toHaveValue("Teh")
+  await expect(step("Next row")).toBeDisabled()
+  await step("Previous row").click()
+  await expect(title).toHaveValue("Gula")
+  // Kembali menutup panelnya, bukan mengulang baris satu per satu.
+  await page.goBack()
+  await expect(opened).toHaveCount(0)
+
+  // Ikut urutan tampilannya.
+  await page.getByRole("button", { name: "Name column" }).click()
+  await page.getByRole("button", { name: "Sort descending" }).click()
+  await page.keyboard.press("Escape")
+  await expect(rowNames(page)).toHaveText(["Teh", "Gula", "Beras"])
+  await open("Gula")
+  await step("Next row").click()
+  await expect(title).toHaveValue("Beras")
+})

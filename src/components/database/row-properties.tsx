@@ -30,6 +30,7 @@ import {
   rowColumns,
   type Column,
   type OnPage,
+  type Row,
 } from "@/lib/table"
 import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
@@ -46,6 +47,14 @@ const ON_PAGE: [OnPage, string][] = [
   ["filled", "Hide when empty"],
   ["hidden", "Always hide"],
 ]
+
+/** Tidak ada yang terlihat di kolomnya; kotak centang dan bintang selalu ada. */
+function isBlank(row: Row, column: Column) {
+  if (column.type === "button" || column.type === "checkbox") return false
+  if (column.format?.style === "rating" || column.error) return false
+  const value = getValue(row, column)
+  return value === null || value === "" || (Array.isArray(value) && !value[0])
+}
 
 /** Kolom tabel di atas isi halaman, saat sebuah baris dibuka sebagai halaman. */
 export function RowProperties({
@@ -113,7 +122,7 @@ export function RowProperties({
                   onOpenChange={(open) => setOpened(open ? column.id : null)}
                   onPlace={place}
                 />
-                <div className="min-w-0 flex-1 hover:bg-muted/40">
+                <div className="group/value relative min-w-0 flex-1 hover:bg-muted/40">
                   {column.type === "button" ? (
                     <ButtonCell
                       databaseId={database.id}
@@ -139,6 +148,15 @@ export function RowProperties({
                         )
                       }
                     />
+                  )}
+                  {isBlank(row, column) && (
+                    // Hilang begitu selnya berubah menjadi kotak isian.
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-sm text-muted-foreground group-has-[input:not([type=file]),textarea]/value:hidden"
+                    >
+                      Empty
+                    </span>
                   )}
                 </div>
               </StackedColumn>

@@ -8,6 +8,8 @@ import {
 } from "react"
 import { Link, Navigate, useParams } from "@tanstack/react-router"
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   ChevronsRightIcon,
   EllipsisIcon,
   HistoryIcon,
@@ -48,7 +50,13 @@ import {
   usePages,
 } from "@/lib/pages"
 import { ancestors, isInTrash, type Page } from "@/lib/page-tree"
-import { CurrentPageContext, useCloseRow, useOpenedRow } from "@/lib/row-panel"
+import {
+  CurrentPageContext,
+  useCloseRow,
+  useNeighbors,
+  useOpenedRow,
+  useSwitchRow,
+} from "@/lib/row-panel"
 import { cn } from "@/lib/utils"
 
 const PageEditor = lazy(() => import("@/components/page-editor"))
@@ -130,6 +138,36 @@ export function RowPanel() {
         onClose={() => void close()}
       />
     </aside>
+  )
+}
+
+/** Pindah ke baris di atas atau di bawahnya, tanpa menutup panelnya. */
+function RowSteps({ id }: { id: string }) {
+  const { previous, next } = useNeighbors(id)
+  const open = useSwitchRow()
+  if (!previous && !next) return null
+  return (
+    <>
+      {[
+        { label: "Previous row", icon: <ChevronUpIcon />, row: previous },
+        { label: "Next row", icon: <ChevronDownIcon />, row: next },
+      ].map(({ label, icon, row }) => (
+        <Button
+          key={label}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          title={label}
+          disabled={!row}
+          // Fokusnya tidak hilang di baris yang paling ujung.
+          focusableWhenDisabled
+          className="data-disabled:opacity-50"
+          onClick={() => row && open(row)}
+        >
+          {icon}
+        </Button>
+      ))}
+    </>
   )
 }
 
@@ -232,6 +270,7 @@ function PageView({
             >
               <Maximize2Icon />
             </Link>
+            <RowSteps id={page.id} />
             {page.template && (
               <span className="bg-muted px-1.5 py-0.5">Template</span>
             )}

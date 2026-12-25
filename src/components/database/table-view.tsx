@@ -1,4 +1,12 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { ChevronRightIcon, PanelRightOpenIcon, PlusIcon } from "lucide-react"
 import { RowLink } from "@/components/row-link"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -21,7 +29,7 @@ import {
 import { moveInGrid } from "@/lib/grid"
 import { renamePage } from "@/lib/pages"
 import { resolveDrop, type Page } from "@/lib/page-tree"
-import { useOpenedRow } from "@/lib/row-panel"
+import { RowListContext, useOpenedRow, useRowList } from "@/lib/row-panel"
 import {
   addOption,
   changeColumn,
@@ -178,6 +186,8 @@ export function TableView({
     [nesting, view, allColumns]
   )
   const visible = useMemo(() => rowsIn(items), [items])
+  const listed = useMemo(() => visible.map((row) => row.page.id), [visible])
+  useRowList(useContext(RowListContext), listed)
   const limit = size * shown.batches
   const loaded = useMemo(
     () => limitItems(items, limit, shown.added),

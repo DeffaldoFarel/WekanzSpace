@@ -1,4 +1,10 @@
-import { createContext, useCallback, useContext } from "react"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+} from "react"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 
 /**
@@ -15,17 +21,66 @@ const hasRoom = () => window.matchMedia("(min-width: 1024px)").matches
 /** Yang ditekan untuk membuka panel; fokusnya kembali ke sana saat ditutup. */
 let opener: Element | null = null
 
+// ── Baris di sebelahnya ──────────────────────────────────────────────────────
+
+/** Tabel yang sama bisa tampil beberapa kali, dengan urutan yang berbeda. */
+export const RowListContext = createContext("")
+
+/** ID baris tiap tampilan yang sedang terlihat, sesuai urutannya di sana. */
+const lists = new Map<string, string[]>()
+const listeners = new Set<() => void>()
+/** Tampilan tempat baris yang terbuka ditekan. */
+let source = ""
+
+/** Catat urutan baris sebuah tampilan, untuk tombol di panel samping. */
+export function useRowList(list: string, ids: string[] | undefined) {
+  useEffect(() => {
+    if (!ids) return
+    lists.set(list, ids)
+    listeners.forEach((listener) => listener())
+    return () => {
+      lists.delete(list)
+      listeners.forEach((listener) => listener())
+    }
+  }, [list, ids])
+}
+
+function neighbor(id: string, step: 1 | -1): string | undefined {
+  const candidates = [lists.get(source), ...lists.values()]
+  const list = candidates.find((ids) => ids?.includes(id))
+  return list?.[list.indexOf(id) + step]
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+
+/** Baris sebelum dan sesudah `id` di tampilan asalnya. */
+export const useNeighbors = (id: string) => ({
+  previous: useSyncExternalStore(subscribe, () => neighbor(id, -1)),
+  next: useSyncExternalStore(subscribe, () => neighbor(id, 1)),
+})
+
+/** Ganti baris di panelnya; tombol Kembali tetap menutup panelnya. */
+export function useSwitchRow() {
+  const navigate = useNavigate()
+  return (id: string) =>
+    void navigate({ to: ".", search: { row: id }, replace: true })
+}
+
 /** Buka baris di panel samping, tanpa meninggalkan halaman ini. */
 export function useOpenRow() {
   const navigate = useNavigate()
+  const list = useContext(RowListContext)
   return useCallback(
     (id: string) => {
       opener = document.activeElement
+      source = list
       return hasRoom()
         ? navigate({ to: ".", search: { row: id } })
         : navigate({ to: "/p/$pageId", params: { pageId: id } })
     },
-    [navigate]
+    [navigate, list]
   )
 }
 
