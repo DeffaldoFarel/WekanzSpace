@@ -47,7 +47,19 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 2. Isi `.env.production.local` mengikuti `.env.example`, dengan alamat websitenya sendiri.
 3. Di server, buat `/var/www/space` milik pengguna SSH-nya, dan pasang `deploy/Caddyfile`. Caddy meneruskan `/api`
    ke BaseForge di server yang sama, jadi `CORS_ALLOWED_ORIGINS` tidak perlu diubah.
-4. `bash deploy/website.sh NAMA_SSH`, dan lagi setiap kali ada versi baru.
+4. Pasang server MCP-nya seperti di [docs/MCP.md](docs/MCP.md), lalu `npm run deploy -- minor`.
+
+### Versi baru
+
+```bash
+npm run deploy            # perbaikan: 0.1.0 menjadi 0.1.1
+npm run deploy -- minor   # fitur baru: 0.1.1 menjadi 0.2.0
+```
+
+Perintah ini menjalankan semua uji, menaikkan nomor versi, lalu memasang website dan server MCP sekaligus. Bila versi
+barunya tidak menyala, versi sebelumnya dikembalikan dan nomornya tidak jadi naik. Setelah berhasil, versinya
+di-commit dan diberi tag; mengirimnya ke GitHub tetap dilakukan sendiri. Tab yang masih terbuka ditawari memuat ulang.
+Koleksi dan fungsi di `backend/` tidak ikut; untuk itu jalankan `npm run connect`.
 
 Email lupa kata sandi dan verifikasi baru terkirim setelah SMTP diatur di BaseForge. Supaya tautannya kembali ke
 website ini, tambahkan alamatnya ke `AUTH_REDIRECT_ORIGINS`.

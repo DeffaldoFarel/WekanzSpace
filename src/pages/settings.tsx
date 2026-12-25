@@ -17,6 +17,7 @@ import { Field } from "@/components/form"
 import { deleteAccount } from "@/lib/account"
 import { bf, useCurrentUser } from "@/lib/baseforge"
 import { useSubmit } from "@/lib/use-submit"
+import { VERSION } from "@/lib/version"
 
 function Section({
   title,
@@ -83,6 +84,9 @@ export function SettingsPage() {
       >
         <DeleteAccount />
       </Section>
+      <p className="border-t py-6 text-xs text-muted-foreground">
+        WekanzSpace {VERSION}
+      </p>
     </div>
   )
 }

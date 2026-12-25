@@ -7,6 +7,7 @@ import {
 } from "node:http"
 import { join } from "node:path"
 import { EVERYTHING, type Access } from "../src/lib/agent-access"
+import { version } from "../package.json"
 import { byPosition } from "../src/lib/page-tree"
 import { BaseForgeApi, LoginError, type Session } from "./gateway/baseforge"
 import {
@@ -633,7 +634,8 @@ const ROUTES: Record<string, (exchange: Exchange) => unknown> = {
   "POST /oauth/token": token,
   "POST /oauth/revoke": revoke,
   "POST /oauth/register": register,
-  "GET /oauth/health": (exchange) => sendJson(exchange, 200, { ok: true }),
+  "GET /oauth/health": (exchange) =>
+    sendJson(exchange, 200, { ok: true, version }),
 }
 /** Yang dibuka di browser, jadi kesalahannya berupa halaman. */
 const PAGES = new Set(["/oauth/authorize", "/oauth/login", "/oauth/consent"])

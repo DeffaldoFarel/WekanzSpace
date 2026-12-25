@@ -173,7 +173,7 @@ Selesai bila: Claude di web, desktop, dan ponsel bisa tersambung dengan akun mas
 
 1. Arahkan alamat barunya ke VPS (record A).
 2. Pasang BaseForge yang punya `auth/api-keys/current`, lalu jalankan `npm run connect` untuk menambah koleksi `agent_access` dan `agent_changes`.
-3. `npm run mcp:build`, lalu salin `dist-mcp/` ke `~/wekanzspace-mcp/` di VPS. Tidak perlu `node_modules`.
+3. `npm run mcp:build`, lalu salin `dist-mcp/` ke `~/wekanzspace-mcp/` di VPS. Tidak perlu `node_modules`. Versi berikutnya dipasang bersama websitenya lewat `npm run deploy`.
 4. Isi `~/wekanzspace-mcp/.env`:
 
    ```
