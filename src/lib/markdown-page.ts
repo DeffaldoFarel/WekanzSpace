@@ -39,6 +39,8 @@ export class MarkdownError extends Error {}
 type WriteOptions = {
   /** Judul halaman atau tabel yang ditautkan. */
   title?: (page: string) => string | undefined
+  /** Rumus dengan nama kolomnya, dan hasilnya. */
+  formula?: (props: Node) => { source: string; result: string }
 }
 
 const EMPTY = "<empty-block/>"

@@ -56,7 +56,7 @@ Selesai bila: semua ujian aplikasi tetap lolos, dan halaman yang diubah ke Markd
 | Permintaan sampai daftar alat terbaca | 5 | 2 |
 | Klien resmi versi lama dan baru | ✅ | ✅ |
 
-Yang belum dicoba: model Claude memanggil alatnya sendiri, karena `claude` di komputer ini belum login. Pemanggilannya sudah diuji dengan klien resmi, dan akan dicoba langsung di tahap 2.
+Yang belum dicoba: model Claude memanggil alatnya sendiri, karena `claude` di komputer ini belum login. Pemanggilannya sudah diuji dengan klien resmi, dan akan dicoba langsung saat alat baca dipasang.
 
 **Bentuk Markdown-nya.** Tiap baris adalah satu blok, isi di dalam blok menjorok satu tab, dan warna ditulis di ujung baris. Markdown biasa buatan agen juga diterima.
 
@@ -71,7 +71,9 @@ Yang belum dicoba: model Claude memanggil alatnya sendiri, karena `claude` di ko
 
 Isi tombol dan halaman ringkasan tidak ditulis di sini, dan dikenali lagi dari ID-nya. Blok yang tidak diubah agen dipakai apa adanya, jadi ID-nya tetap.
 
-### 2. Membaca, di komputer sendiri (ukuran: sedang)
+### 2. Membaca, di komputer sendiri 🟡
+
+Alatnya sudah jadi dan lolos uji dengan BaseForge lokal. Yang tersisa: mencobanya pada Finance dan Overview yang asli, setelah BaseForge di VPS mengenal kunci API pribadi.
 
 | Alat | Kegunaan |
 | --- | --- |
@@ -83,9 +85,23 @@ Isi tombol dan halaman ringkasan tidak ditulis di sini, dan dikenali lagi dari I
 | `calculate` | Hitung satu rumus, misalnya total tagihan bulan ini |
 | `list_reminders` | Pengingat yang sudah tiba atau akan datang |
 
-Dipakai dulu dari Claude Code di komputer ini, tanpa memasang apa pun di VPS. Hasil panjang dibagi per bagian, karena Claude Code membatasi 25.000 token dan claude.ai sekitar 150.000 karakter per jawaban.
+Dipakai dulu dari Claude Code di komputer ini; di VPS cukup BaseForge versi terbaru. Hasil panjang dibagi per bagian, karena Claude Code membatasi 25.000 token dan claude.ai sekitar 150.000 karakter per jawaban.
 
 Selesai bila: agen menjawab pertanyaan tentang Finance dan Overview dengan angka yang sama persis dengan halamannya, dan tidak bisa membaca data akun lain.
+
+**Cara memasangnya**
+
+1. `npm run mcp:key` di folder ini. Email dan kata sandi WekanzSpace diketik di terminal, lalu dibuatkan kunci yang hanya bisa membaca. Kuncinya disimpan di `.env.mcp.local`, yang tidak ikut ke git.
+2. Jalankan perintah `claude mcp add …` yang ditampilkan di akhir.
+
+Menjalankan langkah 1 lagi akan mengganti kuncinya dan mencabut yang lama. Setelah kode aplikasinya berubah, jalankan `npm run mcp:build`.
+
+**Yang sudah diuji** (`e2e/mcp.spec.ts`)
+
+- Total di bawah tabel, grafik, dan rumus di tengah tulisan sama dengan yang tampil di layar.
+- Akun lain dicoba dengan ID, judul, pencarian, dan rumus; semuanya ditolak atau kosong. Isi Trash juga tidak terbaca.
+- Claude Code 2.1.351 tersambung dalam 0,2 detik. Tabel 2.000 baris dan halaman 1.500 paragraf terbagi menjadi bagian sekitar 40.000 huruf.
+- Model Claude memanggil alatnya sendiri: belum dicoba.
 
 ### 3. Menulis (ukuran: sedang)
 

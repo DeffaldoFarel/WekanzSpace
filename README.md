@@ -85,6 +85,8 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/components/page-look.tsx`, `emoji-picker.tsx` | Ikon dan sampul halaman |
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
 | `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, formulir, dan kolom di halaman baris |
+| `mcp/` | Server MCP supaya agen seperti Claude bisa membaca isinya; cara memasangnya di [docs/MCP.md](docs/MCP.md) |
+| `src/lib/reminders.ts` | Semua pengingat yang sudah tiba, untuk tombol lonceng dan server MCP |
 | `src/lib/baseforge.ts` | Sesi login dan perubahan banyak sekaligus dalam transaksi |
 
 SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya cek versi record,

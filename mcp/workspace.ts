@@ -1,0 +1,179 @@
+import { today } from "../src/lib/calendar"
+import {
+  cachedDatabases,
+  cachedValues,
+  cachedVersion,
+  fetchDatabases,
+  getTables,
+  loadTables,
+  type Database,
+} from "../src/lib/databases"
+import {
+  FormulaError,
+  columnLabels,
+  namedTables,
+  toEditable,
+  toStored,
+} from "../src/lib/formula"
+import {
+  ancestors,
+  findPages,
+  isInTrash,
+  type Page,
+} from "../src/lib/page-tree"
+import { allCachedPages, cachedPages, fetchAllPages } from "../src/lib/pages"
+import type { Column } from "../src/lib/table"
+import type { PageFormula, Reader, Tables } from "../src/lib/tables"
+
+/** Kesalahan yang bisa diperbaiki agen, jadi pesannya dibaca olehnya. */
+export class ToolError extends Error {}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/** Isi akun saat satu alat dipanggil. */
+export class Workspace {
+  /** Tanpa tempat isi synced block. */
+  readonly pages: Page[]
+  readonly synced: Page[]
+  readonly databases: Database[]
+  readonly tables: Tables
+  private readonly byId: Map<string, Page>
+  private readonly names = new Map<string, Map<string, string>>()
+
+  /** Selalu dari server, karena aplikasinya bisa sedang dipakai. */
+  static async open() {
+    await Promise.all([fetchAllPages(), fetchDatabases()])
+    return new Workspace()
+  }
+
+  private constructor() {
+    const all = allCachedPages()
+    this.pages = cachedPages()
+    this.synced = all.filter((page) => page.synced)
+    this.databases = cachedDatabases()
+    this.tables = getTables(this.databases, this.pages)
+    this.byId = new Map(all.map((page) => [page.id, page]))
+  }
+
+  title = (id: string) => {
+    const page = this.byId.get(id)
+    return page && (page.title || "Untitled")
+  }
+
+  /** "Finance / Tagihan", atau kosong di tingkat teratas. */
+  path(page: Page): string {
+    return ancestors(this.pages, page.id)
+      .slice(1)
+      .reverse()
+      .map((parent) => parent.title || "Untitled")
+      .join(" / ")
+  }
+
+  isTable = (id: string | null) => this.databases.some((d) => d.id === id)
+  config = (id: string) => this.databases.find((d) => d.id === id)!
+
+  /** Dari ID, tautan, atau judul yang hanya dimiliki satu halaman. */
+  private find(reference: string, among: Page[], what: string): Page {
+    const wanted = reference.trim()
+    const id = wanted.match(/\/p\/([\w-]+)/)?.[1] ?? wanted
+    const known = this.byId.get(id)
+    if (known) {
+      if (isInTrash(this.pages, id)) {
+        throw new ToolError(`“${this.title(id)}” is in the Trash.`)
+      }
+      if (among.includes(known)) return known
+      throw new ToolError(`“${this.title(id)}” (${id}) is not a ${what}.`)
+    }
+    const named = among.filter(
+      (page) =>
+        same((page.title ?? "").trim(), wanted) &&
+        !isInTrash(this.pages, page.id)
+    )
+    if (named.length === 1) return named[0]
+    const list = (pages: Page[]) =>
+      pages.map((page) => `\n- ${this.place(page)}`).join("")
+    if (named.length > 1) {
+      throw new ToolError(
+        `${named.length} ${what}s are called “${wanted}”. Use an ID:${list(named.slice(0, 10))}`
+      )
+    }
+    const close = findPages(this.pages, wanted, (page) => among.includes(page))
+    throw new ToolError(
+      `There’s no ${what} “${wanted}”.` +
+        (close.length > 0
+          ? ` Similar:${list(close.map(({ page }) => page))}`
+          : " Try search or list_pages.")
+    )
+  }
+
+  page = (reference: string) =>
+    this.find(reference, [...this.pages, ...this.synced], "page")
+  table = (reference: string) =>
+    this.find(
+      reference,
+      this.pages.filter((page) => this.isTable(page.id)),
+      "table"
+    )
+
+  /** "Listrik (ID) in Finance / Tagihan". */
+  place(page: Page): string {
+    const path = this.path(page)
+    return `${page.title || "Untitled"} (${page.id})${path && ` in ${path}`}`
+  }
+
+  // ── Rumus ──────────────────────────────────────────────────────────────────
+
+  /** Nama kolom di rumus: milik `table` sendiri, atau "Tabel.Kolom". */
+  labels(table?: string, columns = table ? this.tables.columns(table) : []) {
+    let labels =
+      columns.length === 0 || table ? this.names.get(table ?? "") : undefined
+    if (!labels) {
+      const others = this.tables.available().map((id) => ({
+        id,
+        name: this.tables.title(id),
+        columns: this.config(id).columns,
+      }))
+      labels = columnLabels(columns, namedTables(others))
+      if (columns.length === 0 || table) this.names.set(table ?? "", labels)
+    }
+    return labels
+  }
+
+  editable = (source: string, labels: Map<string, string>) =>
+    toEditable(this.tables.current(source), labels)
+
+  /** Rumus dari agen, dengan nama kolom di tempat ID-nya. */
+  compile(source: string, table?: string) {
+    const labels = this.labels(table)
+    let compiled: PageFormula
+    try {
+      const stored = toStored(source, labels)
+      compiled = table
+        ? this.tables.expression(table, stored)
+        : this.tables.pageFormula(stored, [])
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error
+      compiled = { error: error.message, needs: [] }
+    }
+    const { formula, needs, error } = compiled
+    if (!formula) throw new ToolError(`Formula error: ${error}`)
+    return { formula, needs }
+  }
+
+  /** Kolom menurut namanya, seperti di rumus. */
+  column(table: string, name: string): Column {
+    const labels = this.labels(table)
+    const wanted = name.trim().replace(/^\[(.*)\]$/, "$1")
+    const columns = this.tables.columns(table)
+    const column = columns.find((c) => same(labels.get(c.id)!, wanted))
+    if (column) return column
+    const known = columns.map((c) => `[${labels.get(c.id)}]`).join(", ")
+    throw new ToolError(`There’s no “${wanted}” column. Columns: ${known}`)
+  }
+
+  /** Penghitung setelah isi tabel-tabel ini dimuat. */
+  async reader(needs: string[]): Promise<Reader> {
+    await loadTables([...new Set(needs)])
+    return this.tables.reader(cachedValues, today(), cachedVersion)
+  }
+}

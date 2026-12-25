@@ -139,6 +139,8 @@ export function readTag(source: string): Tag | undefined {
 type Options = {
   /** Judul halaman yang ditautkan, supaya terbaca tanpa membukanya. */
   title?: (page: string) => string | undefined
+  /** Rumus dengan nama kolomnya, dan hasilnya. Hasil diabaikan saat dibaca. */
+  formula?: (props: Node) => { source: string; result: string }
   /** Di dalam sel tabel, "|" tidak boleh muncul apa adanya. */
   cell?: boolean
 }
@@ -227,8 +229,14 @@ function writeCustom(node: Node, options: Options): string {
     }
     case DATE:
       return `<date${writeAttributes({ value: props.date, remind: props.remind })}/>`
-    case FORMULA:
-      return `<formula${writeAttributes({ value: props.formula, format: props.format })}/>`
+    case FORMULA: {
+      const shown = options.formula?.(props)
+      return `<formula${writeAttributes({
+        value: shown?.source ?? props.formula,
+        format: props.format,
+        result: shown?.result,
+      })}/>`
+    }
     case CONTROL: {
       const control = readControl(props)
       const shown = Object.entries(control).filter(
@@ -309,7 +317,15 @@ export function writeText(content: unknown, options: Options = {}): string {
   const edges = (line: string) =>
     line.replace(/^\s|\s$/g, (space) => `&#${space.charCodeAt(0)};`)
   const line = edges(writeNodes(nodes, options, false))
-  return same(readText(line), nodes)
+  const { formula } = options
+  const expected = formula
+    ? nodes.map((node) => {
+        if (node.type !== FORMULA) return node
+        const props = node.props as Node
+        return { ...node, props: { ...props, formula: formula(props).source } }
+      })
+    : nodes
+  return same(readText(line), expected)
     ? line
     : edges(writeNodes(nodes, options, true))
 }

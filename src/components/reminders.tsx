@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { dueReminders, hasCome } from "@/lib/automation"
+import { hasCome } from "@/lib/automation"
 import { useSyncedHosts } from "@/lib/backlinks"
 import { formatRange } from "@/lib/calendar"
 import { useMinute } from "@/lib/clock"
@@ -19,21 +19,17 @@ import {
   useStoredRows,
   useTables,
 } from "@/lib/databases"
-import { isInTrash, type Page } from "@/lib/page-tree"
 import { usePages, useSyncedPages } from "@/lib/pages"
-import { dueTextReminders } from "@/lib/text-dates"
+import {
+  reminderTables,
+  remindersAt,
+  syncedWithReminders,
+  type ReminderItem,
+} from "@/lib/reminders"
 import { dismissTextReminder } from "@/lib/text-reminders"
 import { cn, plural } from "@/lib/utils"
 
-/** Dari kolom tanggal sebuah tabel, atau dari tanggal di tengah tulisan. */
-type Item = {
-  key: string
-  page: Page
-  value: string
-  from: string
-  late: boolean
-  /** Nama tabel, atau tulisan di sekitar tanggalnya. */
-  note: string
+type Item = ReminderItem & {
   /** Blok yang dituju di halamannya. */
   block?: string
   dismiss: () => void
@@ -48,64 +44,43 @@ export function useReminders(): Item[] {
   const pages = usePages().data
   const now = useMinute()
   const navigate = useNavigate()
-  const sources = useMemo(() => {
-    const available = new Set(tables.available())
-    return (databases ?? []).filter(
-      (d) => available.has(d.id) && d.columns.some((c) => c.reminder)
-    )
-  }, [databases, tables])
+  const sources = useMemo(
+    () => reminderTables(databases ?? [], tables),
+    [databases, tables]
+  )
   const { data } = useStoredRows(sources.map((d) => d.id))
 
   // Yang ditulis di synced block diingatkan lewat halaman yang menampilkannya.
   const hidden = useSyncedPages()
-  const synced = useMemo(
-    () => (hidden ?? []).filter((page) => page.reminders?.some((r) => !r.seen)),
-    [hidden]
-  )
+  const synced = useMemo(() => syncedWithReminders(hidden ?? []), [hidden])
   const hosts = useSyncedHosts(synced.map(({ id }) => id)).data
 
   const items = useMemo(() => {
     if (!pages || !data || data.length !== sources.length) return undefined
-    const inTables = sources.flatMap(({ id, columns }, index) =>
-      dueReminders(
-        columns,
-        tables.rowPages(id).map((page) => ({
-          page,
-          values: data[index][page.id]?.value ?? {},
-        })),
-        now
-      ).map(({ column, ...due }): Item => ({
-        ...due,
-        key: `${due.page.id}/${column.id}/${due.value}`,
-        note: tables.title(id),
-        dismiss: () => dismissReminder(id, due.page.id, column.id, due.value),
-      }))
-    )
-    const active = pages.filter(
-      (page) => !page.template && !isInTrash(pages, page.id)
-    )
-    const inText = dueTextReminders([...active, ...synced], now).flatMap(
-      ({ page: source, reminder, ...due }): Item[] => {
-        const page = source.synced
-          ? active.find(({ id }) => hosts?.get(source.id)?.includes(id))
-          : source
-        if (!page) return []
-        return [
-          {
-            ...due,
-            page,
-            value: reminder.date,
-            key: `${source.id}/${reminder.block}/${reminder.date}`,
-            note: reminder.text,
-            block: reminder.block,
-            dismiss: () => dismissTextReminder(source.id, reminder),
-          },
-        ]
+    const stored = new Map(sources.map(({ id }, i) => [id, data[i]]))
+    return remindersAt(now, {
+      pages,
+      tables,
+      sources,
+      values: (table, row) => stored.get(table)?.[row]?.value,
+      synced,
+      hosts,
+    }).map((item): Item => {
+      const { source, page, value } = item
+      if (source.kind === "text") {
+        const { reminder } = source
+        return {
+          ...item,
+          block: reminder.block,
+          dismiss: () => dismissTextReminder(source.page, reminder),
+        }
       }
-    )
-    return [...inTables, ...inText].sort((a, b) =>
-      a.value < b.value ? -1 : a.value > b.value ? 1 : 0
-    )
+      const { table, column } = source
+      return {
+        ...item,
+        dismiss: () => dismissReminder(table, page.id, column.id, value),
+      }
+    })
   }, [data, sources, tables, pages, synced, hosts, now])
 
   // Beri tahu hanya bila jamnya yang tiba, bukan karena baru saja diketik.

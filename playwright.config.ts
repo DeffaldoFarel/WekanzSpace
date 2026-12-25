@@ -6,7 +6,7 @@ import { WEB } from "./e2e/server"
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  globalSetup: "./e2e/clean-up.ts",
+  globalSetup: ["./e2e/clean-up.ts", "./e2e/build-mcp.ts"],
   globalTeardown: "./e2e/clean-up.ts",
   workers: 6,
   timeout: 60_000,

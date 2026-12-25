@@ -54,39 +54,43 @@ export const useBacklinks = (page: string) =>
   })
 
 /** Halaman yang menampilkan tiap synced block di `ids`. */
+export async function findSyncedHosts(ids: string[]) {
+  await flushAll()
+  const hosts = await Promise.all(ids.map((id) => findUses(id)))
+  return new Map(ids.map((id, index) => [id, hosts[index]]))
+}
 export const useSyncedHosts = (ids: string[]) =>
   useQuery({
     queryKey: ["synced-hosts", userId(), ids],
     enabled: ids.length > 0,
-    queryFn: async () => {
-      await flushAll()
-      const hosts = await Promise.all(ids.map((id) => findUses(id)))
-      return new Map(ids.map((id, index) => [id, hosts[index]]))
-    },
+    queryFn: () => findSyncedHosts(ids),
   })
 
 export type ContentMatch = { page: string; text: string }
+
+/** Halaman yang tulisannya cocok, yang paling cocok lebih dulu. */
+export async function searchContents(query: string): Promise<ContentMatch[]> {
+  const { items } = await bf
+    .collection("page_contents")
+    .getList<ContentMatch>(1, 20, { search: query })
+  const matches = await Promise.all(
+    items.map(async ({ page, text }) => {
+      const pages = isSynced(page) ? await findUses(page) : [page]
+      return pages.map((id) => ({ page: id, text: text ?? "" }))
+    })
+  )
+  // Halaman dan synced block di dalamnya bisa sama-sama cocok.
+  const first = new Map<string, ContentMatch>()
+  for (const match of matches.flat()) {
+    if (!first.has(match.page)) first.set(match.page, match)
+  }
+  return [...first.values()]
+}
 
 export const useContentSearch = (query: string) =>
   useQuery({
     queryKey: ["search", userId(), query],
     enabled: query.length >= 2,
     staleTime: 10_000,
-    queryFn: async () => {
-      const { items } = await bf
-        .collection("page_contents")
-        .getList<ContentMatch>(1, 20, { search: query })
-      const matches = await Promise.all(
-        items.map(async ({ page, text }) => {
-          const pages = isSynced(page) ? await findUses(page) : [page]
-          return pages.map((id) => ({ page: id, text: text ?? "" }))
-        })
-      )
-      // Halaman dan synced block di dalamnya bisa sama-sama cocok.
-      const first = new Map<string, ContentMatch>()
-      for (const match of matches.flat()) {
-        if (!first.has(match.page)) first.set(match.page, match)
-      }
-      return [...first.values()]
-    },
+    queryFn: () => searchContents(query),
   })

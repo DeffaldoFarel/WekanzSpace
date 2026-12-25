@@ -17,6 +17,8 @@ const favoritesQuery = () =>
       ),
   })
 
+export const fetchFavorites = () => queryClient.fetchQuery(favoritesQuery())
+
 const NONE: string[] = []
 /** ID halaman favorit, yang terlama lebih dulu. */
 export const useFavorites = () => useQuery(favoritesQuery()).data ?? NONE

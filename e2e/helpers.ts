@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { expect, type Locator, type Page } from "@playwright/test"
-import { admin, randomIp } from "./server"
+import { API, admin, project, randomIp } from "./server"
 
 export { signIn, test } from "./account"
 
@@ -255,4 +255,29 @@ export async function drag(
   // Orang juga berhenti sejenak sebelum melepas.
   await page.waitForTimeout(150)
   await page.mouse.up()
+}
+
+/** Kunci API pribadi untuk menjalankan kode aplikasi di luar browser. */
+export async function makeKey(email: string, scope: "read" | "write") {
+  const { id } = await project()
+  const call = async (path: string, body: object, token?: string) => {
+    const response = await fetch(`${API}/api/p/${id}/auth/${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": randomIp(),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error(await response.text())
+    return response.json()
+  }
+  const { accessToken } = await call("login", { email, password: PASSWORD })
+  const { key } = await call(
+    "api-keys",
+    { name: "uji", scope, password: PASSWORD },
+    accessToken
+  )
+  return { baseUrl: API, projectId: id, key: key as string }
 }

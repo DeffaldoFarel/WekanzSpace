@@ -2,43 +2,9 @@
 // untuk `npm run dev`. Dijalankan lagi setiap kali isi backend/ berubah.
 // Kata sandi admin hanya dipakai untuk masuk, tidak disimpan di mana pun.
 
-import { createInterface } from "node:readline/promises"
-import { Writable } from "node:stream"
 import { provision } from "../backend/provision.mjs"
+import { ask, askHidden, finish } from "./ask.mjs"
 import { readOnline, writeOnline } from "./online.mjs"
-
-if (!process.stdin.isTTY) {
-  console.error("Jalankan perintah ini di terminal, karena ada yang diketik.")
-  process.exit(1)
-}
-
-let hidden = false
-const output = new Writable({
-  write(chunk, _, done) {
-    if (!hidden) process.stdout.write(chunk)
-    done()
-  },
-})
-const terminal = createInterface({
-  input: process.stdin,
-  output,
-  terminal: true,
-})
-terminal.on("SIGINT", () => {
-  console.log("\nDibatalkan.")
-  process.exit(130)
-})
-const ask = async (question, usual = "") =>
-  (await terminal.question(`${question}${usual && ` (${usual})`}: `)).trim() ||
-  usual
-async function askHidden(question) {
-  process.stdout.write(`${question}: `)
-  hidden = true
-  const answer = await terminal.question("")
-  hidden = false
-  process.stdout.write("\n")
-  return answer
-}
 
 /** Hanya HTTPS, kecuali di komputer ini: kata sandi admin lewat sini. */
 function readAddress(text) {
@@ -97,5 +63,5 @@ try {
   console.error(`Gagal. ${error.message}`)
   process.exitCode = 1
 } finally {
-  terminal.close()
+  finish()
 }

@@ -21,46 +21,21 @@ import { addColumn, type Column, type Values } from "../src/lib/table"
 import { applyMarkdown } from "../src/lib/markdown-merge"
 import { blocksToMarkdown, comparable } from "../src/lib/markdown-page"
 import {
-  PASSWORD,
   cell,
   editor,
   expectSaved,
   fill,
+  makeKey,
   openPage,
   register,
   test,
 } from "./helpers"
-import { API, project, randomIp } from "./server"
 
 // Kode aplikasi dijalankan di Node dengan kunci API pribadi, seperti yang
 // dilakukan server MCP, lalu hasilnya dilihat di browser.
 
 const errors: string[] = []
 device.showError = (message) => errors.push(message)
-
-async function makeKey(email: string, scope: "read" | "write") {
-  const { id } = await project()
-  const call = async (path: string, body: object, token?: string) => {
-    const response = await fetch(`${API}/api/p/${id}/auth/${path}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Forwarded-For": randomIp(),
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
-      body: JSON.stringify(body),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  }
-  const { accessToken } = await call("login", { email, password: PASSWORD })
-  const { key } = await call(
-    "api-keys",
-    { name: "uji", scope, password: PASSWORD },
-    accessToken
-  )
-  return { baseUrl: API, projectId: id, key: key as string }
-}
 
 /** Masuk sebagai akun baru yang juga sedang terbuka di browser. */
 async function start(page: Page) {

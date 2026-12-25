@@ -46,7 +46,7 @@ export function formulaText(
   )
 }
 
-const controlsIn = (blocks: Blocks) => {
+export const controlsIn = (blocks: Blocks) => {
   const controls: Control[] = []
   visitNodes(blocks, ({ type, props }) => {
     if (type === CONTROL) controls.push(readControl(props))
