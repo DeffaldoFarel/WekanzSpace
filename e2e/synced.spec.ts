@@ -6,6 +6,7 @@ import {
   signIn,
   test,
   titleBox,
+  withoutLive,
 } from "./helpers"
 
 const synced = (page: Page) =>
@@ -223,6 +224,7 @@ test("diubah di dua tab: pilih versi yang dipakai", async ({
   page,
   context,
 }) => {
+  await withoutLive(context)
   await signIn(page)
   const url = await writingPage(page, "Bentrok")
   await insertSynced(page)

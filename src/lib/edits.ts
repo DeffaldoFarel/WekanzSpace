@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react"
 import { ClientResponseError } from "@wekanz/baseforge"
 import type { SaveStatus, Stored } from "./auto-saver"
 import { showError, onUserChange } from "./baseforge"
-import { trackSaver } from "./documents"
+import { forgetSaver, trackSaver } from "./documents"
 import { EditQueue, type Edit } from "./edit-queue"
 
 type Target<T> = Stored<T> & {
@@ -18,7 +18,7 @@ const notify = () => listeners.forEach((listener) => listener())
 
 /** Lupakan yang belum tersimpan, tanpa mencobanya lagi. */
 export function discardEdits() {
-  queues.forEach((queue) => queue.dispose())
+  queues.forEach(forgetSaver)
   queues.clear()
   notify()
 }

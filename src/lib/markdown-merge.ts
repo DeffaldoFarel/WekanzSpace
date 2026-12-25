@@ -107,9 +107,14 @@ function withIds(blocks: Node[], taken = new Set<unknown>()): Node[] {
 /**
  * Isi halaman setelah Markdown-nya diganti `source`. Blok yang tidak berubah
  * dipakai apa adanya, jadi yang tidak terlihat di Markdown pun tetap utuh.
+ * `prepare` membetulkan yang baru dibaca sebelum dibandingkan.
  */
-export function applyMarkdown(blocks: Blocks, source: string): Blocks {
-  const next = markdownToBlocks(source, blocks) as Node[]
+export function applyMarkdown(
+  blocks: Blocks,
+  source: string,
+  prepare: (blocks: Blocks) => Blocks = (read) => read
+): Blocks {
+  const next = prepare(markdownToBlocks(source, blocks)) as Node[]
   const blanks = trailingBlanks(blocks)
   const written = (blocks as Node[]).slice(0, blocks.length - blanks.length)
   return withIds([...reuse(written, next), ...blanks]) as Blocks

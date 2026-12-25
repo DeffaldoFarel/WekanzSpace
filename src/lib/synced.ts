@@ -10,6 +10,7 @@ import { copyFiles } from "./copy-files"
 import {
   discardDocument,
   hasNewerVersion,
+  onOutsideChange,
   openDocument,
   overwriteDocument,
   saveContent,
@@ -124,12 +125,11 @@ onUserChange(() => {
   notify()
 })
 
-const check = () => {
-  if (document.visibilityState !== "visible") return
-  shared.forEach((entry) => void entry.check().catch(() => {}))
-}
-window.addEventListener("focus", check)
-document.addEventListener("visibilitychange", check)
+onOutsideChange((page) =>
+  shared.forEach((entry, id) => {
+    if (page === undefined || page === id) void entry.check().catch(() => {})
+  })
+)
 
 /** Pakai isi `id` selama komponennya tampil. */
 export function holdSynced(id: string) {

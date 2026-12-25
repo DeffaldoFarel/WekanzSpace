@@ -48,6 +48,7 @@ import {
 import { useToday } from "@/lib/clock"
 import { useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
+import { useLive } from "@/lib/live"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
 import { createDueRows } from "@/lib/templates"
@@ -76,6 +77,7 @@ function Workspace() {
     null
   )
 
+  useLive()
   const reminders = useReminders()
   const day = useToday()
   useEffect(() => {

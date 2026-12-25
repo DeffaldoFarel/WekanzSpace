@@ -15,6 +15,7 @@ import {
   signIn,
   test,
   openOption,
+  withoutLive,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -120,6 +121,7 @@ test("dua tab mengubah sel berbeda di baris yang sama", async ({
   page,
   context,
 }) => {
+  await withoutLive(context)
   await signIn(page)
   const url = await createTable(page, "Bersama")
   await addColumn(page, "Text", "Satu")

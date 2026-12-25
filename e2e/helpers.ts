@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { expect, type Locator, type Page } from "@playwright/test"
 import { API, admin, project, randomIp } from "./server"
 
-export { signIn, test } from "./account"
+export { signIn, test, withoutLive } from "./account"
 
 export const PASSWORD = "rahasia-123"
 

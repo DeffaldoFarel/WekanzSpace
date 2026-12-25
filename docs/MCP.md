@@ -91,10 +91,10 @@ Selesai bila: agen menjawab pertanyaan tentang Finance dan Overview dengan angka
 
 **Cara memasangnya**
 
-1. `npm run mcp:key` di folder ini. Email dan kata sandi WekanzSpace diketik di terminal, lalu dibuatkan kunci yang hanya bisa membaca. Kuncinya disimpan di `.env.mcp.local`, yang tidak ikut ke git.
+1. `npm run mcp:key` di folder ini. Email dan kata sandi WekanzSpace diketik di terminal, lalu dipilih apakah kuncinya boleh mengubah isi atau hanya membaca. Kuncinya disimpan di `.env.mcp.local`, yang tidak ikut ke git.
 2. Jalankan perintah `claude mcp add …` yang ditampilkan di akhir.
 
-Menjalankan langkah 1 lagi akan mengganti kuncinya dan mencabut yang lama. Setelah kode aplikasinya berubah, jalankan `npm run mcp:build`.
+Menjalankan langkah 1 lagi akan mengganti kuncinya dan mencabut yang lama. Kunci yang dibuat sebelum tahap 3 hanya bisa membaca, jadi harus diganti dulu supaya agen bisa menulis. Setelah kode aplikasinya berubah, jalankan `npm run mcp:build`.
 
 **Yang sudah diuji** (`e2e/mcp.spec.ts`)
 
@@ -104,7 +104,7 @@ Menjalankan langkah 1 lagi akan mengganti kuncinya dan mencabut yang lama. Setel
 - Finance dan Overview di VPS: semua rumus, total, grafik, pivot, dan urutan baris sama dengan layarnya. Kode alatnya dijalankan di browser yang masuk sebagai akun uji.
 - Claude memanggil alatnya sendiri dengan akun lain, dan tidak bisa membuka Finance akun uji.
 
-### 3. Menulis (ukuran: sedang)
+### 3. Menulis ✅
 
 | Alat | Kegunaan |
 | --- | --- |
@@ -115,11 +115,28 @@ Menjalankan langkah 1 lagi akan mengganti kuncinya dan mencabut yang lama. Setel
 | `update_rows` | Mengubah baris yang disebut satu per satu |
 | `press_button` | Menekan tombol seperti **Pay** atau **Done** |
 | `trash` dan `restore` | Memindahkan ke Trash, dan mengembalikannya |
+| `undo` | Mengurungkan satu perubahan dari alat-alat di atas |
 
 - Mengubah banyak baris sekaligus harus dicoba dulu tanpa menyimpan, dan melaporkan berapa baris yang kena.
-- Aplikasi yang sedang terbuka ikut memperbarui diri saat agen menulis, lewat realtime BaseForge.
+- Aplikasi yang sedang terbuka ikut memperbarui diri saat agen menulis, lewat realtime BaseForge. Tab dan perangkat lain dengan akun yang sama juga ikut.
 
 Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, semuanya bisa diurungkan, dan perubahannya muncul di aplikasi yang sedang terbuka.
+
+**Cara kerjanya**
+
+- Tiap perubahan ditunggu sampai tersimpan, lalu jawabannya menyebutkan isi sebelum dan sesudahnya, termasuk kolom yang ikut berubah karena aturan tabel.
+- `undo` berlaku untuk 100 perubahan terakhir, selama servernya belum dijalankan ulang. Setelah itu masih ada riwayat halaman dan Trash. Sel yang sudah diubah lagi oleh pengguna tidak ikut dikembalikan.
+- Mengubah baris dengan syarat hanya menghitung dulu. Baru tersimpan setelah agen menyebutkan jumlah baris yang sama, paling banyak 200 baris.
+- Tombol yang bertanya dulu di aplikasi juga bertanya lewat agen. Tombol di tabel yang dikunci tetap berjalan, sama seperti di aplikasi.
+- Isian yang tidak cocok dengan kolomnya ditolak beserta pilihan yang ada. Agen belum bisa menambah pilihan baru; itu bagian tahap 5.
+- BaseForge menerima 300 permintaan semenit dari satu kunci. Selebihnya ditunggu, jadi perubahan ratusan baris bisa memakan waktu sekitar semenit.
+
+**Yang sudah diuji** (`e2e/mcp-write.spec.ts` dan `e2e/live.spec.ts`)
+
+- Pengingat, check-in, dan pembayaran dicatat lalu diurungkan, sementara browser yang terbuka mengikuti tanpa dimuat ulang.
+- Tabel dan halaman yang dikunci, kunci yang hanya bisa membaca, dan akun lain: semua alat ditolak dan isinya tidak berubah.
+- Halaman yang ditulis lagi oleh pengguna tidak tertimpa saat agen mengurungkan perubahannya.
+- 200 baris diubah lalu diurungkan, sampai melewati batas permintaan server. Ini dicoba sekali dengan tangan, tidak ikut di kedua berkas itu karena makan waktu semenit.
 
 ### 4. Login dan pemasangan di VPS (ukuran: sedang)
 

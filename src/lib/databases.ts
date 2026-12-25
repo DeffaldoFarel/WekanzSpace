@@ -123,6 +123,29 @@ const setDatabases = (update: (list: Database[]) => Database[]) =>
     (list) => list && update(list)
   )
 
+/** Tampilkan perubahan dari tempat lain. Lihat live.ts. */
+export function receiveDatabase(
+  record: DatabaseRecord,
+  deleted: boolean
+): boolean {
+  const { id, updated } = record
+  const { queryKey } = databasesQuery()
+  if (queryClient.isFetching({ queryKey }) > 0 || pendingValue(configKey(id))) {
+    return false
+  }
+  const known = cachedDatabases().find((d) => d.id === id)
+  if (deleted) {
+    if (known) setDatabases((list) => list.filter((d) => d.id !== id))
+  } else if (!known) {
+    setDatabases((list) => [...list, toDatabase(record)])
+  } else if (known.version < updated) {
+    setDatabases((list) =>
+      list.map((d) => (d.id === id ? toDatabase(record) : d))
+    )
+  }
+  return true
+}
+
 export async function createDatabase(
   parent: string | null,
   { title = "", type }: { title?: string; type?: ViewType } = {}
@@ -218,6 +241,33 @@ const valuesQuery = (database: string) =>
 
 export const fetchRowValues = (database: string) =>
   queryClient.fetchQuery(valuesQuery(database))
+
+/** Tampilkan perubahan dari tempat lain. Lihat live.ts. */
+export function receiveValues(
+  { id, database, properties, updated }: PropertiesRecord,
+  deleted: boolean
+): boolean {
+  const { queryKey } = valuesQuery(database)
+  if (queryClient.isFetching({ queryKey }) > 0 || pendingValue(valuesKey(id))) {
+    return false
+  }
+  const known = queryClient.getQueryData(queryKey)?.[id]
+  if (deleted ? !known : known && known.version >= updated) return true
+  queryClient.setQueryData(queryKey, (rows) => {
+    if (!rows) return rows
+    const next = { ...rows }
+    if (deleted) delete next[id]
+    else next[id] = { value: properties ?? {}, version: updated }
+    return next
+  })
+  return true
+}
+
+/** Muat ulang semua tabel beserta isinya. */
+export function refreshTables() {
+  void queryClient.invalidateQueries(databasesQuery())
+  void queryClient.invalidateQueries({ queryKey: ["values", userId()] })
+}
 
 /** Muat isi tabel-tabel ini. Yang sedang tampil sudah yang terbaru. */
 export async function loadTables(ids: string[]) {

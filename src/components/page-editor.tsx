@@ -31,6 +31,7 @@ import { isBlank } from "@/lib/blocks"
 import {
   discardDocument,
   hasNewerVersion,
+  onOutsideChange,
   openDocument,
   overwriteDocument,
   resolveFileUrl,
@@ -180,22 +181,18 @@ function LoadedEditor({
   // Kirim sisa perubahan saat berpindah halaman.
   useEffect(() => () => void saver.flush(), [saver])
 
-  // Kembali ke tab ini: ambil versi terbaru bila diubah di tempat lain.
-  useEffect(() => {
-    const check = () => {
-      if (document.visibilityState !== "visible") return
-      hasNewerVersion(page.id, saver).then(
-        (newer) => newer && onReload(),
-        () => {}
-      )
-    }
-    window.addEventListener("focus", check)
-    document.addEventListener("visibilitychange", check)
-    return () => {
-      window.removeEventListener("focus", check)
-      document.removeEventListener("visibilitychange", check)
-    }
-  }, [page.id, saver, onReload])
+  // Diubah di tempat lain: tampilkan versi terbarunya.
+  useEffect(
+    () =>
+      onOutsideChange((id = page.id) => {
+        if (id !== page.id) return
+        hasNewerVersion(id, saver).then(
+          (newer) => newer && onReload(),
+          () => {}
+        )
+      }),
+    [page.id, saver, onReload]
+  )
 
   return (
     <div className="page-editor">

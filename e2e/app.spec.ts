@@ -11,6 +11,7 @@ import {
   titleBox,
   signIn,
   test,
+  withoutLive,
 } from "./helpers"
 
 test("menulis, memuat ulang, keluar, lalu masuk lagi", async ({ page }) => {
@@ -178,6 +179,7 @@ test("dua tab: perubahan yang lebih baru tidak pernah tertimpa diam-diam", async
   page,
   context,
 }) => {
+  await withoutLive(context)
   await signIn(page)
   const url = await createPage(page, "Bersama", "awal")
   const other = await context.newPage()
@@ -364,6 +366,7 @@ test("riwayat: versi tab lain yang ditimpa tetap tersimpan", async ({
   page,
   context,
 }) => {
+  await withoutLive(context)
   await signIn(page)
   const url = await createPage(page, "Timpa", "awal")
   const other = await context.newPage()

@@ -58,9 +58,9 @@ import { ToolError, Workspace } from "./workspace"
 const MAX_TEXT = 40_000
 const MAX_CELL = 500
 
-const titleOf = (page: Page) => page.title || "Untitled"
+export const titleOf = (page: Page) => page.title || "Untitled"
 const iconOf = ({ icon }: Page) => (icon ? `${icon} ` : "")
-const lines = (...parts: (string | false | undefined | string[])[]) =>
+export const lines = (...parts: (string | false | undefined | string[])[]) =>
   parts
     .flat()
     .filter((part): part is string => typeof part === "string")
@@ -111,7 +111,7 @@ export async function search({
   )
 }
 
-function kindOf(space: Workspace, page: Page) {
+export function kindOf(space: Workspace, page: Page) {
   if (page.template) return "template"
   if (space.isTable(page.id)) return "table"
   return space.isTable(page.parent) ? "row" : "page"
@@ -122,7 +122,7 @@ export async function listPages({
   under,
   limit = 200,
 }: {
-  show?: "all" | "favorites" | "recent"
+  show?: "all" | "favorites" | "recent" | "trash"
   under?: string
   limit?: number
 }): Promise<string> {
@@ -132,6 +132,7 @@ export async function listPages({
   ])
   if (show !== "all") {
     if (under) throw new ToolError("“under” only works with show: all.")
+    if (show === "trash") return listTrash(space, limit)
     const active = space.pages.filter(
       (page) => !isInTrash(space.pages, page.id)
     )
@@ -184,6 +185,23 @@ export async function listPages({
   )
 }
 
+/** Yang dibuang sendiri; isinya ikut kembali bersamanya. */
+function listTrash(space: Workspace, limit: number) {
+  const trashed = space.pages
+    .filter((page) => page.trashedAt)
+    .sort((a, b) => b.trashedAt!.localeCompare(a.trashedAt!))
+  if (trashed.length === 0) return "The Trash is empty."
+  return lines(
+    trashed
+      .slice(0, limit)
+      .map(
+        (page) =>
+          `- ${kindOf(space, page)}: ${space.place(page)}, deleted ${formatRange(thisMinute(new Date(page.trashedAt!)))}`
+      ),
+    trashed.length > limit && `… ${trashed.length - limit} more.`
+  )
+}
+
 export async function readPage({
   page: reference,
   offset = 1,
@@ -219,10 +237,7 @@ export async function readPage({
       : [],
   ])
   const blocks = value ?? []
-  const body = blocksToMarkdown(blocks, {
-    title: space.title,
-    formula: await formulas(space, blocks),
-  }).split("\n")
+  const body = (await pageMarkdown(space, blocks)).split("\n")
   const children = space.pages.filter(
     (p) => p.parent === page.id && !isInTrash(space.pages, p.id)
   )
@@ -258,6 +273,13 @@ export async function readPage({
     ]
   )
 }
+
+/** Isi halaman seperti yang dibaca agen, dengan hasil rumusnya. */
+export const pageMarkdown = async (space: Workspace, blocks: Blocks) =>
+  blocksToMarkdown(blocks, {
+    title: space.title,
+    formula: await formulas(space, blocks),
+  })
 
 const section = (title: string, items: string[]) =>
   items.length > 0 ? ["", title, ...items] : []
@@ -391,7 +413,7 @@ function findView(views: View[], wanted: string): View {
 }
 
 /** Tanpa sisa hitungan seperti 388500.00000000006. */
-const exactText = (column: Column, value: Value) =>
+export const exactText = (column: Column, value: Value) =>
   plainValue(
     column,
     typeof value === "number" && !Number.isInteger(value)
@@ -399,7 +421,7 @@ const exactText = (column: Column, value: Value) =>
       : value
   )
 
-function cellText(column: Column, row: Row): string {
+export function cellText(column: Column, row: Row): string {
   const text = exactText(column, getValue(row, column))
   return text.length > MAX_CELL ? `${text.slice(0, MAX_CELL)}…` : text
 }
@@ -440,12 +462,7 @@ export async function queryRows({
     direction,
   }))
   const view = sorts ? { ...chosen, sorts } : chosen
-  const condition = where?.trim() ? space.compile(where, id) : undefined
-  if (condition && condition.formula.type !== "checkbox") {
-    throw new ToolError(
-      `“where” needs to be true or false for each row, such as [Status] = "Done". This gives a ${condition.formula.type}.`
-    )
-  }
+  const condition = where?.trim() ? space.condition(where, id) : undefined
 
   const all = tables.columns(id)
   const reader = await space.reader([

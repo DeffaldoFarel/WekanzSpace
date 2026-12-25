@@ -1,5 +1,3 @@
-import { Client } from "@modelcontextprotocol/client"
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio"
 import { expect } from "@playwright/test"
 import { connect } from "../src/lib/baseforge"
 import { DASHBOARD } from "../src/lib/blocks"
@@ -14,63 +12,13 @@ import {
 import { saveContent, saveEverything, type Blocks } from "../src/lib/documents"
 import { applyMarkdown } from "../src/lib/markdown-merge"
 import { createPage, fetchPages, updatePage } from "../src/lib/pages"
-import { addColumn, type Column, type View } from "../src/lib/table"
+import type { View } from "../src/lib/table"
+import { agent, closeAgents, column, type Key } from "./agent"
 import { cell, editor, makeKey, openPage, register, test } from "./helpers"
 
-// Server MCP dijalankan seperti oleh Claude Code, lalu jawabannya dibandingkan
-// dengan yang tampil di browser.
+// Jawaban server MCP dibandingkan dengan yang tampil di browser.
 
-const clients: Client[] = []
-test.afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()))
-})
-
-type Key = Awaited<ReturnType<typeof makeKey>>
-
-async function agent({ baseUrl, projectId, key }: Key) {
-  const client = new Client(
-    { name: "uji", version: "1" },
-    { versionNegotiation: { mode: "auto" } }
-  )
-  clients.push(client)
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["dist-mcp/stdio.js"],
-      env: {
-        ...(process.env as Record<string, string>),
-        WEKANZSPACE_URL: baseUrl,
-        WEKANZSPACE_PROJECT: projectId,
-        WEKANZSPACE_KEY: key,
-      },
-    })
-  )
-  const call = async (name: string, input: object = {}) => {
-    const result = await client.callTool({
-      name,
-      arguments: input as Record<string, unknown>,
-    })
-    const [first] = result.content as { text: string }[]
-    return { text: first.text, failed: result.isError === true }
-  }
-  return {
-    client,
-    call,
-    ask: async (name: string, input: object = {}) => {
-      const { text, failed } = await call(name, input)
-      if (failed) throw new Error(`${name}: ${text}`)
-      return text
-    },
-    refused: async (name: string, input: object = {}) => {
-      const { text, failed } = await call(name, input)
-      expect(failed, text).toBe(true)
-      return text
-    },
-  }
-}
-
-const column = (id: string, name: string, type: Column["type"], more = {}) =>
-  addColumn({ id, name, type, ...more })
+test.afterEach(closeAgents)
 
 /** Tabel tagihan dengan tiga baris, dan halaman yang menghitungnya. */
 async function fillAccount(key: Key) {
@@ -185,6 +133,15 @@ test("jawabannya sama dengan yang tampil di layar", async ({ page }) => {
     "query_rows",
     "calculate",
     "list_reminders",
+    "create_page",
+    "edit_page",
+    "update_page",
+    "add_rows",
+    "update_rows",
+    "press_button",
+    "trash",
+    "restore",
+    "undo",
   ])
   // Claude Code memotong yang lebih panjang dari ini.
   for (const { name, description } of tools) {

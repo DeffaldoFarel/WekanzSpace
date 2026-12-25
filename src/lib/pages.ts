@@ -44,15 +44,17 @@ const pagesQuery = () =>
       const creating = allCachedPages().filter(
         ({ id }) => !known.has(id) && pendingValue(newKey(id))
       )
-      return [...pages, ...creating].map((page) => ({
-        ...page,
-        title:
-          pendingValue<string>(titleKey(page.id)) ??
-          typedTitles.get(page.id) ??
-          page.title,
-      }))
+      return [...pages, ...creating].map(withTypedTitle)
     },
   })
+
+const withTypedTitle = (page: Page): Page => ({
+  ...page,
+  title:
+    pendingValue<string>(titleKey(page.id)) ??
+    typedTitles.get(page.id) ??
+    page.title,
+})
 
 const visible = (pages: Page[]) => pages.filter((page) => !page.synced)
 const hidden = (pages: Page[]) => pages.filter((page) => page.synced)
@@ -88,8 +90,42 @@ export const patchCachedPage = (id: string, patch: Partial<Page>) =>
 export const pageCreated = (id: string) => finish(newKey(id))
 onBeforeOpen(pageCreated)
 
+/** Halaman yang perubahannya sedang dikirim, dan berapa banyak. */
+const sending = new Map<string, number>()
+
+/** Tampilkan perubahan dari tempat lain. Lihat live.ts. */
+export function receivePage(record: Page, deleted: boolean): boolean {
+  const { id, updated } = record
+  const { queryKey } = pagesQuery()
+  const busy =
+    queryClient.isFetching({ queryKey }) > 0 ||
+    sending.has(id) ||
+    pendingValue(newKey(id)) !== undefined
+  if (busy) return false
+  const known = allCachedPages().find((page) => page.id === id)
+  if (deleted) {
+    if (known) setPages((pages) => pages.filter((page) => page.id !== id))
+  } else if (!known) {
+    setPages((pages) => [...pages, withTypedTitle(record)])
+  } else if (known.updated < updated) {
+    patchCachedPage(id, withTypedTitle(record))
+  }
+  return true
+}
+
 /** Langsung tampil di layar; dikembalikan ke data server bila gagal disimpan. */
 export async function updatePage(id: string, patch: Partial<Page>) {
+  sending.set(id, (sending.get(id) ?? 0) + 1)
+  try {
+    return await sendPage(id, patch)
+  } finally {
+    const others = sending.get(id)! - 1
+    if (others > 0) sending.set(id, others)
+    else sending.delete(id)
+  }
+}
+
+async function sendPage(id: string, patch: Partial<Page>) {
   // Pemuatan daftar yang sedang berjalan akan menimpa perubahan ini.
   await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
   patchCachedPage(id, patch)

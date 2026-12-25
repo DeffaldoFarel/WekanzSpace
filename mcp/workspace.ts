@@ -115,6 +115,39 @@ export class Workspace {
       "table"
     )
 
+  row = (table: string, reference: string) =>
+    this.find(
+      reference,
+      this.tables.rowPages(table),
+      `row of “${this.tables.title(table)}”`
+    )
+
+  /** Yang dibuang sendiri, bukan karena induknya dibuang. */
+  trashed(reference: string): Page {
+    const wanted = reference.trim()
+    const id = wanted.match(/\/p\/([\w-]+)/)?.[1] ?? wanted
+    const known = this.byId.get(id)
+    if (known?.trashedAt) return known
+    if (known && isInTrash(this.pages, id)) {
+      const parent = ancestors(this.pages, id).find((p) => p.trashedAt)!
+      throw new ToolError(
+        `“${this.title(id)}” went to the Trash with “${this.title(parent.id)}” (${parent.id}). Restore that one.`
+      )
+    }
+    if (known) {
+      throw new ToolError(`“${this.title(id)}” is not in the Trash.`)
+    }
+    const named = this.pages.filter(
+      (page) => page.trashedAt && same((page.title ?? "").trim(), wanted)
+    )
+    if (named.length === 1) return named[0]
+    throw new ToolError(
+      named.length > 1
+        ? `${named.length} pages in the Trash are called “${wanted}”. Use an ID:${named.map((page) => `\n- ${this.place(page)}`).join("")}`
+        : `There’s no “${wanted}” in the Trash. See list_pages with show: trash.`
+    )
+  }
+
   /** "Listrik (ID) in Finance / Tagihan". */
   place(page: Page): string {
     const path = this.path(page)
@@ -158,6 +191,16 @@ export class Workspace {
     const { formula, needs, error } = compiled
     if (!formula) throw new ToolError(`Formula error: ${error}`)
     return { formula, needs }
+  }
+
+  /** Rumus yang memilih baris. */
+  condition(source: string, table: string) {
+    const compiled = this.compile(source, table)
+    const { type } = compiled.formula
+    if (type === "checkbox") return compiled
+    throw new ToolError(
+      `“where” needs to be true or false for each row, such as [Status] = "Done". This gives a ${type}.`
+    )
   }
 
   /** Kolom menurut namanya, seperti di rumus. */

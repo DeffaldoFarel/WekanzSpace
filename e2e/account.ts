@@ -80,7 +80,41 @@ async function isolate(context: BrowserContext) {
     }
   }
 
-  await context.route(BATCH, async (route) => {
+  /** Yang sedang dibuat belum diketahui miliknya sampai dijawab server. */
+  const creating = new Set<Promise<void>>()
+  const whileCreating = (run: () => Promise<void>) => {
+    const done = run().finally(() => creating.delete(done))
+    creating.add(done)
+    return done
+  }
+
+  // Kabar realtime uji lain juga tidak sampai ke jendela ini.
+  await context.exposeFunction("isOwnRecord", async (id: string) => {
+    await Promise.allSettled(creating)
+    return own.records.has(id)
+  })
+  await context.addInitScript(() => {
+    const { isOwnRecord } = window as unknown as {
+      isOwnRecord: (id: string) => Promise<boolean>
+    }
+    window.EventSource = class extends EventSource {
+      #last = Promise.resolve()
+      addEventListener(type: string, listener: never) {
+        const send = listener as (event: Event) => void
+        super.addEventListener(type, (event) => {
+          if (!/^PB_(CREATE|UPDATE|DELETE)$/.test(type)) return send(event)
+          const { record } = JSON.parse((event as MessageEvent<string>).data)
+          // Berurutan, seperti saat datangnya.
+          this.#last = this.#last.then(async () => {
+            if (await isOwnRecord(record.id)) send(event)
+          })
+        })
+      }
+    }
+  })
+
+  await context.route(BATCH, (route) => whileCreating(() => batch(route)))
+  const batch = async (route: Route) => {
     const { requests } = route.request().postDataJSON() as {
       requests: BatchRequest[]
     }
@@ -105,7 +139,7 @@ async function isolate(context: BrowserContext) {
       })
     }
     return route.fulfill({ response })
-  })
+  }
 
   await context.route(RECORDS, async (route) => {
     const request = route.request()
@@ -115,12 +149,14 @@ async function isolate(context: BrowserContext) {
     if (method === "POST") {
       // File terhapus bersama halamannya, jadi tidak perlu dicatat.
       if (collection === "page_files") return route.fallback()
-      const response = await route.fetch()
-      if (response.ok()) {
-        const { record } = await response.json()
-        note(collection, record.id)
-      }
-      return route.fulfill({ response })
+      return whileCreating(async () => {
+        const response = await route.fetch()
+        if (response.ok()) {
+          const { record } = await response.json()
+          note(collection, record.id)
+        }
+        await route.fulfill({ response })
+      })
     }
     if (id && !own.records.has(id)) {
       own.strayed.push(`${method} ${collection}/${id}`)
@@ -141,6 +177,13 @@ export const test = base.extend({
     expect(own.strayed, "mengubah catatan yang bukan buatan uji").toEqual([])
   },
 })
+
+/**
+ * Tanpa kabar realtime, seperti saat sambungannya terputus. Tab lain baru tahu
+ * ada perubahan saat ikut menyimpan. Panggil sebelum masuk.
+ */
+export const withoutLive = (context: BrowserContext) =>
+  context.route(/\/realtime(\?|$)/, (route) => route.abort())
 
 /** Masuk dengan akun uji. Yang mengubah akunnya sendiri memakai `register`. */
 export async function signIn(page: Page) {

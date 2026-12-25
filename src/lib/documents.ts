@@ -37,6 +37,12 @@ export function trackSaver<T extends Savable>(saver: T): T {
   return saver
 }
 
+/** Hentikan `saver` tanpa menyimpan sisanya. */
+export function forgetSaver(saver: Savable) {
+  saver.dispose()
+  unsaved.delete(saver)
+}
+
 export const hasUnsaved = () => unsaved.size > 0
 export const flushAll = () =>
   Promise.all([...unsaved].map((saver) => saver.flush())).then(() => {})
@@ -249,8 +255,7 @@ export async function appendContent(page: string, added: Blocks) {
 }
 
 function closeDocument(page: string, saver: AutoSaver<Blocks>) {
-  saver.dispose()
-  unsaved.delete(saver)
+  forgetSaver(saver)
   if (documents.get(page) === saver) documents.delete(page)
 }
 
@@ -294,6 +299,41 @@ export async function hasNewerVersion(page: string, saver: AutoSaver<Blocks>) {
   if (saver.unsaved) return false
   const stored = await loadContent(page)
   return !saver.unsaved && saver.version === known && stored.version !== known
+}
+
+const outsideListeners = new Set<(page?: string) => void>()
+/**
+ * Dipanggil saat isi halaman mungkin sudah diubah di tempat lain: kembali ke
+ * tab ini, atau ada kabar dari server. Tanpa `page` berarti halaman mana pun.
+ */
+export function onOutsideChange(listener: (page?: string) => void) {
+  outsideListeners.add(listener)
+  return () => {
+    outsideListeners.delete(listener)
+  }
+}
+export const announceContent = (page?: string) =>
+  outsideListeners.forEach((listener) => listener(page))
+
+if (inBrowser) {
+  const check = () => {
+    if (document.visibilityState === "visible") announceContent()
+  }
+  window.addEventListener("focus", check)
+  document.addEventListener("visibilitychange", check)
+}
+
+/** Kabarkan isi yang disimpan di tempat lain. Lihat live.ts. */
+export function receiveContent(
+  { id, updated }: { id: string; updated: string },
+  deleted: boolean
+): boolean {
+  const saver = documents.get(id)
+  // Yang bertabrakan sudah ditanyakan ke pengguna.
+  if (!saver || deleted || saver.status === "conflict") return true
+  if (saver.unsaved) return false
+  if (saver.version < updated) announceContent(id)
+  return true
 }
 
 // ── File ─────────────────────────────────────────────────────────────────────

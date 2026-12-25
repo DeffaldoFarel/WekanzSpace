@@ -19,6 +19,19 @@ const favoritesQuery = () =>
 
 export const fetchFavorites = () => queryClient.fetchQuery(favoritesQuery())
 
+/** Tampilkan perubahan dari tempat lain. Lihat live.ts. */
+export function receiveFavorite(
+  { id }: { id: string },
+  deleted: boolean
+): boolean {
+  const query = favoritesQuery()
+  const known = queryClient.getQueryData(query.queryKey)
+  if (known && known.includes(id) === deleted) {
+    void queryClient.invalidateQueries(query)
+  }
+  return true
+}
+
 const NONE: string[] = []
 /** ID halaman favorit, yang terlama lebih dulu. */
 export const useFavorites = () => useQuery(favoritesQuery()).data ?? NONE

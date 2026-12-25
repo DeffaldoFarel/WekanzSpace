@@ -18,6 +18,11 @@ try {
   console.log(`Akun WekanzSpace di ${online.url}`)
   const email = await ask("Email")
   const password = await askHidden("Kata sandi (tidak terlihat)")
+  const choice = await ask(
+    "Boleh juga mengubah isinya, bukan hanya membaca? y/t",
+    "t"
+  )
+  const scope = /^y/i.test(choice) ? "write" : "read"
   const bf = new BaseForge({ baseUrl: online.url, projectId: online.project })
   await bf.auth.login(email, password)
   try {
@@ -26,12 +31,7 @@ try {
         ? new Error("BaseForge di server itu belum mengenal kunci API pribadi.")
         : error
     })
-    // Alatnya baru bisa membaca, jadi kuncinya juga.
-    const { key } = await bf.auth.createApiKey({
-      name,
-      scope: "read",
-      password,
-    })
+    const { key } = await bf.auth.createApiKey({ name, scope, password })
     fs.writeFileSync(
       file,
       `WEKANZSPACE_URL=${online.url}\nWEKANZSPACE_PROJECT=${online.project}\nWEKANZSPACE_KEY=${key}\n`,
@@ -44,7 +44,9 @@ try {
     await bf.auth.logout().catch(() => {})
   }
   const server = path.resolve(import.meta.dirname, "../dist-mcp/stdio.js")
-  console.log("Kunci tersimpan di .env.mcp.local dan hanya bisa membaca.")
+  console.log(
+    `Kunci tersimpan di .env.mcp.local dan ${scope === "write" ? "bisa membaca serta mengubah" : "hanya bisa membaca"}.`
+  )
   console.log("Pasang di Claude Code dengan:")
   console.log(
     `  claude mcp add --scope user wekanzspace -- node "${server.replaceAll("\\", "/")}"`
