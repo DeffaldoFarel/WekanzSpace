@@ -121,7 +121,9 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   await expect(cell(page, "Minimal", "Susu")).toHaveText("5")
 
   // Kolom yang dihapus membuat rumusnya rusak, bukan menyembunyikan baris.
-  await page.getByRole("button", { name: "Stok column" }).click()
+  await page
+    .getByRole("button", { name: "Stok column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Delete column" }).click()
   await page
     .getByRole("alertdialog")
@@ -242,7 +244,9 @@ test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({
 
   // Kolom yang dibaca syaratnya hilang: tombolnya menolak, tidak mengubah
   // semua baris.
-  await page.getByRole("button", { name: "Barang column" }).click()
+  await page
+    .getByRole("button", { name: "Barang column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Delete column" }).click()
   await page
     .getByRole("alertdialog")

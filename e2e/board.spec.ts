@@ -100,7 +100,9 @@ test("tampilan bisa diatur, dan kolom kelompok dibuat bila belum ada", async ({
 }) => {
   await signIn(page)
   await createTable(page, "Atur")
-  await page.getByRole("button", { name: "Status column" }).click()
+  await page
+    .getByRole("button", { name: "Status column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Delete column" }).click()
   await page
     .getByRole("alertdialog")

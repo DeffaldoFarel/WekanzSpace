@@ -94,7 +94,7 @@ test("Options mengatur nama kolom, kolom beku, dan membuka filter dari toolbar",
   await insertTable(page, "Belanja")
   await addRow(page, "Beras")
   const header = page.getByRole("button", { name: /column$/ }).nth(1)
-  await header.click()
+  await header.click({ button: "right" })
   await page
     .getByLabel("Column name")
     .fill("Status pembelian barang untuk bulan ini dan bulan depan")
@@ -183,7 +183,8 @@ test("tabel yang dikunci menjaga susunannya, lalu juga isinya", async ({
   // Susunannya saja: barisnya tetap bisa diisi.
   await choose(page, "Lock table", /^Columns and views/)
   await page.keyboard.press("Escape")
-  await expect(column).toBeDisabled()
+  await column.click({ button: "right" })
+  await expect(page.getByLabel("Column name")).toHaveCount(0)
   await expect(block.getByRole("button", { name: "Add column" })).toHaveCount(0)
   await expect(block.getByLabel("Table name")).not.toBeEditable()
   await addRow(page, "Telur")

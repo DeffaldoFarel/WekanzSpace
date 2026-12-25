@@ -7,6 +7,7 @@ import {
   ArrowUpIcon,
   BetweenVerticalEndIcon,
   BetweenVerticalStartIcon,
+  ChevronDownIcon,
   EyeOffIcon,
   LayersIcon,
   ListFilterIcon,
@@ -57,6 +58,7 @@ import {
   simpleTypes,
 } from "./column-types"
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
+import { isTouch } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 type NewColumn = SearchItem & { type: ColumnType; style?: Style }
@@ -196,6 +198,8 @@ export function ColumnHeader({
   open,
   onOpenChange,
   onInserted,
+  picked,
+  onSelect,
 }: {
   databaseId: string
   view: View
@@ -207,6 +211,10 @@ export function ColumnHeader({
   onOpenChange: (open: boolean) => void
   /** Kolom baru di sebelahnya, supaya langsung bisa diberi nama. */
   onInserted: (id: string) => void
+  /** Seluruh kolomnya sedang dipilih. */
+  picked: boolean
+  /** Pilih seluruh kolomnya. False bila tabelnya masih kosong. */
+  onSelect: (extend: boolean) => boolean
 }) {
   const sort = view.sorts.find((s) => s.column === column.id)
   const lock = useTableLock()
@@ -277,159 +285,193 @@ export function ColumnHeader({
   }
 
   return (
-    <ColumnMenu
-      databaseId={databaseId}
-      column={column}
-      allColumns={allColumns}
-      open={open}
-      onOpenChange={onOpenChange}
-      trigger={
-        <PopoverTrigger
-          disabled={lock.setup}
-          ref={setDragRef}
-          {...listeners}
+    <>
+      <ColumnMenu
+        databaseId={databaseId}
+        column={column}
+        allColumns={allColumns}
+        open={open}
+        onOpenChange={onOpenChange}
+        trigger={
+          <PopoverTrigger
+            ref={setDragRef}
+            {...listeners}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              if (!lock.setup) onOpenChange(true)
+            }}
+            onClick={(event) => {
+              // Papan ketik, layar sentuh, dan tabel yang masih kosong langsung
+              // membuka menunya, karena di sana tidak ada klik kanan atau isinya.
+              const pointed = event.detail > 0 && !isTouch(event)
+              if (lock.setup) {
+                onSelect(event.shiftKey)
+                event.preventBaseUIHandler()
+              } else if (pointed && !open && onSelect(event.shiftKey)) {
+                event.preventBaseUIHandler()
+              }
+            }}
+            aria-label={`${column.name} column`}
+            aria-haspopup={lock.setup ? undefined : "dialog"}
+            className={cn(
+              "flex h-full min-h-8 w-full items-center gap-1.5 px-2 text-left text-xs font-normal text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
+              open && "bg-muted",
+              picked &&
+                "bg-[color-mix(in_oklab,var(--color-blue-500)_30%,transparent)] text-foreground enabled:hover:bg-[color-mix(in_oklab,var(--color-blue-500)_30%,transparent)]",
+              isDragging && "bg-muted opacity-50"
+            )}
+          >
+            <ColumnIcon {...column} />
+            <span className={nameClass(view.nameLines)}>
+              {column.name || "Untitled"}
+            </span>
+            {column.error && (
+              <TriangleAlertIcon
+                aria-label={column.error}
+                className="size-3 shrink-0 text-destructive"
+              />
+            )}
+            {sort &&
+              (sort.direction === "asc" ? (
+                <ArrowUpIcon className="size-3 shrink-0" />
+              ) : (
+                <ArrowDownIcon className="size-3 shrink-0" />
+              ))}
+          </PopoverTrigger>
+        }
+        moves={
+          <>
+            <MenuItem
+              disabled={index <= 1}
+              onClick={() => place(columns[index - 1].id)}
+            >
+              <ArrowLeftIcon /> Move left
+            </MenuItem>
+            <MenuItem
+              disabled={index === columns.length - 1}
+              onClick={() => place(columns[index + 2]?.id ?? null)}
+            >
+              <ArrowRightIcon /> Move right
+            </MenuItem>
+          </>
+        }
+        order={
+          column.type === "button"
+            ? undefined
+            : (show) => (
+                <>
+                  <MenuItem
+                    more
+                    detail={filters || null}
+                    onClick={() => filter(show)}
+                  >
+                    <ListFilterIcon /> Filter
+                  </MenuItem>
+                  <MenuItem
+                    active={sort?.direction === "asc"}
+                    onClick={() => sortBy("asc")}
+                  >
+                    <ArrowUpIcon /> Sort ascending
+                  </MenuItem>
+                  <MenuItem
+                    active={sort?.direction === "desc"}
+                    onClick={() => sortBy("desc")}
+                  >
+                    <ArrowDownIcon /> Sort descending
+                  </MenuItem>
+                  {groupColumns([column]).length > 0 && (
+                    <MenuItem active={grouped} onClick={group}>
+                      <LayersIcon /> Group by this column
+                    </MenuItem>
+                  )}
+                </>
+              )
+        }
+        insert={
+          <>
+            {!isTitle && (
+              <MenuItem onClick={() => insert("left")}>
+                <BetweenVerticalEndIcon /> Insert left
+              </MenuItem>
+            )}
+            <MenuItem onClick={() => insert("right")}>
+              <BetweenVerticalStartIcon /> Insert right
+            </MenuItem>
+          </>
+        }
+        look={(show) => (
+          <>
+            {calculations.length > 0 && (
+              <MenuItem
+                more
+                detail={calculations.find(([id]) => id === calculation)?.[1]}
+                onClick={() => show("calculate")}
+              >
+                <SigmaIcon /> Calculate
+              </MenuItem>
+            )}
+            {!isTitle && (
+              <MenuItem onClick={hide}>
+                <EyeOffIcon /> Hide
+              </MenuItem>
+            )}
+            <MenuItem onClick={freeze}>
+              <SnowflakeIcon />
+              {view.frozen === column.id ? "Unfreeze" : "Freeze up to here"}
+            </MenuItem>
+          </>
+        )}
+        panels={{
+          filter: {
+            label: "Filter",
+            wide: true,
+            content: (
+              <FilterPanel
+                databaseId={databaseId}
+                view={view}
+                columns={dataColumns(allColumns)}
+              />
+            ),
+          },
+          calculate: {
+            label: "Calculate",
+            content: (
+              <div className="-mx-1">
+                {[[null, "None"] as const, ...calculations].map(
+                  ([id, label]) => (
+                    <Choice
+                      key={label}
+                      label={label}
+                      active={id === calculation}
+                      onClick={() => {
+                        onOpenChange(false)
+                        chooseCalculation(databaseId, view.id, column.id, id)
+                      }}
+                    />
+                  )
+                )}
+              </div>
+            ),
+          },
+        }}
+      />
+      {!lock.setup && !open && (
+        <button
+          type="button"
+          // Dari papan ketik, Enter di judulnya membuka menu yang sama.
+          tabIndex={-1}
+          aria-label={`Open menu of ${column.name}`}
+          data-tip="Column menu"
+          className="absolute inset-y-0 right-1.5 my-auto flex size-5 items-center justify-center bg-muted text-muted-foreground opacity-0 outline-none group-hover/column:opacity-100 hover:text-foreground pointer-coarse:hidden"
+          onClick={() => onOpenChange(true)}
           onContextMenu={(event) => {
             event.preventDefault()
-            if (!lock.setup) onOpenChange(true)
+            onOpenChange(true)
           }}
-          aria-label={`${column.name} column`}
-          className={cn(
-            "flex h-full min-h-8 w-full items-center gap-1.5 px-2 text-left text-xs font-normal text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
-            open && "bg-muted",
-            isDragging && "bg-muted opacity-50"
-          )}
         >
-          <ColumnIcon {...column} />
-          <span className={nameClass(view.nameLines)}>
-            {column.name || "Untitled"}
-          </span>
-          {column.error && (
-            <TriangleAlertIcon
-              aria-label={column.error}
-              className="size-3 shrink-0 text-destructive"
-            />
-          )}
-          {sort &&
-            (sort.direction === "asc" ? (
-              <ArrowUpIcon className="size-3 shrink-0" />
-            ) : (
-              <ArrowDownIcon className="size-3 shrink-0" />
-            ))}
-        </PopoverTrigger>
-      }
-      moves={
-        <>
-          <MenuItem
-            disabled={index <= 1}
-            onClick={() => place(columns[index - 1].id)}
-          >
-            <ArrowLeftIcon /> Move left
-          </MenuItem>
-          <MenuItem
-            disabled={index === columns.length - 1}
-            onClick={() => place(columns[index + 2]?.id ?? null)}
-          >
-            <ArrowRightIcon /> Move right
-          </MenuItem>
-        </>
-      }
-      order={
-        column.type === "button"
-          ? undefined
-          : (show) => (
-              <>
-                <MenuItem
-                  more
-                  detail={filters || null}
-                  onClick={() => filter(show)}
-                >
-                  <ListFilterIcon /> Filter
-                </MenuItem>
-                <MenuItem
-                  active={sort?.direction === "asc"}
-                  onClick={() => sortBy("asc")}
-                >
-                  <ArrowUpIcon /> Sort ascending
-                </MenuItem>
-                <MenuItem
-                  active={sort?.direction === "desc"}
-                  onClick={() => sortBy("desc")}
-                >
-                  <ArrowDownIcon /> Sort descending
-                </MenuItem>
-                {groupColumns([column]).length > 0 && (
-                  <MenuItem active={grouped} onClick={group}>
-                    <LayersIcon /> Group by this column
-                  </MenuItem>
-                )}
-              </>
-            )
-      }
-      insert={
-        <>
-          {!isTitle && (
-            <MenuItem onClick={() => insert("left")}>
-              <BetweenVerticalEndIcon /> Insert left
-            </MenuItem>
-          )}
-          <MenuItem onClick={() => insert("right")}>
-            <BetweenVerticalStartIcon /> Insert right
-          </MenuItem>
-        </>
-      }
-      look={(show) => (
-        <>
-          {calculations.length > 0 && (
-            <MenuItem
-              more
-              detail={calculations.find(([id]) => id === calculation)?.[1]}
-              onClick={() => show("calculate")}
-            >
-              <SigmaIcon /> Calculate
-            </MenuItem>
-          )}
-          {!isTitle && (
-            <MenuItem onClick={hide}>
-              <EyeOffIcon /> Hide
-            </MenuItem>
-          )}
-          <MenuItem onClick={freeze}>
-            <SnowflakeIcon />
-            {view.frozen === column.id ? "Unfreeze" : "Freeze up to here"}
-          </MenuItem>
-        </>
+          <ChevronDownIcon className="size-3.5" />
+        </button>
       )}
-      panels={{
-        filter: {
-          label: "Filter",
-          wide: true,
-          content: (
-            <FilterPanel
-              databaseId={databaseId}
-              view={view}
-              columns={dataColumns(allColumns)}
-            />
-          ),
-        },
-        calculate: {
-          label: "Calculate",
-          content: (
-            <div className="-mx-1">
-              {[[null, "None"] as const, ...calculations].map(([id, label]) => (
-                <Choice
-                  key={label}
-                  label={label}
-                  active={id === calculation}
-                  onClick={() => {
-                    onOpenChange(false)
-                    chooseCalculation(databaseId, view.id, column.id, id)
-                  }}
-                />
-              ))}
-            </div>
-          ),
-        },
-      }}
-    />
+    </>
   )
 }

@@ -132,7 +132,9 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await menu.click()
   await expect(automations).toHaveText("Automations1")
   await page.keyboard.press("Escape")
-  await page.getByRole("button", { name: "Selesai pada column" }).click()
+  await page
+    .getByRole("button", { name: "Selesai pada column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Delete column" }).click()
   await page
     .getByRole("alertdialog")

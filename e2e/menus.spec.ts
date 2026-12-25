@@ -83,7 +83,9 @@ test("klik kanan di sel: sisipkan, salin, kosongkan, dan saring", async ({
   await expect(rowNames(page)).toHaveText(order)
 
   // Tabel yang diurutkan menentukan sendiri letak barisnya.
-  await page.getByRole("button", { name: "Name column" }).click()
+  await page
+    .getByRole("button", { name: "Name column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Sort ascending" }).click()
   await cell(page, "Name", "Teh").click({ button: "right" })
   await expect(item(page, "Duplicate")).toBeVisible()
@@ -352,7 +354,9 @@ test("panel baris: petunjuk kolom kosong dan pindah ke baris sebelahnya", async 
   await expect(opened).toHaveCount(0)
 
   // Ikut urutan tampilannya.
-  await page.getByRole("button", { name: "Name column" }).click()
+  await page
+    .getByRole("button", { name: "Name column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Sort descending" }).click()
   await page.keyboard.press("Escape")
   await expect(rowNames(page)).toHaveText(["Teh", "Gula", "Beras"])

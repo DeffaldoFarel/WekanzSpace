@@ -503,7 +503,7 @@ export function TableView({
                       id={column.id}
                       style={pin(index).style}
                       className={cn(
-                        "relative h-px border-r border-b p-0",
+                        "group/column relative h-px border-r border-b p-0",
                         pin(index).className
                       )}
                     >
@@ -514,6 +514,10 @@ export function TableView({
                         columns={columns}
                         allColumns={allColumns}
                         onInserted={setOpenColumn}
+                        picked={cells.isColumnPicked(index)}
+                        onSelect={(extend) =>
+                          cells.selectColumn(column.id, extend)
+                        }
                         open={openColumn === column.id}
                         onOpenChange={(open) =>
                           setOpenColumn(open ? column.id : null)

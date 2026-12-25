@@ -73,7 +73,9 @@ test("filter, urutan, dan baris baru yang mengikuti filter", async ({
   await cell(page, "Status", "Dua").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
 
-  await page.getByRole("button", { name: "Bobot column" }).click()
+  await page
+    .getByRole("button", { name: "Bobot column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Sort ascending" }).click()
   await expect(rowNames(page)).toHaveText(["Dua", "Satu", "Tiga"])
 
@@ -170,7 +172,9 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   const headers = page.locator(
     "thead button[aria-label$=' column']:not([aria-label='Add column'])"
   )
-  await page.getByRole("button", { name: "Date column" }).click()
+  await page
+    .getByRole("button", { name: "Date column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Move left" }).click()
   await expect(headers).toHaveText(["Name", "Date", "Status"])
 
@@ -231,7 +235,9 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
       .evaluate((el) => (el as HTMLElement).offsetWidth)
   await expect.poll(width).toBe(380)
 
-  await page.getByRole("button", { name: "Status column" }).click()
+  await page
+    .getByRole("button", { name: "Status column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Delete column" }).click()
   await page
     .getByRole("alertdialog")

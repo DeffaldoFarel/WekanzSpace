@@ -30,7 +30,9 @@ const headers = (page: Page) =>
 const columnMenu = async (page: Page, column: string, item: string) => {
   // Menu sebelumnya masih ada sebentar selama menutup.
   await expect(page.getByLabel("Column name")).toHaveCount(0)
-  await page.getByRole("button", { name: `${column} column` }).click()
+  await page
+    .getByRole("button", { name: `${column} column` })
+    .click({ button: "right" })
   await page.getByRole("button", { name: item, exact: true }).click()
 }
 
@@ -404,7 +406,9 @@ test("menu kolom: menyaring, mengurutkan, mengelompokkan, dan menghitung", async
   await columnMenuItem(page, "Sort ascending").click()
   await expect(rowNames(page)).toHaveText(["Gula", "Beras"])
   // Yang sedang berlaku bercentang, dan memilihnya lagi melepasnya.
-  await page.getByRole("button", { name: "Harga column" }).click()
+  await page
+    .getByRole("button", { name: "Harga column" })
+    .click({ button: "right" })
   await expect(columnMenuItem(page, "Sort ascending")).toHaveAttribute(
     "aria-pressed",
     "true"
@@ -433,4 +437,58 @@ test("menu kolom: menyaring, mengurutkan, mengelompokkan, dan menghitung", async
   await openColumnMenu(page, "Status", "Group by this column")
   await expect(page.getByRole("button", { name: /^No Status/ })).toBeVisible()
   await expectSaved(page)
+})
+
+test("klik judul memilih kolomnya, klik kanan membuka menunya", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Belanja")
+  const head = (name: string) =>
+    page.getByRole("button", { name: `${name} column` })
+  const menu = page.getByLabel("Column name")
+  const picked = page.locator("td[data-picked]")
+
+  // Belum ada yang bisa dipilih, jadi menunya langsung terbuka.
+  await head("Status").click()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await addColumn(page, "Text", "Toko")
+  for (const name of ["Beras", "Gula", "Teh"]) await addRow(page, name)
+  await fill(page, "Toko", "Beras", "Pasar")
+  await fill(page, "Toko", "Teh", "Warung")
+
+  await head("Toko").click()
+  await expect(picked).toHaveCount(3)
+  await expect(menu).toHaveCount(0)
+  await page.keyboard.press("Delete")
+  await expect(cell(page, "Toko", "Beras")).toHaveText("")
+  await expect(cell(page, "Toko", "Teh")).toHaveText("")
+  await page.keyboard.press("Control+z")
+  await expect(cell(page, "Toko", "Teh")).toHaveText("Warung")
+
+  // Shift+klik memperluasnya, dan klik biasa mulai dari awal.
+  await head("Name").click()
+  await head("Status").click({ modifiers: ["Shift"] })
+  await expect(picked).toHaveCount(6)
+  await head("Toko").click()
+  await expect(picked).toHaveCount(3)
+
+  await head("Toko").click({ button: "right" })
+  await expect(menu).toHaveValue("Toko")
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await head("Toko").hover()
+  await page.getByRole("button", { name: "Open menu of Toko" }).click()
+  await expect(menu).toHaveValue("Toko")
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await head("Toko").focus()
+  await page.keyboard.press("Enter")
+  await expect(menu).toHaveValue("Toko")
+  await page.keyboard.press("Escape")
+
+  await titleBox(page).click()
+  await expect(picked).toHaveCount(0)
 })

@@ -261,7 +261,9 @@ export async function addColumn(page: Page, type: string, name: string) {
 export async function openColumnMenu(page: Page, column: string, item: string) {
   // Menu sebelumnya masih ada sebentar selama menutup.
   await expect(page.getByLabel("Column name")).toHaveCount(0)
-  await page.getByRole("button", { name: `${column} column` }).click()
+  await page
+    .getByRole("button", { name: `${column} column` })
+    .click({ button: "right" })
   await columnMenuItem(page, item).click()
 }
 /** Barisnya bisa berakhir dengan yang sedang berlaku, misalnya jenisnya. */

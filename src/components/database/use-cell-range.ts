@@ -32,6 +32,12 @@ import { useTableLock } from "./table-lock"
 
 type Spot = { row: string; column: string }
 /** `from` sampai `to`, keduanya termasuk. */
+type Range = {
+  anchor: Spot
+  head: Spot
+  /** Dipilih dari judul kolomnya: semua baris, juga yang baru muncul. */
+  whole?: boolean
+}
 type Span = { from: number; to: number }
 type Box = { rows: Span; columns: Span }
 
@@ -92,7 +98,7 @@ const STEPS: Record<string, [rows: number, columns: number]> = {
 
 /**
  * Blok sel di sebuah tabel: dipilih dengan menarik mouse, Shift+klik, atau
- * Shift+panah; disalin, dipotong, ditempel, dikosongkan, dan ditarik untuk
+ * Shift+panah, atau sekolom penuh dari judulnya; disalin, dipotong, ditempel, dikosongkan, dan ditarik untuk
  * mengisi sel di atas atau bawahnya.
  */
 export function useCellRange({
@@ -112,7 +118,7 @@ export function useCellRange({
 }) {
   const lock = useTableLock()
   const locked = lock.rows
-  const [range, setRange] = useState<{ anchor: Spot; head: Spot } | null>(null)
+  const [range, setRange] = useState<Range | null>(null)
   /** Baris yang sedang ditunjuk pegangan isi. */
   const [fillTo, setFillTo] = useState<number | null>(null)
   const busy = useRef(false)
@@ -128,7 +134,10 @@ export function useCellRange({
     const x = [columnIndex(anchor.column), columnIndex(head.column)]
     // Barisnya bisa sudah dihapus, disaring, atau dilipat.
     if ([...x, ...y].includes(-1)) return null
-    return { rows: span(y[0], y[1]), columns: span(x[0], x[1]) }
+    return {
+      rows: current.whole ? { from: 0, to: rows.length - 1 } : span(y[0], y[1]),
+      columns: span(x[0], x[1]),
+    }
   }
   const box = boxOf(range)
   const many =
@@ -374,7 +383,13 @@ export function useCellRange({
   useEffect(() => {
     if (!selecting) return
     const release = (event: PointerEvent) => {
-      if (!body.current?.contains(event.target as Node)) setRange(null)
+      const target = event.target as Element
+      if (body.current?.contains(target)) return
+      // Shift+klik di judul kolom lain memperluas pilihannya, dan menunya
+      // tidak melepasnya.
+      const head = target.closest("th[data-column]")
+      if (head && head.closest("table")?.contains(body.current)) return
+      setRange(null)
     }
     document.addEventListener("pointerdown", release)
     return () => document.removeEventListener("pointerdown", release)
@@ -470,6 +485,18 @@ export function useCellRange({
       }
     )
   }
+  /** Klik di judul kolom. False bila tidak ada baris yang bisa dipilih. */
+  const selectColumn = (id: string, extend: boolean): boolean => {
+    if (rows.length === 0) return false
+    const start = extend && range ? range.anchor.column : id
+    const anchor = { row: rows[0].page.id, column: start }
+    const head = { row: rows.at(-1)!.page.id, column: id }
+    setRange({ anchor, head, whole: true })
+    // Salin, tempel, dan Delete bekerja dari sel yang sedang fokus.
+    focusCell(anchor)
+    return true
+  }
+
   /** Fokusnya tetap di sel awal selama bloknya diperluas. */
   const onMouseDown = (event: React.MouseEvent) => {
     // Klik kanan di dalam blok membuka menu untuk seluruh bloknya.
@@ -581,6 +608,13 @@ export function useCellRange({
 
   return {
     pickOf,
+    selectColumn,
+    /** Seluruh kolom ini sedang dipilih. */
+    isColumnPicked: (index: number) =>
+      range?.whole === true &&
+      box !== null &&
+      box.columns.from <= index &&
+      index <= box.columns.to,
     actionsAt,
     /** Lebih dari satu sel terpilih, jadi tulisannya tidak ikut tersorot. */
     many: many || fillTo !== null,

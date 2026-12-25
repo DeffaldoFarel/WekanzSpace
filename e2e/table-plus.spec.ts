@@ -143,7 +143,9 @@ test("jenis kolom tidak berubah bila penyimpanan terputus", async ({
   await changeType(page, "Value", "Number")
   await expect(page.getByText("Some changes aren’t saved yet")).toBeVisible()
   await expect(cell(page, "Value", "Satu")).toHaveText("12")
-  await page.getByRole("button", { name: "Value column" }).click()
+  await page
+    .getByRole("button", { name: "Value column" })
+    .click({ button: "right" })
   await expect(columnMenuItem(page, "Column type")).toHaveText(/Text$/)
   await page.keyboard.press("Escape")
   await page.unroute("**/page_properties/records/**")
@@ -170,7 +172,9 @@ test("baris digeser dengan mouse dan papan ketik", async ({ page }) => {
   await page.reload()
   await expect(rowNames(page)).toHaveText(["Satu", "Dua", "Tiga"])
 
-  await page.getByRole("button", { name: "Name column" }).click()
+  await page
+    .getByRole("button", { name: "Name column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Sort ascending" }).click()
   await expect(rowNames(page)).toHaveText(["Dua", "Satu", "Tiga"])
   await expect(grip("Satu")).toHaveCount(0)

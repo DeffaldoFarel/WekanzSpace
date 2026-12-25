@@ -189,9 +189,13 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
   await expect(
     page.getByRole("checkbox", { name: "Mahal, Telur" })
   ).toBeChecked()
-  await page.getByRole("button", { name: "Harga column" }).click()
+  await page
+    .getByRole("button", { name: "Harga column" })
+    .click({ button: "right" })
   await nameColumn(page, "Harga satuan")
-  await page.getByRole("button", { name: "Bayar column" }).click()
+  await page
+    .getByRole("button", { name: "Bayar column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Edit formula" }).click()
   await expect(input).toHaveValue("round([Harga satuan] * [Jumlah])")
   // Lingkaran ditolak sebelum disimpan.
@@ -291,7 +295,9 @@ test("menghapus relasi ikut menghapus pasangannya, salinan tetap terhubung", asy
 
   await openPage(page, "Tugas")
   await expect(cell(page, "Untuk", "Cat")).toHaveText("Rumah")
-  await page.getByRole("button", { name: "Untuk column" }).click()
+  await page
+    .getByRole("button", { name: "Untuk column" })
+    .click({ button: "right" })
   await page.getByRole("button", { name: "Delete column" }).click()
   const dialog = page.getByRole("alertdialog")
   await expect(dialog).toContainText("the “Tugas” column in the “Proyek” table")
@@ -301,7 +307,9 @@ test("menghapus relasi ikut menghapus pasangannya, salinan tetap terhubung", asy
   await expect(page.getByRole("button", { name: "Tugas column" })).toHaveCount(
     0
   )
-  await page.getByRole("button", { name: "Banyaknya column" }).click()
+  await page
+    .getByRole("button", { name: "Banyaknya column" })
+    .click({ button: "right" })
   await expect(
     page.getByText("A column it uses has been deleted.")
   ).toBeVisible()
