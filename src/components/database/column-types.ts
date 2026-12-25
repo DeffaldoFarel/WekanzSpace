@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { ColumnType } from "@/lib/table"
+import type { ConfiguredType } from "./computed-dialogs"
 
 export const columnTypes: Record<
   ColumnType,
@@ -39,3 +40,22 @@ export const columnTypes: Record<
   updated: { label: "Last edited time", icon: ClockIcon },
   serial: { label: "ID", icon: FingerprintIcon },
 }
+
+/** Diatur lewat dialognya sendiri. */
+export const configuredTypes: ConfiguredType[] = [
+  "relation",
+  "rollup",
+  "formula",
+  "button",
+]
+export const isConfigured = (type: ColumnType): type is ConfiguredType =>
+  (configuredTypes as ColumnType[]).includes(type)
+export const automaticTypes: ColumnType[] = ["created", "updated", "serial"]
+export const simpleTypes = (Object.keys(columnTypes) as ColumnType[]).filter(
+  (type) =>
+    type !== "title" && !isConfigured(type) && !automaticTypes.includes(type)
+)
+/** Jenis yang isinya diketik, dan bisa diganti menjadi satu sama lain. */
+export const convertibleTypes: ColumnType[] = simpleTypes.filter(
+  (type) => type !== "file"
+)

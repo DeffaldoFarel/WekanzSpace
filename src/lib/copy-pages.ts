@@ -190,15 +190,14 @@ async function copyTree(
         { ...source, columns: relations.get(node.id)!.columns },
         copies
       )
+      const { rules, rowOrder } = database.automations ?? {}
       create("databases", page, {
         userId,
         page,
         columns: database.columns,
         views: database.views,
         // Baris berulang tidak ikut, supaya tidak muncul di dua tabel.
-        ...(database.automations?.rules && {
-          automations: { rules: database.automations.rules },
-        }),
+        ...((rules || rowOrder) && { automations: { rules, rowOrder } }),
       })
     }
     const properties =

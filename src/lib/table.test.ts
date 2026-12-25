@@ -31,6 +31,9 @@ import {
   alwaysHidden,
   columnOrder,
   orderedColumns,
+  changeColumn,
+  placeInRows,
+  rowColumns,
   type Column,
   type DatabaseConfig,
   type Filter,
@@ -304,6 +307,44 @@ describe("kanban dan kalender", () => {
       name: "Belanja",
       column: "s",
     })
+  })
+
+  test("halaman baris punya urutan dan kolom terlipatnya sendiri", () => {
+    const [table] = config.views
+    const start = { ...config, views: [{ ...table, hidden: ["tgl"] }] }
+    const shown = (c: DatabaseConfig, values: Values = {}) => {
+      const row = { page: { title: "A" }, values } as unknown as Row
+      const { columns, tucked } = rowColumns(c.columns, c, row)
+      return [columns.map((x) => x.id).join(" "), tucked.join(" ")]
+    }
+    expect(shown(start)).toEqual(["harga tgl status lunas", "tgl"])
+    const moved = placeInRows("lunas", "harga")(start)
+    expect(shown(moved)[0]).toBe("lunas harga tgl status")
+    expect(shown(placeInRows("lunas", null)(moved))[0]).toBe(
+      "harga tgl status lunas"
+    )
+    // Tampilan tabelnya tidak ikut berubah, dan sebaliknya.
+    expect(moved.views).toEqual(start.views)
+    expect(shown(placeColumn(table.id, "status", "harga")(moved))[0]).toBe(
+      "lunas harga tgl status"
+    )
+    expect(placeInRows("hilang", null)(start)).toEqual(start)
+
+    const set = (id: string, onPage: Column["onPage"]) =>
+      changeColumn(id, () => ({ onPage }))
+    expect(shown(set("tgl", "always")(start))[1]).toBe("")
+    const filled = set("harga", "filled")(start)
+    expect(shown(filled)[1]).toBe("harga tgl")
+    expect(shown(filled, { harga: 0 })[1]).toBe("tgl")
+
+    // Pengganti menempati tempat yang sama, dan yang dihapus tidak tertinggal.
+    const added: Column = { id: "baru", name: "New", type: "text" }
+    expect(shown(replaceColumn("lunas", added)(moved))[0]).toBe(
+      "baru harga tgl status"
+    )
+    expect(removeColumn("lunas")(moved).automations?.rowOrder).not.toContain(
+      "lunas"
+    )
   })
 
   test("kunci tidak menghapus aturan, dan aturan tidak membuka kunci", () => {

@@ -15,7 +15,7 @@ import { useTableLock } from "./table-lock"
 
 /** Kolom yang ditarik akan berada di sebelah kiri `before`; null: paling kanan. */
 type Target = { before: string | null }
-type Side = "left" | "right"
+type Side = "left" | "right" | "top" | "bottom"
 
 const ColumnOrderContext = createContext<{
   dragged: string | null
@@ -23,14 +23,19 @@ const ColumnOrderContext = createContext<{
   line: { id: string; side: Side } | null
 }>({ dragged: null, line: null })
 
-/** Kolom pertama selalu nama barisnya, dan tetap di tempatnya. */
+/**
+ * Judul kolom yang berjajar di tabel, atau bertumpuk di halaman barisnya. Di
+ * tabel, kolom pertama selalu nama barisnya, dan tetap di tempatnya.
+ */
 export function ColumnOrderArea({
   columns,
+  stacked = false,
   onPlace,
   children,
 }: {
   /** Hanya yang tampil. */
   columns: Column[]
+  stacked?: boolean
   onPlace: (id: string, before: string | null) => void
   children: React.ReactElement
 }) {
@@ -44,18 +49,22 @@ export function ColumnOrderArea({
   // kolom lain. Yang beku ada di depan, jadi ditemukan lebih dulu.
   const detect: CollisionDetection = ({ pointerCoordinates }) => {
     if (!pointerCoordinates) return []
-    const { x } = pointerCoordinates
+    const at = stacked ? pointerCoordinates.y : pointerCoordinates.x
     let nearest: { index: number; distance: number; after: boolean } | null =
       null
     for (const [index, head] of heads.current.entries()) {
-      const { left, right } = head.getBoundingClientRect()
-      const distance = Math.max(left - x, x - right, 0)
+      const box = head.getBoundingClientRect()
+      const [from, to] = stacked ? [box.top, box.bottom] : [box.left, box.right]
+      const distance = Math.max(from - at, at - to, 0)
       if (nearest && nearest.distance <= distance) continue
-      nearest = { index, distance, after: x > (left + right) / 2 }
+      nearest = { index, distance, after: at > (from + to) / 2 }
     }
     if (!nearest) return []
-    const at = Math.max(1, nearest.index + (nearest.after ? 1 : 0))
-    return [{ id: "column", data: { before: columns[at]?.id ?? null } }]
+    const index = Math.max(
+      stacked ? 0 : 1,
+      nearest.index + (nearest.after ? 1 : 0)
+    )
+    return [{ id: "column", data: { before: columns[index]?.id ?? null } }]
   }
   const targetOf = ({ active, collisions }: DragMoveEvent): Target | null => {
     const before = collisions?.[0]?.data?.before as string | null | undefined
@@ -71,12 +80,12 @@ export function ColumnOrderArea({
   }
 
   const last = columns.at(-1)
-  const line = !target
+  const line: { id: string; side: Side } | null = !target
     ? null
     : target.before
-      ? { id: target.before, side: "left" as const }
+      ? { id: target.before, side: stacked ? "top" : "left" }
       : last
-        ? { id: last.id, side: "right" as const }
+        ? { id: last.id, side: stacked ? "bottom" : "right" }
         : null
 
   return (
@@ -84,13 +93,15 @@ export function ColumnOrderArea({
       sensors={sensors}
       collisionDetection={detect}
       // Hanya ke samping: judul kolom biasanya dekat tepi atas layar.
-      autoScroll={{ threshold: { x: 0.1, y: 0 }, acceleration: 3 }}
+      autoScroll={stacked || { threshold: { x: 0.1, y: 0 }, acceleration: 3 }}
       // Bawaannya menaruh teks bantuannya di sini, di dalam tabel.
       accessibility={{ container: document.body }}
       onDragStart={({ active, activatorEvent }) => {
-        const row = (activatorEvent.target as Element).closest("tr")
+        const area = (activatorEvent.target as Element).closest(
+          stacked ? "[data-columns]" : "tr"
+        )
         heads.current = [
-          ...(row?.querySelectorAll<HTMLElement>("[data-column]") ?? []),
+          ...(area?.querySelectorAll<HTMLElement>("[data-column]") ?? []),
         ]
         setId(String(active.id))
       }}
@@ -167,5 +178,33 @@ export function ColumnHead({
         />
       )}
     </th>
+  )
+}
+
+/** Satu kolom di halaman barisnya, di dalam elemen `data-columns`. */
+export function StackedColumn({
+  id,
+  className,
+  children,
+}: {
+  id: string
+  className?: string
+  children: React.ReactNode
+}) {
+  const { line } = useContext(ColumnOrderContext)
+  const side = line?.id === id ? line.side : null
+  return (
+    <div data-column className={cn("relative", className)}>
+      {children}
+      {side && (
+        <div
+          data-drop-line
+          className={cn(
+            "pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-ring",
+            side === "top" ? "-top-px" : "-bottom-px"
+          )}
+        />
+      )}
+    </div>
   )
 }

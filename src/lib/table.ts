@@ -40,6 +40,7 @@ export const OPTION_COLORS = [
 export type OptionColor = (typeof OPTION_COLORS)[number]
 export type SelectOption = { id: string; name: string; color: OptionColor }
 
+export type OnPage = "always" | "filled" | "hidden"
 export type Column = {
   id: string
   name: string
@@ -64,6 +65,11 @@ export type Column = {
   look?: ButtonLook
   /** Hanya untuk kolom tanggal. */
   reminder?: Reminder
+  /**
+   * Di halaman barisnya: selalu, hanya bila terisi, atau dilipat. Kosong
+   * berarti dilipat bila tersembunyi di semua tampilan tabelnya.
+   */
+  onPage?: OnPage
   /** Awalan nomor otomatis, dan nomor untuk baris berikutnya. */
   prefix?: string
   next?: number
@@ -199,6 +205,8 @@ export type Automations = {
   repeats?: Repeat[]
   /** Ikut disimpan di sini, supaya server lama tidak perlu kolom baru. */
   lock?: TableLock
+  /** Urutan ID kolom di halaman barisnya; juga di sini karena alasan yang sama. */
+  rowOrder?: string[]
 }
 
 export type Reminder = {
@@ -1079,6 +1087,32 @@ export function alwaysHidden(views: View[]): string[] {
   )
 }
 
+/** Kapan kolom ini terlihat di halaman barisnya. */
+export const onPage = ({ id, onPage }: Column, views: View[]): OnPage =>
+  onPage ?? (alwaysHidden(views).includes(id) ? "hidden" : "always")
+
+/** Kolom di halaman sebuah baris, dan ID yang dilipat karena jarang perlu. */
+export function rowColumns(
+  columns: Column[],
+  { views, automations }: Pick<DatabaseConfig, "views" | "automations">,
+  row: Row
+): { columns: Column[]; tucked: string[] } {
+  const ordered = orderedColumns(
+    columns,
+    automations?.rowOrder ?? columnOrder(views)
+  ).filter((c) => c.type !== "title")
+  const isTucked = (column: Column) => {
+    const shown = onPage(column, views)
+    if (shown !== "filled") return shown === "hidden"
+    if (column.type === "button") return false
+    const value = getValue(row, column)
+    return (
+      value === null || value === "" || (Array.isArray(value) && !value.length)
+    )
+  }
+  return { columns: ordered, tucked: ordered.filter(isTucked).map((c) => c.id) }
+}
+
 /**
  * Urutan kolom sebuah tampilan. Kolom hanya bisa digeser di tabel, jadi
  * tampilan lain dan halaman barisnya mengikuti tabel yang pertama.
@@ -1278,6 +1312,21 @@ export const placeColumn =
       }
     })(config)
 
+/** Seperti placeColumn, di halaman semua baris tabel ini. */
+export const placeInRows =
+  (id: string, before: string | null): Change =>
+  (config) => {
+    const order = orderedColumns(
+      config.columns,
+      config.automations?.rowOrder ?? columnOrder(config.views)
+    ).map((c) => c.id)
+    if (!order.includes(id) || id === before) return config
+    const rowOrder = order.filter((other) => other !== id)
+    const index = before === null ? -1 : rowOrder.indexOf(before)
+    rowOrder.splice(index < 0 ? rowOrder.length : index, 0, id)
+    return { ...config, automations: { ...config.automations, rowOrder } }
+  }
+
 /** Hitungan bawah kolom `id` dipindah ke kolom `next`, atau dibuang. */
 function moveCalculation(view: View, id: string, next?: string): View {
   if (!view.calculations?.[id]) return { ...view }
@@ -1376,6 +1425,11 @@ function moveAutomation(
         repeats: automations.repeats?.map((repeat) =>
           repeat.column === id ? { ...repeat, column: next } : repeat
         ),
+        ...(automations.rowOrder && {
+          rowOrder: automations.rowOrder.flatMap((other) =>
+            other !== id ? [other] : next ? [next] : []
+          ),
+        }),
       },
     }),
   }
