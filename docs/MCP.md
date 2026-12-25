@@ -222,7 +222,7 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 
 ### 6. Pelengkap ✅
 
-Sudah diuji di komputer ini, belum dipasang di VPS.
+Sudah diuji di komputer ini, dan terpasang di VPS sejak 25 Desember 2026. Aplikasi yang sudah tersambung sebelum itu perlu memuat ulang daftar alatnya.
 
 | Alat | Kegunaan |
 | --- | --- |
