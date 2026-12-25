@@ -56,7 +56,7 @@ Selesai bila: semua ujian aplikasi tetap lolos, dan halaman yang diubah ke Markd
 | Permintaan sampai daftar alat terbaca | 5 | 2 |
 | Klien resmi versi lama dan baru | ✅ | ✅ |
 
-Yang belum dicoba: model Claude memanggil alatnya sendiri, karena `claude` di komputer ini belum login. Pemanggilannya sudah diuji dengan klien resmi, dan akan dicoba langsung saat alat baca dipasang.
+Waktu itu model Claude belum bisa dicoba memanggil alatnya sendiri. Sudah berhasil di tahap 2.
 
 **Bentuk Markdown-nya.** Tiap baris adalah satu blok, isi di dalam blok menjorok satu tab, dan warna ditulis di ujung baris. Markdown biasa buatan agen juga diterima.
 
@@ -71,9 +71,9 @@ Yang belum dicoba: model Claude memanggil alatnya sendiri, karena `claude` di ko
 
 Isi tombol dan halaman ringkasan tidak ditulis di sini, dan dikenali lagi dari ID-nya. Blok yang tidak diubah agen dipakai apa adanya, jadi ID-nya tetap.
 
-### 2. Membaca, di komputer sendiri 🟡
+### 2. Membaca, di komputer sendiri ✅
 
-Alatnya sudah jadi dan lolos uji dengan BaseForge lokal. BaseForge di VPS juga sudah mengenal kunci API pribadi. Yang tersisa: mencobanya pada Finance dan Overview yang asli.
+Sudah tersambung ke Claude Code dan membaca data di VPS.
 
 | Alat | Kegunaan |
 | --- | --- |
@@ -101,7 +101,8 @@ Menjalankan langkah 1 lagi akan mengganti kuncinya dan mencabut yang lama. Setel
 - Total di bawah tabel, grafik, dan rumus di tengah tulisan sama dengan yang tampil di layar.
 - Akun lain dicoba dengan ID, judul, pencarian, dan rumus; semuanya ditolak atau kosong. Isi Trash juga tidak terbaca.
 - Claude Code 2.1.351 tersambung dalam 0,2 detik. Tabel 2.000 baris dan halaman 1.500 paragraf terbagi menjadi bagian sekitar 40.000 huruf.
-- Model Claude memanggil alatnya sendiri: belum dicoba.
+- Finance dan Overview di VPS: semua rumus, total, grafik, pivot, dan urutan baris sama dengan layarnya. Kode alatnya dijalankan di browser yang masuk sebagai akun uji.
+- Claude memanggil alatnya sendiri dengan akun lain, dan tidak bisa membuka Finance akun uji.
 
 ### 3. Menulis (ukuran: sedang)
 
@@ -154,7 +155,6 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 
 ## Yang dibutuhkan dari pemilik
 
-- **Tahap 2:** membuat kuncinya dengan `npm run mcp:key`, karena kata sandinya hanya diketik pemilik.
 - **Tahap 4:** satu alamat baru yang mengarah ke VPS, dan izin memasang server MCP di sana.
 - **Tahap 4:** kata sandi akun yang kuat, karena akunnya jadi bisa dibuka dari luar lewat agen.
 
