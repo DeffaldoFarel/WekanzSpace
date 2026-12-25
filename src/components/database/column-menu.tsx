@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { toast } from "sonner"
 import {
   BellIcon,
   CopyIcon,
+  HashIcon,
   SettingsIcon,
   Trash2Icon,
   XIcon,
@@ -52,6 +53,8 @@ import {
 } from "@/lib/table"
 import { reverseColumns } from "@/lib/tables"
 import { cn } from "@/lib/utils"
+import { ColumnIcon } from "./column-icon"
+import { Choice, MenuBack, MenuItem, MenuSeparator } from "./menu-parts"
 import { optionColors } from "./cell-class"
 import { InitialValue, NumberSettings } from "./column-settings"
 import { columnTypes, convertibleTypes } from "./column-types"
@@ -63,6 +66,15 @@ const settingNames: Partial<Record<ColumnType, string>> = {
   button: "Edit button",
 }
 
+/** Bagian menu yang bisa membuka salah satu `panels`. */
+type Section = (show: (panel: string) => void) => React.ReactNode
+type Panel = {
+  label: string
+  content: React.ReactNode
+  /** Isinya butuh tempat lebih lebar. */
+  wide?: boolean
+}
+
 /** Pengaturan sebuah kolom, dari judulnya di tabel atau namanya di baris. */
 export function ColumnMenu({
   databaseId,
@@ -71,8 +83,11 @@ export function ColumnMenu({
   open,
   onOpenChange,
   trigger,
-  children,
+  order,
+  insert,
   moves,
+  look,
+  panels = {},
 }: {
   databaseId: string
   column: Column
@@ -80,14 +95,37 @@ export function ColumnMenu({
   open: boolean
   onOpenChange: (open: boolean) => void
   trigger: React.ReactNode
-  /** Pilihan yang hanya berlaku di tempatnya, sebelum yang umum. */
-  children: React.ReactNode
+  /** Menyaring, mengurutkan, dan mengelompokkan menurut kolom ini. */
+  order?: Section
+  /** Menambah kolom di sebelahnya. */
+  insert?: React.ReactNode
   /** Memindahkannya di tempatnya. */
   moves: React.ReactNode
+  /** Tampil tidaknya, dan hitungannya. */
+  look: Section
+  /** Isi baris yang dibuka lewat `show`. */
+  panels?: Record<string, Panel>
 }) {
   const [deleting, setDeleting] = useState(false)
   const [risky, setRisky] = useState<Conversion | null>(null)
   const [settings, setSettings] = useState<ConfiguredType | null>(null)
+  const [panel, setPanel] = useState<string | null>(null)
+  const [popup, setPopup] = useState<HTMLDivElement | null>(null)
+  // Isinya berganti ukuran, tetapi menunya tidak boleh pindah ke seberang judul.
+  const [side, setSide] = useState<"top" | "bottom">("bottom")
+  const show = (next: string | null) => {
+    setSide(popup?.dataset.side === "top" ? "top" : "bottom")
+    setPanel(next)
+  }
+  // Selalu mulai dari daftarnya, juga bila dibuka dari luar.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setPanel(null)
+      setSide("bottom")
+    }
+  }
   const tables = useTables()
   const update = (change: Parameters<typeof updateDatabase>[1]) =>
     updateDatabase(databaseId, change)
@@ -130,32 +168,25 @@ export function ColumnMenu({
     }
   }
 
-  return (
-    <>
-      <Popover open={open} onOpenChange={onOpenChange}>
-        {trigger}
-        <PopoverContent
-          align="start"
-          className="max-h-(--available-height) w-60 gap-1 overflow-y-auto p-2"
-        >
-          <LiveInput
-            aria-label="Column name"
-            maxLength={100}
-            value={column.name}
-            onFocus={(event) => event.currentTarget.select()}
-            onType={(name) => update(changeColumn(column.id, () => ({ name })))}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") onOpenChange(false)
-            }}
-            className="mb-1"
-          />
-          {column.error && (
-            <p className="px-1 py-1 text-destructive">{column.error}</p>
-          )}
-          {column.type === "relation" && !column.error && (
-            <p className="px-1 py-1 text-muted-foreground">
-              Linked to “{tables.title(column.relation!.table)}”
-            </p>
+  const numeric = valueType(column) === "number" && column.type !== "serial"
+  // Hasil hitungan hanya bisa diatur cara tampilnya.
+  const formatOnly = isComputed(column) && column.type !== "serial"
+  const editable =
+    column.type === "date" ||
+    column.type === "serial" ||
+    numeric ||
+    isChoice(column.type) ||
+    assignableColumns([column]).length > 0
+  const convertible = convertibleTypes.includes(column.type)
+  const dialogName = settingNames[column.type]
+  const close = () => onOpenChange(false)
+  const all: Record<string, Panel | false> = {
+    settings: editable && {
+      label: formatOnly ? "Format" : "Edit column",
+      content: (
+        <>
+          {numeric && (
+            <NumberSettings databaseId={databaseId} column={column} />
           )}
           {column.type === "date" && (
             <ReminderSettings
@@ -163,38 +194,6 @@ export function ColumnMenu({
               column={column}
               columns={allColumns}
             />
-          )}
-          {settingNames[column.type] && (
-            <MenuItem
-              onClick={() => {
-                onOpenChange(false)
-                setSettings(column.type as ConfiguredType)
-              }}
-            >
-              <SettingsIcon />
-              {settingNames[column.type]}
-            </MenuItem>
-          )}
-          {convertibleTypes.includes(column.type) && (
-            <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
-              Type
-              <NativeSelect
-                size="sm"
-                aria-label="Column type"
-                className="w-36 text-foreground"
-                value={column.type}
-                onChange={(event) => {
-                  onOpenChange(false)
-                  void onConvert(event.target.value as ColumnType)
-                }}
-              >
-                {convertibleTypes.map((type) => (
-                  <NativeSelectOption key={type} value={type}>
-                    {columnTypes[type].label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
           )}
           {column.type === "serial" && (
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
@@ -215,35 +214,155 @@ export function ColumnMenu({
               />
             </label>
           )}
-          {valueType(column) === "number" && column.type !== "serial" && (
-            <NumberSettings databaseId={databaseId} column={column} />
-          )}
           {isChoice(column.type) && (
             <Options databaseId={databaseId} column={column} />
           )}
           {assignableColumns([column]).length > 0 && (
             <InitialValue databaseId={databaseId} column={column} />
           )}
-          {children}
-          {column.type !== "title" && (
-            <>
-              {/* Sisi balik relasi milik tabel seberang, jadi tidak disalin. */}
-              {!column.relation?.column && (
-                <MenuItem onClick={() => void duplicate()}>
-                  <CopyIcon /> Duplicate
-                </MenuItem>
-              )}
-              <MenuSeparator />
-              {moves}
-              <MenuItem
-                className="text-destructive"
+        </>
+      ),
+    },
+    type: convertible && {
+      label: "Column type",
+      content: (
+        <div className="-mx-1">
+          {convertibleTypes.map((type) => {
+            const { label, icon: Icon } = columnTypes[type]
+            return (
+              <Choice
+                key={type}
+                icon={<Icon />}
+                label={label}
+                active={type === column.type}
                 onClick={() => {
-                  onOpenChange(false)
-                  setDeleting(true)
+                  close()
+                  if (type !== column.type) void onConvert(type)
                 }}
+              />
+            )
+          })}
+        </div>
+      ),
+    },
+    ...panels,
+  }
+  const current = panel !== null && all[panel]
+
+  /** Urutannya: kolomnya sendiri, isinya, letaknya, tampilannya, membuangnya. */
+  const sections = [
+    (dialogName || editable || convertible) && (
+      <>
+        {dialogName && (
+          <MenuItem
+            onClick={() => {
+              close()
+              setSettings(column.type as ConfiguredType)
+            }}
+          >
+            <SettingsIcon /> {dialogName}
+          </MenuItem>
+        )}
+        {all.settings && (
+          <MenuItem more onClick={() => show("settings")}>
+            {formatOnly ? <HashIcon /> : <SettingsIcon />}
+            {all.settings.label}
+          </MenuItem>
+        )}
+        {convertible && (
+          <MenuItem
+            more
+            detail={columnTypes[column.type].label}
+            onClick={() => show("type")}
+          >
+            <ColumnIcon type={column.type} /> Column type
+          </MenuItem>
+        )}
+      </>
+    ),
+    order?.(show),
+    (insert || column.type !== "title") && (
+      <>
+        {insert}
+        {/* Sisi balik relasi milik tabel seberang, jadi tidak disalin. */}
+        {column.type !== "title" && !column.relation?.column && (
+          <MenuItem onClick={() => void duplicate()}>
+            <CopyIcon /> Duplicate
+          </MenuItem>
+        )}
+        {column.type !== "title" && moves}
+      </>
+    ),
+    look(show),
+    column.type !== "title" && (
+      <MenuItem
+        className="text-destructive"
+        onClick={() => {
+          close()
+          setDeleting(true)
+        }}
+      >
+        <Trash2Icon /> Delete column
+      </MenuItem>
+    ),
+  ].filter(Boolean)
+
+  return (
+    <>
+      <Popover open={open} onOpenChange={onOpenChange}>
+        {trigger}
+        <PopoverContent
+          ref={setPopup}
+          align="start"
+          side={side}
+          aria-label={current ? current.label : undefined}
+          className={cn(
+            "max-h-(--available-height) max-w-[95vw] overflow-y-auto p-2",
+            current ? "gap-2" : "gap-1",
+            !current ? "w-60" : current.wide ? "w-[27rem]" : "w-72"
+          )}
+        >
+          {current ? (
+            <>
+              <MenuBack
+                key={panel}
+                aria-label="Back to column menu"
+                className="-mt-0.5 w-fit px-1 font-medium"
+                onClick={() => show(null)}
               >
-                <Trash2Icon /> Delete column
-              </MenuItem>
+                {current.label}
+              </MenuBack>
+              {current.content}
+            </>
+          ) : (
+            <>
+              <LiveInput
+                aria-label="Column name"
+                maxLength={100}
+                value={column.name}
+                onFocus={(event) => event.currentTarget.select()}
+                onType={(name) =>
+                  update(changeColumn(column.id, () => ({ name })))
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") close()
+                }}
+                className="mb-1"
+              />
+              {column.error && (
+                <p className="px-1 py-1 text-destructive">{column.error}</p>
+              )}
+              {column.type === "relation" && !column.error && (
+                <p className="px-1 py-1 text-muted-foreground">
+                  Linked to “{tables.title(column.relation!.table)}”
+                </p>
+              )}
+              {sections.map((section, index) => (
+                <Fragment key={index}>
+                  {index > 0 && <MenuSeparator />}
+                  <div>{section}</div>
+                </Fragment>
+              ))}
             </>
           )}
         </PopoverContent>
@@ -310,8 +429,6 @@ export function ColumnMenu({
     </>
   )
 }
-
-export const MenuSeparator = () => <div className="-mx-2 my-0.5 border-t" />
 
 /** Kapan tanggal di kolom ini diingatkan, dan kapan tidak perlu lagi. */
 function ReminderSettings({
@@ -427,18 +544,6 @@ function DeleteWarning({
   return `This column’s values in every row will be lost${reverse ? `, along with the “${reverse.column.name}” column in the “${tables.title(reverse.table)}” table` : ""}. This can’t be undone.`
 }
 
-export const MenuItem = ({
-  className,
-  ...props
-}: React.ComponentProps<typeof Button>) => (
-  <Button
-    variant="ghost"
-    size="sm"
-    className={cn("w-full justify-start gap-2 font-normal", className)}
-    {...props}
-  />
-)
-
 function Options({
   databaseId,
   column,
@@ -449,7 +554,7 @@ function Options({
   const [name, setName] = useState("")
   const options = column.options ?? []
   return (
-    <div className="mb-1 flex flex-col gap-1 border-y py-2">
+    <div className="mb-1 flex flex-col gap-1 border-b pb-2">
       <p className="px-1 text-muted-foreground">Options</p>
       <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
         {options.map((option) => (

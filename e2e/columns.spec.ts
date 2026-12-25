@@ -10,6 +10,8 @@ import {
   signIn,
   test,
   openOption,
+  columnMenuItem,
+  openColumnMenu,
 } from "./helpers"
 
 test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
@@ -20,10 +22,11 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
   await page.getByRole("button", { name: "Add column" }).click()
   await page.getByRole("menuitem", { name: "Currency" }).click()
   await page.getByLabel("Column name").fill("Harga")
+  await columnMenuItem(page, "Edit column").click()
   await page
     .getByRole("combobox", { name: "Currency", exact: true })
     .selectOption("IDR")
-  await page.getByLabel("Column name").press("Enter")
+  await page.keyboard.press("Escape")
   await addColumn(page, "Progress", "Selesai")
   await addColumn(page, "Rating", "Nilai")
   await addColumn(page, "Duration", "Lama")
@@ -70,10 +73,11 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
   await page.getByRole("menuitem", { name: "Formula" }).click()
   await page.getByRole("textbox", { name: "Formula" }).fill("[Harga] * 2")
   await page.getByRole("button", { name: "Save", exact: true }).click()
+  await columnMenuItem(page, "Format").click()
   await page
     .getByRole("combobox", { name: "Format", exact: true })
     .selectOption("currency")
-  await page.getByLabel("Column name").press("Enter")
+  await page.keyboard.press("Escape")
   await expect(cell(page, "Formula", "Beras")).toHaveText(/30,000$/)
   await expectSaved(page)
   await page.reload()
@@ -87,18 +91,18 @@ test("baris baru mulai dengan isi awal kolomnya", async ({ page }) => {
   await addColumn(page, "Number", "Jumlah")
   const settings = page.getByRole("group", { name: "Value for new rows" })
   const start = page.getByRole("combobox", { name: "New rows" })
-  await page.getByRole("button", { name: "Status column" }).click()
+  await openColumnMenu(page, "Status", "Edit column")
   await start.selectOption("filled")
   await settings.getByLabel("Value", { exact: true }).selectOption({
     label: "Not started",
   })
   await page.keyboard.press("Escape")
   await expect(start).toHaveCount(0)
-  await page.getByRole("button", { name: "Jumlah column" }).click()
+  await openColumnMenu(page, "Jumlah", "Edit column")
   await start.selectOption("filled")
   await settings.getByLabel("Value", { exact: true }).fill("5")
   await page.keyboard.press("Escape")
-  await expect(page.getByLabel("Column name")).toHaveCount(0)
+  await expect(start).toHaveCount(0)
 
   await addRow(page, "Satu")
   await expect(cell(page, "Status", "Satu")).toHaveText("Not started")

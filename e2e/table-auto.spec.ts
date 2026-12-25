@@ -12,6 +12,7 @@ import {
   signIn,
   test,
   openOption,
+  openColumnMenu,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -36,7 +37,7 @@ test("nomor otomatis dan waktu diisi sendiri", async ({ page }) => {
   await addColumn(page, "ID", "Nomor")
   await expect(cell(page, "Nomor", "Satu")).toHaveText("1")
   await expect(cell(page, "Nomor", "Dua")).toHaveText("2")
-  await page.getByRole("button", { name: "Nomor column" }).click()
+  await openColumnMenu(page, "Nomor", "Edit column")
   await page.getByLabel("Prefix").fill("TKT")
   await page.keyboard.press("Escape")
   await addRow(page, "Tiga")

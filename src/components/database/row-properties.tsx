@@ -37,7 +37,8 @@ import { Cell } from "./cells"
 import { ColumnOrderArea, StackedColumn, useColumnDrag } from "./column-drag"
 import { AddColumnButton } from "./column-header"
 import { ColumnIcon } from "./column-icon"
-import { ColumnMenu, MenuItem, MenuSeparator } from "./column-menu"
+import { ColumnMenu } from "./column-menu"
+import { MenuItem } from "./menu-parts"
 import { LockContext, useTableLock } from "./table-lock"
 
 const ON_PAGE: [OnPage, string][] = [
@@ -248,34 +249,34 @@ function ColumnName({
           </MenuItem>
         </>
       }
-    >
-      <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
-        <span className="flex shrink-0 items-center gap-1.5">
-          <EyeIcon className="size-3.5" /> On page
-        </span>
-        <NativeSelect
-          size="sm"
-          aria-label="On page"
-          className="w-34 text-foreground"
-          value={onPage(column, database.views)}
-          onChange={(event) => {
-            const next = event.target.value as OnPage
-            // Kolomnya bisa langsung terlipat, beserta menunya.
-            onOpenChange(false)
-            updateDatabase(
-              database.id,
-              changeColumn(column.id, () => ({ onPage: next }))
-            )
-          }}
-        >
-          {ON_PAGE.map(([value, label]) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
-      <MenuSeparator />
-    </ColumnMenu>
+      look={() => (
+        <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
+          <span className="flex shrink-0 items-center gap-1.5">
+            <EyeIcon className="size-3.5" /> On page
+          </span>
+          <NativeSelect
+            size="sm"
+            aria-label="On page"
+            className="w-34 text-foreground"
+            value={onPage(column, database.views)}
+            onChange={(event) => {
+              const next = event.target.value as OnPage
+              // Kolomnya bisa langsung terlipat, beserta menunya.
+              onOpenChange(false)
+              updateDatabase(
+                database.id,
+                changeColumn(column.id, () => ({ onPage: next }))
+              )
+            }}
+          >
+            {ON_PAGE.map(([value, label]) => (
+              <NativeSelectOption key={value} value={value}>
+                {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </label>
+      )}
+    />
   )
 }

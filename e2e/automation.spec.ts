@@ -14,6 +14,7 @@ import {
   signIn,
   test,
   openOption,
+  openColumnMenu,
 } from "./helpers"
 
 const setStatus = async (page: Page, row: string, name: string) => {
@@ -215,7 +216,7 @@ test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {
   await setDate("Listrik", day(-1))
   await setDate("Air", day(1))
 
-  await page.getByRole("button", { name: "Tenggat column" }).click()
+  await openColumnMenu(page, "Tenggat", "Edit column")
   await page.getByLabel("Remind").selectOption({ label: "On the day" })
   await page.getByLabel("Except when").selectOption({ label: "Status: Done" })
   const bell = page.getByRole("button", { name: /^Reminders/ })

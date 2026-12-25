@@ -19,6 +19,23 @@ import { cn } from "@/lib/utils"
 import type { Pin } from "./pin"
 import { useTableLock } from "./table-lock"
 
+/** Pilih hitungan di bawah sebuah kolom; null menghapusnya. */
+export const chooseCalculation = (
+  databaseId: string,
+  viewId: string,
+  column: string,
+  calculation: Calculation | null
+) =>
+  updateDatabase(
+    databaseId,
+    changeView(viewId, ({ calculations = {} }) => {
+      const next = { ...calculations }
+      if (calculation) next[column] = calculation
+      else delete next[column]
+      return { calculations: next }
+    })
+  )
+
 /** Hasil hitungan yang dipilih untuk kolom ini, atau null. */
 export function columnTotal(view: View, column: Column, rows: Row[]) {
   const calculation = view.calculations?.[column.id]
@@ -62,15 +79,7 @@ export function TableFooter({
 }) {
   const lock = useTableLock()
   const choose = (column: string, calculation: Calculation | null) =>
-    updateDatabase(
-      databaseId,
-      changeView(view.id, ({ calculations = {} }) => {
-        const next = { ...calculations }
-        if (calculation) next[column] = calculation
-        else delete next[column]
-        return { calculations: next }
-      })
-    )
+    chooseCalculation(databaseId, view.id, column, calculation)
   return (
     <tfoot>
       <tr className="group/footer">

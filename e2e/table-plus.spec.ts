@@ -18,13 +18,15 @@ import {
   test,
   openOption,
   trashRow,
+  columnMenuItem,
+  openColumnMenu,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
   page.locator("tbody td[data-name] button[aria-label^='Name,']")
 const changeType = async (page: Page, column: string, type: string) => {
-  await page.getByRole("button", { name: `${column} column` }).click()
-  await page.getByLabel("Column type").selectOption(type)
+  await openColumnMenu(page, column, "Column type")
+  await page.getByRole("button", { name: type, exact: true }).click()
 }
 
 test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
@@ -142,7 +144,7 @@ test("jenis kolom tidak berubah bila penyimpanan terputus", async ({
   await expect(page.getByText("Some changes aren’t saved yet")).toBeVisible()
   await expect(cell(page, "Value", "Satu")).toHaveText("12")
   await page.getByRole("button", { name: "Value column" }).click()
-  await expect(page.getByLabel("Column type")).toHaveValue("text")
+  await expect(columnMenuItem(page, "Column type")).toHaveText(/Text$/)
   await page.keyboard.press("Escape")
   await page.unroute("**/page_properties/records/**")
   await expectSaved(page)

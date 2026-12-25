@@ -254,6 +254,20 @@ export async function addColumn(page: Page, type: string, name: string) {
   await expect(page.getByLabel("Column name")).toHaveCount(0)
 }
 
+/** Buka menu sebuah kolom, lalu salah satu barisnya. */
+export async function openColumnMenu(page: Page, column: string, item: string) {
+  // Menu sebelumnya masih ada sebentar selama menutup.
+  await expect(page.getByLabel("Column name")).toHaveCount(0)
+  await page.getByRole("button", { name: `${column} column` }).click()
+  await columnMenuItem(page, item).click()
+}
+/** Barisnya bisa berakhir dengan yang sedang berlaku, misalnya jenisnya. */
+export const columnMenuItem = (page: Page, item: string) =>
+  page
+    .getByRole("dialog")
+    .filter({ has: page.getByLabel("Column name") })
+    .getByRole("button", { name: new RegExp(`^${item}`) })
+
 export async function addView(
   page: Page,
   type: "Board" | "Calendar" | "List" | "Gallery" | "Pivot table"

@@ -1,9 +1,6 @@
 import { useState } from "react"
 import {
   ArrowUpDownIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   ClipboardListIcon,
   Columns3Icon,
   LayersIcon,
@@ -38,6 +35,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { FormPanel } from "./form-view"
+import { Choice, MenuBack, MenuItem } from "./menu-parts"
 import { RulesDialog } from "./rules-dialog"
 import {
   ColorPanel,
@@ -220,20 +218,16 @@ export function OptionsMenu({
             </>
           ) : current ? (
             <>
-              <Button
+              <MenuBack
                 key={panel}
-                autoFocus
-                variant="ghost"
-                size="sm"
                 aria-label="Back to all options"
-                className="-mx-1 -mt-1 w-fit px-1.5 font-medium"
                 onClick={() => {
                   setLeft(panel)
                   setPanel(null)
                 }}
               >
-                <ChevronLeftIcon /> {current.label}
-              </Button>
+                {current.label}
+              </MenuBack>
               {current.panel}
             </>
           ) : (
@@ -275,59 +269,19 @@ export function OptionsMenu({
   )
 }
 
-const Item = ({
-  label,
-  icon,
-  detail,
-  autoFocus,
-  onClick,
-}: Pick<Entry, "label" | "icon" | "detail"> & {
-  autoFocus?: boolean
-  onClick: () => void
-}) => (
-  <Button
-    variant="ghost"
-    autoFocus={autoFocus}
-    className="w-full justify-start gap-2 px-2 font-normal"
-    onClick={onClick}
-  >
-    {icon}
-    {label}
-    <span className="ml-auto max-w-28 truncate text-muted-foreground">
-      {detail || null}
-    </span>
-    <ChevronRightIcon className="text-muted-foreground" />
-  </Button>
-)
-
-/** Satu pilihan dari beberapa, dengan centang di yang sedang berlaku. */
-const Choice = ({
-  icon,
-  label,
-  hint,
-  active,
-  onClick,
-}: {
-  icon?: React.ReactNode
-  label: string
-  hint?: string
-  active: boolean
-  onClick: () => void
-}) => (
-  <Button
-    variant="ghost"
-    aria-pressed={active}
-    className="h-auto min-h-8 w-full justify-start gap-2 px-2 py-1.5 text-left font-normal whitespace-normal"
-    onClick={onClick}
-  >
-    {icon}
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      {label}
-      {hint && <span className="text-muted-foreground">{hint}</span>}
-    </span>
-    {active && <CheckIcon />}
-  </Button>
-)
+const Item = (
+  props: Pick<Entry, "label" | "icon" | "detail"> & {
+    autoFocus?: boolean
+    onClick: () => void
+  }
+) => {
+  const { label, icon, ...rest } = props
+  return (
+    <MenuItem more size="default" {...rest}>
+      {icon} {label}
+    </MenuItem>
+  )
+}
 
 /** Mengganti wujud tampilan; filter, urutan, dan namanya tetap. */
 const TypePanel = ({ database, view }: { database: Database; view: View }) => (

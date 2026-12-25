@@ -12,6 +12,7 @@ import {
   signIn,
   test,
   openOption,
+  openColumnMenu,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -106,7 +107,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   await expect(rowNames(page)).toHaveText(["Kopi", "Teh"])
 
   // Nilai bawaan.
-  await page.getByRole("button", { name: "Minimal column" }).click()
+  await openColumnMenu(page, "Minimal", "Edit column")
   await page
     .getByLabel("New rows", { exact: true })
     .selectOption({ label: "Start with…" })

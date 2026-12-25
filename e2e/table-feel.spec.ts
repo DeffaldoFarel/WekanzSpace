@@ -17,6 +17,8 @@ import {
   test,
   openOption,
   trashRow,
+  columnMenuItem,
+  openColumnMenu,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -203,6 +205,8 @@ test("banyak baris: ubah dan hapus sekaligus, lalu urungkan", async ({
   await expect(cell(page, "Status", "Tiga")).toHaveText("")
 
   // Pilihan ganda ditambahkan; yang sudah ada di tiap baris tidak hilang.
+  // Kotak pencarian sebelumnya masih ada sebentar selama menutup.
+  await expect(page.getByRole("option")).toHaveCount(0)
   await cell(page, "Label", "2 rows").click()
   await page.getByPlaceholder("Search or create an option…").fill("rumah")
   await page.getByRole("option", { name: "Create “rumah”" }).click()
@@ -380,4 +384,53 @@ test("baris baru saat koneksi terputus tersimpan setelah tersambung lagi", async
   await expectSaved(page)
   await page.reload()
   await expect(rowNames(page)).toHaveText(["Ditulis luring"])
+})
+
+test("menu kolom: menyaring, mengurutkan, mengelompokkan, dan menghitung", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Belanja")
+  await addColumn(page, "Number", "Harga")
+  await addRow(page, "Beras")
+  await addRow(page, "Gula")
+  await fill(page, "Harga", "Beras", "20")
+  await fill(page, "Harga", "Gula", "5")
+
+  // Klik kanan membuka menu yang sama.
+  await page
+    .getByRole("button", { name: "Harga column" })
+    .click({ button: "right" })
+  await columnMenuItem(page, "Sort ascending").click()
+  await expect(rowNames(page)).toHaveText(["Gula", "Beras"])
+  // Yang sedang berlaku bercentang, dan memilihnya lagi melepasnya.
+  await page.getByRole("button", { name: "Harga column" }).click()
+  await expect(columnMenuItem(page, "Sort ascending")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  await columnMenuItem(page, "Sort ascending").click()
+  await expect(rowNames(page)).toHaveText(["Beras", "Gula"])
+
+  await openColumnMenu(page, "Harga", "Calculate")
+  await page.getByRole("button", { name: "Sum", exact: true }).click()
+  await expect(
+    page.getByRole("button", { name: "Harga calculation" })
+  ).toHaveText("Sum25")
+
+  // Syarat untuk kolomnya langsung tersedia, dan menunya bisa dikembalikan.
+  await openColumnMenu(page, "Harga", "Filter")
+  const filter = page.getByRole("group", { name: "Harga filter" })
+  await filter.getByLabel("Value", { exact: true }).fill("5")
+  await expect(rowNames(page)).toHaveText(["Gula"])
+  await page.getByRole("button", { name: "Back to column menu" }).click()
+  await expect(columnMenuItem(page, "Filter")).toHaveText("Filter1")
+  await columnMenuItem(page, "Filter").click()
+  await expect(filter).toHaveCount(1)
+  await page.getByRole("button", { name: "Remove Harga filter" }).click()
+  await page.keyboard.press("Escape")
+
+  await openColumnMenu(page, "Status", "Group by this column")
+  await expect(page.getByRole("button", { name: /^No Status/ })).toBeVisible()
+  await expectSaved(page)
 })

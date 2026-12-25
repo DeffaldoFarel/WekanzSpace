@@ -15,6 +15,7 @@ import {
   test,
   openOption,
   trashRow,
+  openColumnMenu,
 } from "./helpers"
 
 async function openDialog(page: Page, type: "Relasi" | "Ringkasan" | "Rumus") {
@@ -134,8 +135,8 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
 
   // Kolom yang dirangkum boleh berganti jenis.
   await openPage(page, "Tugas")
-  await page.getByRole("button", { name: "Status column" }).click()
-  await page.getByLabel("Column type").selectOption({ label: "Multi-select" })
+  await openColumnMenu(page, "Status", "Column type")
+  await page.getByRole("button", { name: "Multi-select", exact: true }).click()
   await expect(page.getByText("is now a Multi-select column")).toBeVisible()
   await expectSaved(page)
   await openPage(page, "Proyek")
@@ -200,8 +201,8 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
   await dialog.getByRole("button", { name: "Cancel" }).click()
 
   // Mengganti jenis kolom tidak memutus rumus; menghapusnya memberi alasan.
-  await page.getByRole("button", { name: "Jumlah column" }).click()
-  await page.getByLabel("Column type").selectOption({ label: "Text" })
+  await openColumnMenu(page, "Jumlah", "Column type")
+  await page.getByRole("button", { name: "Text", exact: true }).click()
   await expect(
     page.getByRole("button", { name: "Bayar column" }).locator("svg")
   ).toHaveCount(2)
