@@ -225,7 +225,7 @@ test("halaman ringkasan menggabungkan grafik dan tabel", async ({ page }) => {
 
   // Tampilan yang dihapus dari tabelnya tidak merusak ringkasan.
   await page.goto(table)
-  await page.getByRole("button", { name: "Jumlah belanja" }).click()
+  // Tampilan ini yang terakhir dibuka, jadi sekali klik membuka pengaturannya.
   await page.getByRole("button", { name: "Jumlah belanja" }).click()
   await page.getByRole("button", { name: "Delete view" }).click()
   await expectSaved(page)
