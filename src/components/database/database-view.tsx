@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
 import { today } from "@/lib/calendar"
+import { controlFilters, controlName, type Control } from "@/lib/controls"
 import {
   createRow,
   createRows,
@@ -32,6 +33,7 @@ import {
   colorColumn,
   getValue,
   groupRows,
+  narrowView,
   searchRows,
   showsPart,
   valuesFromFilters,
@@ -101,6 +103,8 @@ function listedRows(rows: Row[], { type }: View, column?: Column) {
   return ids(rows)
 }
 
+const NO_CONTROLS: Control[] = []
+
 export type DatabaseViewProps = {
   database: Database
   pages: Page[]
@@ -116,6 +120,8 @@ export type DatabaseViewProps = {
    * Toolbarnya lebih ringkas di sana.
    */
   heading?: React.ReactNode
+  /** Kontrol di halamannya; yang diarahkan ke tabel ini ikut menyaringnya. */
+  controls?: Control[]
 }
 
 export function DatabaseView({
@@ -127,6 +133,7 @@ export function DatabaseView({
   className,
   bare = false,
   heading,
+  controls = NO_CONTROLS,
 }: DatabaseViewProps) {
   const { views } = database
   const view = views.find((v) => v.id === viewId) ?? views[0]
@@ -139,6 +146,24 @@ export function DatabaseView({
     retry,
   } = useTable(database.id, view)
   const column = viewColumn(view, columns)
+  const narrowing = useMemo(
+    () => controlFilters(controls, database.id, columns),
+    [controls, database.id, columns]
+  )
+  /** Tampilannya dengan syarat dari kontrol; hanya untuk memilih barisnya. */
+  const narrowed = useMemo(
+    () =>
+      narrowing.length === 0
+        ? view
+        : {
+            ...view,
+            ...narrowView(
+              view,
+              narrowing.map((n) => n.filter)
+            ),
+          },
+    [view, narrowing]
+  )
   const isForm = view.type === "form"
   const listId = useId()
   const openIn = view.type === "gallery" ? (view.openIn ?? "side") : undefined
@@ -150,7 +175,13 @@ export function DatabaseView({
 
   // Baris yang baru dibuat tidak langsung lenyap karena belum cocok dengan
   // filter; begitu filternya diubah, aturan biasa berlaku lagi.
-  const filterKey = JSON.stringify([view.id, view.filters, view.match, query])
+  const filterKey = JSON.stringify([
+    view.id,
+    view.filters,
+    view.match,
+    narrowing.map((n) => n.filter),
+    query,
+  ])
   const [fresh, setFresh] = useState({ filterKey, ids: new Set<string>() })
   if (fresh.filterKey !== filterKey) setFresh({ filterKey, ids: new Set() })
 
@@ -168,12 +199,12 @@ export function DatabaseView({
   const shown = useMemo(
     () =>
       searchRows(
-        applyView(rows, view, columns, fresh.ids, formulaTest),
+        applyView(rows, narrowed, columns, fresh.ids, formulaTest),
         query,
         columns,
         fresh.ids
       ),
-    [rows, view, columns, fresh, query, formulaTest]
+    [rows, narrowed, columns, fresh, query, formulaTest]
   )
 
   const listed = useMemo(
@@ -199,7 +230,7 @@ export function DatabaseView({
   useNumbering(database.id, readRow && rows)
 
   const onNamed = useCallback(() => setNaming(null), [])
-  const defaults = valuesFromFilters(view, columns)
+  const defaults = valuesFromFilters(narrowed, columns)
   const keepShown = (...ids: string[]) =>
     setFresh((current) => ({
       ...current,
@@ -250,9 +281,10 @@ export function DatabaseView({
   }
 
   const filtered =
-    query.trim() !== "" || activeFilters(view, columns).length > 0
+    query.trim() !== "" || activeFilters(narrowed, columns).length > 0
+  const by = [...new Set(narrowing.map((n) => controlName(n.control)))]
   const count = filtered
-    ? `${shown.length} of ${plural(rows.length, "row")}`
+    ? `${shown.length} of ${plural(rows.length, "row")}${by.length > 0 ? `, filtered by ${by.join(", ")}` : ""}`
     : plural(rows.length, "row")
   // Kaki tabelnya sudah menuliskan jumlah yang sama.
   const [first] = visible

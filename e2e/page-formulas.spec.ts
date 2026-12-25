@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
+  cell,
   createPage,
   editor,
   expectSaved,
@@ -10,6 +11,7 @@ import {
   insertTable,
   signIn,
   test,
+  titleBox,
 } from "./helpers"
 
 /** Sisipkan item menu "/" di baris yang sedang ditulis. */
@@ -242,7 +244,10 @@ test("semua jenis kontrol terbaca oleh rumus", async ({ page }) => {
   await page.keyboard.press("Escape")
   await toEnd(page)
   await insert(page, "dropdown", "Select control")
-  await page.getByLabel("Options, one per line").fill("Small\nLarge")
+  await page.getByLabel("Option 1", { exact: true }).fill("Small")
+  await page.getByLabel("Option 1", { exact: true }).press("Enter")
+  await expect(page.getByLabel("Option 2", { exact: true })).toBeFocused()
+  await page.keyboard.type("Large")
   await page.keyboard.press("Escape")
   await toEnd(page)
   await insert(page, "text box", "Text control")
@@ -322,4 +327,164 @@ test("rumus di tulisan mengikuti isi tabel", async ({ page }) => {
   await fill(page, "Harga", "Telur", "70")
   await expect(result(page)).toHaveText("130 Telur, Beras")
   await expectSaved(page)
+})
+
+test("kontrol menyaring tabel di halamannya", async ({ page }) => {
+  await signIn(page)
+  await createPage(page, "Tagihan bulan ini", "Saring ")
+  const report = page.url()
+  await insertTable(page, "Tagihan")
+  await addColumn(page, "Number", "Jumlah")
+  await addColumn(page, "Select", "Kategori")
+  for (const [name, amount, status] of [
+    ["Listrik", "40", "Lunas"],
+    ["Sewa", "100", "Belum"],
+    ["Air", "10", "Belum"],
+  ]) {
+    await addRow(page, name)
+    await fill(page, "Jumlah", name, amount)
+    await cell(page, "Kategori", name).click()
+    await page.keyboard.press("Enter")
+    const option = page.getByPlaceholder("Search or create an option…")
+    await option.fill(status)
+    await option.press("Enter")
+    await page.keyboard.press("Escape")
+    await expect(option).toHaveCount(0)
+    await expect(cell(page, "Kategori", name)).toContainText(status)
+  }
+  await expectSaved(page)
+
+  await page.goto(report)
+  const rows = page.locator("[data-cell][aria-label^='Name, ']")
+  await expect(rows).toHaveCount(3)
+  const start = async () => {
+    await editor(page)
+      .getByText("Saring")
+      .click({ position: { x: 4, y: 10 } })
+    await page.waitForTimeout(150)
+    await page.keyboard.press("End")
+  }
+
+  // Pilihannya langsung mengikuti kolom yang disaring.
+  await start()
+  await insert(page, "dropdown", "Select control")
+  await page.keyboard.type("Kategori")
+  await page.getByRole("button", { name: "Filter a table" }).click()
+  const column = page.getByLabel("Filtered column")
+  await column.selectOption({ label: "Kategori" })
+  await expect(page.getByLabel("Options from")).not.toHaveValue("")
+  await page.keyboard.press("Escape")
+  await expect(column).toHaveCount(0)
+  await expect(rows).toHaveCount(3)
+  await page
+    .getByRole("combobox", { name: "Kategori", exact: true })
+    .selectOption({ label: "Belum" })
+  await expect(rows).toHaveCount(2)
+  await expect(
+    page.getByText("2 of 3 rows, filtered by Kategori")
+  ).toBeVisible()
+
+  // Dua kontrol berlaku bersama; klik kanan membuka pengaturannya.
+  await start()
+  await insert(page, "slider", "Slider control")
+  await page.keyboard.type("Minimal")
+  await page.getByRole("button", { name: "Filter a table" }).click()
+  await expect(page.getByLabel("Comparison")).toHaveValue("gte")
+  await page.keyboard.press("Escape")
+  const slider = page.getByRole("slider", { name: "Minimal" })
+  await slider.fill("50")
+  await expect(rows).toHaveCount(1)
+  await expect(cell(page, "Name", "Sewa")).toBeVisible()
+  await slider.click({ button: "right" })
+  await expect(page.getByLabel("Comparison")).toHaveValue("gte")
+  await page.getByRole("checkbox", { name: "Show name" }).click()
+  await page.getByRole("button", { name: "Starting value formula" }).click()
+  await page
+    .getByRole("dialog", { name: /^Formula for/ })
+    .getByLabel("Formula", { exact: true })
+    .fill("min([Tagihan.Jumlah]) - 5")
+  await page.getByRole("button", { name: "Save formula" }).click()
+  await page.getByRole("button", { name: "Reset now" }).click()
+  await page.keyboard.press("Escape")
+  await expect(slider).toHaveValue("5")
+  await expect(rows).toHaveCount(2)
+
+  // Baris baru mengikuti kontrolnya, dan tabelnya sendiri tidak berubah.
+  await page.getByRole("button", { name: "New row" }).click()
+  await page.keyboard.type("Internet")
+  await page.keyboard.press("Enter")
+  await expect(cell(page, "Kategori", "Internet")).toContainText("Belum")
+  await expectSaved(page)
+  await page.reload()
+  await expect(slider).toHaveValue("5")
+  await expect(rows).toHaveCount(2)
+  await page.getByRole("link", { name: "Open as full page" }).click()
+  await expect(rows).toHaveCount(4)
+})
+
+test("jenis kontrol lainnya diisi dan dibaca rumus", async ({ page }) => {
+  await signIn(page)
+  await createPage(page, "Isian", "Isian ")
+  await insertTable(page, "Orang")
+  await addRow(page, "Ani")
+  await addRow(page, "Budi")
+  await page.goBack()
+  await expect(titleBox(page)).toHaveValue("Isian")
+  const add = async (query: string, option: string) => {
+    await editor(page)
+      .getByText("Isian")
+      .click({ position: { x: 4, y: 10 } })
+    await page.waitForTimeout(150)
+    await page.keyboard.press("End")
+    await insert(page, query, option)
+  }
+  await add("multi", "Multiple select control")
+  await page.getByLabel("Option 1", { exact: true }).fill("A")
+  await page.getByLabel("Option 1", { exact: true }).press("Enter")
+  await page.keyboard.type("B")
+  await page.keyboard.press("Escape")
+  await add("relation", "Relation control")
+  await page.getByLabel("Table", { exact: true }).selectOption({
+    label: "Orang",
+  })
+  await page.keyboard.press("Escape")
+  for (const [query, option] of [
+    ["toggle", "Toggle control"],
+    ["scale", "Scale control"],
+    ["progress", "Progress control"],
+    ["time", "Time control"],
+    ["date range", "Date range control"],
+  ]) {
+    await add(query, option)
+    await page.keyboard.press("Escape")
+  }
+  await add("formula", "Formula")
+  await writeFormula(
+    page,
+    'join([Multiple select], "+") + " " + join([Relation], "+") + " " + if([Toggle], "on", "off") + " " + [Scale] + " " + [Progress] + " " + [Time]'
+  )
+  await saveFormula(page)
+
+  await page.getByRole("button", { name: "Multiple select: none" }).click()
+  await page.getByRole("option", { name: "A", exact: true }).click()
+  await page.getByRole("option", { name: "B", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Relation: none" }).click()
+  await page.getByRole("option", { name: "Budi", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await page.getByRole("switch", { name: "Toggle" }).click()
+  await page.getByRole("button", { name: "Rate 4" }).click()
+  await page.getByRole("slider", { name: "Progress" }).fill("30")
+  await page.getByLabel("Time", { exact: true }).fill("14:30")
+  await expect(result(page)).toHaveText("A+B Budi on 4 30 14:30")
+  const range = page.getByRole("combobox", { name: "Date range" })
+  await range.selectOption({ label: "Last 7 days" })
+  await expectSaved(page)
+  await page.reload()
+  await expect(range).toHaveValue("last-7")
+  await expect(result(page)).toHaveText("A+B Budi on 4 30 14:30")
+  await range.selectOption({ label: "Fixed dates" })
+  await expect(
+    page.getByRole("button", { name: /^Date range dates: / })
+  ).toBeVisible()
 })

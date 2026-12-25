@@ -1,7 +1,9 @@
 import { assign, resultValue, type Calculate } from "./automation"
 import { today } from "./calendar"
 import {
+  canFill,
   controlPlace,
+  currentSource,
   controlSource,
   controlValue,
   fillableControl,
@@ -434,6 +436,9 @@ async function fillControl(
   if (isRow(place) || !control) {
     throw new Error("The control this button sets has been deleted.")
   }
+  if (!canFill(control)) {
+    throw new Error("A button can’t choose rows in a relation control.")
+  }
   const column: Column = fillableControl(control)
   const patch = assign(
     [{ column: id, ...content }],
@@ -455,7 +460,36 @@ async function fillControl(
   }
 }
 
-function resetControls(place: Place, { control: id }: StepOf<"reset">) {
+/** Isi awal tiap kontrol, dihitung dulu bila berupa rumus. */
+async function startingSources(place: Place, controls: Control[]) {
+  const written = controls.flatMap((control) =>
+    control.formula && canFill(control)
+      ? [{ control, content: formula(control.formula) }]
+      : []
+  )
+  const { calculate } = await reading(
+    place,
+    written.map(({ content }) => content)
+  )
+  const starts = new Map(controls.map((c) => [c.id, initialSource(c)]))
+  for (const { control, content } of written) {
+    const { id } = control
+    const patch = assign(
+      [{ column: id, ...content }],
+      [fillableControl(control)],
+      {},
+      today(),
+      calculate()
+    )
+    starts.set(id, controlSource(control, patch[id] ?? null))
+  }
+  return starts
+}
+
+async function resetControls(
+  place: Place,
+  { control: id }: Omit<StepOf<"reset">, "kind">
+) {
   const controls = isRow(place)
     ? []
     : place.controls().filter((c) => id === undefined || c.id === id)
@@ -463,24 +497,25 @@ function resetControls(place: Place, { control: id }: StepOf<"reset">) {
     throw new Error("The control this button resets has been deleted.")
   }
   // Yang belum pernah diisi tersimpan kosong, padahal isinya sudah nilai awal.
-  const changed = controls.filter(
-    (c) => controlSource(c, controlValue(c)) !== initialSource(c)
-  )
-  for (const control of changed) {
-    place.setControl(control.id, initialSource(control))
-  }
+  const starts = await startingSources(place, controls)
+  const changed = controls.filter((c) => currentSource(c) !== starts.get(c.id))
+  for (const { id } of changed) place.setControl(id, starts.get(id)!)
   if (changed.length === 0) return { idle: true, message: "Nothing to reset." }
   return {
     undo: () => {
       const now = new Map(place.controls().map((c) => [c.id, c.value]))
       for (const control of changed) {
         // Yang sudah diubah lagi setelahnya dibiarkan.
-        if (now.get(control.id) !== initialSource(control)) continue
+        if (now.get(control.id) !== starts.get(control.id)) continue
         place.setControl(control.id, control.value)
       }
     },
   }
 }
+
+/** Kembalikan satu kontrol ke isi awalnya, tanpa tombol. */
+export const resetControl = (host: PageHost, control: string) =>
+  resetControls(host, { control })
 
 async function exportStep(place: Place, step: StepOf<"export">) {
   const { table } = step

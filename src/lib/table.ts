@@ -818,7 +818,7 @@ export function valueFilters(column: Column, value: Value): Filter[] {
 /** Persempit sebuah tampilan; syaratnya yang sudah ada tetap berlaku. */
 export const narrowView = (
   { filters, match = "all" }: View,
-  added: Filter[]
+  added: FilterItem[]
 ): Pick<View, "filters" | "match"> =>
   match === "any" && filters.length > 1
     ? { match: "all", filters: [{ id: newId(), match, filters }, ...added] }

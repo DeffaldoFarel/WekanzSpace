@@ -9,6 +9,7 @@ import { fillableColumns, newAssignment } from "@/lib/automation"
 import { isStepReady, type PageButton } from "@/lib/button-steps"
 import {
   controlName,
+  canFill,
   controlPlace,
   fillableControl,
   type Control,
@@ -1201,7 +1202,7 @@ function ResetStep({ home, step, onChange }: StepProps<"reset">) {
 
 function ControlStep({ home, own, step, onChange }: StepProps<"control">) {
   const controls = "controls" in home ? home.controls : []
-  const columns = controls.map(fillableControl)
+  const columns = controls.filter(canFill).map(fillableControl)
   const column = columns.find((c) => c.id === step.control)
   if (controls.length === 0) return NO_CONTROLS
   return (

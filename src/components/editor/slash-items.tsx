@@ -8,13 +8,26 @@ import {
 } from "@blocknote/react"
 import {
   AppWindowIcon,
+  ArrowUpRightIcon,
   AtSignIcon,
+  CalendarIcon,
+  CalendarRangeIcon,
+  ClockIcon,
   Columns2Icon,
   Columns3Icon,
   Columns4Icon,
   CopyIcon,
   CornerUpRightIcon,
   FilePlusIcon,
+  HashIcon,
+  ListChecksIcon,
+  RectangleHorizontalIcon as ProgressIcon,
+  SquareCheckIcon,
+  SquareChevronDownIcon as ChevronDownSquareIcon,
+  StarIcon,
+  TextCursorInputIcon,
+  ToggleLeftIcon,
+  type LucideIcon,
   FileSymlinkIcon,
   LayoutDashboardIcon,
   LayoutTemplateIcon,
@@ -173,6 +186,7 @@ function insertControl(editor: Editor, kind: ControlKind) {
         id,
         kind,
         name: uniqueName(CONTROL_KINDS[kind], names),
+        ...(kind === "scale" && { max: 5 }),
       }),
     },
     " ",
@@ -180,12 +194,35 @@ function insertControl(editor: Editor, kind: ControlKind) {
 }
 
 const controlAliases: Record<ControlKind, string[]> = {
-  number: ["number"],
-  slider: ["slider", "range"],
-  checkbox: ["checkbox", "toggle", "switch"],
-  select: ["select", "dropdown", "choice"],
-  date: ["date picker"],
   text: ["input", "text box"],
+  number: ["number"],
+  select: ["select", "dropdown", "choice", "filter"],
+  multi: ["multi select", "tags", "filter"],
+  relation: ["row picker", "lookup", "filter"],
+  slider: ["slider", "range"],
+  progress: ["progress bar", "percent"],
+  scale: ["rating", "stars"],
+  checkbox: ["checkbox"],
+  toggle: ["toggle", "switch"],
+  date: ["date picker"],
+  range: ["period", "last 7 days", "filter"],
+  time: ["clock", "hour"],
+}
+
+const controlIcons: Record<ControlKind, LucideIcon> = {
+  text: TextCursorInputIcon,
+  number: HashIcon,
+  select: ChevronDownSquareIcon,
+  multi: ListChecksIcon,
+  relation: ArrowUpRightIcon,
+  slider: SlidersHorizontalIcon,
+  progress: ProgressIcon,
+  scale: StarIcon,
+  checkbox: SquareCheckIcon,
+  toggle: ToggleLeftIcon,
+  date: CalendarIcon,
+  range: CalendarRangeIcon,
+  time: ClockIcon,
 }
 
 /** Isi template bawaan di halaman ini, menggantikan baris bila kosong. */
@@ -513,18 +550,21 @@ export function slashItems(
       icon: <SlidersHorizontalIcon size={18} />,
       onItemClick: () => insertControl(editor, "slider"),
     },
-    // Tiap jenisnya hanya muncul bila dicari, supaya menunya ringkas.
-    ...(query.trim()
-      ? (Object.keys(CONTROL_KINDS) as ControlKind[]).map((kind): Item => ({
-          title: `${CONTROL_KINDS[kind]} control`,
-          subtext: "Formulas on this page can read it",
-          aliases: controlAliases[kind],
-          icon: <SlidersHorizontalIcon size={18} />,
-          onItemClick: () => insertControl(editor, kind),
-        }))
-      : []),
     ...take("emoji"),
   ]
+  // Tiap jenisnya hanya muncul bila dicari, supaya menunya ringkas.
+  const controls = query.trim()
+    ? (Object.keys(CONTROL_KINDS) as ControlKind[]).map((kind): Item => {
+        const Icon = controlIcons[kind]
+        return {
+          title: `${CONTROL_KINDS[kind]} control`,
+          subtext: "Formulas can read it, and it can filter tables",
+          aliases: controlAliases[kind],
+          icon: <Icon size={18} />,
+          onItemClick: () => insertControl(editor, kind),
+        }
+      })
+    : []
   const templates = [
     // Halaman ringkasan sudah punya item "Dashboard" sendiri.
     ...builtInTemplates
@@ -560,6 +600,7 @@ export function slashItems(
     // Jaga-jaga bila BlockNote menambah item baru.
     ...group("Advanced", [...advanced, ...defaults.values()]),
     ...group("Inline", inline),
+    ...group("Controls", controls),
     ...group("Templates", templates),
     // Di baris kosong tidak ada yang bisa disalin, dipindah, atau diubah.
     ...(bare ? [] : actionItems(editor, actions)),

@@ -32,7 +32,12 @@ export function formulaText(
   format?: NumberFormat
 ): string {
   if (!formula) return ""
-  const values = new Map(controls.map((c) => [c.id, controlValue(c)]))
+  const values = new Map(
+    controls.map((c) => [
+      c.id,
+      reader.control(controlColumn(c), controlValue(c)),
+    ])
+  )
   const column: Column = {
     id: "",
     name: "",
@@ -73,6 +78,13 @@ export const formulaNeeds = (blocks: Blocks, tables: Tables): string[] => [
   ),
 ]
 
+const rowsOf = (table: string): Column => ({
+  id: "",
+  name: "",
+  type: "relation",
+  relation: { table },
+})
+
 /** `blocks` dengan rumus dan kontrolnya ditulis sebagai teks biasa. */
 export function withFormulaTexts(
   blocks: Blocks,
@@ -83,7 +95,13 @@ export function withFormulaTexts(
   const compiled = compiledIn(blocks, tables)
   const text = (text: string) => ({ type: "text", text, styles: {} })
   return mapNodes(blocks, ({ type, props }) => {
-    if (type === CONTROL) return text(controlText(readControl(props)))
+    if (type === CONTROL) {
+      return text(
+        controlText(readControl(props), (table, ids) =>
+          [reader.control(rowsOf(table), ids) ?? []].flat().map(String)
+        )
+      )
+    }
     if (type !== FORMULA) return undefined
     const { formula, format } = props as { formula?: string; format?: string }
     const found = compiled.get(formula ?? "")

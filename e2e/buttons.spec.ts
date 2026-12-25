@@ -395,7 +395,7 @@ test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
   await editor(page).locator("p").last().click()
   await slash(page, "/slider", /^Slider control/)
   await page.keyboard.type("Jumlah")
-  await page.getByLabel("Starting value").fill("4")
+  await page.getByRole("slider", { name: "Starting value" }).fill("4")
   await page.keyboard.press("Escape")
   const slider = page.getByRole("slider", { name: "Jumlah" })
   await slider.fill("9")

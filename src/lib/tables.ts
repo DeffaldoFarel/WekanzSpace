@@ -136,6 +136,8 @@ export type Reader = {
   row: (table: string, page: Page) => Row
   /** Hasil rumus di sebuah baris. `button` adalah tempat tombolnya ditekan. */
   evaluate: (row: ButtonPlace, formula: Formula, button?: ButtonPlace) => Value
+  /** Isi sebuah kontrol untuk rumus; baris yang dipilihnya menjadi namanya. */
+  control: (column: Column, value: Value) => Value
   /** `read` memberi isi kolom yang disebut rumus tanpa nama tabel. */
   run: (formula: Formula, read: (id: string) => Value) => Value
 }
@@ -595,6 +597,15 @@ export class Tables {
       }
       return evaluate({ table, page }, this.resolve(table, column).formula!)
     }
+    const control: Reader["control"] = ({ relation }, value) => {
+      if (!relation || !Array.isArray(value)) return value
+      const rows = rowsOf(relation.table)
+      const names = value.flatMap((id) => {
+        const page = rows.get(id)
+        return page ? [nameOf(page)] : []
+      })
+      return names.length > 0 ? names : null
+    }
     const run: Reader["run"] = (formula, read) =>
       formula.run({ today, list, memo, read })
     const evaluate: Reader["evaluate"] = (row, formula, button) =>
@@ -602,7 +613,10 @@ export class Tables {
         const outside = button && id.startsWith(BUTTON_ROW)
         const place = outside ? button : row
         const name = outside ? id.slice(BUTTON_ROW.length) : id
-        if (!("table" in place)) return place.values[name] ?? null
+        if (!("table" in place)) {
+          const column = place.controls.find((c) => c.id === name)
+          return column ? control(column, place.values[name] ?? null) : null
+        }
         const { table, page } = place
         const used = find(table, name)
         return formulaValue(used, cell(table, page, used))
@@ -648,7 +662,7 @@ export class Tables {
         },
       }
     }
-    return { row, run, evaluate }
+    return { row, run, evaluate, control }
   }
 }
 

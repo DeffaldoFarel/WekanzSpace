@@ -3,7 +3,9 @@ import { createExtension } from "@blocknote/core"
 import type { Node } from "@tiptap/pm/model"
 import { Plugin } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
+import { DASHBOARD, DATABASE } from "@/lib/blocks"
 import { CONTROL, controlName, readControl, type Control } from "@/lib/controls"
+import { parseCards } from "@/lib/dashboard"
 import { newId, uniqueName } from "@/lib/table"
 
 type Source = {
@@ -58,6 +60,25 @@ export const useControls = (editor: unknown) =>
     ),
     () => controlsOf(editor)
   )
+
+/** Tabel yang tampil di editor ini, sendiri atau di ringkasan. */
+export function tablesOn(editor: unknown): string[] {
+  const found = new Set<string>()
+  type Block = { type: string; props: Record<string, unknown> }
+  const source = editor as {
+    forEachBlock: (visit: (block: Block) => boolean) => void
+  }
+  source.forEachBlock(({ type, props }) => {
+    if (type === DATABASE && props.databaseId) {
+      found.add(String(props.databaseId))
+    }
+    if (type === DASHBOARD) {
+      parseCards(props.cards).forEach((card) => found.add(card.table))
+    }
+    return true
+  })
+  return [...found]
+}
 
 /**
  * Kontrol yang disalin di halaman yang sama mendapat ID dan namanya sendiri.

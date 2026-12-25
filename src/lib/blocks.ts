@@ -1,6 +1,6 @@
 import { movePageButton } from "./button-steps"
 import { formatRange } from "./calendar"
-import { CONTROL, controlText, readControl } from "./controls"
+import { CONTROL, controlText, moveControl, readControl } from "./controls"
 import { parseCards } from "./dashboard"
 import type { Blocks } from "./documents"
 import { FILE_SCHEME, fileName, isFileUrl } from "./file-ref"
@@ -299,6 +299,14 @@ export function rewriteBlocks(
       const props = value.props as Node
       const formula = moveFormula(String(props.formula ?? ""), database)
       return { ...value, props: { ...props, formula } }
+    }
+    if (database && value.type === CONTROL) {
+      const control = moveControl(
+        readControl(value.props),
+        database,
+        (formula) => moveFormula(formula, database)
+      )
+      return { ...value, props: { ...(value.props as Node), ...control } }
     }
     if (page && value.type === PAGE_LINK) {
       return page(String((value.props as Node).pageId), value)

@@ -102,7 +102,7 @@ Rumus juga bisa membaca tabel lain tanpa relasi, misalnya `sumif([Belanja.Harga]
 
 Rumus juga bisa dipakai sebagai syarat filter dan warna otomatis, sebagai isi awal kolom di baris baru, dan sebagai isian tombol serta aturan.
 
-Di tengah tulisan, rumus bisa membaca tabel mana pun dan kontrol di halaman yang sama: penggeser, centang, pilihan, tanggal, angka, dan teks.
+Di tengah tulisan, rumus bisa membaca tabel mana pun dan kontrol di halaman yang sama: penggeser, kemajuan, skala, centang, sakelar, pilihan (satu atau banyak), relasi, tanggal, rentang tanggal, jam, angka, dan teks. Kontrol juga bisa menyaring tabel di halamannya.
 
 ### 7. Tombol dan otomatisasi: selesai
 Tombol di baris dan di halaman (mengisi kolom, menambah, mengubah, menduplikat, membuka, atau menghapus baris di tabel mana pun dengan syarat, mengekspor baris ke CSV, membuat atau menduplikat halaman, mengisi kontrol atau mengembalikannya ke nilai awal, menyalin teks, membuka tautan, dan menekan tombol lain), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom. Satu tombol bisa menjalankan beberapa aksi berurutan, dan semuanya bisa diurungkan sekaligus. Tombol punya ikon, warna, ukuran, tulisan dari rumus, dan pesan sendiri setelah berhasil, bisa mati menurut syarat, dan bisa bertanya dulu sebelum dijalankan.

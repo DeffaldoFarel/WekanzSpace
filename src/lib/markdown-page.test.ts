@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { readControl } from "./controls"
 import type { Blocks } from "./documents"
 import { applyMarkdown } from "./markdown-merge"
 import {
@@ -356,17 +357,20 @@ function randomContent(random: Random, custom = true): Node[] {
       }),
       () => ({
         type: "control",
-        props: {
+        props: readControl({
           id: "c",
           name: string(),
           kind: "select",
           value: string(),
           initial: "",
           options: "a\nb",
-          min: 0,
+          targets: chance(0.5)
+            ? '[{"table":"t","column":"c","operator":"is"}]'
+            : "",
           max: 5,
           step: 0.5,
-        },
+          hideName: chance(0.5),
+        }),
       }),
     ])()
   })

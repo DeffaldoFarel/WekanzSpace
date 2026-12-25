@@ -37,6 +37,7 @@ import {
 import { keepDatabase } from "./keep-database"
 import { isCreating, takeUnnamed } from "./new-table"
 import { island } from "./island"
+import { useControls } from "./use-controls"
 import { useEditable } from "./use-editable"
 import { useHeadingAbove } from "./use-headings"
 
@@ -93,7 +94,10 @@ function Embedded({
   databaseId: string
   /** Judul bagian tepat di atasnya. */
   above: string | null
-} & Pick<DatabaseViewProps, "viewId" | "onSelectView" | "editable">) {
+} & Pick<
+  DatabaseViewProps,
+  "viewId" | "onSelectView" | "editable" | "controls"
+>) {
   const pages = usePages().data ?? []
   const databases = useDatabases().data
   const database = databases?.find((d) => d.id === databaseId)
@@ -235,6 +239,7 @@ export const databaseBlock = createReactBlockSpec(
     render: function DatabaseBlock({ block, editor }) {
       const editable = useEditable(editor)
       const above = useHeadingAbove(editor, block.id)
+      const controls = useControls(editor)
       const { databaseId, viewId, viewType } = block.props
       const update = (props: { databaseId?: string; viewId?: string }) =>
         editor.updateBlock(block, { props })
@@ -250,6 +255,7 @@ export const databaseBlock = createReactBlockSpec(
               viewId={viewId}
               onSelectView={(next) => update({ viewId: next })}
               editable={editable}
+              controls={controls}
             />
           ) : isCreating(block.id) ? (
             <Skeleton className="h-24 w-full" />

@@ -28,6 +28,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { DASHBOARD } from "@/lib/blocks"
+import type { Control } from "@/lib/controls"
 import { moveCard, parseCards, type Card } from "@/lib/dashboard"
 import {
   updateDatabase,
@@ -47,15 +48,18 @@ import {
 import { cn } from "@/lib/utils"
 import { Note } from "./database-block"
 import { island } from "./island"
+import { useControls } from "./use-controls"
 import { useEditable } from "./use-editable"
 
 function Dashboard({
   cards,
   editable,
+  controls,
   onChange,
 }: {
   cards: Card[]
   editable: boolean
+  controls: Control[]
   onChange: (cards: Card[]) => void
 }) {
   return (
@@ -70,7 +74,7 @@ function Dashboard({
                 card.wide && "@xl:col-span-2"
               )}
             >
-              <CardBody card={card} editable={editable}>
+              <CardBody card={card} editable={editable} controls={controls}>
                 {editable && (
                   <DropdownMenu>
                     <DropdownMenuTrigger
@@ -141,10 +145,12 @@ function Dashboard({
 function CardBody({
   card,
   editable,
+  controls,
   children,
 }: {
   card: Card
   editable: boolean
+  controls: Control[]
   children: React.ReactNode
 }) {
   const pages = usePages().data ?? []
@@ -189,6 +195,7 @@ function CardBody({
           database={database!}
           pages={pages}
           editable={editable}
+          controls={controls}
           viewId={card.view}
           onSelectView={() => {}}
           // Ruang di kiri untuk gagang baris, yang berada di luar tabelnya.
@@ -357,6 +364,7 @@ export const dashboardBlock = createReactBlockSpec(
           <Dashboard
             cards={parseCards(block.props.cards)}
             editable={useEditable(editor)}
+            controls={useControls(editor)}
             onChange={(cards) =>
               editor.updateBlock(block, {
                 props: { cards: JSON.stringify(cards) },

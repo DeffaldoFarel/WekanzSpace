@@ -214,7 +214,13 @@ function writeMath(source: string, { cell }: Options) {
     : `<math>${encode(source)}</math>`
 }
 
-const CONTROL_DEFAULTS: Partial<Control> = { min: 0, max: 100, step: 1 }
+const CONTROL_DEFAULTS: Partial<Control> = {
+  min: 0,
+  max: 100,
+  step: 1,
+  hideName: false,
+  hideNumber: false,
+}
 
 function writeCustom(node: Node, options: Options): string {
   const props = (node.props ?? {}) as Node
