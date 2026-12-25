@@ -1,10 +1,11 @@
 import { plural } from "@/lib/utils"
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   Link,
   Navigate,
   Outlet,
+  useLocation,
   useNavigate,
   useParams,
 } from "@tanstack/react-router"
@@ -26,6 +27,7 @@ import { toast } from "sonner"
 import { Favorites } from "@/components/favorites"
 import { PageTree } from "@/components/page-tree"
 import { Reminders, useReminders } from "@/components/reminders"
+import { SidebarResizer, useSidebarWidth } from "@/components/sidebar-width"
 import { SearchDialog } from "@/components/search-dialog"
 import { TemplateDialog } from "@/components/template-dialog"
 import { useTheme } from "@/components/theme-provider"
@@ -73,10 +75,18 @@ function Workspace() {
   const navigate = useNavigate()
   const { pageId } = useParams({ strict: false })
   const [sidebar, setSidebar] = useState(() => !narrow())
+  const [width, setWidth] = useSidebarWidth()
   const [searching, setSearching] = useState(false)
   const [template, setTemplate] = useState<{ parent: string | null } | null>(
     null
   )
+
+  // Halaman berikutnya mulai dari atas, bukan dari posisi halaman sebelumnya.
+  const scroller = useRef<HTMLDivElement>(null)
+  const { pathname } = useLocation()
+  useLayoutEffect(() => {
+    scroller.current?.scrollTo(0, 0)
+  }, [pathname])
 
   useLive()
   useNewVersion()
@@ -142,13 +152,18 @@ function Workspace() {
             className="fixed inset-0 z-30 bg-black/20 md:hidden"
             onClick={() => setSidebar(false)}
           />
-          <aside className="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:static">
+          <aside
+            style={{ "--width": `${width}px` } as React.CSSProperties}
+            className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:relative md:w-(--width)"
+          >
+            <SidebarResizer width={width} onResize={setWidth} />
             <div className="flex items-center gap-1 p-2">
               <AccountMenu />
               <Button
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Collapse sidebar"
+                title="Collapse sidebar"
                 onClick={() => setSidebar(false)}
               >
                 <PanelLeftIcon />
@@ -179,22 +194,27 @@ function Workspace() {
                     <Skeleton className="h-5 w-2/3" />
                   </div>
                 ) : loaded ? (
-                  <PageTree
-                    pages={pages.data}
-                    databases={databaseIds}
-                    onUseTemplate={(parent) => setTemplate({ parent })}
-                    activeId={pageId}
-                    onCreate={(parent) => void create(parent)}
-                    onTrash={(page) => void trash(page)}
-                  />
+                  <>
+                    <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                      Pages
+                    </p>
+                    <PageTree
+                      pages={pages.data}
+                      databases={databaseIds}
+                      onUseTemplate={(parent) => setTemplate({ parent })}
+                      activeId={pageId}
+                      onCreate={(parent) => void create(parent)}
+                      onTrash={(page) => void trash(page)}
+                    />
+                  </>
                 ) : null}
               </nav>
             </div>
             <div className="border-t border-sidebar-border p-2">
               <Link
                 to="/trash"
-                className="flex h-7 items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent"
-                activeProps={{ className: "bg-sidebar-accent font-medium" }}
+                className="flex h-7 items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10"
+                activeProps={{ className: "active-page" }}
               >
                 <Trash2Icon className="size-4" /> Trash
               </Link>
@@ -212,7 +232,8 @@ function Workspace() {
             variant="ghost"
             size="icon-sm"
             aria-label="Open sidebar"
-            className="absolute top-2 left-2 z-40"
+            title="Open sidebar"
+            className="absolute top-2 left-2 z-40 pointer-coarse:top-1"
             onClick={() => setSidebar(true)}
           >
             <PanelLeftIcon />
@@ -224,7 +245,7 @@ function Workspace() {
             )}
           </Button>
         )}
-        <div className="h-full overflow-y-auto">
+        <div ref={scroller} className="h-full overflow-y-auto">
           {loaded ? (
             <Outlet />
           ) : error ? (
@@ -261,7 +282,7 @@ function Workspace() {
 const SidebarButton = (props: React.ComponentProps<"button">) => (
   <button
     type="button"
-    className="flex h-7 w-full items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent [&_svg]:size-4"
+    className="flex h-7 w-full items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10 [&_svg]:size-4"
     {...props}
   />
 )

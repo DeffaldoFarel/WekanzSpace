@@ -7,12 +7,14 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandShortcut,
 } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { errorMessage } from "@/lib/baseforge"
 import { snippet } from "@/lib/block-text"
 import { useContentSearch } from "@/lib/backlinks"
-import { isInTrash, type Page } from "@/lib/page-tree"
+import { isInTrash, pathOf, type Page } from "@/lib/page-tree"
+import { shortDate } from "@/lib/short-date"
 
 export function SearchDialog({
   pages,
@@ -76,14 +78,25 @@ function SearchResults({
       }}
     >
       <PageIcon page={page} />
-      <div className="min-w-0">
-        <div className="truncate">{page.title || "Untitled"}</div>
+      <div className="min-w-0 flex-1">
+        <div className="flex gap-2">
+          <span className="max-w-3/4 shrink-0 truncate">
+            {page.title || "Untitled"}
+          </span>
+          {/* Membedakan halaman yang namanya sama. */}
+          <span className="truncate text-muted-foreground">
+            {pathOf(pages, page.id)}
+          </span>
+        </div>
         {text && (
           <div className="truncate text-muted-foreground">
             {snippet(text, query)}
           </div>
         )}
       </div>
+      <CommandShortcut className="shrink-0 tracking-normal">
+        {shortDate(page.updated)}
+      </CommandShortcut>
     </CommandItem>
   )
 

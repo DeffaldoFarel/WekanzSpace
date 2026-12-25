@@ -93,17 +93,18 @@ export function findPages(
     )
     .sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated))
     .slice(0, 8)
-    .map((page) => ({
-      page,
-      path: ancestors(pages, page.id)
-        .slice(1)
-        .reverse()
-        .map((p) => p.title || "Untitled")
-        .join(" / "),
-    }))
+    .map((page) => ({ page, path: pathOf(pages, page.id) }))
 }
 
 const trashCache = new WeakMap<Page[], Set<string>>()
+
+/** Letak halaman: nama induk-induknya dari yang teratas. */
+export const pathOf = (pages: Page[], id: string): string =>
+  ancestors(pages, id)
+    .slice(1)
+    .reverse()
+    .map((page) => page.title || "Untitled")
+    .join(" / ")
 
 export function isInTrash(pages: Page[], id: string): boolean {
   let trashed = trashCache.get(pages)

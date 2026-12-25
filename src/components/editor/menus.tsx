@@ -12,6 +12,7 @@ import { turnIntoItems } from "./block-actions"
 import { PagePickerDialog } from "./page-picker"
 import type { Editor } from "./schema"
 import { insertPageLink, slashItems } from "./slash-items"
+import { withRecent } from "./recent-items"
 
 /** Menu "/": blok, template, dan tindakan atas blok ini. */
 export function SlashMenu({
@@ -35,16 +36,19 @@ export function SlashMenu({
         triggerCharacter="/"
         getItems={async (query) =>
           filterSuggestionItems(
-            slashItems(editor, query, {
-              pageId,
-              open,
-              move: onMove,
-              linkPage: () => setLinking(true),
-              newFromTemplate: () => setTemplating(true),
-              // Satu baris per pilihan, supaya lebih banyak yang terlihat.
-            }).map((item) => ({ ...item, size: "small" as const })),
+            withRecent(
+              query,
+              slashItems(editor, query, {
+                pageId,
+                open,
+                move: onMove,
+                linkPage: () => setLinking(true),
+                newFromTemplate: () => setTemplating(true),
+              })
+            ),
             query
-          )
+            // Satu baris per pilihan, supaya lebih banyak yang terlihat.
+          ).map((item) => ({ ...item, size: "small" as const }))
         }
       />
       <PagePickerDialog

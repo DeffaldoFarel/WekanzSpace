@@ -257,8 +257,8 @@ function TreeItem({
         }}
         style={{ paddingLeft: depth * 14 }}
         className={cn(
-          "group relative flex h-7 items-center pr-1 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent",
-          active && "bg-sidebar-accent font-medium text-sidebar-foreground",
+          "group relative flex h-7 items-center pr-1 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10",
+          active && "active-page",
           isDragging && "opacity-40",
           zone === "inside" && "bg-sidebar-accent ring-1 ring-ring ring-inset",
           zone === "before" &&
@@ -316,6 +316,7 @@ function TreeItem({
             <DropdownMenuTrigger
               render={<Button variant="ghost" size="icon-xs" />}
               aria-label={`${title} menu`}
+              title="Page menu"
             >
               <EllipsisIcon />
             </DropdownMenuTrigger>
@@ -347,6 +348,7 @@ function TreeItem({
             variant="ghost"
             size="icon-xs"
             aria-label={`${isTable ? "Add row" : "Add sub-page"} to ${title}`}
+            title={isTable ? "Add row" : "Add sub-page"}
             onClick={() => {
               onToggle(node.id, true)
               onCreate(node.id)

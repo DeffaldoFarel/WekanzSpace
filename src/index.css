@@ -143,6 +143,22 @@
   }
 }
 
+/* Halaman yang terbuka di sidebar. Latarnya saja hampir tidak terlihat, jadi ada
+   garis di tepi kirinya. */
+@utility active-page {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-foreground);
+  font-weight: 500;
+  box-shadow: inset 2px 0 0 var(--sidebar-foreground);
+}
+
+/* Di layar sentuh tidak ada papan ketik untuk pintasannya. */
+@media (pointer: coarse) {
+  .bn-suggestion-menu-item [data-position="right"] {
+    display: none;
+  }
+}
+
 /* Sejajarkan teks editor dengan judul; gagang blok berada di ruang kirinya. */
 .page-editor .bn-editor {
   padding-inline: 3.5rem;

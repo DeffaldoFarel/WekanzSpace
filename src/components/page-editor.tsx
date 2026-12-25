@@ -11,6 +11,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { BlockMenu } from "@/components/editor/block-menu"
 import { LinkedBlock } from "@/components/editor/linked-block"
 import { MentionMenu } from "@/components/editor/mention-menu"
+import { EmptyPage } from "@/components/editor/empty-page"
 import { SlashMenu, TextToolbar } from "@/components/editor/menus"
 import { Outline } from "@/components/editor/outline"
 import {
@@ -135,6 +136,7 @@ function LoadedEditor({
   const status = useSyncExternalStore(saver.subscribe, saver.getStatus)
   const [pasted, setPasted] = useState<PastedLink>()
   const [moving, setMoving] = useState<string[]>([])
+  const [blank, setBlank] = useState(() => isBlank(blocks))
   const editor = useCreateBlockNote({
     schema,
     initialContent: initialContent(blocks),
@@ -206,7 +208,10 @@ function LoadedEditor({
         slashMenu={false}
         formattingToolbar={false}
         sideMenu={false}
-        onChange={() => saver.change(editor.document as Blocks)}
+        onChange={() => {
+          saver.change(editor.document as Blocks)
+          setBlank(isBlank(editor.document as Blocks))
+        }}
       >
         <SlashMenu editor={editor} pageId={page.id} onMove={setMoving} />
         <TextToolbar editor={editor} />
@@ -218,6 +223,9 @@ function LoadedEditor({
           onClose={() => setPasted(undefined)}
         />
       </BlockNoteView>
+      {blank && editable && !isPanel && (
+        <EmptyPage editor={editor} page={page} />
+      )}
       <UnshownTables editor={editor} pageId={page.id} editable={editable} />
       {!isPanel && <LinkedBlock editor={editor} />}
       {!hideOutline && (

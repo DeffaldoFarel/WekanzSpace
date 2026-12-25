@@ -1,6 +1,7 @@
 import { plural } from "@/lib/utils"
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
+import { Trash2Icon } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,9 +12,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { PageIcon } from "@/components/page-icon"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { deletePage, restorePage, usePages } from "@/lib/pages"
-import { ancestors, type Page } from "@/lib/page-tree"
+import { ancestors, pathOf, type Page } from "@/lib/page-tree"
 import { removeUnusedSynced } from "@/lib/synced"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -24,9 +27,14 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 export function TrashPage() {
   const pages = usePages().data ?? []
   const [deleting, setDeleting] = useState<Page | null>(null)
+  const [query, setQuery] = useState("")
   const trashed = pages
     .filter((p) => p.trashedAt)
     .sort((a, b) => b.trashedAt!.localeCompare(a.trashedAt!))
+  const needle = query.trim().toLowerCase()
+  const shown = trashed.filter((p) =>
+    (p.title || "Untitled").toLowerCase().includes(needle)
+  )
   const descendants = deleting
     ? pages.filter(
         (p) =>
@@ -44,9 +52,23 @@ export function TrashPage() {
       {trashed.length === 0 ? (
         <p className="text-sm text-muted-foreground">Trash is empty.</p>
       ) : (
+        <Input
+          type="search"
+          aria-label="Search Trash"
+          placeholder="Search Trash…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="mb-3"
+        />
+      )}
+      {trashed.length > 0 && shown.length === 0 && (
+        <p className="text-sm text-muted-foreground">No matching pages.</p>
+      )}
+      {shown.length > 0 && (
         <ul className="divide-y border-y">
-          {trashed.map((page) => (
+          {shown.map((page) => (
             <li key={page.id} className="flex items-center gap-2 py-2 text-sm">
+              <PageIcon page={page} />
               <Link
                 to="/p/$pageId"
                 params={{ pageId: page.id }}
@@ -55,8 +77,9 @@ export function TrashPage() {
                 <span className="block truncate">
                   {page.title || "Untitled"}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="block truncate text-xs text-muted-foreground">
                   Deleted {dateFormat.format(new Date(page.trashedAt!))}
+                  {page.parent && ` from ${pathOf(pages, page.id)}`}
                 </span>
               </Link>
               <Button
@@ -67,11 +90,14 @@ export function TrashPage() {
                 Restore
               </Button>
               <Button
-                size="sm"
-                variant="destructive"
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Delete permanently"
+                title="Delete permanently"
+                className="text-muted-foreground hover:text-destructive"
                 onClick={() => setDeleting(page)}
               >
-                Delete permanently
+                <Trash2Icon />
               </Button>
             </li>
           ))}

@@ -55,7 +55,8 @@ export function ViewTabs(props: TabsProps) {
     <div
       role="group"
       aria-label="Views"
-      className="mr-auto flex min-w-0 flex-wrap items-center gap-1"
+      // Di ponsel tabnya sebaris dan digulir ke samping.
+      className="mr-auto flex min-w-0 flex-wrap items-center gap-1 max-sm:no-scrollbar max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto"
     >
       {database.views.map((view) => {
         const Icon = viewTypes[view.type].icon

@@ -189,7 +189,7 @@ const controlAliases: Record<ControlKind, string[]> = {
 }
 
 /** Isi template bawaan di halaman ini, menggantikan baris bila kosong. */
-function insertTemplate(editor: Editor, template: BuiltInTemplate) {
+export function insertTemplate(editor: Editor, template: BuiltInTemplate) {
   const blocks = builtInContent(template) as typeof editor.document
   const current = editor.getTextCursorPosition().block
   const empty =
