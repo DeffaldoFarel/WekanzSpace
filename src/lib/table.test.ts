@@ -7,6 +7,7 @@ import {
   changeForm,
   changeMany,
   convertColumn,
+  copyView,
   defaultDatabase,
   formatValue,
   getValue,
@@ -20,6 +21,7 @@ import {
   newView,
   plainValue,
   placeColumn,
+  placeView,
   readAnswers,
   removeColumn,
   removeView,
@@ -159,6 +161,21 @@ describe("filter", () => {
       lunas: true,
     })
   })
+})
+
+test("tampilan disalin di sebelahnya, dipindah, dan dikembalikan", () => {
+  const named = (name: string): View => ({ ...view(), id: name, name })
+  const start = { columns, views: ["A", "B", "C"].map(named) }
+  const list = (config: { views: View[] }) => config.views.map((v) => v.name)
+  const copy = copyView(start.views[0], start.views)
+  expect(copy.id).not.toBe("A")
+  const copied = addView(copy, "A")(start)
+  expect(list(copied)).toEqual(["A", "A (copy)", "B", "C"])
+  expect(addView(copy, "A")(copied)).toBe(copied)
+  expect(list(placeView("C", "A")(start))).toEqual(["C", "A", "B"])
+  expect(list(placeView("A", null)(start))).toEqual(["B", "C", "A"])
+  const without = removeView("A")(start)
+  expect(list(addView(start.views[0], null)(without))).toEqual(["A", "B", "C"])
 })
 
 describe("urutan", () => {

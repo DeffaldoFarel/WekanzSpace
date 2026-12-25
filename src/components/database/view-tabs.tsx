@@ -1,5 +1,9 @@
+import { useState } from "react"
 import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
   ChevronDownIcon,
+  CopyIcon,
   PlusIcon,
   Settings2Icon,
   Trash2Icon,
@@ -25,14 +29,19 @@ import {
   addView,
   changeView,
   colorColumn,
+  copyView,
   missingColumn,
   newView,
+  placeView,
   removeView,
   viewColumn,
   viewColumns,
   type View,
   type ViewType,
 } from "@/lib/table"
+import { MenuBack, MenuItem, MenuSeparator } from "./menu-parts"
+import { TypePanel } from "./options-menu"
+import { isTouch } from "./row-menu"
 import { useTableLock } from "./table-lock"
 import { viewTypes } from "./view-types"
 
@@ -51,6 +60,7 @@ type TabsProps = {
 export function ViewTabs(props: TabsProps) {
   const { database, active, onSelect } = props
   const lock = useTableLock()
+  const [opened, setOpened] = useState<string | null>(null)
   return (
     <div
       role="group"
@@ -62,7 +72,16 @@ export function ViewTabs(props: TabsProps) {
         const Icon = viewTypes[view.type].icon
         const name = view.name || viewTypes[view.type].label
         if (view.id === active.id && !lock.setup) {
-          return <ViewSettings key={view.id} database={database} view={view} />
+          return (
+            <ViewSettings
+              key={view.id}
+              database={database}
+              view={view}
+              open={opened === view.id}
+              onOpenChange={(open) => setOpened(open ? view.id : null)}
+              onSelect={onSelect}
+            />
+          )
         }
         return (
           <Button
@@ -76,6 +95,12 @@ export function ViewTabs(props: TabsProps) {
                 : "max-w-40 font-normal text-muted-foreground"
             }
             onClick={() => onSelect(view.id)}
+            onContextMenu={(event) => {
+              if (lock.setup || isTouch(event)) return
+              event.preventDefault()
+              onSelect(view.id)
+              setOpened(view.id)
+            }}
           >
             <Icon /> <span className="truncate">{name}</span>
           </Button>
@@ -88,11 +113,19 @@ export function ViewTabs(props: TabsProps) {
 
 /** Pengganti tab bila tampilannya hanya satu: cukup dua ikon. */
 export function SingleView(props: TabsProps) {
+  const [open, setOpen] = useState(false)
   if (useTableLock().setup) return null
   return (
     <>
       <AddView {...props} />
-      <ViewSettings icon database={props.database} view={props.active} />
+      <ViewSettings
+        icon
+        database={props.database}
+        view={props.active}
+        open={open}
+        onOpenChange={setOpen}
+        onSelect={props.onSelect}
+      />
     </>
   )
 }
@@ -137,11 +170,36 @@ function ViewSettings({
   database,
   view,
   icon = false,
+  open,
+  onOpenChange,
+  onSelect,
 }: {
   database: Database
   view: View
   icon?: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSelect: (id: string) => void
 }) {
+  /** Sedang memilih wujudnya, di dalam menu yang sama. */
+  const [typing, setTyping] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setTyping(false)
+  }
+  const { views } = database
+  const index = views.indexOf(view)
+  const place = (before: string | null) => {
+    onOpenChange(false)
+    updateDatabase(database.id, placeView(view.id, before))
+  }
+  const duplicate = () => {
+    const copy = copyView({ ...view, name: view.name || label }, views)
+    updateDatabase(database.id, addView(copy, view.id))
+    onOpenChange(false)
+    onSelect(copy.id)
+  }
   const { label, icon: Icon } = viewTypes[view.type]
   const choices = viewColumns(view, database.columns)
   const update = (patch: Partial<View>) =>
@@ -154,12 +212,16 @@ function ViewSettings({
     toast(`View “${view.name || label}” deleted.`, {
       action: {
         label: "Undo",
-        onClick: () => updateDatabase(database.id, addView(view)),
+        onClick: () =>
+          updateDatabase(
+            database.id,
+            addView(view, views[index - 1]?.id ?? null)
+          ),
       },
     })
   }
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       {icon ? (
         <PopoverTrigger
           render={
@@ -182,6 +244,11 @@ function ViewSettings({
               aria-current="true"
               title="View settings"
               className="max-w-48"
+              onContextMenu={(event) => {
+                if (isTouch(event)) return
+                event.preventDefault()
+                onOpenChange(true)
+              }}
             />
           }
         >
@@ -189,59 +256,103 @@ function ViewSettings({
           <ChevronDownIcon className="text-muted-foreground" />
         </PopoverTrigger>
       )}
-      <PopoverContent align="start" className="w-60 gap-2 p-2">
-        <LiveInput
-          aria-label="View name"
-          maxLength={100}
-          value={view.name}
-          onType={(name) => update({ name })}
-        />
-        {choices.length > 0 && (
-          <label className="flex items-center justify-between gap-2 text-muted-foreground">
-            {view.type === "board" ? "Group by" : "Date by"}
-            <NativeSelect
-              size="sm"
-              className="w-28 text-foreground"
-              value={viewColumn(view, database.columns)!.id}
-              onChange={(event) => update({ column: event.target.value })}
+      <PopoverContent align="start" className="w-60 gap-1 p-2">
+        {typing ? (
+          <>
+            <MenuBack
+              aria-label="Back to view menu"
+              onClick={() => setTyping(false)}
             >
-              {choices.map((column) => (
-                <NativeSelectOption key={column.id} value={column.id}>
-                  {column.name || "Untitled"}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
-        )}
-        {view.type === "timeline" && (
-          <label className="flex items-center justify-between gap-2 text-muted-foreground">
-            Color by
-            <NativeSelect
-              size="sm"
-              className="w-28 text-foreground"
-              value={colorColumn(view, database.columns)?.id ?? ""}
-              onChange={(event) => update({ color: event.target.value })}
+              View type
+            </MenuBack>
+            <TypePanel database={database} view={view} />
+          </>
+        ) : (
+          <>
+            <LiveInput
+              aria-label="View name"
+              maxLength={100}
+              value={view.name}
+              onType={(name) => update({ name })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") onOpenChange(false)
+              }}
+              className="mb-1"
+            />
+            <div>
+              <MenuItem more detail={label} onClick={() => setTyping(true)}>
+                <Icon /> View type
+              </MenuItem>
+              {choices.length > 0 && (
+                <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
+                  {view.type === "board" ? "Group by" : "Date by"}
+                  <NativeSelect
+                    size="sm"
+                    className="w-28 text-foreground"
+                    value={viewColumn(view, database.columns)!.id}
+                    onChange={(event) => update({ column: event.target.value })}
+                  >
+                    {choices.map((column) => (
+                      <NativeSelectOption key={column.id} value={column.id}>
+                        {column.name || "Untitled"}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </label>
+              )}
+              {view.type === "timeline" && (
+                <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
+                  Color by
+                  <NativeSelect
+                    size="sm"
+                    className="w-28 text-foreground"
+                    value={colorColumn(view, database.columns)?.id ?? ""}
+                    onChange={(event) => update({ color: event.target.value })}
+                  >
+                    <NativeSelectOption value="">No color</NativeSelectOption>
+                    {database.columns
+                      .filter((c) => c.type === "select")
+                      .map((column) => (
+                        <NativeSelectOption key={column.id} value={column.id}>
+                          {column.name || "Untitled"}
+                        </NativeSelectOption>
+                      ))}
+                  </NativeSelect>
+                </label>
+              )}
+            </div>
+            <MenuSeparator />
+            <div>
+              <MenuItem onClick={duplicate}>
+                <CopyIcon /> Duplicate view
+              </MenuItem>
+              {views.length > 1 && (
+                <>
+                  <MenuItem
+                    disabled={index === 0}
+                    onClick={() => place(views[index - 1].id)}
+                  >
+                    <ArrowLeftIcon /> Move left
+                  </MenuItem>
+                  <MenuItem
+                    disabled={index === views.length - 1}
+                    onClick={() => place(views[index + 2]?.id ?? null)}
+                  >
+                    <ArrowRightIcon /> Move right
+                  </MenuItem>
+                </>
+              )}
+            </div>
+            <MenuSeparator />
+            <MenuItem
+              disabled={views.length === 1}
+              className="text-destructive"
+              onClick={remove}
             >
-              <NativeSelectOption value="">No color</NativeSelectOption>
-              {database.columns
-                .filter((c) => c.type === "select")
-                .map((column) => (
-                  <NativeSelectOption key={column.id} value={column.id}>
-                    {column.name || "Untitled"}
-                  </NativeSelectOption>
-                ))}
-            </NativeSelect>
-          </label>
+              <Trash2Icon /> Delete view
+            </MenuItem>
+          </>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={database.views.length === 1}
-          className="w-full justify-start gap-2 font-normal text-destructive"
-          onClick={remove}
-        >
-          <Trash2Icon /> Delete view
-        </Button>
       </PopoverContent>
     </Popover>
   )

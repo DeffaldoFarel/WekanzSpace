@@ -1719,12 +1719,36 @@ export const lockTable =
   (lock: TableLock | undefined): Change =>
   (config) => ({ ...config, automations: { ...config.automations, lock } })
 
+/** Tampilan baru tepat setelah `after`; di paling akhir bila tidak ada. */
 export const addView =
-  (view: View): Change =>
-  (config) =>
-    config.views.some((v) => v.id === view.id)
-      ? config
-      : { ...config, views: [...config.views, view] }
+  (view: View, after?: string | null): Change =>
+  (config) => {
+    if (config.views.some((v) => v.id === view.id)) return config
+    const views = [...config.views]
+    const index = views.findIndex((v) => v.id === after)
+    // `null` berarti paling depan.
+    const at = after === null ? 0 : index < 0 ? views.length : index + 1
+    views.splice(at, 0, view)
+    return { ...config, views }
+  }
+
+/** Pindahkan tampilan ke depan tampilan `before`, atau ke akhir. */
+export const placeView =
+  (id: string, before: string | null): Change =>
+  (config) => {
+    const view = config.views.find((v) => v.id === id)
+    if (!view || id === before) return config
+    const views = config.views.filter((v) => v.id !== id)
+    const index = views.findIndex((v) => v.id === before)
+    views.splice(index < 0 ? views.length : index, 0, view)
+    return { ...config, views }
+  }
+
+export const copyView = (view: View, views: View[]): View => ({
+  ...structuredClone(view),
+  id: newId(),
+  name: uniqueName(`${view.name} (copy)`, views),
+})
 
 /** Tampilan terakhir tidak bisa dihapus; barisnya sendiri tidak terpengaruh. */
 export const removeView =

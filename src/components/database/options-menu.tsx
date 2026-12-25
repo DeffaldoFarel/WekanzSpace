@@ -284,7 +284,13 @@ const Item = (
 }
 
 /** Mengganti wujud tampilan; filter, urutan, dan namanya tetap. */
-const TypePanel = ({ database, view }: { database: Database; view: View }) => (
+export const TypePanel = ({
+  database,
+  view,
+}: {
+  database: Database
+  view: View
+}) => (
   <div className="-mx-1.5 -mb-1.5">
     {(Object.keys(viewTypes) as ViewType[]).map((type) => {
       const { label, icon: Icon } = viewTypes[type]

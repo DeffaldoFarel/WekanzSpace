@@ -128,3 +128,45 @@ test("menu baris ikut kelompoknya, dan tertutup di tabel yang dikunci", async ({
   await cell(page, "Name", "Satu").click({ button: "right", force: true })
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
+
+test("menu tab: salin, pindah, ganti wujud, dan hapus tampilan", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Tugas")
+  await addRow(page, "Satu")
+  await addView(page, "List")
+  const views = page.getByRole("group", { name: "Views" })
+  const tabs = views.getByRole("button", { name: /^(?!Add view)/ })
+  const tab = (name: string) => views.getByRole("button", { name, exact: true })
+  const choose = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click()
+  await expect(tabs).toHaveText(["Table", "List"])
+
+  // Klik kanan di tab mana pun langsung membuka menunya.
+  await tab("Table").click({ button: "right" })
+  await choose("Duplicate view")
+  await expect(tabs).toHaveText(["Table", "Table (copy)", "List"])
+  await expect(tab("Table (copy)")).toHaveAttribute("aria-current", "true")
+  await tab("Table (copy)").click()
+  await choose("Move right")
+  await expect(tabs).toHaveText(["Table", "List", "Table (copy)"])
+
+  await tab("Table (copy)").click()
+  await page.getByRole("button", { name: /^View type/ }).click()
+  await choose("Gallery")
+  await page.keyboard.press("Escape")
+  await expect(
+    page.getByRole("button", { name: "Actions for Satu" })
+  ).toHaveCount(1)
+
+  // Yang dihapus kembali ke tempatnya semula.
+  await tab("Table").click({ button: "right" })
+  await choose("Delete view")
+  await expect(tabs).toHaveText(["List", "Table (copy)"])
+  await choose("Undo")
+  await expect(tabs).toHaveText(["Table", "List", "Table (copy)"])
+  await expectSaved(page)
+  await page.reload()
+  await expect(tabs).toHaveText(["Table", "List", "Table (copy)"])
+})
