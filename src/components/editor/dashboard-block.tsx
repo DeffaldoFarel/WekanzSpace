@@ -45,6 +45,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { Note } from "./database-block"
+import { island } from "./island"
 import { useEditable } from "./use-editable"
 
 function Dashboard({
@@ -343,8 +344,8 @@ export const dashboardBlock = createReactBlockSpec(
     render: function DashboardBlock({ block, editor }) {
       return (
         <div
-          contentEditable={false}
-          className="dashboard-block w-full min-w-0 py-1"
+          {...island}
+          className="dashboard-block w-full min-w-0 py-1 outline-none"
         >
           <Dashboard
             cards={parseCards(block.props.cards)}

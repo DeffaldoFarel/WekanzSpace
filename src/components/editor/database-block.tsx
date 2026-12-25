@@ -35,6 +35,7 @@ import {
 } from "@/lib/table"
 import { keepDatabase } from "./keep-database"
 import { isCreating, takeUnnamed } from "./new-table"
+import { island } from "./island"
 import { useEditable } from "./use-editable"
 
 export const Note = ({ children }: { children: React.ReactNode }) => (
@@ -214,8 +215,8 @@ export const databaseBlock = createReactBlockSpec(
         editor.updateBlock(block, { props })
       return (
         <div
-          contentEditable={false}
-          className="database-block w-full min-w-0 py-1"
+          {...island}
+          className="database-block w-full min-w-0 py-1 outline-none"
         >
           {databaseId ? (
             <Embedded

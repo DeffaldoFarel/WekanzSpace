@@ -3,6 +3,7 @@ import {
   createPage,
   editor,
   expectSaved,
+  nameTable,
   signIn,
   test,
   titleBox,
@@ -126,4 +127,40 @@ test("tautan ke blok membuka tabnya, dan ekspor memuat semua tab", async ({
   expect(Buffer.concat(parts).toString("utf8")).toBe(
     "# Tautan tab\n\n### Tab 1\n\nTerlihat\n\n### Tab 2\n\n## Tersembunyi\n"
   )
+})
+
+test("klik di tabel dan celahnya tidak membuka tab lain", async ({ page }) => {
+  await tabbedPage(page, "Bertabel")
+  await slash(page, "table", /^Table/)
+  await nameTable(page, "Tugas")
+  const block = shown(page).locator(".database-block")
+  await expect(block).toContainText("0 rows")
+  // Tab pertama hanya berisi tabel, jadi tulisan terdekat ada di tab kedua.
+  await tab(page, "Tab 2").click()
+  await shown(page).locator("p").click()
+  await page.keyboard.type("Isi kedua")
+  await expect(shown(page)).toHaveText("Isi kedua")
+  await tab(page, "Tab 1").click()
+  await expect(block).toBeVisible()
+
+  const box = (await block.boundingBox())!
+  const panel = (await shown(page).boundingBox())!
+  const bar = (await editor(page).locator(".tab-bar").boundingBox())!
+  const middle = panel.x + panel.width / 2
+  for (const [x, y] of [
+    // Tulisan jumlah barisnya, celah di atas tabel, dan sisa deret tab.
+    [box.x + 20, box.y + box.height - 12],
+    [middle, panel.y + 3],
+    [bar.x + bar.width - 20, bar.y + 12],
+    [panel.x - 8, panel.y + 40],
+  ]) {
+    await page.mouse.click(x, y)
+    // Tab mengikuti kursor sesaat setelah kliknya.
+    await page.waitForTimeout(150)
+    await expect(tab(page, "Tab 1")).toHaveAttribute("aria-selected", "true")
+  }
+  // Ketikan setelahnya tidak masuk ke tab yang tersembunyi.
+  await page.keyboard.type("xyz")
+  await tab(page, "Tab 2").click()
+  await expect(shown(page)).toHaveText("Isi kedua")
 })

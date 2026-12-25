@@ -29,6 +29,7 @@ import { queryClient } from "@/lib/pages"
 import { cn } from "@/lib/utils"
 import { showLink, type LinkKind } from "./link-actions"
 import type { Editor } from "./schema"
+import { island } from "./island"
 import { useEditable } from "./use-editable"
 
 const MIN_HEIGHT = 100
@@ -390,7 +391,7 @@ function LinkBlock({
 }
 
 const frameClass =
-  "link-block group/link @container relative w-full min-w-0 py-1"
+  "link-block group/link @container relative w-full min-w-0 py-1 outline-none"
 
 const plainLink = (url: string, title = "") =>
   url ? (
@@ -441,7 +442,7 @@ export const bookmarkBlock = createReactBlockSpec(
       }, [data, loaded, editable, editor, id])
 
       return (
-        <div contentEditable={false} className={frameClass}>
+        <div {...island} className={frameClass}>
           <LinkBlock
             type={BOOKMARK}
             id={id}
@@ -493,7 +494,7 @@ export const embedBlock = createReactBlockSpec(
       const url = linkOf(props.url) ?? ""
       const embed = embedOf(url, location.origin)
       return (
-        <div contentEditable={false} className={frameClass}>
+        <div {...island} className={frameClass}>
           <LinkBlock
             type={EMBED}
             id={id}

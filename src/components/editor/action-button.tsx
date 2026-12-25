@@ -19,6 +19,7 @@ import { useCurrentPage } from "@/lib/row-panel"
 import type { ButtonLook } from "@/lib/table"
 import { resultText } from "@/lib/tables"
 import { controlsOf, setControl, useControls } from "./use-controls"
+import { island } from "./island"
 import { useEditable } from "./use-editable"
 
 /** Tulisan dan keadaan tombolnya menurut rumusnya sekarang. */
@@ -199,7 +200,7 @@ export const actionButton = createReactBlockSpec(
       const { props } = block
       const button = useMemo(() => readPageButton(props), [props])
       return (
-        <div contentEditable={false} className="action-button py-1">
+        <div {...island} className="action-button py-1 outline-none">
           <ActionButton
             id={block.id}
             button={button}

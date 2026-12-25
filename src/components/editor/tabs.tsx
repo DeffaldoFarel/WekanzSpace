@@ -23,6 +23,7 @@ import { TAB, TABS } from "@/lib/blocks"
 import { uniqueName } from "@/lib/table"
 import type { Block } from "./block-actions"
 import type { Editor } from "./schema"
+import { island } from "./island"
 import { useEditable } from "./use-editable"
 import { REVEAL } from "./use-headings"
 
@@ -83,12 +84,35 @@ function TabsFrame({
       JSON.stringify(current) === JSON.stringify(next) ? current : next
     )
   }, editor)
+  /** Perpindahan kursor terakhir berasal dari klik di antara blok. */
+  const clicked = useRef(false)
+  useEffect(() => {
+    const onPointerDown = ({ target }: Event) => {
+      clicked.current =
+        target instanceof Element &&
+        editor.domElement?.contains(target) === true &&
+        !target.closest("[contenteditable=false]")
+    }
+    const onKeyDown = () => {
+      clicked.current = false
+    }
+    document.addEventListener("pointerdown", onPointerDown, true)
+    document.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true)
+      document.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [editor])
   // Mengurungkan atau memilih teks bisa membawa kursor ke tab yang tertutup.
   useEditorSelectionChange(() => {
     // Saat menyisipkan blok di bawahnya, kursor hanya singgah sebentar.
     setTimeout(() => {
       const at = tabAtCursor(editor, id)
-      if (at) show(at)
+      if (!at) return
+      // Klik di dekat tabel jatuh ke tulisan terdekat, yang bisa ada di tab
+      // yang tidak terlihat. Itu tidak pernah yang dimaksud.
+      if (clicked.current && at !== active?.id) editor.blur()
+      else show(at)
     })
   }, editor)
   // Tautan ke blok dan kerangka judul membuka tab yang memuatnya.
@@ -159,8 +183,8 @@ function TabsFrame({
         <style>{`${hidden.join(",")} { display: none }`}</style>
       )}
       <div
-        contentEditable={false}
-        className="tab-bar flex items-end border-b font-sans text-sm select-none"
+        {...island}
+        className="tab-bar flex items-end border-b font-sans text-sm outline-none select-none"
       >
         <div
           ref={list}

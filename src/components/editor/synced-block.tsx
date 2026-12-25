@@ -28,6 +28,7 @@ import { dragBetweenEditors } from "./drag-between"
 import { isCreating } from "./new-table"
 import type { Editor } from "./schema"
 import { enterSynced, type Direction } from "./synced-keys"
+import { island } from "./island"
 import { useEditable } from "./use-editable"
 
 // Editor di dalamnya memakai skema yang memuat blok ini sendiri.
@@ -267,7 +268,7 @@ export const syncedBlock = createReactBlockSpec(
     render: function SyncedBlock({ block, editor }) {
       const { syncedId } = block.props
       return (
-        <div contentEditable={false} className="w-full min-w-0">
+        <div {...island} className="w-full min-w-0 outline-none">
           {syncedId ? (
             <SyncedContent
               key={syncedId}
