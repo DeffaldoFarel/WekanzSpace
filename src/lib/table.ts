@@ -1034,6 +1034,14 @@ export function readAnswers(
   return { title, values, errors }
 }
 
+/** Disembunyikan di semua tampilan tabelnya, jadi jarang perlu dilihat. */
+export function alwaysHidden(views: View[]): string[] {
+  const [first, ...rest] = views.filter((v) => v.type === "table")
+  return (first?.hidden ?? []).filter((id) =>
+    rest.every((v) => v.hidden?.includes(id))
+  )
+}
+
 /** Kolom yang tidak disembunyikan di tampilan ini. Nama selalu tampil. */
 export const visibleColumns = (columns: Column[], hidden: string[] = []) =>
   columns.some((c) => c.type !== "title" && hidden.includes(c.id))

@@ -1,3 +1,6 @@
+import { useState } from "react"
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/baseforge"
 import {
   setCell,
@@ -7,7 +10,8 @@ import {
   type Database,
 } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
-import { addOption, getValue } from "@/lib/table"
+import { addOption, alwaysHidden, getValue } from "@/lib/table"
+import { plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
 import { Cell } from "./cells"
 import { ColumnIcon } from "./column-icon"
@@ -23,6 +27,7 @@ export function RowProperties({
   editable: boolean
 }) {
   const table = useTable(database.id)
+  const [all, setAll] = useState(false)
   useNumbering(database.id, table.readRow)
   if (table.error) {
     return (
@@ -41,6 +46,9 @@ export function RowProperties({
       !(page.template && (column.relation?.column || column.type === "button"))
   )
   if (columns.length === 0) return null
+  const tucked = alwaysHidden(database.views)
+  const main = columns.filter((column) => !tucked.includes(column.id))
+  const extra = columns.length - main.length
 
   return (
     <div
@@ -49,7 +57,7 @@ export function RowProperties({
       aria-label="Columns"
       className="mx-5 mb-6 border-b pb-4 sm:mx-14"
     >
-      {columns.map((column) => (
+      {(all ? columns : main).map((column) => (
         <div key={column.id} className="flex items-center">
           <div className="flex w-36 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
             <ColumnIcon {...column} />
@@ -80,6 +88,18 @@ export function RowProperties({
           </div>
         </div>
       ))}
+      {extra > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={all}
+          className="-ml-1.5 px-1.5 font-normal text-muted-foreground"
+          onClick={() => setAll(!all)}
+        >
+          {all ? <ChevronDownIcon /> : <ChevronRightIcon />}
+          {all ? "Hide" : "Show"} {plural(extra, "hidden column")}
+        </Button>
+      )}
     </div>
   )
 }

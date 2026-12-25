@@ -26,6 +26,7 @@ import {
   valuesFromFilters,
   viewColumn,
   visibleColumns,
+  alwaysHidden,
   type Column,
   type DatabaseConfig,
   type Filter,
@@ -455,6 +456,13 @@ describe("kolom tersembunyi, beku, dan sisipan", () => {
       "lunas",
     ])
     expect(visibleColumns(columns, ["sudah-dihapus"])).toBe(columns)
+    // Halaman baris melipat yang tersembunyi di semua tampilan tabelnya.
+    const [table] = config.views
+    const other = { ...table, id: "lain", hidden: ["harga", "tgl"] }
+    const board = { ...newView("board", config), hidden: [] }
+    expect(alwaysHidden([board, table, other])).toEqual(["tgl"])
+    expect(alwaysHidden([table, { ...other, hidden: undefined }])).toEqual([])
+    expect(alwaysHidden([board])).toEqual([])
     const id = config.views[0].id
     const hidden = hideColumn(id, "harga", true)(config)
     expect(hidden.views[0].hidden).toEqual(["tgl", "harga"])

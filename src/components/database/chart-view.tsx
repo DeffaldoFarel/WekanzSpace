@@ -302,6 +302,8 @@ function sliceColors(points: Point[]): string[] {
 
 const RADIUS = 40
 const ROUND = 2 * Math.PI * RADIUS
+/** Ukuran huruf supaya `text` muat di lubang lingkarannya, dalam piksel. */
+const fitCenter = (text: string) => Math.min(16, 150 / text.length)
 const percent = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 1,
@@ -342,7 +344,10 @@ function Pie({ chart, points }: { chart: Chart; points: Point[] }) {
           ))}
         </svg>
         <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-xs text-muted-foreground">
-          <span className="text-base font-semibold text-foreground">
+          <span
+            className="leading-6 font-semibold text-foreground"
+            style={{ fontSize: fitCenter(chart.format(total)) }}
+          >
             {chart.format(total)}
           </span>
           Total

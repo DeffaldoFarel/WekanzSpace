@@ -172,8 +172,7 @@ function CardBody({
             <PageIcon page={page} />
             <span className="truncate">
               {page.title || "Untitled"}
-              {/* Grafik sudah menuliskan judulnya sendiri. */}
-              {view && view.type !== "chart" && ` · ${view.name}`}
+              {view?.name && isNamed(view) && ` · ${view.name}`}
             </span>
           </Link>
         )}
@@ -207,6 +206,13 @@ const NEW_CHARTS: Record<ChartSettings["kind"], string> = {
   number: "Number",
 }
 const NEW = "baru:"
+
+/** Grafik sudah menuliskan yang dihitungnya, jadi nama bawaannya tidak perlu. */
+const isNamed = ({ type, name }: View) =>
+  type !== "chart" ||
+  ![viewTypes.chart.label, ...Object.values(NEW_CHARTS)].includes(
+    name.replace(/ \d+$/, "")
+  )
 
 /** Buat tampilan grafik di tabelnya, supaya juga bisa dibuka dari sana. */
 function createChart(database: Database, kind: ChartSettings["kind"]): View {

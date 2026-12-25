@@ -209,11 +209,24 @@ test("halaman ringkasan menggabungkan grafik dan tabel", async ({ page }) => {
   await expectSaved(page)
   await page.reload()
   await expect(cards.nth(0).locator("h3")).toHaveText("Row count")
+  await expect(cards.nth(0).getByRole("link")).toHaveText("Belanja")
 
-  // Tampilan yang dihapus dari tabelnya tidak merusak ringkasan.
+  // Grafik yang diberi nama sendiri menampilkan namanya di kartunya.
   await page.goto(table)
   await page.getByRole("button", { name: "Number", exact: true }).click()
   await page.getByRole("button", { name: "Number", exact: true }).click()
+  await page.getByLabel("View name").fill("Jumlah belanja")
+  await page.keyboard.press("Escape")
+  await expectSaved(page)
+  await sidebar(page).getByRole("link", { name: "Dashboard" }).click()
+  await expect(cards.nth(0).getByRole("link")).toHaveText(
+    "Belanja · Jumlah belanja"
+  )
+
+  // Tampilan yang dihapus dari tabelnya tidak merusak ringkasan.
+  await page.goto(table)
+  await page.getByRole("button", { name: "Jumlah belanja" }).click()
+  await page.getByRole("button", { name: "Jumlah belanja" }).click()
   await page.getByRole("button", { name: "Delete view" }).click()
   await expectSaved(page)
   await sidebar(page).getByRole("link", { name: "Dashboard" }).click()
