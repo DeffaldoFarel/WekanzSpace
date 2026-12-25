@@ -15,7 +15,7 @@ import {
 const rowNames = (page: Page) =>
   page.locator("tbody td[data-name] button[aria-label^='Name,']")
 const setStatus = async (page: Page, row: string, status: string) => {
-  await cell(page, "Status", row).click()
+  await cell(page, "Status", row).dblclick()
   await page.getByRole("option", { name: status }).click()
 }
 const groupBy = async (page: Page, column: string) => {

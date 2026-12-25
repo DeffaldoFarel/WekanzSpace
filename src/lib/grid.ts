@@ -11,6 +11,17 @@ const STEPS: Record<string, [rows: number, columns: number]> = {
 }
 
 /**
+ * Klik kedua dari klik dua kali tidak menutup isian yang baru dibuka klik
+ * pertamanya. Dipasang di sekeliling sel, sebelum kliknya sampai ke selnya.
+ */
+export function keepOpened(event: React.MouseEvent) {
+  const cell = (event.target as Element).closest(CELL)
+  if (event.detail < 2 || cell?.getAttribute("aria-expanded") !== "true") return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+/**
  * Papan ketik di dalam `<tbody>`: panah berpindah sel. Enter membuka sel sudah
  * ditangani selnya sendiri, karena selnya berupa tombol.
  */

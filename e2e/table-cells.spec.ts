@@ -78,7 +78,7 @@ test("tempelan dari Excel mengisi sel, membuat baris dan pilihan", async ({
   await expect(cell(page, "Harga", "Beras")).toHaveText("")
 
   // Sel yang sedang diketik juga menerima tempelan tabel.
-  await cell(page, "Harga", "Beras").click()
+  await cell(page, "Harga", "Beras").dblclick()
   await paste(page, "1\n2")
   await expect(cell(page, "Harga", "Beras")).toHaveText("1")
   await expect(cell(page, "Harga", "Untitled")).toHaveText("2")
@@ -163,7 +163,7 @@ test("pegangan sel melanjutkan deret dan mengulang isi", async ({ page }) => {
   await expect(cell(page, "Harga", "D")).toHaveText("20")
   await expect(picked(page)).toHaveCount(4)
 
-  await cell(page, "Status", "A").click()
+  await cell(page, "Status", "A").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
   await expect(cell(page, "Status", "A")).toBeFocused()
   await page.keyboard.press("Shift+ArrowDown")
@@ -194,4 +194,43 @@ test("salin dan kosongkan di tabel dalam tulisan tidak mengubah halamannya", asy
   await expect(block).toHaveCount(1)
   await expect(page.getByText("Kalimat pertama")).toHaveCount(1)
   await expectSaved(page)
+})
+
+test("klik memilih sel, klik dua kali baru mengubahnya", async ({ page }) => {
+  await shop(page)
+  await addRow(page, "Beras")
+  const typing = page.locator("tbody input[type=text]")
+  const name = cell(page, "Name", "Beras")
+  const price = cell(page, "Harga", "Beras")
+
+  // Klik pertama hanya memilih; klik berikutnya membuka, kursornya di akhir.
+  await price.click()
+  await expect(price).toBeFocused()
+  await expect(typing).toHaveCount(0)
+  await name.click()
+  await expect(name).toBeFocused()
+  await expect(typing).toHaveCount(0)
+  await page.waitForTimeout(600)
+  await name.click()
+  await expect(typing).toBeFocused()
+  await page.keyboard.type(" merah")
+  await page.keyboard.press("Enter")
+  await expect(rowNames(page)).toHaveText(["Beras merah"])
+
+  // Mengetik di sel yang dipilih mengganti isinya.
+  await cell(page, "Harga", "Beras merah").click()
+  await page.keyboard.type("15")
+  await page.keyboard.press("Enter")
+  await expect(cell(page, "Harga", "Beras merah")).toHaveText("15")
+
+  // Pilihan juga; klik dua kali di sel yang sudah dipilih tidak menutupnya.
+  const status = cell(page, "Status", "Beras merah")
+  const options = page.getByPlaceholder("Search or create an option…")
+  await status.click()
+  await expect(options).toHaveCount(0)
+  await page.waitForTimeout(600)
+  await status.dblclick()
+  await expect(options).toBeVisible()
+  await page.getByRole("option", { name: "Done" }).click()
+  await expect(status).toHaveText("Done")
 })

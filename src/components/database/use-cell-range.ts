@@ -24,6 +24,7 @@ import {
   type Row,
   type Values,
 } from "@/lib/table"
+import { keepOpened } from "@/lib/grid"
 import { plural } from "@/lib/utils"
 import { inTurns } from "./cards"
 import { useTableLock } from "./table-lock"
@@ -387,9 +388,12 @@ export function useCellRange({
     cellAt(spot)?.scrollIntoView({ block: "nearest", inline: "nearest" })
 
   const extending = useRef(false)
+  /** Mouse baru saja memilih sel ini, jadi kliknya belum membukanya. */
+  const selectOnly = useRef(false)
   const onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
     const target = event.target as Element
     extending.current = false
+    selectOnly.current = false
     if (event.button !== 0 || event.pointerType === "touch") return
     if (!event.currentTarget.contains(target) || isTyping(target)) return
     const spot = spotOf(target)
@@ -417,6 +421,9 @@ export function useCellRange({
 
     // Tombol lain di dalam sel, misalnya untuk membuka barisnya.
     if (target.closest("a, button") && !target.closest("[data-cell]")) return
+    const focused = document.activeElement
+    selectOnly.current =
+      many || !focused?.matches("[data-cell]") || !same(spotOf(focused), spot)
     const anchor = event.shiftKey && range ? range.anchor : spot
     let head = spot
     let dragged = false
@@ -443,6 +450,27 @@ export function useCellRange({
   /** Fokusnya tetap di sel awal selama bloknya diperluas. */
   const onMouseDown = (event: React.MouseEvent) => {
     if (extending.current) event.preventDefault()
+  }
+
+  /**
+   * Klik pertama hanya memilih selnya; klik berikutnya membukanya, jadi klik
+   * dua kali langsung mengubah isinya. Centang, bintang, dan tombol tidak
+   * punya isian untuk dibuka, jadi tetap sekali klik. Di layar sentuh, sekali
+   * ketuk langsung membukanya.
+   */
+  const onClickCapture = (event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target as Element
+    const cell = target.closest<HTMLElement>("button[data-cell]")
+    const spot = cell && spotOf(cell)
+    if (!cell || !spot || !event.currentTarget.contains(cell)) return
+    if (cell.matches("[role=checkbox], [data-press]")) return
+    if (cell.getAttribute("aria-expanded") === "true") return keepOpened(event)
+    if (!selectOnly.current) return
+    selectOnly.current = false
+    event.preventDefault()
+    event.stopPropagation()
+    cell.focus({ preventScroll: true })
+    setRange({ anchor: spot, head: spot })
   }
 
   const onFocus = (event: React.FocusEvent<HTMLElement>) => {
@@ -513,7 +541,7 @@ export function useCellRange({
     pickOf,
     /** Lebih dari satu sel terpilih, jadi tulisannya tidak ikut tersorot. */
     many: many || fillTo !== null,
-    handlers: { onPointerDown, onMouseDown, onFocus },
+    handlers: { onPointerDown, onMouseDown, onClickCapture, onFocus },
     onKeyDown,
   }
 }

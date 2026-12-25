@@ -30,12 +30,22 @@ export function columnTotal(view: View, column: Column, rows: Row[]) {
   )
 }
 
+/**
+ * Jumlah baris bisa menempati kaki kolom pertama, supaya tidak perlu satu baris
+ * lagi di bawah tabelnya.
+ */
+export const countInFooter = (view: View, [first]: Column[]) =>
+  first !== undefined &&
+  first.type !== "button" &&
+  !view.calculations?.[first.id]
+
 /** Hitungan di bawah tiap kolom, atas semua baris yang lolos filter. */
 export function TableFooter({
   databaseId,
   view,
   columns,
   rows,
+  count,
   gutter,
   pin,
 }: {
@@ -43,6 +53,8 @@ export function TableFooter({
   view: View
   columns: Column[]
   rows: Row[]
+  /** Jumlah barisnya, ditulis selama kolom pertama belum punya hitungan. */
+  count?: string
   /** Sel pertama untuk kolom centang, bila ada. */
   gutter: React.ReactNode
   /** Letak sel kolom ke sekian bila kolomnya dibekukan. */
@@ -67,6 +79,8 @@ export function TableFooter({
           const pinned = pin(index)
           const calculation = view.calculations?.[column.id]
           const result = columnTotal(view, column, rows)
+          const counted =
+            index === 0 && countInFooter(view, columns) ? count : undefined
           if (column.type === "button")
             return <td key={column.id} {...pinned} />
           return (
@@ -85,8 +99,10 @@ export function TableFooter({
                   }
                   className={cn(
                     "flex h-8 w-full items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground outline-none focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted data-popup-open:opacity-100",
-                    !result && lock.setup && "invisible",
+                    counted && "justify-start",
+                    !result && !counted && lock.setup && "invisible",
                     !result &&
+                      !counted &&
                       "opacity-0 group-hover/footer:opacity-100 pointer-coarse:opacity-100"
                   )}
                 >
@@ -97,6 +113,10 @@ export function TableFooter({
                         {result.text}
                       </span>
                     </>
+                  ) : counted ? (
+                    <span className="truncate" title={counted}>
+                      {counted}
+                    </span>
                   ) : (
                     "Calculate"
                   )}

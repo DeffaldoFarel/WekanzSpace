@@ -36,7 +36,7 @@ test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
   await addColumn(page, "URL", "Situs")
   await addRow(page, "Pameran")
 
-  await cell(page, "Label", "Pameran").click()
+  await cell(page, "Label", "Pameran").dblclick()
   const search = page.getByPlaceholder("Search or create an option…")
   for (const name of ["Seni", "Kota"]) {
     await search.fill(name)
@@ -53,7 +53,7 @@ test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
   await expect(open).toHaveCount(0)
 
   // Tanggal selesai yang lebih awal ditukar dengan tanggal mulai.
-  await cell(page, "Date", "Pameran").click()
+  await cell(page, "Date", "Pameran").dblclick()
   await page.getByLabel("Date, Pameran", { exact: true }).fill("2026-12-26")
   await page.getByRole("checkbox", { name: "End date" }).click()
   await page.locator('input[aria-label="End date"]').fill("2026-12-24")
@@ -61,7 +61,7 @@ test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
   await expect(cell(page, "Date", "Pameran")).toHaveText(
     /^Dec 24\s?–\s?26, 2026$/
   )
-  await cell(page, "Date", "Pameran").click()
+  await cell(page, "Date", "Pameran").dblclick()
   await expect(
     page.getByRole("checkbox", { name: "Include time" })
   ).not.toBeChecked()
@@ -70,7 +70,7 @@ test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
   await page.keyboard.press("Enter")
   await expect(cell(page, "Date", "Pameran")).toContainText("8:30 AM")
   // Escape membatalkan.
-  await cell(page, "Date", "Pameran").click()
+  await cell(page, "Date", "Pameran").dblclick()
   await page.getByLabel("Start time").fill("23:00")
   await page.keyboard.press("Escape")
   await expect(cell(page, "Date", "Pameran")).toContainText("8:30 AM")
@@ -80,7 +80,7 @@ test("pilihan ganda, tautan, dan tanggal dengan jam serta rentang", async ({
   await expect(cell(page, "Label", "Pameran")).toHaveText("SeniKota")
   await expect(cell(page, "Date", "Pameran")).toContainText("8:30 AM")
   // Klik lagi melepas pilihan.
-  await cell(page, "Label", "Pameran").click()
+  await cell(page, "Label", "Pameran").dblclick()
   await page.getByRole("option", { name: "Seni" }).click()
   await page.keyboard.press("Escape")
   await expect(cell(page, "Label", "Pameran")).toHaveText("Kota")
@@ -114,7 +114,7 @@ test("mengganti jenis kolom, dengan peringatan dan urungkan", async ({
 
   // Tanpa isi yang hilang, langsung diganti.
   await changeType(page, "Value", "Select")
-  await cell(page, "Value", "Satu").click()
+  await cell(page, "Value", "Satu").dblclick()
   await expect(page.getByRole("option")).toHaveText([
     "1,500",
     "banyak",
@@ -210,7 +210,7 @@ test("tampilan daftar dan galeri", async ({ page }) => {
   await signIn(page)
   await createTable(page, "Buku")
   for (const name of ["Satu", "Dua", "Tiga"]) await addRow(page, name)
-  await cell(page, "Status", "Dua").click()
+  await cell(page, "Status", "Dua").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
 
   await addView(page, "List")
@@ -266,7 +266,7 @@ test("template baris mengisi kolom dan tulisan baris baru", async ({
   await page.getByRole("button", { name: "New template" }).click()
   await expect(page.getByText("Template", { exact: true })).toBeVisible()
   await titleBox(page).fill("Laporan {tanggal}")
-  await cell(page, "Status", "Laporan {tanggal}").click()
+  await cell(page, "Status", "Laporan {tanggal}").dblclick()
   await page.getByRole("option", { name: "In progress" }).click()
   await editor(page).click()
   await page.keyboard.type("Langkah mengulang:")

@@ -71,6 +71,7 @@ test("ikon dan sampul: pasang, ganti, hapus, dan urungkan", async ({
   await expect(link(page, "Rumah")).toContainText("🏠")
 
   await cover(page).hover()
+  await page.getByRole("button", { name: "Change cover" }).click()
   await page.getByRole("button", { name: "Remove cover" }).click()
   await expect(cover(page)).toHaveCount(0)
   await page.getByRole("button", { name: "Undo" }).click()

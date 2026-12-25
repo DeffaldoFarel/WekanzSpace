@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useEditorChange } from "@blocknote/react"
-import { PAGE_LINK } from "@/lib/blocks"
+import { PAGE_LINK, TAB } from "@/lib/blocks"
 import { findHeadings, type Heading } from "@/lib/headings"
 import { usePages } from "@/lib/pages"
 
@@ -32,6 +32,25 @@ export function useHeadings(editor: Editor) {
     depth: heading.level - top,
     label: label(heading),
   }))
+}
+
+/** Judul bagian tepat di atas sebuah blok, atau nama tab yang dimulainya. */
+export function useHeadingAbove(editor: Editor, blockId: string) {
+  const read = () => {
+    const above = editor.getPrevBlock(blockId)
+    if (!above) {
+      const parent = editor.getParentBlock(blockId)
+      const title = (parent?.props as { title?: string } | undefined)?.title
+      return String(parent?.type) === TAB ? (title ?? null) : null
+    }
+    const [heading] = findHeadings([{ ...above, children: [] }])
+    return heading
+      ? heading.parts.map((p) => ("text" in p ? p.text : "")).join("")
+      : null
+  }
+  const [text, setText] = useState(read)
+  useEditorChange(() => setText(read()), editor)
+  return text
 }
 
 export const blockElement = (editor: Editor, id: string) =>

@@ -11,12 +11,14 @@ import {
   ChevronsRightIcon,
   EllipsisIcon,
   HistoryIcon,
+  StarIcon,
   LockIcon,
   Maximize2Icon,
   Trash2Icon,
 } from "lucide-react"
 import { Backlinks } from "@/components/backlinks"
 import { PageActions } from "@/components/page-actions"
+import { setFavorite, useFavorites } from "@/lib/favorites"
 import { PageEmoji } from "@/components/page-icon"
 import type { EditorHandle } from "@/components/page-editor"
 import { PageCover, PageLook } from "@/components/page-look"
@@ -283,6 +285,7 @@ function PageView({
         <SaveIndicator
           statuses={[contentStatus, titleStatus, editStatus, syncedStatus]}
         />
+        {!trashed && <FavoriteButton id={page.id} />}
         {!trashed && !database && (
           <Button
             variant="ghost"
@@ -431,6 +434,22 @@ function PageView({
 
 const describeCount = ({ words, characters } = { words: 0, characters: 0 }) =>
   `${words.toLocaleString("en-US")} words · ${characters.toLocaleString("en-US")} characters`
+
+function FavoriteButton({ id }: { id: string }) {
+  const favorite = useFavorites().includes(id)
+  const label = favorite ? "Remove from Favorites" : "Add to Favorites"
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      onClick={() => void setFavorite(id, !favorite)}
+    >
+      <StarIcon className={cn(favorite && "fill-current text-foreground")} />
+    </Button>
+  )
+}
 
 const labels: [SaveStatus, string][] = [
   ["conflict", "Conflict"],

@@ -29,6 +29,10 @@ export const tagLines = (lines: number) =>
         lines === 4 && "max-h-28 overflow-hidden"
       )
 
+/** Tombol di dalam kartu ringkasan (`group/card`). */
+export const cardAction =
+  "opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+
 /** Warna otomatis baris dan sel, lebih pucat dari label pilihannya. */
 export const tintColors: Record<OptionColor, string> = {
   gray: "[--tint:var(--color-neutral-200)] dark:[--tint:var(--color-neutral-800)]",

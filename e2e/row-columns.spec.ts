@@ -88,7 +88,7 @@ test("kolom diatur langsung dari panel barisnya", async ({ page }) => {
   await page.keyboard.press("Escape")
   await expect(panel(page)).toHaveCount(0)
   await expect(headers(page)).toHaveCount(5)
-  await cell(page, "Limit", "Visa").click()
+  await cell(page, "Limit", "Visa").dblclick()
   await page.keyboard.type("5")
   await page.keyboard.press("Enter")
   await page.getByRole("link", { name: "Open Visa" }).click()

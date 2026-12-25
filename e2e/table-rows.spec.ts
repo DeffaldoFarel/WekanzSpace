@@ -127,7 +127,7 @@ test("kolom file: unggah, buka, hapus, dan ikut diduplikat", async ({
   await addColumn(page, "File", "Bukti")
   await addRow(page, "Beras")
   const proof = cell(page, "Bukti", "Beras")
-  await proof.click()
+  await proof.dblclick()
   const upload = page.locator('input[type="file"]')
   await upload.setInputFiles([
     { name: "foto.png", mimeType: "image/png", buffer: PNG },
@@ -264,7 +264,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
   expect((await popup).url()).toBe("https://example.com/dapur")
 
   // Salinan barisnya punya filenya sendiri.
-  await cell(page, "Bukti", "Dapur").click()
+  await cell(page, "Bukti", "Dapur").dblclick()
   await page.locator('input[type="file"]').setInputFiles({
     name: "foto.png",
     mimeType: "image/png",

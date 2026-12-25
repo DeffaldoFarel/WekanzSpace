@@ -120,6 +120,7 @@ export function TableView({
   columns,
   allColumns,
   rows,
+  count,
   paint,
   selectable,
   naming,
@@ -136,6 +137,8 @@ export function TableView({
   allColumns: Column[]
   /** Semua yang lolos filter, juga yang kelompoknya sedang dilipat. */
   rows: Row[]
+  /** Jumlah barisnya, untuk kaki tabel. */
+  count?: string
   paint: Painter
   /** Kartu di halaman ringkasan terlalu sempit untuk memilih baris. */
   selectable: boolean
@@ -554,6 +557,7 @@ export function TableView({
               view={view}
               columns={columns}
               rows={rows}
+              count={count}
               pin={pin}
               gutter={
                 selectable && (
@@ -817,6 +821,13 @@ type RowProps = RowPick & {
   onAddPart?: (parent: string) => void
 }
 
+/**
+ * Sel yang sedang dipilih dibingkai utuh, juga setelah diklik mouse. Penunjuk
+ * mouse-nya biasa, karena klik pertama hanya memilih.
+ */
+const selectedCell =
+  "has-[[data-cell]:focus]:shadow-[inset_0_0_0_2px_var(--ring)] has-[[data-cell][aria-expanded=true]]:shadow-[inset_0_0_0_2px_var(--ring)] [&_[data-cell]]:ring-0! [&_button[data-cell]:not([data-press])]:cursor-default"
+
 /** Tombol di ujung nama barisnya, yang muncul saat disorot. */
 const rowAction =
   "bg-background opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 dark:bg-background pointer-coarse:opacity-100"
@@ -889,6 +900,7 @@ const TableRow = memo(function TableRow({
             style={pin.style}
             className={cn(
               "border-r border-b p-0",
+              selectedCell,
               // Isi selnya hanya bisa setinggi barisnya bila tingginya ditulis.
               lines !== 1 && "h-px",
               pin.className ?? cellLayers,

@@ -281,7 +281,7 @@ test("isian dibaca menurut kolomnya, dan banyak baris dihitung dulu", async ({
     rows: [{ row: "Air", values: { Amount: 1, Payment: "Unpaid" } }],
   })
   await expect(cell(page, "Amount", "Air")).toHaveText("1")
-  await cell(page, "Amount", "Air").click()
+  await cell(page, "Amount", "Air").dblclick()
   await page.locator('input[aria-label="Amount, Air"]').fill("2")
   await page.keyboard.press("Enter")
   await expectSaved(page)

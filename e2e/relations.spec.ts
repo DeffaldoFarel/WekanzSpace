@@ -58,14 +58,14 @@ async function addFormula(page: Page, name: string, formula: string) {
 }
 
 const link = async (page: Page, column: string, row: string, name: string) => {
-  await cell(page, column, row).click()
+  await cell(page, column, row).dblclick()
   await page.getByPlaceholder(/^Search /).fill(name)
   await page.getByRole("option", { name, exact: true }).click()
   await page.keyboard.press("Escape")
   await expect(page.getByPlaceholder(/^Search /)).toHaveCount(0)
 }
 const setStatus = async (page: Page, row: string, name: string) => {
-  await cell(page, "Status", row).click()
+  await cell(page, "Status", row).dblclick()
   await page.getByRole("option", { name }).click()
 }
 
@@ -95,7 +95,7 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
   await expect(cell(page, "Kemajuan", "Toko")).toHaveText("0%")
 
   // Dari sisi ini hubungannya juga bisa diubah, dan baris baru dibuat.
-  await cell(page, "Tugas", "Toko").click()
+  await cell(page, "Tugas", "Toko").dblclick()
   await page.getByPlaceholder("Search Tugas…").fill("Lampu")
   await page.getByRole("option", { name: "Create “Lampu” in Tugas" }).click()
   await expect(cell(page, "Tugas", "Toko")).toHaveText("PapanLampu")
@@ -118,7 +118,7 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Columns" })).toContainText(
     "100%"
   )
-  await cell(page, "Tugas", "Rumah").click()
+  await cell(page, "Tugas", "Rumah").dblclick()
   await page
     .getByRole("list", { name: "Related" })
     .getByRole("link", { name: "Atap" })
@@ -283,7 +283,7 @@ test("menghapus relasi ikut menghapus pasangannya, salinan tetap terhubung", asy
   await expect(cell(page, "Tugas", "Rumah")).toHaveText("CatAtap")
   await expect(cell(page, "Banyaknya", "Rumah")).toHaveText("2")
   // Mengubah salinan tidak menyentuh aslinya.
-  await cell(page, "Tugas", "Rumah").click()
+  await cell(page, "Tugas", "Rumah").dblclick()
   await page.getByRole("button", { name: "Unlink Cat" }).click()
   await page.keyboard.press("Escape")
   await expect(cell(page, "Banyaknya", "Rumah")).toHaveText("1")

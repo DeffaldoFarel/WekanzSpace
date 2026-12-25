@@ -121,6 +121,30 @@ test("halaman berikutnya terbuka dari atas", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Trash" })).toBeInViewport()
 })
 
+test("nama tabel tidak mengulang judul di atasnya", async ({ page }) => {
+  await signIn(page)
+  await createPage(page, "Rumah", "# Belanja")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("/table view")
+  await page.getByRole("option", { name: /^Table view/ }).click()
+  const name = page.getByLabel("Table name")
+  await expect(name).toBeFocused()
+  // Selama diketik, kotaknya tidak hilang walau namanya sudah sama.
+  await page.keyboard.type("Belanja")
+  await expect(name).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(name).toHaveCount(0)
+  const block = page.getByRole("region", { name: "Table Belanja" })
+  await expect(
+    block.getByRole("button", { name: "Calculate Name" })
+  ).toHaveText("0 rows")
+  await editor(page).getByRole("heading").click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" bulanan")
+  await expect(name).toHaveValue("Belanja")
+  await expectSaved(page)
+})
+
 test("di ponsel, baris dipilih dari menunya", async ({ browser, page }) => {
   await signIn(page)
   await createTable(page, "Ponsel")

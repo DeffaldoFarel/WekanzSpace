@@ -80,7 +80,7 @@ test("baris dikelompokkan dua tingkat", async ({ page }) => {
   ]) {
     await addRow(page, name)
     await fill(page, "Kota", name, city)
-    await cell(page, "Status", name).click()
+    await cell(page, "Status", name).dblclick()
     await page.getByRole("option", { name: status }).click()
   }
   await openOption(page, "Group and sub-items")
@@ -114,7 +114,7 @@ test("tugas di linimasa menunggu tugas lain", async ({ page }) => {
     ["Rilis", 14],
   ] as const) {
     await addRow(page, name)
-    await cell(page, "Date", name).click()
+    await cell(page, "Date", name).dblclick()
     await page.locator("input[type=date]").first().fill(day(date))
     await page.keyboard.press("Enter")
     await expect(page.locator("input[type=date]")).toHaveCount(0)

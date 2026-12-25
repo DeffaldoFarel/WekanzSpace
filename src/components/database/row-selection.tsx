@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/popover"
 import { errorMessage } from "@/lib/baseforge"
 import { setCells, updateDatabase } from "@/lib/databases"
+import { keepOpened } from "@/lib/grid"
 import {
   addOption,
   changeMany,
@@ -109,7 +110,10 @@ export function RowSelection({
                   <ColumnIcon {...column} />
                   <span className="truncate">{column.name || "Untitled"}</span>
                 </div>
-                <div className="min-w-0 flex-1 border-b hover:bg-muted">
+                <div
+                  className="min-w-0 flex-1 border-b hover:bg-muted"
+                  onClickCapture={keepOpened}
+                >
                   <Cell
                     lines={0}
                     column={column}

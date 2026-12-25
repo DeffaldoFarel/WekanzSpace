@@ -36,6 +36,7 @@ import { cn, plural } from "@/lib/utils"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
 import { ChartView } from "./chart-view"
+import { countInFooter } from "./table-footer"
 import { FormView } from "./form-view"
 import { ListView } from "./list-view"
 import { OptionsMenu } from "./options-menu"
@@ -79,7 +80,10 @@ export type DatabaseViewProps = {
   className: string
   /** Isinya saja, untuk kartu di halaman ringkasan. */
   bare?: boolean
-  /** Judul tabel di tengah tulisan. Toolbarnya lebih ringkas di sana. */
+  /**
+   * Judul tabel di tengah tulisan; null bila judulnya tidak perlu diulang.
+   * Toolbarnya lebih ringkas di sana.
+   */
   heading?: React.ReactNode
 }
 
@@ -199,12 +203,21 @@ export function DatabaseView({
 
   const filtered =
     query.trim() !== "" || activeFilters(view, columns).length > 0
+  const count = filtered
+    ? `${shown.length} of ${plural(rows.length, "row")}`
+    : plural(rows.length, "row")
+  // Kaki tabelnya sudah menuliskan jumlah yang sama.
+  const [first] = visible
+  const counted =
+    view.type === "table" &&
+    (countInFooter(view, visible) ||
+      (!filtered && first && view.calculations?.[first.id] === "count"))
   const sorted = view.sorts.length > 0
   const tabs = { database, active: view, onSelect: onSelectView }
   const single = heading !== undefined && views.length === 1
   // Selama tidak ada yang diatur, ikonnya baru muncul saat tabelnya disorot.
   const quiet = heading !== undefined && !filtered && !sorted
-  const titled = heading !== undefined && showsPart(view, "title")
+  const titled = Boolean(heading) && showsPart(view, "title")
   // Pencarian yang sedang berjalan harus tetap bisa dihapus.
   const searching = !isForm && (showsPart(view, "search") || query !== "")
   const lock = database.automations?.lock
@@ -319,6 +332,7 @@ export function DatabaseView({
             columns={visible}
             allColumns={ordered}
             rows={shown}
+            count={bare ? undefined : count}
             paint={paint}
             selectable={!bare && lock !== "rows"}
             naming={naming}
@@ -366,6 +380,7 @@ export function DatabaseView({
             view={view}
             columns={columns}
             rows={shown}
+            quiet={bare}
           />
         ) : view.type === "pivot" ? (
           <PivotView
@@ -424,12 +439,8 @@ export function DatabaseView({
             onAdd={addCard}
           />
         )}
-        {!bare && readRow && !isForm && (
-          <p className="py-2 text-xs text-muted-foreground">
-            {filtered
-              ? `${shown.length} of ${plural(rows.length, "row")}`
-              : `${plural(rows.length, "row")}`}
-          </p>
+        {!bare && readRow && !isForm && !counted && (
+          <p className="py-2 text-xs text-muted-foreground">{count}</p>
         )}
       </div>
     </LockContext>

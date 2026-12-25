@@ -38,6 +38,7 @@ import { keepDatabase } from "./keep-database"
 import { isCreating, takeUnnamed } from "./new-table"
 import { island } from "./island"
 import { useEditable } from "./use-editable"
+import { useHeadingAbove } from "./use-headings"
 
 export const Note = ({ children }: { children: React.ReactNode }) => (
   <p className="w-full border border-dashed px-3 py-2 text-sm text-muted-foreground">
@@ -46,7 +47,13 @@ export const Note = ({ children }: { children: React.ReactNode }) => (
 )
 
 /** Nama tabel, langsung bisa diketik. Tabel baru menunggu namanya di sini. */
-function TableTitle({ page }: { page: Page }) {
+function TableTitle({
+  page,
+  onNaming,
+}: {
+  page: Page
+  onNaming: (naming: boolean) => void
+}) {
   const input = useRef<HTMLInputElement>(null)
   const lock = useTableLock()
   useEffect(() => {
@@ -63,6 +70,8 @@ function TableTitle({ page }: { page: Page }) {
         readOnly={lock.setup}
         value={page.title ?? ""}
         onType={(title) => renamePage(page.id, title)}
+        onFocus={() => onNaming(true)}
+        onBlur={() => onNaming(false)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
           if (event.key !== "Enter" && event.key !== "Escape") return
@@ -78,25 +87,33 @@ function TableTitle({ page }: { page: Page }) {
 /** Tabel yang sudah dipilih, dengan tampilan yang diingat di blok ini. */
 function Embedded({
   databaseId,
+  above,
   ...props
-}: { databaseId: string } & Pick<
-  DatabaseViewProps,
-  "viewId" | "onSelectView" | "editable"
->) {
+}: {
+  databaseId: string
+  /** Judul bagian tepat di atasnya. */
+  above: string | null
+} & Pick<DatabaseViewProps, "viewId" | "onSelectView" | "editable">) {
   const pages = usePages().data ?? []
   const databases = useDatabases().data
   const database = databases?.find((d) => d.id === databaseId)
   const page = pages.find((p) => p.id === databaseId)
+  const [naming, setNaming] = useState(false)
   if (!databases) return null
   if (!database || !page) return <Note>This table has been deleted.</Note>
   const title = page.title || "Untitled"
   if (isInTrash(pages, page.id)) {
     return <Note>The table “{title}” is in the Trash.</Note>
   }
+  // Nama yang sama tidak ditulis dua kali, kecuali selama sedang diketik.
+  const repeated =
+    !naming && above?.trim().toLowerCase() === title.trim().toLowerCase()
   return (
     <section aria-label={`Table ${title}`} className="w-full min-w-0 text-sm">
       <DatabaseView
-        heading={<TableTitle page={page} />}
+        heading={
+          repeated ? null : <TableTitle page={page} onNaming={setNaming} />
+        }
         database={database}
         pages={pages}
         className="w-full"
@@ -217,6 +234,7 @@ export const databaseBlock = createReactBlockSpec(
     meta: { selectable: false },
     render: function DatabaseBlock({ block, editor }) {
       const editable = useEditable(editor)
+      const above = useHeadingAbove(editor, block.id)
       const { databaseId, viewId, viewType } = block.props
       const update = (props: { databaseId?: string; viewId?: string }) =>
         editor.updateBlock(block, { props })
@@ -228,6 +246,7 @@ export const databaseBlock = createReactBlockSpec(
           {databaseId ? (
             <Embedded
               databaseId={databaseId}
+              above={above}
               viewId={viewId}
               onSelectView={(next) => update({ viewId: next })}
               editable={editable}

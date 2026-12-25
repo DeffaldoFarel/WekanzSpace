@@ -278,6 +278,13 @@
     background: var(--muted);
   }
 }
+/* Bilah format, menu, dan kotak isian bawaan editor ikut bersudut siku. */
+.bn-shadcn {
+  --radius: 0rem;
+  --radius-sm: 0rem;
+  --radius-md: 0rem;
+  --radius-lg: 0rem;
+}
 /* Menu blok memakai ukuran dan sudut yang sama dengan menu aplikasi. */
 .bn-menu-dropdown {
   width: max-content;

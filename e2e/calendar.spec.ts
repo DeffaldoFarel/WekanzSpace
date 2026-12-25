@@ -117,7 +117,7 @@ test("rentang tampil di setiap harinya dan digeser utuh", async ({ page }) => {
   await signIn(page)
   await createTable(page, "Cuti")
   await addRow(page, "Liburan")
-  await cell(page, "Date", "Liburan").click()
+  await cell(page, "Date", "Liburan").dblclick()
   await page.getByLabel("Date, Liburan", { exact: true }).fill(`${month}-10`)
   await page.getByRole("checkbox", { name: "End date" }).click()
   await page.locator('input[aria-label="End date"]').fill(`${month}-12`)

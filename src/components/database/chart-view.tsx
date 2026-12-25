@@ -35,6 +35,7 @@ import {
 } from "@/lib/table"
 import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
+import { cardAction } from "./cell-class"
 import { useTableLock } from "./table-lock"
 
 const kinds: Record<
@@ -52,11 +53,14 @@ export function ChartView({
   view,
   columns,
   rows,
+  quiet = false,
 }: {
   databaseId: string
   view: View
   columns: Column[]
   rows: Row[]
+  /** Di dalam kartu: tombolnya baru muncul saat kartunya disorot. */
+  quiet?: boolean
 }) {
   const chart = useMemo(() => chartOf(view, columns), [view, columns])
   const lock = useTableLock()
@@ -76,6 +80,7 @@ export function ChartView({
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  className={cn(quiet && cardAction)}
                   aria-label="Edit chart"
                   title="Edit chart"
                 />

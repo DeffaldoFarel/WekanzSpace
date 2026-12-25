@@ -36,7 +36,7 @@ test("mengisi semua jenis kolom dan bertahan setelah dimuat ulang", async ({
   await fill(page, "Date", "Kopi", "2026-12-24")
   await fill(page, "Notes", "Kopi", "arabika")
   await cell(page, "Lunas", "Kopi").click()
-  await cell(page, "Status", "Kopi").click()
+  await cell(page, "Status", "Kopi").dblclick()
   await page.getByPlaceholder("Search or create an option…").fill("Ditunda")
   await page.getByRole("option", { name: "Create “Ditunda”" }).click()
 
@@ -70,7 +70,7 @@ test("filter, urutan, dan baris baru yang mengikuti filter", async ({
     await addRow(page, name)
     if (weight) await fill(page, "Bobot", name, weight)
   }
-  await cell(page, "Status", "Dua").click()
+  await cell(page, "Status", "Dua").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
 
   await page.getByRole("button", { name: "Bobot column" }).click()
@@ -103,7 +103,7 @@ test("baris dibuka sebagai halaman lengkap dan tidak memenuhi sidebar", async ({
   await cell(page, "Name", "Laskar Pelangi").hover()
   await openRow(page, "Laskar Pelangi")
   await expect(titleBox(page)).toHaveValue("Laskar Pelangi")
-  await cell(page, "Status", "Laskar Pelangi").click()
+  await cell(page, "Status", "Laskar Pelangi").dblclick()
   await page.getByRole("option", { name: "In progress" }).click()
   await editor(page).click()
   await page.keyboard.type("Ulasan tentang Belitung")

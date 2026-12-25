@@ -1,3 +1,4 @@
+import { keepOpened } from "@/lib/grid"
 import { useId, useRef, useState } from "react"
 import { CircleCheckIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -181,6 +182,7 @@ export function FormView({
               <>
                 <span className="font-medium">{label}</span>
                 <div
+                  onClickCapture={keepOpened}
                   className={cn(
                     column.type !== "checkbox" &&
                       "border border-input focus-within:border-ring",

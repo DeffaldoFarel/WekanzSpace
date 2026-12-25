@@ -31,6 +31,7 @@ export function ButtonCell({
     <div className="flex h-9 items-center px-2">
       <RunButton
         data-cell
+        data-press
         id={columnButton(databaseId, column.id)}
         inRow
         place={() => ({ table: databaseId, page: row })}

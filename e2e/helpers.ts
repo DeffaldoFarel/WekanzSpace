@@ -206,7 +206,7 @@ export async function fill(
   row: string,
   value: string
 ) {
-  await cell(page, column, row).click()
+  await cell(page, column, row).dblclick()
   const input = page.locator(`input[aria-label="${column}, ${row}"]`)
   await input.fill(value)
   await input.press("Enter")

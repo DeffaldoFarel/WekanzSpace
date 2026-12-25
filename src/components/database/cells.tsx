@@ -209,8 +209,9 @@ export function InputCell({
       maxLength={column.type === "title" ? 500 : 5000}
       defaultValue={typed ?? editText(column, value)}
       onFocus={({ currentTarget }) => {
-        if (typed === null) currentTarget.select()
-        else currentTarget.setSelectionRange(typed.length, typed.length)
+        // Mengetik di sel yang dipilih menggantinya; membukanya melanjutkan.
+        const end = currentTarget.value.length
+        currentTarget.setSelectionRange(end, end)
       }}
       onBlur={(event) => finish(event.currentTarget.value, false)}
       onKeyDown={(event) => {

@@ -19,6 +19,7 @@ import {
   useTable,
   type Database,
 } from "@/lib/databases"
+import { keepOpened } from "@/lib/grid"
 import type { Page } from "@/lib/page-tree"
 import {
   addOption,
@@ -91,6 +92,7 @@ export function RowProperties({
         role="group"
         aria-label="Columns"
         data-columns
+        onClickCapture={keepOpened}
         className="mx-5 mb-6 border-b pb-4 sm:mx-14"
       >
         <ColumnOrderArea stacked columns={shown} onPlace={place}>

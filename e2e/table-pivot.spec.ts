@@ -38,7 +38,7 @@ test("pivot dan rumus yang membaca tabel lain", async ({ page }) => {
     await fill(page, "Harga", name, price)
     await fill(page, "Pos", name, post)
   }
-  await cell(page, "Status", "Kopi").click()
+  await cell(page, "Status", "Kopi").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
 
   await addView(page, "Pivot table")

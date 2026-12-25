@@ -187,7 +187,7 @@ test("tabel yang dikunci menjaga susunannya, lalu juga isinya", async ({
   await expect(block.getByRole("button", { name: "Add column" })).toHaveCount(0)
   await expect(block.getByLabel("Table name")).not.toBeEditable()
   await addRow(page, "Telur")
-  await cell(page, "Status", "Telur").click()
+  await cell(page, "Status", "Telur").dblclick()
   await page.getByPlaceholder("Search options…").fill("Lama")
   await expect(page.getByRole("option", { name: /^Create/ })).toHaveCount(0)
   await page.getByPlaceholder("Search options…").fill("Done")

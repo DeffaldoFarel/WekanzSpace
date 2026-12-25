@@ -39,7 +39,7 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
   await fill(page, "Lama", "Beras", "1h 30m")
   await fill(page, "Lama", "Gula", "45")
   await expect(cell(page, "Lama", "Beras")).toHaveText("1h 30m")
-  await cell(page, "Lama", "Beras").click()
+  await cell(page, "Lama", "Beras").dblclick()
   await expect(page.locator('input[aria-label="Lama, Beras"]')).toHaveValue(
     "1:30"
   )

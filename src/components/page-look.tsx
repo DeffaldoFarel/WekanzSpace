@@ -4,6 +4,7 @@ import {
   ImageIcon,
   ImagePlusIcon,
   SmilePlusIcon,
+  Trash2Icon,
   UploadIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -76,9 +77,10 @@ export function PageCover({ page, editable }: Props) {
     >
       <CoverImage cover={cover} />
       {editable && (
-        <div className="absolute right-4 bottom-3 flex gap-1 opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+        <div className="absolute right-4 bottom-3 opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
           <CoverPicker
             page={page}
+            onRemove={() => void remove()}
             trigger={
               <Button
                 size="sm"
@@ -89,14 +91,6 @@ export function PageCover({ page, editable }: Props) {
           >
             Change cover
           </CoverPicker>
-          <Button
-            size="sm"
-            variant="outline"
-            className="bg-background dark:bg-background"
-            onClick={() => void remove()}
-          >
-            Remove cover
-          </Button>
         </div>
       )}
     </div>
@@ -168,10 +162,13 @@ const AddButton = (props: React.ComponentProps<typeof Button>) => (
 function CoverPicker({
   page,
   trigger,
+  onRemove,
   children,
 }: {
   page: Page
   trigger: React.ReactElement
+  /** Kosong bila halamannya belum punya sampul. */
+  onRemove?: () => void
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -232,6 +229,18 @@ function CoverPicker({
           {uploading ? <ImageIcon /> : <UploadIcon />}
           {uploading ? "Uploading…" : "Upload image"}
         </Button>
+        {onRemove && (
+          <Button
+            variant="ghost"
+            className="font-normal"
+            onClick={() => {
+              setOpen(false)
+              onRemove()
+            }}
+          >
+            <Trash2Icon /> Remove cover
+          </Button>
+        )}
       </PopoverContent>
     </Popover>
   )

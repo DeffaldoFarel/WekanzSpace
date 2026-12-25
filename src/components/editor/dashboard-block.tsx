@@ -10,6 +10,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
+import { cardAction } from "@/components/database/cell-class"
 import { DatabaseView } from "@/components/database/database-view"
 import { viewTypes } from "@/components/database/view-types"
 import { PageIcon } from "@/components/page-icon"
@@ -65,7 +66,7 @@ function Dashboard({
             <li
               key={card.id}
               className={cn(
-                "flex min-w-0 flex-col border",
+                "group/card flex min-w-0 flex-col border",
                 card.wide && "@xl:col-span-2"
               )}
             >
@@ -77,6 +78,7 @@ function Dashboard({
                         <Button
                           variant="ghost"
                           size="icon-xs"
+                          className={cardAction}
                           aria-label={`Card ${index + 1} menu`}
                         />
                       }

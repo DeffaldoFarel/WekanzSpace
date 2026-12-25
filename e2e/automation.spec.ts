@@ -17,7 +17,7 @@ import {
 } from "./helpers"
 
 const setStatus = async (page: Page, row: string, name: string) => {
-  await cell(page, "Status", row).click()
+  await cell(page, "Status", row).dblclick()
   await page.getByRole("option", { name, exact: true }).click()
 }
 
@@ -207,7 +207,7 @@ test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {
     ].join("-")
   }
   const setDate = async (row: string, value: string) => {
-    await cell(page, "Tenggat", row).click()
+    await cell(page, "Tenggat", row).dblclick()
     await page.locator("input[type=date]").first().fill(value)
     await page.keyboard.press("Enter")
     await expect(page.locator("input[type=date]")).toHaveCount(0)

@@ -23,13 +23,13 @@ const day = (date: number) =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(date)}`
 
 async function setDate(page: Page, row: string, value: string) {
-  await cell(page, "Date", row).click()
+  await cell(page, "Date", row).dblclick()
   await page.locator("input[type=date]").first().fill(value)
   await page.keyboard.press("Enter")
   await expect(page.locator("input[type=date]")).toHaveCount(0)
 }
 const setStatus = async (page: Page, row: string, name: string) => {
-  await cell(page, "Status", row).click()
+  await cell(page, "Status", row).dblclick()
   await page.getByRole("option", { name, exact: true }).click()
 }
 

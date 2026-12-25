@@ -186,7 +186,7 @@ test("banyak baris: ubah dan hapus sekaligus, lalu urungkan", async ({
   await createTable(page, "Tugas")
   await addColumn(page, "Multi-select", "Label")
   for (const name of ["Satu", "Dua", "Tiga"]) await addRow(page, name)
-  await cell(page, "Label", "Satu").click()
+  await cell(page, "Label", "Satu").dblclick()
   await page.getByPlaceholder("Search or create an option…").fill("penting")
   await page.getByRole("option", { name: "Create “penting”" }).click()
   await page.keyboard.press("Escape")
@@ -240,7 +240,7 @@ test("menu kolom: sisipkan, duplikat, sembunyikan, dan bekukan", async ({
   await signIn(page)
   await createTable(page, "Belanja")
   await addRow(page, "Beras")
-  await cell(page, "Status", "Beras").click()
+  await cell(page, "Status", "Beras").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
 
   // Kolom baru langsung menunggu namanya.
@@ -264,7 +264,7 @@ test("menu kolom: sisipkan, duplikat, sembunyikan, dan bekukan", async ({
 
   await columnMenu(page, "Status", "Duplicate")
   await expect(cell(page, "Status \\(copy\\)", "Beras")).toHaveText("Done")
-  await cell(page, "Status", "Beras").click()
+  await cell(page, "Status", "Beras").dblclick()
   await page.getByRole("option", { name: "Not started" }).click()
   await expect(cell(page, "Status \\(copy\\)", "Beras")).toHaveText("Done")
 
@@ -327,7 +327,7 @@ test("baris baru langsung bisa diketik walau servernya lambat", async ({
   await expect(rowNames(page)).toHaveText(["Lewat New row", "Lewat New"])
 
   // Menu sel yang sedang menutup tidak merebut fokusnya.
-  await cell(page, "Status", "Lewat New").click()
+  await cell(page, "Status", "Lewat New").dblclick()
   await expect(page.getByRole("combobox")).toBeFocused()
   await add("New row")
   await page.waitForTimeout(300)

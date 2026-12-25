@@ -131,7 +131,11 @@ test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
   await createPage(page, "Satu")
   await createPage(page, "Dua")
   await expect(favorites(page)).toHaveCount(0)
-  await pageAction(page, "Add to Favorites")
+  // Dari bintang di kepala halaman, atau dari menunya.
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "Add to Favorites" })
+    .click()
   await link(page, "Satu").click()
   await expect(titleBox(page)).toHaveValue("Satu")
   await pageAction(page, "Add to Favorites")
@@ -205,7 +209,7 @@ test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async (
   await expect(editor(page)).toContainText("tulisan induk")
   await insertTable(page, "Tugas")
   await addRow(page, "Bayar listrik")
-  await cell(page, "Status", "Bayar listrik").click()
+  await cell(page, "Status", "Bayar listrik").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
   await expectSaved(page)
 
