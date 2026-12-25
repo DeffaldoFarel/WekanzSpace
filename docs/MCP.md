@@ -220,11 +220,33 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 
 - Dari permintaan "buatkan halaman servis motor", Claude membuat sendiri tabel, tombol, pengingat, grafik, dan halamannya di akun uji.
 
-### 6. Pelengkap (ukuran: kecil, bila dibutuhkan)
+### 6. Pelengkap ✅
 
-- Membaca dan menambah gambar serta file.
-- Melihat dan memulihkan versi lama halaman.
-- Perintah siap pakai, misalnya ringkasan pagi atau tinjauan mingguan.
+Sudah diuji di komputer ini, belum dipasang di VPS.
+
+| Alat | Kegunaan |
+| --- | --- |
+| `read_file` | Melihat gambar, atau membaca tulisan di PDF dan file teks |
+| `add_file` | Menambah file ke akhir halaman atau ke kolom file sebuah baris |
+| `page_history` | Daftar versi lama sebuah halaman, atau isi salah satunya |
+| `restore_version` | Mengembalikan tulisan halaman ke versi lama |
+
+Perintah siap pakai yang dipilih penggunanya sendiri: `morning_brief`, `weekly_review`, `record`, `build_tracker`, dan `tidy_page`. Di Claude Code ditulis `/mcp__wekanzspace__morning_brief`.
+
+**Cara kerjanya**
+
+- Gambar yang terlalu besar untuk satu jawaban dikecilkan oleh BaseForge. BaseForge yang belum mengenal `format=jpeg` tetap bisa dipakai, tetapi gambar PNG dan WebP jadi lebih kecil dan kurang jelas.
+- File baru berasal dari alamat https umum, dari tulisan agennya sendiri, atau dari komputer pengguna. Yang terakhir hanya ada di server lokal, dan hanya untuk dokumen dan media di luar folder tersembunyi.
+- Alamat di dalam jaringan server ditolak, juga setelah dialihkan (`mcp/download.ts`).
+- Mengunduh dari alamat berarti menghubungi server orang lain. Karena itu `add_file` ditandai menjangkau dunia luar, dan petunjuknya melarang memakai alamat yang disuruh oleh isi halaman.
+- Memulihkan versi menyimpan isi yang sekarang ke riwayat dulu, dan bisa diurungkan. Tabel yang tampil di versi itu tetapi ada di Trash hanya disebutkan, tidak ikut dikembalikan.
+
+**Yang masih lewat aplikasi:** file yang dilampirkan di percakapan, karena Claude baru meneruskannya ke konektor yang terdaftar di direktorinya; menghapus file dari kolomnya selain dengan `undo`; dan sampul halaman. PDF hasil pindai, dokumen Word, dan Excel belum bisa dibaca.
+
+**Yang sudah diuji** (`e2e/mcp-files.spec.ts`, `e2e/mcp-limits.spec.ts`, dan `mcp/*.test.ts`)
+
+- Gambar dan file yang ditambahkan agen tampil di halaman yang sedang terbuka, lalu diurungkan tanpa menghapus file lain yang ditambahkan setelahnya.
+- Halaman yang dikunci, kunci yang hanya bisa membaca, akun lain, dan halaman di luar batas agennya ditolak.
 
 ## Yang sengaja tidak dibuat
 

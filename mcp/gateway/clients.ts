@@ -1,6 +1,5 @@
-import { lookup } from "node:dns"
-import { get } from "node:https"
-import { BlockList, isIP } from "node:net"
+import { isIP } from "node:net"
+import { download } from "../download"
 
 // Aplikasi yang boleh meminta akses. Alamat kembalinya harus terdaftar, supaya
 // kode login tidak bisa dikirim ke tempat lain.
@@ -76,37 +75,6 @@ const TIMEOUT_MS = 5000
 const CACHE_MS = 10 * 60 * 1000
 const MAX_CACHED = 200
 
-/** Alamat di dalam server atau jaringannya sendiri. */
-const inside = new BlockList()
-for (const [address, prefix] of [
-  ["0.0.0.0", 8],
-  ["10.0.0.0", 8],
-  ["100.64.0.0", 10],
-  ["127.0.0.0", 8],
-  ["169.254.0.0", 16],
-  ["172.16.0.0", 12],
-  ["192.0.0.0", 24],
-  ["192.168.0.0", 16],
-  ["198.18.0.0", 15],
-  ["224.0.0.0", 3],
-] as const) {
-  inside.addSubnet(address, prefix, "ipv4")
-}
-/** IPv6 umum semuanya di 2000::/3; sisanya untuk jaringan sendiri. */
-const outside6 = new BlockList()
-outside6.addSubnet("2000::", 3, "ipv6")
-/** Di dalam 2000::/3, tetapi membungkus alamat IPv4. */
-const wrapped = new BlockList()
-wrapped.addSubnet("2002::", 16, "ipv6")
-wrapped.addSubnet("2001::", 32, "ipv6")
-
-export const isPublicAddress = (address: string) =>
-  isIP(address) === 4
-    ? !inside.check(address, "ipv4")
-    : isIP(address) === 6 &&
-      outside6.check(address, "ipv6") &&
-      !wrapped.check(address, "ipv6")
-
 export const isDocumentId = (id: string) => {
   if (!id.startsWith("https://") || !URL.canParse(id)) return false
   const { pathname, hash, username, password, port, hostname } = new URL(id)
@@ -120,50 +88,20 @@ export const isDocumentId = (id: string) => {
   )
 }
 
-/** Alamatnya dari orang lain, jadi tidak boleh menyentuh jaringan server ini. */
-const download = (address: string) =>
-  new Promise<string>((resolve, reject) => {
-    const request = get(
-      address,
-      {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        // Diperiksa pada alamat yang benar-benar dihubungi, bukan sebelumnya.
-        lookup: (host, options, done) =>
-          lookup(host, { ...options, all: true }, (error, addresses) => {
-            if (error) return done(error, "", 0)
-            const open = addresses.filter((a) => isPublicAddress(a.address))
-            if (open.length === 0 || open.length < addresses.length) {
-              return done(new Error("Not a public address"), "", 0)
-            }
-            if (options.all) return done(null, open as never)
-            done(null, open[0].address, open[0].family)
-          }),
-      },
-      (response) => {
-        if (response.statusCode !== 200) {
-          response.resume()
-          reject(new Error(`Answered ${response.statusCode}`))
-          return
-        }
-        let text = ""
-        response.setEncoding("utf8")
-        response.on("data", (part: string) => {
-          text += part
-          if (text.length > MAX_DOCUMENT) request.destroy(new Error("Too big"))
-        })
-        response.on("end", () => resolve(text))
-        response.on("error", reject)
-      }
-    )
-    request.on("error", reject)
-  })
+const readDocument = async (address: string) =>
+  (
+    await download(address, {
+      accept: "application/json",
+      most: MAX_DOCUMENT,
+      timeout: TIMEOUT_MS,
+    })
+  ).body.toString("utf8")
 
 const cache = new Map<string, { client: Client; until: number }>()
 
 export async function fetchClient(
   id: string,
-  read: (address: string) => Promise<string> = download
+  read: (address: string) => Promise<string> = readDocument
 ): Promise<Client> {
   const known = cache.get(id)
   if (known && known.until > Date.now()) return known.client

@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto"
+import { crc32, deflateSync } from "node:zlib"
 import { randomUUID } from "node:crypto"
 import { expect, type Locator, type Page } from "@playwright/test"
 import { API, admin, project, randomIp } from "./server"
@@ -11,6 +13,30 @@ export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
   "base64"
 )
+
+/** PNG berisi titik acak, jadi ukurannya besar seperti foto. */
+export function noise(width: number, height: number) {
+  const part = (name: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(name), data])
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    const sum = Buffer.alloc(4)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width, 0)
+  head.writeUInt32BE(height, 4)
+  head.set([8, 2], 8)
+  const rows = randomBytes((width * 3 + 1) * height)
+  for (let y = 0; y < height; y++) rows[y * (width * 3 + 1)] = 0
+  return Buffer.concat([
+    PNG.subarray(0, 8),
+    part("IHDR", head),
+    part("IDAT", deflateSync(rows, { level: 1 })),
+    part("IEND", Buffer.alloc(0)),
+  ])
+}
 
 /** Akun baru sekali pakai, untuk uji yang mengubah akun atau butuh orang lain. */
 export async function register(page: Page, name = "Uji") {

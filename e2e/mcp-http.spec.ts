@@ -74,7 +74,13 @@ test("login, memilih izin dan halaman, lalu agen menulis; Settings mencatatnya d
   )
   const tools = await app.use(answer)
 
-  expect((await tools.client.listTools()).tools).toHaveLength(20)
+  const { tools: known } = await tools.client.listTools()
+  expect(known).toHaveLength(24)
+  // Komputer yang menjalankannya bukan milik pengguna.
+  const { properties } = known.find(({ name }) => name === "add_file")!
+    .inputSchema as { properties: object }
+  expect(properties).toHaveProperty("url")
+  expect(properties).not.toHaveProperty("path")
   const list = await tools.ask("list_pages")
   expect(list).toContain("Rumah tangga")
   expect(list).not.toContain("Keuangan")

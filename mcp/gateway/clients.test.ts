@@ -3,7 +3,6 @@ import {
   ClientError,
   fetchClient,
   isDocumentId,
-  isPublicAddress,
   mayReturnTo,
   readClient,
 } from "./clients"
@@ -100,32 +99,6 @@ describe("keterangan aplikasi", () => {
       "ws_app_abc",
     ]) {
       expect(isDocumentId(text), text).toBe(false)
-    }
-  })
-
-  it("jaringan server ini tidak bisa dihubungi", () => {
-    for (const address of ["160.79.104.10", "2607:6bc0::10"]) {
-      expect(isPublicAddress(address), address).toBe(true)
-    }
-    for (const address of [
-      "127.0.0.1",
-      "10.1.2.3",
-      "172.20.0.1",
-      "192.168.1.1",
-      "169.254.169.254",
-      "100.100.100.200",
-      "0.0.0.0",
-      "255.255.255.255",
-      "::1",
-      "::",
-      "fe80::1",
-      "fd00::1",
-      "::ffff:127.0.0.1",
-      "64:ff9b::7f00:1",
-      "2002:7f00:1::",
-      "localhost",
-    ]) {
-      expect(isPublicAddress(address), address).toBe(false)
     }
   })
 })

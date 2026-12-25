@@ -101,6 +101,10 @@ async function fillAccount(key: Key) {
     blocks(text(`${SECRET} anggaran`), block(synced), block(shared)),
     ""
   )
+  const secretFile = await uploadFile(
+    inner,
+    new File([`${SECRET} isi`], "rahasia.txt")
+  )
   const file = await uploadFile(
     inner,
     new File([PNG], "struk.png", { type: "image/png" })
@@ -130,6 +134,8 @@ async function fillAccount(key: Key) {
     task,
     synced,
     shared,
+    file,
+    secretFile,
   }
 }
 
@@ -217,6 +223,25 @@ test("semua kecuali: isinya tidak terbaca dan tidak bisa diubah lewat alat mana 
     }
   }
   await refused("calculate", { formula: `sum([${SECRET} Tagihan.Amount])` })
+
+  // File dan versi lama milik halaman yang tidak boleh dilihat.
+  for (const [tool, input] of [
+    ["read_file", { file: ids.secretFile }],
+    ["read_file", { file: ids.file }],
+    ["page_history", { page: ids.inner }],
+    ["restore_version", { page: ids.inner, version: "x" }],
+    ["add_file", { page: ids.inner, name: "a.txt", text: "x" }],
+  ] as const) {
+    expect(await refused(tool, input)).not.toContain(SECRET)
+  }
+  const note = await ask("add_file", {
+    page: ids.home,
+    name: "a.txt",
+    text: "boleh",
+  })
+  const { 0: address } = note.match(/wekanz-file:[^\s)"]+/)!
+  expect(await ask("read_file", { file: address })).toContain("boleh")
+  expect(await ask("page_history", { page: ids.home })).toContain("- ")
 
   // Yang boleh tetap bisa dipakai, juga baris yang menunjuk ke sana.
   await ask("update_rows", {

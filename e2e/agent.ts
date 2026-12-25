@@ -57,6 +57,20 @@ export function toolsOf(client: Client) {
   }
 }
 
+/** Gambar di jawaban `read_file`, beserta keterangannya. */
+export async function imageOf(client: Client, file: string) {
+  const result = await client.callTool({
+    name: "read_file",
+    arguments: { file },
+  })
+  const [about, image] = result.content as [
+    { text: string },
+    { type: string; data: string; mimeType: string } | undefined,
+  ]
+  expect(image?.type, about.text).toBe("image")
+  return { text: about.text, ...image! }
+}
+
 export const column = (
   id: string,
   name: string,

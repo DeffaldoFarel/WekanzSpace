@@ -29,15 +29,12 @@ type KeyInfo = { id: string; name: string; scope: "read" | "write" }
 
 export function openAccount({
   settings,
-  help,
-  readOnly,
   onRejected,
+  ...about
 }: {
   settings: () => Settings
-  help: string
-  readOnly: string
   onRejected?: () => void
-}): Account {
+} & Pick<Account, "local" | "mostImage" | "help" | "readOnly">): Account {
   const guard = new Guard(send)
   globalThis.fetch = guard.fetch
   let key: KeyInfo | undefined
@@ -115,7 +112,6 @@ export function openAccount({
         console.error(`Perubahan tidak tercatat: ${response.status}`)
       }
     },
-    help,
-    readOnly,
+    ...about,
   }
 }

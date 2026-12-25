@@ -49,7 +49,7 @@ export function whyFixed(column: Column) {
     case "button":
       return "is a button. Use press_button."
     case "file":
-      return "holds files, which only the app can upload."
+      return "holds files. Use add_file with this column."
     default:
       return "is filled in automatically and can’t be changed."
   }

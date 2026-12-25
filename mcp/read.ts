@@ -15,6 +15,7 @@ import { parseCards } from "../src/lib/dashboard"
 import { cachedValues, formulaTester, loadTables } from "../src/lib/databases"
 import { loadContent, type Blocks } from "../src/lib/documents"
 import { fetchFavorites } from "../src/lib/favorites"
+import { fileName } from "../src/lib/file-ref"
 import { FUNCTIONS, type Formula } from "../src/lib/formula"
 import { blocksToMarkdown } from "../src/lib/markdown-page"
 import { controlsIn, formulaText, readFormat } from "../src/lib/page-formulas"
@@ -203,6 +204,27 @@ function listTrash(space: Workspace, limit: number) {
   )
 }
 
+/** Bagian dari tulisan panjang, mulai baris `offset`. */
+export function partOf(body: string[], offset: number) {
+  const start = Math.min(Math.max(1, offset), body.length)
+  let end = start - 1
+  for (let size = 0; end < body.length; end++) {
+    size += body[end].length + 1
+    if (size > MAX_TEXT && end >= start) break
+  }
+  const isLast = end === body.length
+  return {
+    isLast,
+    lines: [
+      ...(start === 1 && isLast
+        ? []
+        : [`Lines ${start}–${end} of ${body.length}:`]),
+      ...body.slice(start - 1, end),
+      ...(isLast ? [] : [`… Continue with offset ${end + 1}.`]),
+    ],
+  }
+}
+
 export async function readPage({
   page: reference,
   offset = 1,
@@ -245,25 +267,13 @@ export async function readPage({
     (p) => p.parent === page.id && !isInTrash(space.pages, p.id)
   )
 
-  const start = Math.min(Math.max(1, offset), body.length)
-  let end = start - 1
-  for (let size = 0; end < body.length; end++) {
-    size += body[end].length + 1
-    if (size > MAX_TEXT && end >= start) break
-  }
-  const whole = start === 1 && end === body.length
+  const part = partOf(body, offset)
   return lines(
     head,
     properties,
     "",
-    body.join("") === ""
-      ? "(The page is empty.)"
-      : [
-          ...(whole ? [] : [`Lines ${start}–${end} of ${body.length}:`]),
-          ...body.slice(start - 1, end),
-        ],
-    end < body.length && `… Continue with offset ${end + 1}.`,
-    end === body.length && [
+    body.join("") === "" ? "(The page is empty.)" : part.lines,
+    part.isLast && [
       ...shownTables(space, blocks),
       ...section(
         "Synced blocks on this page (read them with read_page):",
@@ -303,11 +313,14 @@ async function rowProperties(space: Workspace, page: Page): Promise<string[]> {
       .filter((column) => column.type !== "title")
       .map((column) => {
         const value = getValue(row, column)
-        // ID-nya dibutuhkan untuk membuka baris yang terhubung.
+        const list = Array.isArray(value) ? value : []
+        // ID-nya dibutuhkan untuk membuka baris atau file yang terhubung.
         const shown =
-          column.type === "relation" && Array.isArray(value)
-            ? value.map((id) => `${space.title(id)} (${id})`).join(", ")
-            : cellText(column, row)
+          column.type === "relation"
+            ? list.map((id) => `${space.title(id)} (${id})`).join(", ")
+            : column.type === "file"
+              ? list.map((url) => `${fileName(url)} (${url})`).join(", ")
+              : cellText(column, row)
         return `- [${labels.get(column.id)}]: ${column.error ? `broken: ${column.error}` : shown}`
       }),
   ]

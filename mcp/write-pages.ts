@@ -104,7 +104,7 @@ export async function saveBlocks(
 }
 
 /** Kembalikan isi `before`, selama belum ada yang mengubahnya lagi. */
-const restoreBlocks =
+export const restoreBlocks =
   (space: Workspace, page: Page, before: Blocks, saved: string) => async () => {
     const current = await loadContent(page.id)
     if (current.version !== saved) {
@@ -296,6 +296,27 @@ export async function createNewPage(
   return `Created “${titleOf(newest(id)!)}” (${id})${parent ? ` in “${titleOf(parent)}”` : ""}.`
 }
 
+const appended = (source: string, more: string) =>
+  source ? `${source}\n${more}` : more
+
+/** Tambahkan sebuah blok di akhir halaman. */
+export async function appendBlock(
+  space: Workspace,
+  page: Page,
+  block: Blocks[number],
+  change: Change
+) {
+  const current = await loadContent(page.id)
+  const [before, more] = await Promise.all([
+    pageMarkdown(space, current.value),
+    pageMarkdown(space, [block]),
+  ])
+  const next = fromMarkdown(space, current.value, appended(before, more))
+  const saved = await saveBlocks(space, page, current, next)
+  change.undoWith(restoreBlocks(space, page, current.value, saved))
+  return more
+}
+
 export async function editPage(
   {
     page: reference,
@@ -327,7 +348,7 @@ export async function editPage(
   let next: string
   if (append !== undefined) {
     if (!append.trim()) throw new ToolError("There’s nothing to append.")
-    next = source ? `${source}\n${append}` : append
+    next = appended(source, append)
   } else {
     if (!before || after === undefined) {
       throw new ToolError(

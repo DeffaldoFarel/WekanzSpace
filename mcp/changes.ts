@@ -21,7 +21,8 @@ export class Change {
   }
 }
 
-export type Answer = { text: string; failed?: boolean }
+export type Image = { data: string; mimeType: string }
+export type Answer = { text: string; image?: Image; failed?: boolean }
 /** `changed` menceritakan apa yang berubah; kosong bila tidak ada. */
 export type WriteAnswer = Answer & { changed: string }
 

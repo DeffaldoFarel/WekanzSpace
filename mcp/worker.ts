@@ -29,6 +29,9 @@ const answer = (message: FromWorker) => process.send!(message)
 let settings: Settings
 const account = openAccount({
   settings: () => settings,
+  local: false,
+  // claude.ai menerima sekitar 150.000 huruf per jawaban.
+  mostImage: 140_000,
   help: "WekanzSpace is no longer connected. Ask the user to connect it again.",
   readOnly:
     "Nothing was changed: the user only allowed this app to read. They can connect WekanzSpace again and allow changes.",

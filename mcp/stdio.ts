@@ -31,6 +31,9 @@ function settings() {
 
 const account = openAccount({
   settings,
+  local: true,
+  // Claude Code mengecilkan gambarnya sendiri bila masih terlalu besar.
+  mostImage: 1_000_000,
   help: `WekanzSpace no longer accepts this computer’s key. ${SETUP}`,
   readOnly: `Nothing was changed: this computer’s key can only read. ${SETUP} It asks whether agents may also make changes.`,
 })

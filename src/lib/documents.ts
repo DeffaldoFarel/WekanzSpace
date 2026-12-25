@@ -354,11 +354,13 @@ export async function uploadFile(page: string, file: File): Promise<string> {
   return `${FILE_SCHEME}${record.id}/${encodeURIComponent(String(record.file))}`
 }
 
-export function downloadFile(url: string): Promise<Blob> {
+/** `thumb`: gambarnya dikecilkan server, misalnya "800x800f" untuk memuat. */
+export function downloadFile(url: string, thumb?: string): Promise<Blob> {
   const [id, name] = url.slice(FILE_SCHEME.length).split("/")
-  return fetchPrivateFile(
-    bf.files.getUrl("page_files", id, decodeURIComponent(name))
-  )
+  const file = bf.files.getUrl("page_files", id, decodeURIComponent(name), {
+    thumb,
+  })
+  return fetchPrivateFile(thumb ? `${file}&format=jpeg` : file)
 }
 
 export function resolveFileUrl(url: string): Promise<string> {

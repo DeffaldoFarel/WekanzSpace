@@ -1,0 +1,360 @@
+import { readFile as readFromDisk, realpath, stat } from "node:fs/promises"
+import { basename, isAbsolute } from "node:path"
+import { ClientResponseError } from "@wekanz/baseforge"
+import { bf, errorMessage } from "../src/lib/baseforge"
+import { cachedValues, loadTables, setValues } from "../src/lib/databases"
+import { downloadFile, uploadFile } from "../src/lib/documents"
+import {
+  FILE_SCHEME,
+  fileName,
+  isFileUrl,
+  isImage,
+  withName,
+} from "../src/lib/file-ref"
+import type { Answer, Change, Image } from "./changes"
+import { download, DownloadError } from "./download"
+import { lines, partOf, titleOf } from "./read"
+import { whyFixed } from "./values"
+import { ToolError, Workspace } from "./workspace"
+import { appendBlock, refuseLocked } from "./write-pages"
+
+// Gambar dan file lain di halaman dan di kolom file.
+
+/** Batas yang sama dengan aplikasinya. */
+const MAX_SIZE = 20 * 1024 * 1024
+const TOO_BIG = "Files can be at most 20 MB."
+
+const extensionOf = (name: string) =>
+  name.match(/\.([a-z\d]{1,8})$/i)?.[1].toLowerCase() ?? ""
+const sizeOf = (bytes: number) =>
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+
+// ── Membaca ──────────────────────────────────────────────────────────────────
+
+/** Dari isinya, karena namanya bisa keliru. Hanya yang bisa dilihat Claude. */
+export function imageType(bytes: Buffer): string | undefined {
+  const starts = bytes.toString("latin1", 0, 12)
+  if (starts.startsWith("\x89PNG")) return "image/png"
+  if (starts.startsWith("\xff\xd8\xff")) return "image/jpeg"
+  if (/^GIF8[79]a/.test(starts)) return "image/gif"
+  if (/^RIFF....WEBP$/s.test(starts)) return "image/webp"
+}
+
+const bytesOf = async (blob: Blob) => Buffer.from(await blob.arrayBuffer())
+
+const SMALLER = [1568, 1200, 900, 700, 500, 350, 200]
+
+/** Gambarnya apa adanya, atau dikecilkan server sampai muat di jawaban. */
+async function fitImage(
+  file: string,
+  original: Buffer,
+  most: number
+): Promise<Image> {
+  const fits = (bytes: Buffer): Image | undefined => {
+    const mimeType = imageType(bytes)
+    const data = bytes.toString("base64")
+    return mimeType && data.length <= most ? { data, mimeType } : undefined
+  }
+  let image = fits(original)
+  for (const size of SMALLER) {
+    if (image) return image
+    try {
+      image = fits(await bytesOf(await downloadFile(file, `${size}x${size}f`)))
+    } catch (error) {
+      if (error instanceof ClientResponseError && error.status === 400) break
+      throw error
+    }
+  }
+  if (image) return image
+  throw new ToolError(
+    `“${fileName(file)}” can’t be shown here. JPEG, PNG, GIF, and WebP images can.`
+  )
+}
+
+/** Baris yang sangat panjang dipotong, supaya bisa dibaca per bagian. */
+const wrapped = (text: string) =>
+  text
+    .replaceAll("\r\n", "\n")
+    .split("\n")
+    .flatMap((line) => line.match(/.{1,2000}/gsu) ?? [""])
+
+async function readPdf(name: string, bytes: Buffer): Promise<string[]> {
+  // Pembacanya besar, jadi dimuat saat dibutuhkan saja.
+  const { extractText } = await import("unpdf")
+  let pages: string[]
+  try {
+    pages = (await extractText(new Uint8Array(bytes))).text
+  } catch (error) {
+    throw new ToolError(`“${name}” can’t be read: ${errorMessage(error)}`)
+  }
+  if (pages.every((text) => text.trim() === "")) {
+    throw new ToolError(
+      `“${name}” has ${pages.length} pages but no text in it. It’s probably a scan, which can’t be read here.`
+    )
+  }
+  return pages.flatMap((text, i) => [
+    `--- Page ${i + 1} of ${pages.length} ---`,
+    ...wrapped(text),
+  ])
+}
+
+function readText(bytes: Buffer): string[] | undefined {
+  if (bytes.includes(0)) return
+  try {
+    return wrapped(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
+  } catch {
+    return
+  }
+}
+
+export async function readFile(
+  { file: reference, offset = 1 }: { file: string; offset?: number },
+  mostImage: number
+): Promise<Answer> {
+  const file = reference.trim()
+  if (!isFileUrl(file) || !file.slice(FILE_SCHEME.length).includes("/")) {
+    throw new ToolError(
+      `“${file}” is not a file in WekanzSpace. Give the whole ${FILE_SCHEME}… address that read_page shows.`
+    )
+  }
+  const name = fileName(file)
+  let bytes: Buffer
+  try {
+    bytes = await bytesOf(await downloadFile(file))
+  } catch (error) {
+    if (error instanceof ClientResponseError && error.status === 404) {
+      throw new ToolError(`The file “${name}” doesn’t exist anymore.`)
+    }
+    throw error
+  }
+  const head = `${name}, ${sizeOf(bytes.length)}`
+  if (imageType(bytes) || isImage(file)) {
+    const image = await fitImage(file, bytes, mostImage)
+    const whole = image.data.length === bytes.toString("base64").length
+    return { text: whole ? head : `${head}, shown smaller`, image }
+  }
+  const body = bytes.toString("latin1", 0, 5).startsWith("%PDF-")
+    ? await readPdf(name, bytes)
+    : readText(bytes)
+  if (!body) {
+    throw new ToolError(
+      `${head}: this kind of file can’t be read here. Images, PDFs, and text files can.`
+    )
+  }
+  return { text: lines(head, "", partOf(body, offset).lines) }
+}
+
+// ── Menambah ─────────────────────────────────────────────────────────────────
+
+type Source = { name: string; bytes: Buffer }
+
+/** Nama untuk alamat yang tidak menyebutkan jenisnya. */
+const EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+  "text/csv": "csv",
+  "text/plain": "txt",
+}
+
+const decoded = (text: string) => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+/** Nama yang aman, dengan akhiran dari sumbernya bila belum ada. */
+export function cleanName(wanted: string, source = "") {
+  const name = wanted
+    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, "-")
+    .replace(/^[\s.-]+|[\s.]+$/g, "")
+  const extension = extensionOf(name) || extensionOf(source)
+  const base = extensionOf(name) ? name.slice(0, -extension.length - 1) : name
+  const kept = [...base].slice(0, 100).join("") || "file"
+  return extension ? `${kept}.${extension}` : kept
+}
+
+async function fromUrl(url: string): Promise<Source> {
+  try {
+    const got = await download(url.trim(), {
+      most: MAX_SIZE,
+      timeout: 60_000,
+      redirects: 5,
+    })
+    const type = got.headers["content-type"]?.split(";")[0].trim() ?? ""
+    if (type === "text/html") {
+      throw new ToolError(
+        "That address opens a web page, not a file. Use the address of the file itself."
+      )
+    }
+    const given = got.headers["content-disposition"]?.match(
+      /filename\*=UTF-8''([^;]+)|filename="?([^";]+)/i
+    )
+    const last = new URL(got.url).pathname.split("/").at(-1)!
+    const name = cleanName(decoded(given?.[1] ?? given?.[2] ?? last))
+    const extension = EXTENSIONS[imageType(got.body) ?? type]
+    return {
+      name: extensionOf(name) || !extension ? name : `${name}.${extension}`,
+      bytes: got.body,
+    }
+  } catch (error) {
+    if (error instanceof ToolError) throw error
+    const reason =
+      error instanceof DownloadError
+        ? error.message === "Too big."
+          ? TOO_BIG
+          : error.message
+        : "The address can’t be reached."
+    throw new ToolError(`The file couldn’t be downloaded. ${reason}`)
+  }
+}
+
+/**
+ * Agennya mungkin tidak boleh membaca semua yang ada di komputer ini. Yang bisa
+ * diunggah hanya dokumen dan media, bukan kunci atau pengaturan.
+ */
+const FROM_DISK = new Set(
+  "jpg jpeg png gif webp avif bmp pdf txt md csv tsv doc docx xls xlsx ppt pptx odt ods zip mp3 wav m4a mp4 webm mov".split(
+    " "
+  )
+)
+
+export async function fromDisk(path: string): Promise<Source> {
+  // Alamat jaringan akan membuat Windows mengirim login ke komputer lain.
+  if (!isAbsolute(path) || /^[\\/]{2}/.test(path)) {
+    throw new ToolError("Give the full path of a file on this computer.")
+  }
+  let real: string
+  let size: number
+  try {
+    real = await realpath(path)
+    const about = await stat(real)
+    if (!about.isFile()) throw new Error()
+    size = about.size
+  } catch {
+    throw new ToolError(`There’s no file at “${path}”.`)
+  }
+  const hidden = real.split(/[\\/]/).some((part) => part.startsWith("."))
+  if (hidden || !FROM_DISK.has(extensionOf(real))) {
+    throw new ToolError(
+      "Only documents, images, audio, and video can be added from this computer, and nothing from hidden folders. The user can upload other files in the app."
+    )
+  }
+  if (size > MAX_SIZE) throw new ToolError(TOO_BIG)
+  return { name: basename(real), bytes: await readFromDisk(real) }
+}
+
+const blockType = (name: string) =>
+  isImage(name)
+    ? "image"
+    : /\.(mp4|webm)$/i.test(name)
+      ? "video"
+      : /\.(mp3|wav)$/i.test(name)
+        ? "audio"
+        : "file"
+
+export async function addFile(
+  {
+    page: reference,
+    column: wanted,
+    name,
+    url,
+    text,
+    path,
+  }: {
+    page: string
+    column?: string
+    name?: string
+    url?: string
+    text?: string
+    path?: string
+  },
+  change: Change
+): Promise<string> {
+  const space = await Workspace.open()
+  const page = space.page(reference)
+  if (space.isTable(page.id)) {
+    throw new ToolError(
+      `“${titleOf(page)}” is a table. Give one of its rows, with column for a file column.`
+    )
+  }
+  refuseLocked(space, page)
+  const table = space.isTable(page.parent) ? page.parent! : undefined
+  if (wanted !== undefined && !table) {
+    throw new ToolError(
+      `“${titleOf(page)}” is not a row, so it has no columns.`
+    )
+  }
+  const column = wanted === undefined ? undefined : space.column(table!, wanted)
+  if (column && (column.type !== "file" || column.error)) {
+    throw new ToolError(
+      column.error
+        ? `[${column.name}] ${whyFixed(column)}`
+        : `[${column.name}] is not a file column.`
+    )
+  }
+
+  if ([url, text, path].filter((given) => given !== undefined).length !== 1) {
+    throw new ToolError(
+      `Give one source: url${path === undefined ? "" : ", path"} or text.`
+    )
+  }
+  let source: Source
+  if (text !== undefined) {
+    if (!name || !extensionOf(name)) {
+      throw new ToolError("Give a name with its kind, such as notes.csv.")
+    }
+    source = { name, bytes: Buffer.from(text, "utf8") }
+  } else {
+    source = url !== undefined ? await fromUrl(url) : await fromDisk(path!)
+  }
+  const { bytes } = source
+  if (bytes.length === 0) throw new ToolError("The file is empty.")
+  if (bytes.length > MAX_SIZE) throw new ToolError(TOO_BIG)
+
+  const full = cleanName(name ?? source.name, source.name)
+  const uploaded = await uploadFile(
+    page.id,
+    new File([new Uint8Array(bytes)], full)
+  )
+  const about = `“${full}” (${sizeOf(bytes.length)})`
+  try {
+    if (!column) {
+      const type = blockType(full)
+      const block = { type, props: { url: uploaded, name: full, caption: "" } }
+      const markdown = await appendBlock(space, page, block as never, change)
+      return lines(
+        `Added ${about} at the end of “${titleOf(page)}” (${page.id}):`,
+        markdown,
+        "To place it elsewhere, move that line with edit_page."
+      )
+    }
+    const file = withName(uploaded, full)
+    const filesNow = () => {
+      const value = cachedValues(table!, page.id)?.[column.id]
+      return Array.isArray(value) ? value : []
+    }
+    await loadTables([table!])
+    setValues(table!, page.id, { [column.id]: [...filesNow(), file] })
+    change.undoWith(async () => {
+      await loadTables([table!])
+      const left = filesNow().filter((other) => other !== file)
+      setValues(table!, page.id, { [column.id]: left.length > 0 ? left : null })
+    })
+    return `Added ${about} to [${column.name}] of “${titleOf(page)}” (${page.id}): ${file}`
+  } catch (error) {
+    // Belum tampil di mana pun.
+    const id = uploaded.slice(FILE_SCHEME.length).split("/")[0]
+    await bf
+      .collection("page_files")
+      .delete(id)
+      .catch(() => {})
+    throw error
+  }
+}
