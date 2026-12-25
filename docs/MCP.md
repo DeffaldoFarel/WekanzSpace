@@ -140,7 +140,7 @@ Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, 
 
 ### 4. Login dan pemasangan di VPS
 
-Kodenya selesai dan sudah diuji. BaseForge dan servernya sudah berjalan di VPS sejak 25 Desember 2026, tetapi **belum bisa dibuka dari luar**: alamatnya di DNS dan dua koleksi barunya belum ditambahkan.
+Kodenya selesai dan sudah diuji. BaseForge dan servernya sudah berjalan di VPS sejak 25 Desember 2026, tetapi **belum bisa dibuka dari luar**: alamatnya belum ada di DNS.
 
 - Login dan izin lewat browser, meniru dashboard lama, dengan pilihan **hanya membaca** atau **membaca dan menulis**.
 - Pendaftaran aplikasi lewat CIMD, dan cara lama (DCR) sebagai cadangan karena sudah ditinggalkan di MCP 2026-07-28.
