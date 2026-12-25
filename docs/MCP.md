@@ -20,7 +20,7 @@ Agen bekerja pada data yang sama dengan aplikasinya, dan jawabannya sama dengan 
 | Simpan data, isi halaman, dan tombol (`databases.ts`, `documents.ts`, `buttons.ts`) | ✅ Berjalan di Node dengan kunci API pribadi, dan diuji di `e2e/headless.spec.ts` |
 | Isi halaman ke Markdown dan sebaliknya | ✅ Pengubah buatan sendiri tanpa DOM: `markdown-text.ts`, `markdown-page.ts`, dan `markdown-merge.ts` |
 | Server MCP dashboard lama | ✅ Halaman login, izin, cabut akses, pembatas laju, dan antrean tulis bisa dicontoh |
-| Kunci API BaseForge | 🟡 Kunci pribadi sudah dibuat dan diuji di komputer ini, belum dipasang di VPS |
+| Kunci API BaseForge | ✅ Kunci pribadi sudah dipasang di VPS sejak 25 Desember 2026 |
 
 ## Keputusan rancangan
 
@@ -73,7 +73,7 @@ Isi tombol dan halaman ringkasan tidak ditulis di sini, dan dikenali lagi dari I
 
 ### 2. Membaca, di komputer sendiri 🟡
 
-Alatnya sudah jadi dan lolos uji dengan BaseForge lokal. Yang tersisa: mencobanya pada Finance dan Overview yang asli, setelah BaseForge di VPS mengenal kunci API pribadi.
+Alatnya sudah jadi dan lolos uji dengan BaseForge lokal. BaseForge di VPS juga sudah mengenal kunci API pribadi. Yang tersisa: mencobanya pada Finance dan Overview yang asli.
 
 | Alat | Kegunaan |
 | --- | --- |
@@ -154,7 +154,7 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 
 ## Yang dibutuhkan dari pemilik
 
-- **Tahap 2:** memasang versi baru BaseForge di VPS, karena kunci pribadi belum ada di sana.
+- **Tahap 2:** membuat kuncinya dengan `npm run mcp:key`, karena kata sandinya hanya diketik pemilik.
 - **Tahap 4:** satu alamat baru yang mengarah ke VPS, dan izin memasang server MCP di sana.
 - **Tahap 4:** kata sandi akun yang kuat, karena akunnya jadi bisa dibuka dari luar lewat agen.
 
