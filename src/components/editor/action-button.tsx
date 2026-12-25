@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { createReactBlockSpec } from "@blocknote/react"
 import { useNavigate } from "@tanstack/react-router"
 import { MousePointerClickIcon, SettingsIcon } from "lucide-react"
@@ -39,6 +39,7 @@ function ActionButton({
   const [busy, setBusy] = useState(false)
   const configured = settings.label !== ""
   const [open, setOpen] = useState(editable && !configured)
+  const anchor = useRef<HTMLSpanElement>(null)
 
   const run = async () => {
     setBusy(true)
@@ -54,15 +55,27 @@ function ActionButton({
 
   return (
     <div className="flex items-center gap-1">
-      <Button
-        variant="outline"
-        disabled={!editable || !configured || busy}
-        onClick={() => void run()}
+      {/* Tombol yang sedang mati tidak menerima klik kanan; bungkusnya ya. */}
+      <span
+        ref={anchor}
+        title={editable ? "Right-click to edit" : undefined}
+        onContextMenu={(event) => {
+          if (!editable) return
+          event.preventDefault()
+          setOpen(true)
+        }}
       >
-        <MousePointerClickIcon /> {settings.label || "New button"}
-      </Button>
+        <Button
+          variant="outline"
+          disabled={!editable || busy}
+          onClick={() => (configured ? void run() : setOpen(true))}
+        >
+          <MousePointerClickIcon /> {settings.label || "New button"}
+        </Button>
+      </span>
       {editable && (
         <Popover open={open} onOpenChange={setOpen}>
+          {/* Layar sentuh tidak selalu punya klik kanan. */}
           <PopoverTrigger
             render={
               <Button
@@ -70,12 +83,13 @@ function ActionButton({
                 size="icon-sm"
                 aria-label={`Edit button ${settings.label}`.trim()}
                 title="Edit button"
+                className="hidden pointer-coarse:inline-flex"
               />
             }
           >
             <SettingsIcon />
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-72">
+          <PopoverContent anchor={anchor} align="start" className="w-72">
             <SettingsForm
               settings={settings}
               onSave={(next) => {

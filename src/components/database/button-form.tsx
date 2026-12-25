@@ -64,10 +64,12 @@ export function ButtonForm({
   /** Tombol yang diubah; tanpa ini, tombol baru dibuat. */
   column?: Column
   onClose: () => void
-  onSave: (steps: Step[]) => void
+  /** `label` menjadi nama kolomnya; kosong untuk tombol baru. */
+  onSave: (steps: Step[], label?: string) => void
 }) {
   const tables = useTables()
   const columns = tables.columns(databaseId)
+  const [label, setLabel] = useState(column?.name)
   const [steps, setSteps] = useState(() =>
     (column?.steps?.length ? column.steps : [newStep("fill")]).map((step) => ({
       key: crypto.randomUUID(),
@@ -99,6 +101,15 @@ export function ButtonForm({
           name.
         </DialogDescription>
       </div>
+      {label !== undefined && (
+        <Field label="Label">
+          <Input
+            maxLength={100}
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+        </Field>
+      )}
       {steps.map(({ key, step }, index) => (
         <section
           key={key}
@@ -164,7 +175,12 @@ export function ButtonForm({
       <Actions
         onClose={onClose}
         disabled={!ready}
-        onClick={() => onSave(steps.map(({ step }) => step))}
+        onClick={() =>
+          onSave(
+            steps.map(({ step }) => step),
+            label?.trim() || column?.name
+          )
+        }
       >
         Save
       </Actions>

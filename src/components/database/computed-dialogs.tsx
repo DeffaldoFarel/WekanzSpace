@@ -345,7 +345,9 @@ function ButtonColumnForm(props: Props) {
       databaseId={props.databaseId}
       column={props.column}
       onClose={props.onClose}
-      onSave={(steps) => save("Button", { type: "button", steps })}
+      onSave={(steps, name) =>
+        save("Button", { type: "button", steps, ...(name && { name }) })
+      }
     />
   )
 }

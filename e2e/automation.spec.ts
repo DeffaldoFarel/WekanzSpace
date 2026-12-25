@@ -104,8 +104,25 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await expect(cell(page, "Kali", "Cat")).toHaveText("3")
   await expectSaved(page)
 
-  // Menghapus kolomnya ikut merapikan aturannya.
+  // Klik kanan mengatur tombolnya, tanpa menekannya.
   await page.goto(table)
+  await page
+    .getByRole("button", { name: "Beres, Cat" })
+    .click({ button: "right" })
+  await expect(dialog.getByLabel("Label")).toHaveValue("Beres")
+  await dialog.getByLabel("Label").fill("Selesaikan")
+  await dialog
+    .getByRole("group", { name: "Kali value" })
+    .getByLabel("Value", { exact: true })
+    .fill("10")
+  await dialog.getByRole("button", { name: "Save" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(cell(page, "Kali", "Cat")).toHaveText("3")
+  await page.getByRole("button", { name: "Selesaikan, Cat" }).click()
+  await expect(cell(page, "Kali", "Cat")).toHaveText("13")
+  await expectSaved(page)
+
+  // Menghapus kolomnya ikut merapikan aturannya.
   await expect(page.getByRole("button", { name: "Automations" })).toContainText(
     "1"
   )
@@ -247,6 +264,17 @@ test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
     name: "Catatan hari ini",
     exact: true,
   })
+  // Pengaturannya dibuka dengan klik kanan, tanpa ikon di sebelahnya.
+  await expect(page.getByRole("button", { name: /^Edit button/ })).toHaveCount(
+    0
+  )
+  await button.click({ button: "right" })
+  await expect(page).toHaveURL(home)
+  await expect(page.getByLabel("Button label")).toBeFocused()
+  await expect(page.getByLabel("Button label")).toHaveValue("Catatan hari ini")
+  await page.keyboard.press("Escape")
+  await expect(page.getByLabel("Button label")).toHaveCount(0)
+
   await button.click()
   await expect(page).not.toHaveURL(home)
   const note = page.url()
@@ -260,6 +288,10 @@ test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
 
   await page.goto(home)
   await insert()
+  // Yang ditutup sebelum diatur masih bisa diatur dengan menekannya.
+  await page.keyboard.press("Escape")
+  await expect(page.getByLabel("Button label")).toHaveCount(0)
+  await page.getByRole("button", { name: "New button" }).click()
   await page.getByLabel("Button label").fill("Ide baru")
   await page.getByLabel("When clicked").selectOption("row")
   await page
