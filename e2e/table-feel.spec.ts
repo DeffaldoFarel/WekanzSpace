@@ -74,9 +74,15 @@ test("baris dibuka di panel samping, lalu diperbesar", async ({ page }) => {
   const table = await createTable(page, "Buku")
   await addRow(page, "Satu")
   await addRow(page, "Dua")
+  // Panelnya melayang: tabel di bawahnya tidak menyempit.
+  const wide = () => titleBox(page).first().boundingBox()
+  const before = await wide()
   await cell(page, "Name", "Satu").hover()
   await page.getByRole("link", { name: "Open Satu" }).click()
   await expect(titleBox(panel(page))).toHaveValue("Satu")
+  expect(await wide()).toEqual(before)
+  const side = (await panel(page).boundingBox())!
+  expect(before!.x + before!.width).toBeGreaterThan(side.x)
   await expect(rowNames(page)).toHaveText(["Satu", "Dua"])
 
   // Isi panel dan tabelnya selalu sama.

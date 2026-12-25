@@ -200,7 +200,8 @@ function Workspace() {
       )}
       <div
         data-sidebar={sidebar ? "open" : "closed"}
-        className="group/main relative min-w-0 flex-1"
+        // Menu dan pegangan di halaman tidak menembus panel baris di atasnya.
+        className="group/main relative isolate min-w-0 flex-1"
       >
         {!sidebar && (
           <Button

@@ -89,7 +89,10 @@ export function HomePage() {
   )
 }
 
-/** Baris yang dibuka dari sebuah tabel, di samping halaman tabelnya. */
+/**
+ * Baris yang dibuka dari sebuah tabel. Melayang di atas halaman tabelnya, yang
+ * lebarnya tidak berubah dan bagian yang terlihat tetap bisa dipakai.
+ */
 export function RowPanel() {
   const { pageId } = useParams({ strict: false })
   const row = useOpenedRow()
@@ -116,7 +119,7 @@ export function RowPanel() {
   return (
     <aside
       aria-label="Opened row"
-      className="fixed inset-y-0 right-0 z-20 w-full overflow-y-auto border-l bg-background lg:static lg:w-[45%] lg:max-w-3xl lg:shrink-0"
+      className="fixed inset-y-0 right-0 z-20 w-full animate-in overflow-y-auto overscroll-contain border-l bg-background shadow-2xl duration-150 fade-in-0 slide-in-from-right-8 motion-reduce:animate-none lg:w-[45%] lg:max-w-3xl"
     >
       <PageView
         key={page.id}
