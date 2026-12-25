@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createReactInlineContentSpec } from "@blocknote/react"
 import { FormatSettings } from "@/components/database/column-settings"
 import { FormulaEditor } from "@/components/database/formula-editor"
@@ -146,6 +146,7 @@ function FormulaView({
   const [open, setOpen] = useState(
     () => editable && !source && isFresh(NEW_FORMULA)
   )
+  const shownRef = useRef<HTMLSpanElement>(null)
   useEffect(() => void forgetFresh(NEW_FORMULA), [])
   const { text, error } = useResult(source, controls, format)
   const shown = !source
@@ -170,16 +171,33 @@ function FormulaView({
   }
   return (
     <span contentEditable={false}>
-      <button
-        type="button"
+      {/* Bukan <button>: isinya tidak bisa berlanjut ke baris berikutnya. */}
+      <span
+        ref={shownRef}
+        role="button"
+        tabIndex={0}
         aria-label={source ? `Formula: ${shown}` : "New formula"}
         onClick={() => setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return
+          event.preventDefault()
+          setOpen(true)
+        }}
         {...props}
       >
         {shown}
-      </button>
+      </span>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
+        <DialogContent
+          // Kecuali pengguna sudah berpindah selama dialognya memudar.
+          finalFocus={() => {
+            const at = document.activeElement
+            const free =
+              !at || at === document.body || at.closest("[role=dialog]")
+            return free ? shownRef.current : false
+          }}
+          className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg"
+        >
           <FormulaDialog
             source={source}
             format={format}

@@ -128,7 +128,7 @@ async function reading(
         )
       }
       const value = reader.evaluate({ table, page }, formula, button)
-      return resultValue(column, value, formula.type)
+      return resultValue(column, value, formula.type, formula.format)
     }
   return { tables, reader, calculate }
 }

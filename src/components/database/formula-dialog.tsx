@@ -105,10 +105,10 @@ function preview(
     return `Matches ${matching} of ${pages.length} rows${when}.`
   }
   const value = reader.evaluate({ table, page: first }, formula, place)
-  const result = resultValue(expected, value, formula.type)
+  const result = resultValue(expected, value, formula.type, formula.format)
   if (result === undefined) {
     return `For “${title(first)}”: no option is called “${formatValue(
-      { id: "", name: "", type: formula.type },
+      { id: "", name: "", type: formula.type, format: formula.format },
       value
     )}”.`
   }

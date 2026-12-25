@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { formulaText } from "./page-formulas"
 import type { Page } from "./page-tree"
 import { footerText } from "./summary"
 import {
@@ -356,6 +357,67 @@ test("format angka terbawa sampai ke hitungannya", () => {
   expect(
     text("sum", { ...harga, format: { style: "percent" } }, [40, 70])
   ).toBe("110")
+})
+
+test("tahun ditulis tanpa pemisah ribuan", () => {
+  const tables = new Tables(
+    [
+      {
+        id: "buku",
+        columns: [
+          title,
+          { id: "tgl", name: "Terbit", type: "date" },
+          { id: "thn", name: "Tahun", type: "formula", formula: "year({tgl})" },
+          { id: "lagi", name: "Lagi", type: "formula", formula: "{thn} + 1" },
+        ],
+      },
+    ],
+    ["buku", "A", "B"].map((id) => ({
+      ...pages[0],
+      id,
+      title: id,
+      parent: id === "buku" ? null : "buku",
+      trashedAt: null,
+    }))
+  )
+  const dates: Values = { A: "1998-05-01", B: "2024-02-03" }
+  const reader = tables.reader((_, id) => ({ tgl: dates[id] }), "2026-12-25")
+  const text = (source: string) =>
+    formulaText(tables.pageFormula(source, []), reader, [])
+
+  expect(text("year(today())")).toBe("2026")
+  expect(text("year(today()) + 1")).toBe("2027")
+  expect(text("1 + year(today())")).toBe("2027")
+  expect(text('"Laporan " + year(today())')).toBe("Laporan 2026")
+  expect(text("if(1 > 2, 5, year(today()))")).toBe("2026")
+  // Selisih dan jumlah dua tahun adalah angka biasa.
+  expect(text("year(today()) - year(today()) + 1500")).toBe("1,500")
+  expect(text("year(today()) + year(today())")).toBe("4,052")
+  expect(text("2026")).toBe("2,026")
+  // Lewat kolom, daftar, dan fungsi yang memilih salah satunya.
+  expect(text("max({buku/thn})")).toBe("2024")
+  expect(text("sum({buku/thn})")).toBe("4,022")
+  expect(text('lookup({buku/lagi}, {buku/title} = "A")')).toBe("1999")
+  expect(text("join(sort({buku/thn}))")).toBe("1998, 2024")
+  expect(text("first(list(year(today())))")).toBe("2026")
+  expect(text("join(map({buku/tgl}, year(item)))")).toBe("1998, 2024")
+  expect(text("contains({buku/thn}, 2024)")).toBe("Yes")
+  expect(text('contains({buku/thn}, "2024")')).toBe("Yes")
+
+  const columns = tables.columns("buku")
+  const row = reader.row("buku", tables.rowPages("buku")[0])
+  expect(columns.slice(2).map((c) => formatValue(c, row.values[c.id]))).toEqual(
+    ["1998", "1999"]
+  )
+  const column = columns[2]
+  expect(footerText("max", column, [1998, 2024])?.text).toBe("2024")
+  expect(footerText("average", column, [1998, 2024])?.text).toBe("2011")
+  // Format yang dipilih pengguna tetap didahulukan.
+  expect(
+    formulaText(tables.pageFormula("year(today())", []), reader, [], {
+      style: "percent",
+    })
+  ).toBe("2,026%")
 })
 
 test("rumus membaca tabel lain, mengikuti salinan dan sampahnya", () => {

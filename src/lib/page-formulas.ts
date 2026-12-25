@@ -38,7 +38,7 @@ export function formulaText(
     name: "",
     type: "formula",
     result: formula.type,
-    format,
+    format: format ?? formula.format,
   }
   return formatValue(
     column,

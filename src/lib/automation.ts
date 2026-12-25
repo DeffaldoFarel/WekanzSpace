@@ -71,12 +71,13 @@ export function acceptsResult({ type }: Column, result: Formula["type"]) {
 export function resultValue(
   column: Column,
   value: Value,
-  result: Formula["type"]
+  result: Formula["type"],
+  format?: Formula["format"]
 ): Value | undefined {
   if (!acceptsResult(column, result)) return undefined
   if (value === null) return column.type === "checkbox" ? false : null
   if (column.type === result) return value
-  const text = formatValue({ id: "", name: "", type: result }, value)
+  const text = formatValue({ id: "", name: "", type: result, format }, value)
   if (column.type !== "select" && column.type !== "multi") return text
   // Nama yang tidak dikenal tidak boleh mengosongkan selnya.
   return textReader(column, true).read(text).value ?? undefined

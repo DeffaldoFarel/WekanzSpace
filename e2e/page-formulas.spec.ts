@@ -103,6 +103,60 @@ test("kontrol di tulisan menggerakkan rumus", async ({ page }) => {
   await expect(result(page)).toHaveText("$150")
 })
 
+test("hasil yang panjang mengalir bersama kalimatnya", async ({ page }) => {
+  await signIn(page)
+  await createPage(page, "Panjang", "Isi: ")
+  await insert(page, "formula", "Formula")
+  const words = Array.from({ length: 40 }, (_, i) => `kata${i}`).join(" ")
+  await writeFormula(page, `"${words}"`)
+  await saveFormula(page)
+  await expect(result(page)).toHaveText(words)
+  await toEnd(page)
+  await page.keyboard.type(" selesai")
+
+  // Mulai di baris "Isi:", dan tulisan sesudahnya di baris terakhirnya.
+  const lines = await result(page).evaluate((element) => {
+    const rects = [...element.getClientRects()]
+    const walk = document.createTreeWalker(
+      element.closest(".bn-inline-content")!,
+      NodeFilter.SHOW_TEXT
+    )
+    const topOf = (word: string) => {
+      walk.currentNode = walk.root
+      while (walk.nextNode()) {
+        const at = walk.currentNode.textContent!.indexOf(word)
+        if (at < 0) continue
+        const range = document.createRange()
+        range.setStart(walk.currentNode, at)
+        range.setEnd(walk.currentNode, at + word.length)
+        return range.getBoundingClientRect().top
+      }
+      return NaN
+    }
+    return {
+      count: rects.length,
+      before: Math.abs(topOf("Isi:") - rects[0].top),
+      after: Math.abs(topOf("selesai") - rects.at(-1)!.top),
+    }
+  })
+  expect(lines.count).toBeGreaterThan(1)
+  expect(lines.before).toBeLessThan(8)
+  expect(lines.after).toBeLessThan(8)
+
+  // Tetap bisa dibuka dengan papan ketik, dan fokusnya kembali.
+  await result(page).focus()
+  await page.keyboard.press("Enter")
+  await expect(dialog(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(result(page)).toBeFocused()
+  await page.keyboard.type("x")
+  await expect(editor(page).locator(".bn-inline-content").first()).toHaveText(
+    `Isi: ${words} selesai`
+  )
+  await expectSaved(page)
+})
+
 test("semua jenis kontrol terbaca oleh rumus", async ({ page }) => {
   await signIn(page)
   await createPage(page, "Kontrol", "Isian ")

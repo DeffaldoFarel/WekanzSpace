@@ -166,6 +166,7 @@ describe("rumus di isian", () => {
     expect(resultValue(barang[1], 5, "number")).toBe(5)
     expect(resultValue(barang[1], "5", "text")).toBeUndefined()
     expect(resultValue(jual[1], 1234, "number")).toBe("1,234")
+    expect(resultValue(jual[1], 2026, "number", { style: "year" })).toBe("2026")
     const centang: Column = { id: "c", name: "C", type: "checkbox" }
     expect(resultValue(centang, null, "checkbox")).toBe(false)
   })

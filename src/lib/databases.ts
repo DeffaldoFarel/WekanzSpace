@@ -374,7 +374,7 @@ function calculator(database: string, page: Page): Calculate {
       cachedVersion
     )
     const value = reader.evaluate({ table: database, page }, formula)
-    return resultValue(column, value, formula.type)
+    return resultValue(column, value, formula.type, formula.format)
   }
 }
 

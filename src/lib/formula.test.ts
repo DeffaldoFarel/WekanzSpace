@@ -18,13 +18,13 @@ const cells: Record<string, [FormulaType, Value]> = {
   label: ["list", ["Seni", "Kota"]],
 }
 const run = (source: string) =>
-  compile(source, (id) => cells[id][0]).run({
+  compile(source, (id) => ({ type: cells[id][0] })).run({
     read: (id) => cells[id][1],
     today: "2026-12-24",
   })
 const error = (source: string) => {
   try {
-    compile(source, (id) => cells[id][0])
+    compile(source, (id) => ({ type: cells[id][0] }))
   } catch (e) {
     return (e as Error).message
   }
@@ -57,7 +57,9 @@ test("syarat, logika, dan perbandingan", () => {
   expect(run("{kosong} < 5")).toBe(false)
   expect(run('jika({lunas}, 5, "-")')).toBe("5")
   expect(run("jika(salah, 5)")).toBeNull()
-  expect(compile("jika(benar, 5, kosong)", () => "text").type).toBe("number")
+  expect(compile("jika(benar, 5, kosong)", () => ({ type: "text" })).type).toBe(
+    "number"
+  )
   // Nama Inggris dan Indonesia sama-sama diterima.
   expect(run("if(not false and true, round(1.6), 0)")).toBe(2)
 })
@@ -205,7 +207,7 @@ describe("tabel lain", () => {
     ...cells,
     nama: ["text", "Ani"],
   }
-  const typeOf = (id: string) => (orders[id] ?? own[id])[0]
+  const typeOf = (id: string) => ({ type: (orders[id] ?? own[id])[0] })
   const calculate = (source: string) =>
     compile(source, typeOf).run({
       read: (id) => own[id][1],

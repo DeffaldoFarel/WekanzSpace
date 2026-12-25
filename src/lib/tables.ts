@@ -294,7 +294,12 @@ export class Tables {
       const formula = this.compile(column.formula ?? "", needs, (id) =>
         this.use(table, id, needs)
       )
-      return { column: { ...column, result: formula.type }, formula, needs }
+      const format = column.format ?? formula.format
+      return {
+        column: { ...column, result: formula.type, format },
+        formula,
+        needs,
+      }
     }
     return { column, needs }
   }
@@ -317,7 +322,10 @@ export class Tables {
       if (used.type === "button") {
         throw new FormulaError(`The “${used.name}” button has no actions.`)
       }
-      return formulaType(used)
+      return {
+        type: formulaType(used),
+        year: used.format?.style === "year",
+      }
     })
   }
 

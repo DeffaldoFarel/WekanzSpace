@@ -10,7 +10,7 @@ import {
   shiftRange,
   timeOf,
 } from "./calendar"
-import { parseNumber } from "./number-format"
+import { parseNumber, type NumberFormat } from "./number-format"
 import { formatValue, uniqueName, type Column, type Value } from "./table"
 
 // Bahasa rumus kecil. Jenis tiap bagian diperiksa saat rumusnya ditulis, jadi
@@ -51,37 +51,44 @@ type Context = {
   item?: Scalar
   index?: number
 }
-type Node = {
+type Kind = {
   type: FormulaType
   /** Jenis tiap isinya, untuk daftar. */
   item?: ItemType
+  /** Angkanya, atau tiap isi daftarnya, adalah tahun: 2026, bukan 2,026. */
+  year?: boolean
+}
+type Node = Kind & {
   /** Untuk teks yang ditulis langsung di rumusnya. */
   literal?: string
   run: (context: Context) => Result
 }
 export type Formula = {
   type: "number" | "text" | "date" | "checkbox"
+  /** Cara menulis hasilnya, bila pengguna tidak memilih. */
+  format?: NumberFormat
   run: (context: Context) => Value
 }
 
 // ── Nilai ────────────────────────────────────────────────────────────────────
 
 const numberColumn: Column = { id: "", name: "", type: "number" }
+const yearColumn: Column = { ...numberColumn, format: { style: "year" } }
 
-function toText(
-  value: Result,
-  type: FormulaType,
-  item: ItemType = "text"
-): string {
+function toText(value: Result, { type, item = "text", year }: Kind): string {
   if (value === null) return ""
-  if (Array.isArray(value)) return value.map((v) => toText(v, item)).join(", ")
+  if (Array.isArray(value)) {
+    return value.map((v) => toText(v, { type: item, year })).join(", ")
+  }
   if (typeof value === "boolean") return value ? "Yes" : "No"
-  if (typeof value === "number") return formatValue(numberColumn, value)
+  if (typeof value === "number") {
+    return formatValue(year ? yearColumn : numberColumn, value)
+  }
   return type === "date" ? formatRange(value) : value
 }
 const asText = (node: Node): Node => ({
   type: "text",
-  run: (context) => toText(node.run(context), node.type, node.item),
+  run: (context) => toText(node.run(context), node),
 })
 
 const lower = (value: Result) => String(value).toLocaleLowerCase("en")
@@ -167,6 +174,7 @@ const over =
     const nodes = args.map((arg) => expectNumbers(arg, name))
     return {
       type: "number",
+      year: calculate !== total && nodes.some((node) => node.year),
       run: (context) => {
         const numbers = nodes
           .flatMap((node) => node.run(context))
@@ -186,9 +194,10 @@ function unify(a: Node, b: Node): [Node, Node] {
   return same ? [a, b] : [asText(a), asText(b)]
 }
 const typeOfBoth = (a: Node, b: Node) => (a.type === "empty" ? b.type : a.type)
-const kindOfBoth = (a: Node, b: Node): Pick<Node, "type" | "item"> => ({
+const kindOfBoth = (a: Node, b: Node): Kind => ({
   type: typeOfBoth(a, b),
   item: a.type === "empty" || a.item === "empty" ? b.item : a.item,
+  year: a.year || b.year,
 })
 
 /** Jenis isi sebuah daftar. Pilihan dan relasi dibaca lewat namanya. */
@@ -287,6 +296,7 @@ const overRows =
     })
     return {
       type: "number",
+      year: calculate !== total && args.some(({ node }) => node.year),
       run: remember(args, (context) => {
         const numbers: number[] = []
         for (const read of readers) {
@@ -310,6 +320,7 @@ const overMatches =
     const condition = conditionOf(args[1], name)
     return {
       type: "number",
+      year: calculate !== total && value.year,
       run: remember(args, (context) => {
         const numbers: number[] = []
         visit(context, (row) => {
@@ -334,8 +345,7 @@ function asList(arg: Argument, name: string): Node {
   if (foreign.length > 0) {
     const visit = eachRow([arg], name)
     return {
-      type: "list",
-      item: itemOf(node),
+      ...sameList(node),
       run: remember([arg], (context) => {
         const items: Scalar[] = []
         visit(context, (row) => {
@@ -358,7 +368,7 @@ const present = (value: Result): Scalar[] =>
 /** Fungsi atas isi satu daftar, dengan isian lainnya sebagai satu nilai. */
 const overList =
   (
-    kind: (list: Node) => Pick<Node, "type" | "item">,
+    kind: (list: Node) => Kind,
     calculate: (items: Scalar[], others: Result[], list: Node) => Result,
     ...params: FormulaType[]
   ): Build =>
@@ -375,8 +385,12 @@ const overList =
         ),
     }
   }
-const sameList = (list: Node) => ({ type: "list" as const, item: itemOf(list) })
-const oneItem = (list: Node) => ({ type: itemOf(list) })
+const sameList = (list: Node) => ({
+  type: "list" as const,
+  item: itemOf(list),
+  year: list.year,
+})
+const oneItem = (list: Node) => ({ type: itemOf(list), year: list.year })
 
 /** Urutan ke-`n` dari depan mulai 1, atau dari belakang mulai -1. */
 const positionOf = (n: number, length: number) =>
@@ -412,7 +426,7 @@ const overItems =
       list: Node,
       body: Node | undefined,
       name: string
-    ) => Pick<Node, "type" | "item"> & {
+    ) => Kind & {
       calculate: (each: { item: Scalar; result: Result }[]) => Result
     }
   ): Gather =>
@@ -425,7 +439,7 @@ const overItems =
     }
     const list =
       first.foreign.length > 0
-        ? { ...first.node, type: "list" as const, item: itemOf(first.node) }
+        ? { ...first.node, ...sameList(first.node) }
         : asList(first, name)
     const { calculate, ...kind } = make(list, second?.node, name)
     const visit = first.foreign.length > 0 ? eachRow(args, name) : undefined
@@ -448,7 +462,7 @@ const overItems =
 
 /** Sama seperti di atas, dengan syarat ya/tidak untuk tiap isinya. */
 const overTests = (
-  kind: (list: Node) => Pick<Node, "type" | "item">,
+  kind: (list: Node) => Kind,
   calculate: (each: { item: Scalar; result: Result }[]) => Result
 ) =>
   overItems((list, body, name) => {
@@ -504,7 +518,7 @@ function readPattern(source: string): RegExp {
 /** Isian kedua adalah polanya. Yang ditulis langsung diperiksa sejak awal. */
 const withPattern =
   (
-    kind: Pick<Node, "type" | "item">,
+    kind: Kind,
     calculate: (text: string, pattern: RegExp, other: string) => Result
   ): Build =>
   (args, name) => {
@@ -716,6 +730,7 @@ export const FUNCTIONS: FunctionInfo[] = [
       return {
         type: node.type,
         item: node.item,
+        year: node.year,
         run: remember(args, (context) => {
           let found: Result = null
           visit(context, (row) => {
@@ -798,7 +813,13 @@ export const FUNCTIONS: FunctionInfo[] = [
     usage: "date",
     help: "Year",
     count: [1, 1],
-    build: plain(["date"], "number", (d) => Number(startOf(d).slice(0, 4))),
+    build: (args, name) => ({
+      ...plain(["date"], "number", (d) => Number(startOf(d).slice(0, 4)))(
+        args,
+        name
+      ),
+      year: true,
+    }),
   },
   {
     names: ["weekday", "namahari"],
@@ -816,8 +837,11 @@ export const FUNCTIONS: FunctionInfo[] = [
     count: [2, 2],
     lists: 1,
     build: ([where, what], name) => {
+      // Angkanya ditulis seperti isi daftarnya, supaya bisa disamakan.
       const text =
-        where.type === "list" ? asText(what) : expectType(what, "text", name)
+        where.type === "list"
+          ? asText({ ...what, year: where.year || what.year })
+          : expectType(what, "text", name)
       if (where.type !== "list") expectType(where, "text", name)
       return {
         type: "checkbox",
@@ -825,7 +849,7 @@ export const FUNCTIONS: FunctionInfo[] = [
           const value = where.run(context)
           const search = lower(text.run(context) ?? "")
           return Array.isArray(value)
-            ? value.some((v) => lower(toText(v, itemOf(where))) === search)
+            ? value.some((v) => lower(toText(v, oneItem(where))) === search)
             : lower(value ?? "").includes(search)
         },
       }
@@ -875,7 +899,11 @@ export const FUNCTIONS: FunctionInfo[] = [
     count: [1, 1],
     build: ([value], name) => {
       if (value.type === "checkbox" || value.type === "number") {
-        return { type: "number", run: (context) => Number(value.run(context)) }
+        return {
+          type: "number",
+          year: value.year,
+          run: (context) => Number(value.run(context)),
+        }
       }
       return plain(
         ["text"],
@@ -963,10 +991,11 @@ export const FUNCTIONS: FunctionInfo[] = [
       return {
         type: "list",
         item: mixed ? "text" : only,
+        year: !mixed && args.some((node) => node.year),
         run: (context) =>
           args.flatMap((node) =>
             present(node.run(context)).map((value) =>
-              mixed ? toText(value, itemOf(node)) : value
+              mixed ? toText(value, oneItem(node)) : value
             )
           ),
       }
@@ -983,7 +1012,7 @@ export const FUNCTIONS: FunctionInfo[] = [
         () => ({ type: "text" }),
         (items, others, list) =>
           items
-            .map((item) => toText(item, itemOf(list)))
+            .map((item) => toText(item, oneItem(list)))
             .join(args.length > 1 ? String(others[0] ?? "") : ", "),
         "text"
       )(args, name),
@@ -1079,8 +1108,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: "Calculate for each item, such as map([Orders.Total], item * 1.1)",
     count: [2, 2],
     items: overItems((_, body) => ({
-      type: "list",
-      item: itemOf(body!),
+      ...sameList(body!),
       calculate: (each) => each.flatMap(({ result }) => present(result)),
     })),
   },
@@ -1214,13 +1242,13 @@ const COMPARISONS: Record<string, (order: number) => boolean> = {
 }
 
 /**
- * Rumus siap hitung. `typeOf` memberi jenis sebuah kolom, atau melempar
+ * Rumus siap hitung. `kindOf` memberi jenis sebuah kolom, atau melempar
  * FormulaError bila kolomnya tidak bisa dipakai. Kolom di tabel lain ditulis
  * "tabel/kolom".
  */
 export function compile(
   source: string,
-  typeOf: (column: string) => FormulaType
+  kindOf: (column: string) => Kind
 ): Formula {
   const tokens = tokenize(source)
   let index = 0
@@ -1228,7 +1256,7 @@ export function compile(
   let own: string[] = []
   let foreign: string[] = []
   /** Jenis `item` di tiap fungsi daftar yang sedang diurai. */
-  const items: ItemType[] = []
+  const items: ReturnType<typeof oneItem>[] = []
   const peek = () => tokens[index]
   const take = (kind: Token["kind"], ...texts: string[]): string | null => {
     const token = peek()
@@ -1333,11 +1361,13 @@ export function compile(
     }
     if (a.type === "date") return addDays([a, b], "+")
     if (b.type === "date") return addDays([b, a], "+")
-    return plain(
+    const add = plain(
       ["number", "number"],
       "number",
       (x: number, y: number) => x + y
-    )([a, b], "“+”")
+    )
+    // Tahun depan masih tahun, tetapi jumlah dua tahun bukan.
+    return { ...add([a, b], "“+”"), year: Boolean(a.year) !== Boolean(b.year) }
   }
   const subtract = (a: Node, b: Node): Node => {
     if (a.type === "date" && b.type === "date") {
@@ -1348,11 +1378,12 @@ export function compile(
         valid(shiftRange(date, -Math.round(by)))
       )([a, b], "“-”")
     }
-    return plain(
+    const subtract = plain(
       ["number", "number"],
       "number",
       (x: number, y: number) => x - y
-    )([a, b], "“-”")
+    )
+    return { ...subtract([a, b], "“-”"), year: a.year && !b.year }
   }
   const arithmetic: Record<string, (x: number, y: number) => number> = {
     "*": (x, y) => x * y,
@@ -1395,13 +1426,13 @@ export function compile(
     }
     const column = take("column")
     if (column !== null) {
-      const type = typeOf(column)
+      const kind = kindOf(column)
       if (column.includes("/")) {
         foreign.push(column)
-        return { type, run: ({ list, at }) => list!(column)[at!] }
+        return { ...kind, run: ({ list, at }) => list!(column)[at!] }
       }
       own.push(column)
-      return { type, run: ({ read }) => read(column) }
+      return { ...kind, run: ({ read }) => read(column) }
     }
     if (take("symbol", "(")) {
       const inside = either()
@@ -1419,14 +1450,14 @@ export function compile(
       }
       if (name === "kosong" || name === "empty") return emptyNode
       if (name === "item" || name === "index") {
-        const type = items.at(-1)
-        if (!type) {
+        const kind = items.at(-1)
+        if (!kind) {
           fail(
             `${name} only works inside map, filter, and other list functions.`
           )
         }
         return name === "item"
-          ? { type: type!, run: ({ item }) => item! }
+          ? { ...kind!, run: ({ item }) => item! }
           : { type: "number", run: ({ index }) => index! }
       }
       return fail(
@@ -1443,7 +1474,7 @@ export function compile(
         args.push(argument())
         if (!info.items || args.length > 1) continue
         const [{ node, foreign }] = args
-        items.push(itemOf(foreign.length > 0 ? node : asList(args[0], name)))
+        items.push(oneItem(foreign.length > 0 ? node : asList(args[0], name)))
       } while (take("symbol", ",", ";"))
       if (info.items) items.pop()
       close()
@@ -1491,6 +1522,7 @@ export function compile(
     root.type === "list" || root.type === "empty" ? asText(root) : root
   return {
     type: result.type as Formula["type"],
+    ...(result.year && { format: { style: "year" } }),
     run: (context) => {
       let value: Value
       try {

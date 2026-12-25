@@ -20,7 +20,7 @@ import { changeColumn, type Column } from "@/lib/table"
 import { AssignmentValue } from "./assignment-list"
 
 /** Yang bisa dipilih pengguna. */
-export type Style = Exclude<NumberFormat["style"], "average">
+export type Style = Exclude<NumberFormat["style"], "average" | "year">
 
 export const formatStyles: Record<Style, { label: string; icon: LucideIcon }> =
   {
