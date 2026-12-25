@@ -6,12 +6,74 @@ import {
   pageButtonProps,
   readPageButton,
 } from "./button-steps"
-import { controlPlace, controlSource, readControl } from "./controls"
+import {
+  controlPlace,
+  controlSource,
+  initialSource,
+  readControl,
+} from "./controls"
+import { tableCsv } from "./export-files"
 import type { Page } from "./page-tree"
 import { formulaFilter, type Column, type Step, type Values } from "./table"
 import { Tables } from "./tables"
 
 const old = { label: "Catat", action: "page", source: "jurnal", target: "p1" }
+
+test("langkah baru: kelengkapannya, dan salinannya", () => {
+  const ready = (step: Step) => isStepReady(step, true)
+  expect(ready({ kind: "export", table: "" })).toBe(false)
+  expect(ready({ kind: "export", table: "a" })).toBe(true)
+  expect(ready({ kind: "push", button: "" })).toBe(false)
+  expect(ready({ kind: "push", button: "b", table: "" })).toBe(false)
+  expect(ready({ kind: "push", button: "b" })).toBe(true)
+  expect(ready({ kind: "copyPage", page: "" })).toBe(false)
+  expect(ready({ kind: "reset" })).toBe(true)
+
+  const steps: Step[] = [
+    { kind: "copyPage", page: "p1" },
+    { kind: "export", table: "p1", filters: [formulaFilter("{p1/n} > 1")] },
+    { kind: "push", table: "p1", button: "b" },
+    { kind: "push", button: "blok" },
+    { kind: "reset", control: "c" },
+  ]
+  const props = pageButtonProps({ label: "Semua", steps, look: {} })
+  const move = (id: string) => (id === "p1" ? "p2" : id)
+  expect(readPageButton(movePageButton(props, move)).steps).toEqual([
+    { kind: "copyPage", page: "p2" },
+    {
+      kind: "export",
+      table: "p2",
+      filters: [
+        { ...formulaFilter("{p2/n} > 1"), id: expect.any(String) as string },
+      ],
+    },
+    { kind: "push", table: "p2", button: "b" },
+    { kind: "push", button: "blok" },
+    { kind: "reset", control: "c" },
+  ])
+})
+
+test("nilai awal kontrol mengikuti jenis dan batasnya", () => {
+  const initial = (props: object) => initialSource(readControl(props))
+  expect(initial({ kind: "slider", min: 2, max: 9, initial: "50" })).toBe("9")
+  expect(initial({ kind: "slider", min: 2, max: 9 })).toBe("2")
+  expect(initial({ kind: "checkbox" })).toBe("false")
+  expect(initial({ kind: "select", options: "A\nB", initial: "B" })).toBe("B")
+  expect(initial({ kind: "select", options: "A", initial: "B" })).toBe("")
+  expect(initial({ kind: "text", initial: "halo" })).toBe("halo")
+})
+
+test("ekspor baris: kolom tombol tidak ikut, dan koma tetap satu isi", () => {
+  const columns: Column[] = [
+    { id: "title", name: "Name", type: "title" },
+    { id: "n", name: "Stok", type: "number" },
+    { id: "b", name: "Tekan", type: "button" },
+  ]
+  const page = { id: "r", title: "Kopi, bubuk" } as Page
+  expect(tableCsv(columns, [{ page, values: { n: 5 } }])).toBe(
+    '\ufeffName,Stok\r\n"Kopi, bubuk",5\r\n'
+  )
+})
 
 describe("pengaturan tombol di halaman", () => {
   test("tombol lama menjadi satu langkah yang membuka hasilnya", () => {

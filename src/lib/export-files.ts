@@ -81,6 +81,15 @@ export function toCsv(rows: string[][]): string {
   )
 }
 
+/** Nama kolom, lalu isi tiap barisnya. */
+export function tableCsv(all: Column[], rows: Row[]): string {
+  const columns = dataColumns(all)
+  return toCsv([
+    columns.map((c) => c.name),
+    ...rows.map((row) => columns.map((column) => cellText(row, column))),
+  ])
+}
+
 const titleOf = (page: Pick<Page, "title"> | undefined) =>
   page ? page.title || "Untitled" : "Deleted page"
 
@@ -157,16 +166,11 @@ export function exportFiles(
     const path = paths.get(node.id)!
     const database = databases.get(node.id)
     if (database) {
-      const columns = dataColumns(database.columns)
       // Template baris diekspor sebagai file sendiri, bukan baris data.
       const rows = node.children
         .filter((page) => !page.template)
-        .map((page) =>
-          columns.map((column) =>
-            cellText({ page, values: values.get(page.id) ?? {} }, column)
-          )
-        )
-      files.push({ path, text: toCsv([columns.map((c) => c.name), ...rows]) })
+        .map((page) => ({ page, values: values.get(page.id) ?? {} }))
+      files.push({ path, text: tableCsv(database.columns, rows) })
       continue
     }
     const blocks = rewriteBlocks(plainBlocks(body(node)), {

@@ -2,7 +2,8 @@ import { BlockNoteEditor } from "@blocknote/core"
 import { strToU8, zipSync, type Zippable } from "fflate"
 import { today } from "./calendar"
 import { downloadFile } from "./documents"
-import { exportFiles, safeName } from "./export-files"
+import { exportFiles, safeName, tableCsv } from "./export-files"
+import type { Column, Row } from "./table"
 import { takeSnapshot, withFormulas, withResults, withSynced } from "./snapshot"
 
 function save(name: string, data: BlobPart) {
@@ -12,6 +13,13 @@ function save(name: string, data: BlobPart) {
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+/** Unduh baris-baris sebuah tabel. Mengembalikan nama filenya. */
+export function exportRows(title: string, columns: Column[], rows: Row[]) {
+  const name = `${safeName(title)}.csv`
+  save(name, tableCsv(columns, rows))
+  return name
 }
 
 /**

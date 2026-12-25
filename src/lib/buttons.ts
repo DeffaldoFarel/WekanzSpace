@@ -5,8 +5,10 @@ import {
   controlSource,
   controlValue,
   fillableControl,
+  initialSource,
   type Control,
 } from "./controls"
+import { isStepReady, type PageButton } from "./button-steps"
 import { duplicatePage } from "./copy-pages"
 import {
   cachedDatabases,
@@ -24,7 +26,7 @@ import {
 } from "./databases"
 import type { Formula } from "./formula"
 import { cachedPages, renamePage, restorePage, trashPage } from "./pages"
-import type { Page } from "./page-tree"
+import { isInTrash, type Page } from "./page-tree"
 import {
   TITLE_COLUMN,
   allFilters,
@@ -61,10 +63,13 @@ export type StepResult = {
   added?: string
   /** Yang harus langsung dibuka. */
   open?: { row?: string; page?: string }
+  /** Gagal di tengah jalan; `undo` tetap berisi yang sempat dikerjakan. */
+  error?: unknown
 }
 
-/** Halaman yang tombolnya ditekan, dengan kontrol di dalamnya. */
+/** Halaman yang tombolnya ditekan, dengan kontrol dan tombol di dalamnya. */
 export type PageHost = {
+  buttons: () => { id: string; button: PageButton }[]
   controls: () => Control[]
   setControl: (id: string, value: string) => void
 }
@@ -176,7 +181,9 @@ async function reading(place: Place, contents: Content[], target?: string) {
     const { formula, value } = evaluate(source, what)
     return resultText(formula, value)
   }
-  return { tables, reader, button, calculate, text }
+  const test = (source: string, what: string) =>
+    evaluate(source, what).value === true
+  return { tables, reader, button, calculate, text, test }
 }
 
 /** Baris-baris yang memenuhi syarat sebuah langkah, dan penghitung isiannya. */
@@ -440,6 +447,169 @@ async function fillControl(
   }
 }
 
+function resetControls(place: Place, { control: id }: StepOf<"reset">) {
+  const controls = isRow(place)
+    ? []
+    : place.controls().filter((c) => id === undefined || c.id === id)
+  if (isRow(place) || (id !== undefined && controls.length === 0)) {
+    throw new Error("The control this button resets has been deleted.")
+  }
+  // Yang belum pernah diisi tersimpan kosong, padahal isinya sudah nilai awal.
+  const changed = controls.filter(
+    (c) => controlSource(c, controlValue(c)) !== initialSource(c)
+  )
+  for (const control of changed) {
+    place.setControl(control.id, initialSource(control))
+  }
+  if (changed.length === 0) return { message: "Nothing to reset." }
+  return {
+    undo: () => {
+      const now = new Map(place.controls().map((c) => [c.id, c.value]))
+      for (const control of changed) {
+        // Yang sudah diubah lagi setelahnya dibiarkan.
+        if (now.get(control.id) !== initialSource(control)) continue
+        place.setControl(control.id, control.value)
+      }
+    },
+  }
+}
+
+async function exportStep(place: Place, step: StepOf<"export">) {
+  const { table } = step
+  if (!table) throw new Error("Choose a table for this button first.")
+  const { rows, columns, title } = await matching(
+    place,
+    { ...step, table },
+    "exports"
+  )
+  if (rows.length === 0) return { message: `No rows match in “${title}”.` }
+  // Pengekspornya besar dan jarang dipakai.
+  const { exportRows } = await import("./export")
+  const name = exportRows(title, columns, rows)
+  return { message: `${plural(rows.length, "row")} exported to ${name}.` }
+}
+
+async function copyPage(step: StepOf<"copyPage">): Promise<StepResult> {
+  const pages = cachedPages()
+  const source = pages.find((p) => p.id === step.page)
+  if (!source || isInTrash(pages, source.id)) {
+    throw new Error("The page this button duplicates has been deleted.")
+  }
+  const id = await duplicatePage(source.id)
+  return {
+    message: `“${titleOf(source)}” was duplicated.`,
+    ...(step.open && { open: { page: id } }),
+    undo: () => trashPage(id),
+  }
+}
+
+/** Tombol-tombol yang sedang berjalan, dari yang ditekan pengguna. */
+type Chain = readonly string[]
+export const columnButton = (table: string, column: string) =>
+  `${table}/${column}`
+
+/** Jalankan tombol lain, sebagai bagian dari langkah tombol ini. */
+async function pressOther(
+  place: Place,
+  { id, name, steps }: { id: string; name: string; steps: Step[] },
+  chain: Chain
+) {
+  if (chain.includes(id)) {
+    throw new Error(`“${name}” ends up pressing itself.`)
+  }
+  const ready =
+    steps.length > 0 && steps.every((step) => isStepReady(step, !isRow(place)))
+  if (!ready) throw new Error(`“${name}” isn’t set up yet.`)
+  return runSteps(place, steps, [...chain, id])
+}
+
+async function push(
+  place: Place,
+  step: StepOf<"push">,
+  chain: Chain
+): Promise<StepResult> {
+  const deleted = "The button this button presses has been deleted."
+  /** Satu tombol: hasilnya sama seperti ditekan sendiri. */
+  const single = async (
+    at: Place,
+    target: { id: string; name: string; steps: Step[] },
+    disabled?: string
+  ): Promise<StepResult> => {
+    if (disabled) {
+      const { test } = await reading(at, [formula(disabled)])
+      if (test(disabled, "“Disable if”")) {
+        return { message: `“${target.name}” is disabled right now.` }
+      }
+    }
+    const { messages, undo, open, error } = await pressOther(at, target, chain)
+    return {
+      message: messages.join(" ") || `“${target.name}” pressed.`,
+      undo,
+      open,
+      error,
+    }
+  }
+  if (step.table === undefined && !isRow(place)) {
+    const found = place.buttons().find(({ id }) => id === step.button)
+    if (!found) throw new Error(deleted)
+    const { label, steps, look } = found.button
+    const name = label || "New button"
+    return single(place, { id: found.id, name, steps }, look.disabled)
+  }
+
+  const table = step.table ?? (place as RowPlace).table
+  const column = columnsOf(table, "presses buttons in").find(
+    (c) => c.id === step.button && c.type === "button"
+  )
+  if (!column) throw new Error(deleted)
+  const { name, steps = [], look, error: broken } = column
+  if (broken) throw new Error(`“${name}” can’t be pressed. ${broken}`)
+  const target = { id: columnButton(table, column.id), name, steps }
+  if (step.table === undefined) {
+    return single(latest(place as RowPlace), target, look?.disabled)
+  }
+
+  const { rows, title } = await matching(place, { ...step, table }, "presses")
+  if (rows.length === 0) return { message: `No rows match in “${title}”.` }
+  const undos: (() => unknown)[] = []
+  let pressed = 0
+  let skipped = 0
+  let error: unknown
+  for (const { page } of rows) {
+    // Tekanan sebelumnya bisa membuang baris ini, atau mematikan tombolnya.
+    if (
+      !currentTables()
+        .rowPages(table)
+        .some((p) => p.id === page.id)
+    )
+      continue
+    const at = latest({ table, page })
+    if (look?.disabled) {
+      const { test } = await reading(at, [formula(look.disabled)])
+      if (test(look.disabled, "“Disable if”")) {
+        skipped++
+        continue
+      }
+    }
+    const result = await pressOther(at, target, chain)
+    if (result.undo) undos.unshift(result.undo)
+    error = result.error
+    if (error !== undefined) break
+    pressed++
+  }
+  return {
+    message:
+      `“${name}” pressed in ${plural(pressed, "row")} of “${title}”.` +
+      (skipped > 0 ? ` ${skipped} skipped because it’s disabled there.` : ""),
+    undo: undos.length > 0 ? () => inTurn(undos) : undefined,
+    error,
+  }
+}
+
+async function inTurn(undos: (() => unknown)[]) {
+  for (const undo of undos) await undo()
+}
+
 async function page(step: StepOf<"page">): Promise<StepResult | null> {
   const made = await createTemplatePage(step.parent, step.template)
   if (!made) return null
@@ -452,7 +622,11 @@ async function page(step: StepOf<"page">): Promise<StepResult | null> {
   }
 }
 
-async function runStep(place: Place, step: Step): Promise<StepResult | null> {
+async function runStep(
+  place: Place,
+  step: Step,
+  chain: Chain
+): Promise<StepResult | null> {
   switch (step.kind) {
     case "fill":
       return isRow(place) ? fill(latest(place), step) : {}
@@ -475,39 +649,63 @@ async function runStep(place: Place, step: Step): Promise<StepResult | null> {
       return copy(place, step)
     case "page":
       return page(step)
+    case "copyPage":
+      return copyPage(step)
     case "control":
       return fillControl(place, step)
+    case "reset":
+      return resetControls(place, step)
+    case "export":
+      return exportStep(place, step)
+    case "push":
+      return push(place, step, chain)
   }
 }
-
-export type Pressed = Awaited<ReturnType<typeof pressButton>>
 
 /**
  * Jalankan langkah-langkah sebuah tombol. Berhenti di langkah pertama yang
  * gagal; yang sudah dikerjakan tetap dilaporkan supaya bisa diurungkan.
  */
-export async function pressButton(place: Place, steps: Step[]) {
+async function runSteps(place: Place, steps: Step[], chain: Chain) {
   const results: StepResult[] = []
   let error: unknown
   try {
     const current = isRow(place) ? steps : currentTables().currentSteps(steps)
     for (const step of current) {
-      const result = await runStep(place, step)
+      const result = await runStep(place, step, chain)
       if (!result) break
       results.push(result)
+      error = result.error
+      if (error !== undefined) break
     }
   } catch (caught) {
     error = caught
   }
   const undos = results.flatMap(({ undo }) => undo ?? []).reverse()
-  const messages = results.flatMap(({ message }) => message ?? [])
+  return {
+    results,
+    messages: results.flatMap(({ message }) => message ?? []),
+    undo: undos.length > 0 ? () => inTurn(undos) : undefined,
+    open: results.findLast((result) => result.open)?.open,
+    error,
+  }
+}
+
+export type Pressed = Awaited<ReturnType<typeof pressButton>>
+
+/** `id` mengenali tombolnya, supaya ia tidak menekan dirinya sendiri. */
+export async function pressButton(place: Place, steps: Step[], id: string) {
+  const { results, messages, undo, open, error } = await runSteps(
+    place,
+    steps,
+    [id]
+  )
   // Yang hanya mengisi barisnya sendiri atau kontrol juga harus bisa diurungkan.
-  if (messages.length === 0 && undos.length > 0) {
+  if (messages.length === 0 && undo) {
     messages.push(
       isRow(place) ? `“${titleOf(place.page)}” updated.` : "Controls updated."
     )
   }
-  const open = results.findLast((result) => result.open)?.open
   // Halaman yang langsung terbuka sudah menunjukkan hasilnya sendiri.
   const silent = steps.length === 1 && open?.page !== undefined
   return {
@@ -515,12 +713,7 @@ export async function pressButton(place: Place, steps: Step[]) {
     /** Hanya bila tombolnya memang cuma menambah satu baris. */
     added: steps.length === 1 ? results[0]?.added : undefined,
     open: error === undefined ? open : undefined,
-    undo:
-      undos.length > 0
-        ? async () => {
-            for (const undo of undos) await undo()
-          }
-        : undefined,
+    undo,
     error,
   }
 }

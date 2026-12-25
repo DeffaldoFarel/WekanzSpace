@@ -214,6 +214,22 @@ function ControlSettings({ control, onChange }: FieldProps) {
           />
         </div>
       )}
+      <div className="flex flex-col gap-1 text-xs">
+        <span className="text-muted-foreground">
+          Starting value, for buttons that reset it
+        </span>
+        <span className="flex items-center gap-2">
+          <ControlField
+            control={{
+              ...control,
+              name: "Starting value",
+              value: control.initial,
+            }}
+            disabled={false}
+            onChange={({ value }) => onChange({ initial: value })}
+          />
+        </span>
+      </div>
       <p className="text-xs text-muted-foreground">
         Formulas on this page can read it as [{controlName(control)}].
       </p>
@@ -287,6 +303,7 @@ const spec = createReactInlineContentSpec(
       name: { default: "" },
       kind: { default: "number" },
       value: { default: "" },
+      initial: { default: "" },
       options: { default: "" },
       min: { default: 0 },
       max: { default: 100 },

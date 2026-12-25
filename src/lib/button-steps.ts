@@ -69,9 +69,14 @@ export const pageButtonProps = ({ label, steps, look }: PageButton) => ({
 /** Arahkan tabel, template, dan halaman tujuan ke penggantinya. */
 export const moveSteps = (steps: Step[], move: (id: string) => string) =>
   steps.map((step): Step => {
-    const moved = { ...step } as Step & { table?: string; parent?: string }
+    const moved = { ...step } as Step & {
+      table?: string
+      parent?: string
+      page?: string
+    }
     if (moved.table) moved.table = move(moved.table)
     if (moved.parent) moved.parent = move(moved.parent)
+    if (moved.page) moved.page = move(moved.page)
     if ("template" in moved && moved.template) {
       moved.template = move(moved.template)
     }
@@ -107,6 +112,12 @@ export function isStepReady(step: Step, onPage = false): boolean {
     case "delete":
     case "show":
       return onPage ? Boolean(step.table) : step.table !== ""
+    case "export":
+      return Boolean(step.table)
+    case "push":
+      return step.table !== "" && step.button !== ""
+    case "copyPage":
+      return step.page !== ""
     case "open":
       return Boolean(
         step.column || step.formula || (step.url && linkTarget(step.url.trim()))

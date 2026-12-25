@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { isStepReady } from "@/lib/button-steps"
+import { columnButton } from "@/lib/buttons"
 import type { Page } from "@/lib/page-tree"
 import type { Column, Value } from "@/lib/table"
 import { ColumnDialog } from "./computed-dialogs"
@@ -28,6 +29,7 @@ export function ButtonCell({
     <div className="flex h-9 items-center px-2">
       <RunButton
         data-cell
+        id={columnButton(databaseId, column.id)}
         size="xs"
         place={() => ({ table: databaseId, page: row })}
         steps={steps}

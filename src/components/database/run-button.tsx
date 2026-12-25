@@ -52,6 +52,7 @@ function showResult(
  * Klik kanan mengaturnya.
  */
 export function RunButton({
+  id,
   place,
   steps,
   look = {},
@@ -64,6 +65,8 @@ export function RunButton({
   className,
   ...props
 }: {
+  /** Pengenal tombolnya, lihat pressButton. */
+  id: string
   place: () => RowPlace | PageHost
   steps: Step[]
   look?: ButtonLook
@@ -89,7 +92,7 @@ export function RunButton({
     if (busy) return
     setBusy(true)
     try {
-      const pressed = await pressButton(place(), steps)
+      const pressed = await pressButton(place(), steps, id)
       showResult(pressed, openRow)
       const { row, page } = pressed.open ?? {}
       if (row) await openRow(row)

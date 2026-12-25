@@ -57,6 +57,30 @@ async function where(step: Locator, column: string, value: string) {
   await filter.getByLabel("Value", { exact: true }).fill(value)
 }
 
+/** Tambah kolom tombol `name` di tabel yang terbuka. */
+async function addButtonColumn(
+  page: Page,
+  name: string,
+  kind: string,
+  setUp: (step: Locator) => Promise<void>
+) {
+  await page.getByRole("button", { name: "Add column" }).click()
+  await page.getByRole("menuitem", { name: "Button", exact: true }).click()
+  const step = action(page, 1)
+  await step.getByLabel("When pressed").selectOption(kind)
+  await setUp(step)
+  await save(page)
+  await page.getByLabel("Column name").fill(name)
+  await page.keyboard.press("Enter")
+}
+
+/** Ketik di editor, lalu pilih dari menu garis miring. */
+async function slash(page: Page, text: string, option: RegExp) {
+  await page.waitForTimeout(150)
+  await page.keyboard.type(text)
+  await page.getByRole("option", { name: option }).first().click()
+}
+
 test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   page,
   context,
@@ -77,13 +101,8 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   }
   await expectSaved(page)
   await page.goto(home)
-  const type = async (text: string, option: RegExp) => {
-    await page.waitForTimeout(150)
-    await page.keyboard.type(text)
-    await page.getByRole("option", { name: option }).first().click()
-  }
   await editor(page).locator("p").last().click()
-  await type("/slider", /^Slider control/)
+  await slash(page, "/slider", /^Slider control/)
   await page.keyboard.type("Jumlah")
   await page.keyboard.press("Escape")
   const slider = page.getByRole("slider", { name: "Jumlah" })
@@ -92,7 +111,7 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   await editor(page).locator(".bn-block-outer").last().click()
   await page.keyboard.press("Control+End")
   await page.keyboard.press("Enter")
-  await type("/button", /^Button/)
+  await slash(page, "/button", /^Button/)
 
   await page.getByLabel("Button label").fill("Jual")
   const first = action(page, 1)
@@ -197,21 +216,7 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
     await addRow(page, name)
     await fill(page, "Sisa", name, count)
   }
-  const addButton = async (
-    name: string,
-    kind: string,
-    setUp: (step: Locator) => Promise<void>
-  ) => {
-    await page.getByRole("button", { name: "Add column" }).click()
-    await page.getByRole("menuitem", { name: "Button", exact: true }).click()
-    const step = action(page, 1)
-    await step.getByLabel("When pressed").selectOption(kind)
-    await setUp(step)
-    await save(page)
-    await page.getByLabel("Column name").fill(name)
-    await page.keyboard.press("Enter")
-  }
-  await addButton("Buang", "delete", async (step) => {
+  await addButtonColumn(page, "Buang", "delete", async (step) => {
     await chooseTable(step, "Rows in Stok (this table)")
     await expect(step).toContainText("Every row in the table goes to Trash")
     await where(step, "Sisa", "0")
@@ -234,7 +239,7 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
       "Matches 2 of 3 rows."
     )
   })
-  await addButton("Isi", "change", async (step) => {
+  await addButtonColumn(page, "Isi", "change", async (step) => {
     await chooseTable(step, "Stok (this table)")
     await where(step, "Name", "Susu")
     await step.getByRole("button", { name: "Fill a column" }).click()
@@ -245,7 +250,7 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
       .getByRole("checkbox", { name: "If no row matches, add one" })
       .check()
   })
-  await addButton("Lihat", "show", async (step) => {
+  await addButtonColumn(page, "Lihat", "show", async (step) => {
     await chooseTable(step, "Rows in Stok (this table)")
     await where(step, "Name", "Teh")
   })
@@ -286,4 +291,143 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
   await page.reload()
   await expect(cell(page, "Sisa", "Susu")).toHaveText("8")
   await expect(remove("Gula")).toBeDisabled()
+})
+
+test("tombol menekan tombol lain dan mengekspor baris", async ({ page }) => {
+  await signIn(page)
+  await createTable(page, "Gudang")
+  await addColumn(page, "Number", "Sisa")
+  for (const [name, count] of [
+    ["Kopi", "5"],
+    ["Teh", "0"],
+    ["Gula", "2"],
+  ]) {
+    await addRow(page, name)
+    await fill(page, "Sisa", name, count)
+  }
+  await addButtonColumn(page, "Kurangi", "fill", async (step) => {
+    await step.getByRole("button", { name: "Fill a column" }).click()
+    await step.getByLabel("Column to fill").selectOption({ label: "Sisa" })
+    await step.getByLabel("How to fill").selectOption("add")
+    await step.getByRole("spinbutton", { name: "Value" }).fill("-1")
+    await page.getByRole("button", { name: "More options" }).click()
+    await formula(
+      page,
+      page.getByRole("button", { name: "Disable if" }),
+      "[Sisa] = 0",
+      "Matches 1 of 3 rows."
+    )
+  })
+  await addButtonColumn(page, "Semua", "push", async (step) => {
+    await step
+      .getByLabel(/^Where the button is/)
+      .selectOption({ label: "Rows in Gudang (this table)" })
+    await step.getByLabel(/^Button to press/).selectOption({ label: "Kurangi" })
+  })
+  await addButtonColumn(page, "Unduh", "export", async (step) => {
+    await where(step, "Sisa", "4")
+  })
+
+  // Yang sedang mati dilewati, dan satu Undo mengembalikan semuanya.
+  await page.getByRole("button", { name: "Semua, Teh" }).click()
+  const pressed = toast(page, "“Kurangi” pressed in 2 rows of “Gudang”.")
+  await expect(pressed).toContainText("1 skipped because it’s disabled there.")
+  await expect(cell(page, "Sisa", "Kopi")).toHaveText("4")
+  await expect(cell(page, "Sisa", "Teh")).toHaveText("0")
+  await expect(cell(page, "Sisa", "Gula")).toHaveText("1")
+
+  const downloading = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Unduh, Gula" }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe("Gudang.csv")
+  const { readFile } = await import("node:fs/promises")
+  expect(await readFile(await download.path(), "utf8")).toBe(
+    "\ufeffName,Status,Date,Sisa\r\nKopi,,,4\r\n"
+  )
+  await expect(toast(page, "1 row exported to Gudang.csv.")).toBeVisible()
+
+  await pressed.getByRole("button", { name: "Undo" }).click()
+  await expect(cell(page, "Sisa", "Kopi")).toHaveText("5")
+  await expect(cell(page, "Sisa", "Gula")).toHaveText("2")
+  await expectSaved(page)
+})
+
+test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createPage(page, "Kasir")
+  await editor(page).locator("p").last().click()
+  await slash(page, "/slider", /^Slider control/)
+  await page.keyboard.type("Jumlah")
+  await page.getByLabel("Starting value").fill("4")
+  await page.keyboard.press("Escape")
+  const slider = page.getByRole("slider", { name: "Jumlah" })
+  await slider.fill("9")
+  await page.keyboard.press("Tab")
+  await editor(page).locator(".bn-block-outer").last().click()
+  await page.keyboard.press("Control+End")
+  // Tiap tombol diletakkan di bawah tulisannya sendiri.
+  for (const label of ["Awal", "Tekan", "Salin"]) {
+    await page.keyboard.press("Enter")
+    await page.keyboard.type(`Baris ${label}`)
+  }
+
+  const addButton = async (
+    label: string,
+    kind: string,
+    setUp?: (step: Locator) => Promise<unknown>
+  ) => {
+    await editor(page).getByText(`Baris ${label}`).click()
+    await page.waitForTimeout(150)
+    await page.keyboard.press("End")
+    await page.keyboard.press("Enter")
+    await slash(page, "/button", /^Button/)
+    await page.getByLabel("Button label").fill(label)
+    const step = action(page, 1)
+    await step.getByLabel("When pressed").selectOption(kind)
+    await setUp?.(step)
+    await save(page)
+  }
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true })
+  const pushes = (name: string) => (step: Locator) =>
+    step.getByLabel(/^Button to press/).selectOption({ label: name })
+
+  await addButton("Awal", "reset")
+  await button("Awal").click()
+  await expect(slider).toHaveValue("4")
+  await toast(page, "Controls updated.")
+    .getByRole("button", { name: "Undo" })
+    .click()
+  await expect(slider).toHaveValue("9")
+
+  // Menekan tombol lain di halaman yang sama.
+  await addButton("Tekan", "push", pushes("Awal"))
+  await button("Tekan").click()
+  await expect(toast(page, "“Awal” pressed.")).toBeVisible()
+  await expect(slider).toHaveValue("4")
+
+  // Dua tombol yang saling menekan berhenti dengan penjelasan.
+  await button("Awal").click({ button: "right" })
+  await action(page, 1).getByLabel("When pressed").selectOption("push")
+  await pushes("Tekan")(action(page, 1))
+  await save(page)
+  await button("Tekan").click()
+  await expect(toast(page, "“Tekan” ends up pressing itself.")).toBeVisible()
+
+  await addButton("Salin", "copyPage")
+  await expectSaved(page)
+  const home = page.url()
+  await button("Salin").click()
+  await expect(page.getByLabel("Page title").first()).toHaveValue(
+    "Kasir (copy)"
+  )
+  expect(page.url()).not.toBe(home)
+  await expect(slider).toHaveValue("4")
+  // Tombol di salinannya menyalin halamannya sendiri.
+  await button("Salin").click()
+  await expect(page.getByLabel("Page title").first()).toHaveValue(
+    "Kasir (copy) (copy)"
+  )
 })

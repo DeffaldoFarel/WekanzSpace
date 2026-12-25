@@ -7,10 +7,15 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { fillableColumns, newAssignment } from "@/lib/automation"
-import { isStepReady } from "@/lib/button-steps"
-import { controlPlace, fillableControl, type Control } from "@/lib/controls"
+import { isStepReady, type PageButton } from "@/lib/button-steps"
+import {
+  controlName,
+  controlPlace,
+  fillableControl,
+  type Control,
+} from "@/lib/controls"
 import { useDatabaseIds, useTables } from "@/lib/databases"
-import { isInTrash } from "@/lib/page-tree"
+import { buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import {
   OPTION_COLORS,
@@ -37,7 +42,15 @@ import {
 import { FilterList } from "./view-controls"
 
 /** Tempat tombolnya: di tiap baris sebuah tabel, atau di sebuah halaman. */
-type Home = { table: string } | { page: string; controls: Control[] }
+type Home =
+  /** `column` kosong selama kolom tombolnya belum ada. */
+  | { table: string; column?: string }
+  | {
+      page: string
+      controls: Control[]
+      /** Tombol lain di halaman yang sama. */
+      buttons: { id: string; button: PageButton }[]
+    }
 
 const ROW_STEPS: Partial<Record<Step["kind"], string>> = {
   fill: "Fill columns in this row",
@@ -46,19 +59,26 @@ const ROW_STEPS: Partial<Record<Step["kind"], string>> = {
   duplicate: "Duplicate rows",
   delete: "Move rows to Trash",
   show: "Open a row",
+  export: "Export rows to CSV",
+  copyPage: "Duplicate a page",
   open: "Open a link",
   copy: "Copy text",
+  push: "Press other buttons",
 }
 const PAGE_STEPS: typeof ROW_STEPS = {
   page: "Create a page",
+  copyPage: "Duplicate a page",
   add: "Add a row to a table",
   change: "Change rows in a table",
   duplicate: "Duplicate rows",
   delete: "Move rows to Trash",
   show: "Open a row",
+  export: "Export rows to CSV",
   control: "Set a control on this page",
+  reset: "Reset controls on this page",
   open: "Open a link",
   copy: "Copy text",
+  push: "Press other buttons",
 }
 
 function newStep(kind: Step["kind"], home: Home): Step {
@@ -75,7 +95,14 @@ function newStep(kind: Step["kind"], home: Home): Step {
       return { kind, control: "", content: { kind: "set", value: null } }
     case "page":
       return { kind, parent: "page" in home ? home.page : "", open: true }
+    case "copyPage":
+      return { kind, page: "page" in home ? home.page : "", open: true }
+    case "push":
+      return { kind, button: "" }
+    case "export":
+      return { kind, table: "table" in home ? home.table : "" }
     case "open":
+    case "reset":
       return { kind }
     default:
       // Di halaman tidak ada "baris ini", jadi tabelnya harus dipilih.
@@ -116,6 +143,22 @@ function targetPlace(own: FormulaPlace, table: string): FormulaPlace {
       }
 }
 
+/** Tombol yang bisa ditekan: di `table`, atau di tempat tombolnya sendiri. */
+function pushable(tables: Tables, home: Home, table?: string) {
+  if (table === undefined && "buttons" in home) {
+    return home.buttons.map(({ id, button }) => ({ id, name: button.label }))
+  }
+  const place = table ?? ("table" in home ? home.table : "")
+  return tables
+    .columns(place)
+    .filter(
+      (c) =>
+        c.type === "button" &&
+        !("table" in home && place === home.table && c.id === home.column)
+    )
+    .map(({ id, name }) => ({ id, name: name || "Untitled" }))
+}
+
 /** Tidak ada yang akan membuat tombolnya menolak bekerja. */
 function isUsable(step: Step, tables: Tables, home: Home): boolean {
   if (!isStepReady(step, !("table" in home))) return false
@@ -123,6 +166,20 @@ function isUsable(step: Step, tables: Tables, home: Home): boolean {
     return (
       "controls" in home && home.controls.some((c) => c.id === step.control)
     )
+  }
+  if (step.kind === "reset") {
+    return (
+      "controls" in home &&
+      (step.control === undefined
+        ? home.controls.length > 0
+        : home.controls.some((c) => c.id === step.control))
+    )
+  }
+  if (
+    step.kind === "push" &&
+    !pushable(tables, home, step.table).some(({ id }) => id === step.button)
+  ) {
+    return false
   }
   if (!("table" in step) || step.table === undefined) return true
   const { table } = step
@@ -442,6 +499,14 @@ function StepSettings({
     case "delete":
     case "show":
       return <PickStep step={step} {...props} />
+    case "export":
+      return <ExportStep step={step} {...props} />
+    case "push":
+      return <PushStep step={step} {...props} />
+    case "copyPage":
+      return <CopyPageStep step={step} {...props} />
+    case "reset":
+      return <ResetStep step={step} {...props} />
     case "open":
       return <OpenStep step={step} {...props} />
     case "copy":
@@ -456,36 +521,38 @@ function StepSettings({
 function TableSelect({
   home,
   value,
-  thisRow = false,
+  label,
+  self,
   onChange,
 }: {
+  label?: string
   home: Home
   /** Undefined berarti baris tombolnya sendiri. */
   value: string | undefined
-  /** Baris tombolnya sendiri bisa dipilih. */
-  thisRow?: boolean
+  /** Sebutan tempat tombolnya sendiri, bila bisa dipilih. */
+  self?: string
   onChange: (table: string | undefined) => void
 }) {
   const tables = useTables()
-  const THIS_ROW = "this-row"
+  const SELF = "self"
   return (
-    <Field label={thisRow ? "Which rows" : "Table"}>
+    <Field label={label ?? (self ? "Which rows" : "Table")}>
       <NativeSelect
         className="w-full"
-        value={value ?? THIS_ROW}
+        value={value ?? SELF}
         onChange={(event) => {
           const next = event.target.value
-          onChange(next === THIS_ROW ? undefined : next)
+          onChange(next === SELF ? undefined : next)
         }}
       >
-        {thisRow ? (
-          <NativeSelectOption value={THIS_ROW}>This row</NativeSelectOption>
+        {self ? (
+          <NativeSelectOption value={SELF}>{self}</NativeSelectOption>
         ) : (
           <NativeSelectOption value="">Select a table…</NativeSelectOption>
         )}
         {tables.available().map((id) => (
           <NativeSelectOption key={id} value={id}>
-            {thisRow ? `Rows in ${tables.title(id)}` : tables.title(id)}
+            {self ? `Rows in ${tables.title(id)}` : tables.title(id)}
             {"table" in home && id === home.table && " (this table)"}
           </NativeSelectOption>
         ))}
@@ -764,7 +831,7 @@ function PickStep({
       <TableSelect
         home={home}
         value={table}
-        thisRow={"table" in home}
+        self={"table" in home ? "This row" : undefined}
         onChange={(next) =>
           onChange(next === undefined ? { kind } : { kind, table: next })
         }
@@ -778,6 +845,94 @@ function PickStep({
           onChange={(change) => onChange({ ...step, ...change })}
         />
       )}
+    </>
+  )
+}
+
+function ExportStep({ home, own, step, onChange }: StepProps<"export">) {
+  const tables = useTables()
+  const { kind, table } = step
+  return (
+    <>
+      <TableSelect
+        home={home}
+        value={table ?? ""}
+        onChange={(next) => onChange({ kind, table: next })}
+      />
+      {table && (
+        <RowFilter
+          label="Rows to export"
+          matching="Export rows that match"
+          every="Every row in the table is exported. Add a filter to pick some."
+          some="Only rows that match are exported."
+          place={targetPlace(own, table)}
+          columns={tables.columns(table)}
+          step={step}
+          onChange={(change) => onChange({ ...step, ...change })}
+        />
+      )}
+    </>
+  )
+}
+
+function PushStep({ home, own, step, onChange }: StepProps<"push">) {
+  const tables = useTables()
+  const { kind, table, button } = step
+  const buttons = pushable(tables, home, table)
+  const known = buttons.some(({ id }) => id === button)
+  return (
+    <>
+      <TableSelect
+        home={home}
+        label="Where the button is"
+        value={table}
+        self={"table" in home ? "This row" : "This page"}
+        onChange={(next) => onChange({ kind, table: next, button: "" })}
+      />
+      {buttons.length === 0 && !button ? (
+        <p className="text-xs text-muted-foreground">
+          {table === undefined && !("table" in home)
+            ? "This page has no other buttons yet."
+            : "This table has no other buttons yet."}
+        </p>
+      ) : (
+        <Field label="Button to press">
+          <NativeSelect
+            className="w-full"
+            value={button}
+            onChange={(event) =>
+              onChange({ ...step, button: event.target.value })
+            }
+          >
+            <NativeSelectOption value="">Select a button…</NativeSelectOption>
+            {button && !known && (
+              <NativeSelectOption value={button}>
+                Deleted button
+              </NativeSelectOption>
+            )}
+            {buttons.map(({ id, name }) => (
+              <NativeSelectOption key={id} value={id}>
+                {name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
+      {table && (
+        <RowFilter
+          label="Rows to press"
+          matching="Press in rows that match"
+          every="The button is pressed in every row of the table. Add a filter to pick some."
+          some="The button is pressed only in rows that match."
+          place={targetPlace(own, table)}
+          columns={tables.columns(table)}
+          step={step}
+          onChange={(change) => onChange({ ...step, ...change })}
+        />
+      )}
+      <p className="text-xs text-muted-foreground">
+        Its confirmation isn’t asked again, and it’s skipped while disabled.
+      </p>
     </>
   )
 }
@@ -893,18 +1048,112 @@ function PageStep({ home, step, onChange }: StepProps<"page">) {
   )
 }
 
+/** Halaman menurut urutannya di sidebar, dengan kedalamannya. */
+const listed = (
+  nodes: PageNode[],
+  depth = 0
+): { page: PageNode; depth: number }[] =>
+  nodes.flatMap((page) => [
+    { page, depth },
+    ...listed(page.children, depth + 1),
+  ])
+
+function CopyPageStep({ home, step, onChange }: StepProps<"copyPage">) {
+  const pages = usePages().data ?? []
+  const databases = useDatabaseIds()
+  const here = "page" in home ? home.page : undefined
+  const choices = listed(buildTree(pages, databases)).filter(
+    ({ page }) => page.id !== here
+  )
+  const known =
+    step.page === here || choices.some(({ page }) => page.id === step.page)
+  return (
+    <>
+      <Field label="Page to duplicate">
+        <NativeSelect
+          className="w-full"
+          value={step.page}
+          onChange={(event) => onChange({ ...step, page: event.target.value })}
+        >
+          {here !== undefined ? (
+            <NativeSelectOption value={here}>This page</NativeSelectOption>
+          ) : (
+            <NativeSelectOption value="">Select a page…</NativeSelectOption>
+          )}
+          {step.page && !known && (
+            <NativeSelectOption value={step.page}>
+              Deleted page
+            </NativeSelectOption>
+          )}
+          {choices.map(({ page, depth }) => (
+            <NativeSelectOption key={page.id} value={page.id}>
+              {"\u00a0\u00a0".repeat(depth)}
+              {page.title || "Untitled"}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      <p className="text-xs text-muted-foreground">
+        The copy goes right below the page, with its subpages, tables, and
+        files.
+      </p>
+      <Check
+        label="Open the copy"
+        checked={step.open}
+        onChange={(open) => onChange({ ...step, open })}
+      />
+    </>
+  )
+}
+
+const NO_CONTROLS = (
+  <p className="text-xs text-muted-foreground">
+    This page has no controls yet. Type / in the text to add one, such as a
+    slider or a checkbox.
+  </p>
+)
+
+function ResetStep({ home, step, onChange }: StepProps<"reset">) {
+  const controls = "controls" in home ? home.controls : []
+  const { kind, control } = step
+  if (controls.length === 0) return NO_CONTROLS
+  return (
+    <>
+      <Field label="Control">
+        <NativeSelect
+          className="w-full"
+          value={control ?? ""}
+          onChange={(event) =>
+            onChange({ kind, control: event.target.value || undefined })
+          }
+        >
+          <NativeSelectOption value="">
+            All controls on this page
+          </NativeSelectOption>
+          {control && !controls.some((c) => c.id === control) && (
+            <NativeSelectOption value={control}>
+              Deleted control
+            </NativeSelectOption>
+          )}
+          {controls.map((c) => (
+            <NativeSelectOption key={c.id} value={c.id}>
+              {controlName(c)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      <p className="text-xs text-muted-foreground">
+        Goes back to the starting value. Click a control’s name to set it.
+      </p>
+    </>
+  )
+}
+
 function ControlStep({ home, own, step, onChange }: StepProps<"control">) {
   const controls = "controls" in home ? home.controls : []
   const columns = controls.map(fillableControl)
   const column = columns.find((c) => c.id === step.control)
-  if (controls.length === 0) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        This page has no controls yet. Type / in the text to add one, such as a
-        slider or a checkbox.
-      </p>
-    )
-  }
+  if (controls.length === 0) return NO_CONTROLS
   return (
     <>
       <Field label="Control">

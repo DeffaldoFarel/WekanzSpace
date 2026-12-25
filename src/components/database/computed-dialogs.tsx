@@ -342,7 +342,7 @@ function ButtonColumnForm(props: Props) {
   const save = useSave(props)
   return (
     <ButtonForm
-      home={{ table: props.databaseId }}
+      home={{ table: props.databaseId, column: props.column?.id }}
       button={{
         label: props.column?.name,
         steps: props.column?.steps ?? [],

@@ -58,11 +58,27 @@ function useButtonState({ label, disabled }: ButtonLook, editor: unknown) {
   }
 }
 
+type Block = { id: string; type: string; props: unknown }
+/** Semua tombol di halaman ini, juga yang di dalam kolom dan tab. */
+function buttonsOf(editor: unknown) {
+  const found: { id: string; button: PageButton }[] = []
+  const source = editor as {
+    forEachBlock: (visit: (block: Block) => boolean) => void
+  }
+  source.forEachBlock(({ id, type, props }) => {
+    if (type === BUTTON) found.push({ id, button: readPageButton(props) })
+    return true
+  })
+  return found
+}
+
 function ActionButton({
+  id,
   button,
   editor,
   onChange,
 }: {
+  id: string
   button: PageButton
   editor: unknown
   onChange: (button: PageButton) => void
@@ -76,7 +92,9 @@ function ActionButton({
   return (
     <div className="flex items-center gap-1">
       <RunButton
+        id={id}
         place={() => ({
+          buttons: () => buttonsOf(editor),
           controls: () => controlsOf(editor),
           setControl: (id, value) => setControl(editor, id, value),
         })}
@@ -108,6 +126,7 @@ function ActionButton({
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
               <PageButtonForm
+                id={id}
                 button={button}
                 editor={editor}
                 onClose={() => setOpen(false)}
@@ -125,11 +144,13 @@ function ActionButton({
 }
 
 function PageButtonForm({
+  id,
   button,
   editor,
   onClose,
   onSave,
 }: {
+  id: string
   button: PageButton
   editor: unknown
   onClose: () => void
@@ -137,7 +158,14 @@ function PageButtonForm({
 }) {
   const page = useCurrentPage()
   const controls = useControls(editor)
-  const home = useMemo(() => ({ page, controls }), [page, controls])
+  // Selama pengaturannya terbuka, tombol lain tidak berubah.
+  const [buttons] = useState(() =>
+    buttonsOf(editor).filter((other) => other.id !== id && other.button.label)
+  )
+  const home = useMemo(
+    () => ({ page, controls, buttons }),
+    [page, controls, buttons]
+  )
   return (
     <ButtonForm
       home={home}
@@ -173,6 +201,7 @@ export const actionButton = createReactBlockSpec(
       return (
         <div contentEditable={false} className="action-button py-1">
           <ActionButton
+            id={block.id}
             button={button}
             editor={editor}
             onChange={(next) =>

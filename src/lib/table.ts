@@ -141,12 +141,23 @@ export type Step =
   | ({ kind: "delete" } & Picked)
   /** Buka baris pertama yang cocok. */
   | ({ kind: "show" } & Picked)
+  /** Unduh baris yang cocok sebagai file CSV. */
+  | ({ kind: "export" } & Picked)
+  /**
+   * Tekan tombol lain: kolom `button` di baris yang cocok. Di halaman, tanpa
+   * `table`, `button` adalah ID blok tombol di halaman yang sama.
+   */
+  | ({ kind: "push"; button: string } & Picked)
   /** Tautan di kolom `column`, dari rumus, atau alamat yang selalu sama. */
   | { kind: "open"; column?: string; formula?: string; url?: string }
   | { kind: "copy"; content: Content }
   /** Hanya di halaman. `parent` kosong berarti tingkat teratas. */
   | { kind: "page"; parent: string; template?: string; open?: boolean }
+  /** Salin halaman `page` beserta isinya, tepat di bawahnya. */
+  | { kind: "copyPage"; page: string; open?: boolean }
   | { kind: "control"; control: string; content: Content }
+  /** Kembalikan ke nilai awalnya; tanpa `control`, semua yang ada di halaman. */
+  | { kind: "reset"; control?: string }
 
 /** Tampilan tombol dan kapan ia boleh ditekan. */
 export type ButtonLook = {
@@ -1295,6 +1306,8 @@ export const mapSteps = (steps: Step[], change: FormulaChange): Step[] =>
       case "duplicate":
       case "delete":
       case "show":
+      case "export":
+      case "push":
         return step.filters
           ? {
               ...step,

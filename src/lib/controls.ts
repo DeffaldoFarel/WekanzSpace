@@ -20,6 +20,8 @@ export type Control = {
   kind: ControlKind
   /** Ditulis seperti di dalam blok: selalu teks. */
   value: string
+  /** Isinya setelah dikembalikan ke awal, ditulis seperti `value`. */
+  initial: string
   /** Pilihan untuk "select", satu per baris. */
   options: string
   min: number
@@ -48,6 +50,7 @@ export function readControl(props: unknown): Control {
     name: text(given.name),
     kind: kind in CONTROL_KINDS ? (kind as ControlKind) : "number",
     value: text(given.value),
+    initial: text(given.initial),
     options: text(given.options),
     min: number(given.min, 0),
     max: number(given.max, 100),
@@ -131,6 +134,10 @@ export function controlSource(control: Control, value: Value): string {
   const next = { ...control, value: value === null ? "" : String(value) }
   return String(controlValue(next) ?? "")
 }
+
+/** Isi awalnya, seperti disimpan di dalam blok. */
+export const initialSource = (control: Control) =>
+  controlSource(control, control.initial)
 
 /** "Discount: 10", untuk dibaca di luar editor. */
 export const controlText = (control: Control) =>
