@@ -47,7 +47,8 @@ export function AssignmentList({
             <NativeSelect
               size="sm"
               aria-label="Column to fill"
-              className="w-36"
+              title={column.name}
+              className="w-36 shrink-0 sm:w-48"
               value={column.id}
               onChange={(event) =>
                 replace(

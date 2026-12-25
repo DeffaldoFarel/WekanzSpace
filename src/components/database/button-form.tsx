@@ -3,7 +3,6 @@ import { ChevronRightIcon, PlusIcon, SmileIcon, Trash2Icon } from "lucide-react"
 import { EmojiPicker } from "@/components/emoji-picker"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { fillableColumns, newAssignment } from "@/lib/automation"
@@ -33,7 +32,8 @@ import { builtInTemplates } from "@/lib/templates"
 import { cn } from "@/lib/utils"
 import { AssignmentList, AssignmentValue } from "./assignment-list"
 import { optionColors } from "./cell-class"
-import { Actions, Field } from "./dialog-parts"
+import { Actions, Field, Heading } from "./dialog-parts"
+import { useUnsaved } from "./form-dialog"
 import {
   OptionalFormula,
   formulaProblem,
@@ -184,13 +184,11 @@ type Settings = {
 export function ButtonForm({
   home,
   button,
-  description,
   onClose,
   onSave,
 }: {
   home: Home
   button: Settings
-  description: string
   onClose: () => void
   onSave: (button: Settings) => void
 }) {
@@ -215,90 +213,94 @@ export function ButtonForm({
     steps.every(({ step }) => isUsable(step, tables, home)) &&
     !(look.disabled && formulaProblem(tables, own, "condition", look.disabled))
 
+  const result: Settings = {
+    label: label?.trim(),
+    steps: steps.map(({ step }) => step),
+    look: tidy(look),
+  }
+  const written = JSON.stringify(result)
+  const [initial] = useState(written)
+  useUnsaved(written !== initial)
+
   return (
     <>
-      <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Button</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </div>
-      {label !== undefined && (
-        <Field label="Button label">
-          <Input
-            autoFocus={label === ""}
-            maxLength={100}
-            placeholder={onPage ? "Create today’s note" : undefined}
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-          />
-        </Field>
-      )}
-      {steps.map(({ key, step }, index) => (
-        <section
-          key={key}
-          aria-label={`Action ${index + 1}`}
-          className={
-            several ? "flex flex-col gap-3 border p-3" : "flex flex-col gap-3"
-          }
-        >
-          <div className="flex items-end gap-1.5">
-            <div className="min-w-0 flex-1">
-              <StepPicker
-                label={index === 0 ? "When pressed" : "Then"}
-                value={step.kind}
-                onPage={onPage}
-                onChange={(kind) => replace(key, newStep(kind, home))}
+      <Heading title="Button" />
+      <div className="-m-4 flex flex-col divide-y">
+        {label !== undefined && (
+          <div className="p-4">
+            <Field label="Button label">
+              <Input
+                autoFocus={label === ""}
+                maxLength={100}
+                placeholder={onPage ? "Create today’s note" : undefined}
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
               />
-            </div>
-            {several && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove action ${index + 1}`}
-                onClick={() =>
-                  setSteps((all) => all.filter((s) => s.key !== key))
-                }
-              >
-                <Trash2Icon />
-              </Button>
-            )}
+            </Field>
           </div>
-          <StepSettings
-            home={home}
-            own={own}
-            step={step}
-            onChange={(next) => replace(key, next)}
-          />
-        </section>
-      ))}
-      {steps.length < MAX_STEPS && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-fit"
-          onClick={() =>
-            setSteps((all) => [
-              ...all,
-              {
-                key: crypto.randomUUID(),
-                step: onPage ? newStep("add", home) : first(),
-              },
-            ])
-          }
-        >
-          <PlusIcon /> Add another action
-        </Button>
-      )}
-      <LookSettings look={look} own={own} onChange={setLook} />
+        )}
+        {steps.map(({ key, step }, index) => (
+          <section
+            key={key}
+            aria-label={`Action ${index + 1}`}
+            className="flex flex-col gap-3 p-4"
+          >
+            <div className="flex items-end gap-1.5">
+              <div className="min-w-0 flex-1">
+                <StepPicker
+                  label={index === 0 ? "When pressed" : "Then"}
+                  value={step.kind}
+                  onPage={onPage}
+                  onChange={(kind) => replace(key, newStep(kind, home))}
+                />
+              </div>
+              {several && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove action ${index + 1}`}
+                  title="Remove action"
+                  onClick={() =>
+                    setSteps((all) => all.filter((s) => s.key !== key))
+                  }
+                >
+                  <Trash2Icon />
+                </Button>
+              )}
+            </div>
+            <StepSettings
+              home={home}
+              own={own}
+              step={step}
+              onChange={(next) => replace(key, next)}
+            />
+          </section>
+        ))}
+        {steps.length < MAX_STEPS && (
+          <div className="px-2 py-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setSteps((all) => [
+                  ...all,
+                  {
+                    key: crypto.randomUUID(),
+                    step: onPage ? newStep("add", home) : first(),
+                  },
+                ])
+              }
+            >
+              <PlusIcon /> Add another action
+            </Button>
+          </div>
+        )}
+        <LookSettings look={look} own={own} onChange={setLook} />
+      </div>
       <Actions
         onClose={onClose}
         disabled={!ready}
-        onClick={() =>
-          onSave({
-            label: label?.trim(),
-            steps: steps.map(({ step }) => step),
-            look: tidy(look),
-          })
-        }
+        onClick={() => onSave(result)}
       >
         Save
       </Actions>
@@ -313,6 +315,46 @@ const tidy = (look: ButtonLook): ButtonLook =>
     Object.entries(look).filter(([, value]) => value !== undefined)
   )
 
+const capital = (word: string) => word[0].toUpperCase() + word.slice(1)
+
+/** Bagian yang jarang diubah: tertutup, dengan ringkasan isinya. */
+function Section({
+  title,
+  summary,
+  children,
+}: {
+  title: string
+  summary: (string | false | undefined)[]
+  children: React.ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex h-10 w-full items-center gap-2 px-4 text-xs outline-none hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-11"
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronRightIcon
+          className={cn("size-3.5 shrink-0", open && "rotate-90")}
+        />
+        <span className="font-medium">{title}</span>
+        {!open && (
+          <span className="ml-auto truncate text-muted-foreground">
+            {summary.filter(Boolean).join(" · ")}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="flex flex-col gap-3 px-4 pt-1 pb-4 text-xs">
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function LookSettings({
   look,
   own,
@@ -322,153 +364,159 @@ function LookSettings({
   own: FormulaPlace
   onChange: (look: ButtonLook) => void
 }) {
-  const [open, setOpen] = useState(() => Object.keys(look).length > 0)
   const patch = (change: ButtonLook) => onChange({ ...look, ...change })
   return (
-    <div className="flex flex-col gap-3">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="w-fit"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+    <>
+      <Section
+        title="Appearance"
+        summary={[
+          look.icon,
+          look.color && capital(look.color),
+          look.size && capital(look.size),
+          look.label && "Label from a formula",
+        ]}
       >
-        <ChevronRightIcon className={cn(open && "rotate-90")} /> More options
-      </Button>
-      {open && (
-        <div className="flex flex-col gap-3 border p-3 text-xs">
-          <div className="flex items-end gap-3">
-            <div className="flex flex-col gap-1.5">
-              <span className="text-muted-foreground">Icon</span>
-              <EmojiPicker
-                trigger={
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Button icon"
-                    className={cn(look.icon && "text-base")}
-                  />
-                }
-                onSelect={(icon) => patch({ icon })}
-                onRemove={
-                  look.icon ? () => patch({ icon: undefined }) : undefined
-                }
-              >
-                {look.icon ?? <SmileIcon className="text-muted-foreground" />}
-              </EmojiPicker>
-            </div>
-            <Field label="Color">
-              <span className="flex items-center gap-1.5">
-                <NativeSelect
-                  value={look.color ?? ""}
-                  onChange={(event) =>
-                    patch({
-                      color: (event.target.value || undefined) as
-                        OptionColor | undefined,
-                    })
-                  }
-                >
-                  <NativeSelectOption value="">Default</NativeSelectOption>
-                  {OPTION_COLORS.map((color) => (
-                    <NativeSelectOption key={color} value={color}>
-                      {color[0].toUpperCase() + color.slice(1)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                {look.color && (
-                  <span
-                    aria-hidden
-                    className={cn("size-5", optionColors[look.color])}
-                  />
-                )}
-              </span>
-            </Field>
-            <Field label="Size">
+        <div className="flex items-end gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-muted-foreground">Icon</span>
+            <EmojiPicker
+              trigger={
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Button icon"
+                  className={cn(look.icon && "text-base")}
+                />
+              }
+              onSelect={(icon) => patch({ icon })}
+              onRemove={
+                look.icon ? () => patch({ icon: undefined }) : undefined
+              }
+            >
+              {look.icon ?? <SmileIcon className="text-muted-foreground" />}
+            </EmojiPicker>
+          </div>
+          <Field label="Color">
+            <span className="flex items-center gap-1.5">
               <NativeSelect
-                value={look.size ?? ""}
+                value={look.color ?? ""}
                 onChange={(event) =>
                   patch({
-                    size: (event.target.value ||
-                      undefined) as ButtonLook["size"],
+                    color: (event.target.value || undefined) as
+                      OptionColor | undefined,
                   })
                 }
               >
-                <NativeSelectOption value="small">Small</NativeSelectOption>
-                <NativeSelectOption value="">Medium</NativeSelectOption>
-                <NativeSelectOption value="large">Large</NativeSelectOption>
+                <NativeSelectOption value="">Default</NativeSelectOption>
+                {OPTION_COLORS.map((color) => (
+                  <NativeSelectOption key={color} value={color}>
+                    {capital(color)}
+                  </NativeSelectOption>
+                ))}
               </NativeSelect>
-            </Field>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-muted-foreground">
-              Label from a formula, instead of the text above
+              {look.color && (
+                <span
+                  aria-hidden
+                  className={cn("size-5", optionColors[look.color])}
+                />
+              )}
             </span>
-            <OptionalFormula
-              label="Label formula"
-              place={own}
-              expected="text"
-              source={look.label}
-              onChange={(label) => patch({ label })}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-muted-foreground">
-              Disable if this is true
-            </span>
-            <OptionalFormula
-              label="Disable if"
-              place={own}
-              expected="condition"
-              source={look.disabled}
-              onChange={(disabled) => patch({ disabled })}
-            />
-          </div>
-          <div
-            role="group"
-            aria-label="Message when it’s done"
-            className="flex flex-col gap-1.5"
-          >
-            <span className="text-muted-foreground">
-              Message when it’s done, instead of the usual one
-            </span>
-            <span className="flex gap-1.5">
-              <AssignmentValue
-                place={own}
-                column={MESSAGE}
-                placeholder="Usual message"
-                assignment={look.message ?? { kind: "set", value: null }}
-                onChange={(change) => {
-                  const message = {
-                    ...(look.message ?? { kind: "set", value: null }),
-                    ...change,
-                  }
-                  const empty = message.value === null || message.value === ""
-                  patch({ message: empty ? undefined : message })
-                }}
-              />
-            </span>
-          </div>
-          <label className="flex items-center gap-2">
-            <Checkbox
-              checked={look.confirm !== undefined}
-              onCheckedChange={(checked) =>
-                patch({ confirm: checked ? "" : undefined })
+          </Field>
+          <Field label="Size">
+            <NativeSelect
+              value={look.size ?? ""}
+              onChange={(event) =>
+                patch({
+                  size: (event.target.value || undefined) as ButtonLook["size"],
+                })
               }
-            />
-            Ask for confirmation first
-          </label>
-          {look.confirm !== undefined && (
-            <Input
-              aria-label="Question"
-              maxLength={300}
-              placeholder="Do you want to run this button?"
-              value={look.confirm}
-              onChange={(event) => patch({ confirm: event.target.value })}
-            />
-          )}
+            >
+              <NativeSelectOption value="small">Small</NativeSelectOption>
+              <NativeSelectOption value="">Medium</NativeSelectOption>
+              <NativeSelectOption value="large">Large</NativeSelectOption>
+            </NativeSelect>
+          </Field>
         </div>
-      )}
-    </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-muted-foreground">
+            Label from a formula, instead of the text above
+          </span>
+          <OptionalFormula
+            label="Label formula"
+            place={own}
+            expected="text"
+            source={look.label}
+            onChange={(label) => patch({ label })}
+          />
+        </div>
+      </Section>
+      <Section
+        title="Messages"
+        summary={[
+          look.confirm !== undefined && "Asks first",
+          look.message && "Own message",
+        ]}
+      >
+        <label className="flex items-center gap-2">
+          <Checkbox
+            checked={look.confirm !== undefined}
+            onCheckedChange={(checked) =>
+              patch({ confirm: checked ? "" : undefined })
+            }
+          />
+          Ask for confirmation first
+        </label>
+        {look.confirm !== undefined && (
+          <Input
+            aria-label="Question"
+            maxLength={300}
+            placeholder="Do you want to run this button?"
+            value={look.confirm}
+            onChange={(event) => patch({ confirm: event.target.value })}
+          />
+        )}
+        <div
+          role="group"
+          aria-label="Message when it’s done"
+          className="flex flex-col gap-1.5"
+        >
+          <span className="text-muted-foreground">
+            Message when it’s done, instead of the usual one
+          </span>
+          <span className="flex gap-1.5">
+            <AssignmentValue
+              place={own}
+              column={MESSAGE}
+              placeholder="Usual message"
+              assignment={look.message ?? { kind: "set", value: null }}
+              onChange={(change) => {
+                const message = {
+                  ...(look.message ?? { kind: "set", value: null }),
+                  ...change,
+                }
+                const empty = message.value === null || message.value === ""
+                patch({ message: empty ? undefined : message })
+              }}
+            />
+          </span>
+        </div>
+      </Section>
+      <Section
+        title="Advanced"
+        summary={[look.disabled && "Disabled by a formula"]}
+      >
+        <div className="flex flex-col gap-1.5">
+          <span className="text-muted-foreground">Disable if this is true</span>
+          <OptionalFormula
+            label="Disable if"
+            place={own}
+            expected="condition"
+            source={look.disabled}
+            onChange={(disabled) => patch({ disabled })}
+          />
+        </div>
+      </Section>
+    </>
   )
 }
 

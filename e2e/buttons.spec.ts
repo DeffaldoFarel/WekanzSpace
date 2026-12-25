@@ -144,7 +144,8 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   await third.getByLabel("Value", { exact: true }).fill("0")
 
   // Tulisan dan matinya mengikuti kontrolnya.
-  await page.getByRole("button", { name: "More options" }).click()
+  await page.getByRole("button", { name: /^Appearance/ }).click()
+  await page.getByRole("button", { name: /^Advanced/ }).click()
   await formula(
     page,
     page.getByRole("button", { name: "Label formula" }),
@@ -221,7 +222,9 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
     await chooseTable(step, "Rows in Stok (this table)")
     await expect(step).toContainText("Every row in the table goes to Trash")
     await where(step, "Sisa", "0")
-    await page.getByRole("button", { name: "More options" }).click()
+    await page.getByRole("button", { name: /^Appearance/ }).click()
+    await page.getByRole("button", { name: /^Messages/ }).click()
+    await page.getByRole("button", { name: /^Advanced/ }).click()
     await page
       .getByRole("checkbox", { name: "Ask for confirmation first" })
       .check()
@@ -315,7 +318,7 @@ test("tombol menekan tombol lain dan mengekspor baris", async ({ page }) => {
       await step.getByLabel("Column to fill").selectOption({ label: "Sisa" })
       await step.getByLabel("How to fill").selectOption("add")
       await step.getByRole("spinbutton", { name: "Value" }).fill("-1")
-      await page.getByRole("button", { name: "More options" }).click()
+      await page.getByRole("button", { name: /^Advanced/ }).click()
       await formula(
         page,
         page.getByRole("button", { name: "Disable if" }),
@@ -427,7 +430,8 @@ test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
     step.getByLabel(/^Button to press/).selectOption({ label: name })
 
   await addButton("Awal", "Reset controls on this page", async () => {
-    await page.getByRole("button", { name: "More options" }).click()
+    await page.getByRole("button", { name: /^Appearance/ }).click()
+    await page.getByRole("button", { name: /^Messages/ }).click()
     await page.getByLabel(/^Size/).selectOption("large")
     const message = page.getByRole("group", { name: "Message when it’s done" })
     await formula(

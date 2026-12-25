@@ -1,13 +1,6 @@
 import { useMemo, useState } from "react"
 import { SquareFunctionIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { acceptsResult, resultValue } from "@/lib/automation"
 import {
   formulaTester,
@@ -31,6 +24,8 @@ import {
   type Tables,
 } from "@/lib/tables"
 import { cn } from "@/lib/utils"
+import { Actions, Heading } from "./dialog-parts"
+import { FormDialog, useUnsaved } from "./form-dialog"
 import { FormulaEditor } from "./formula-editor"
 import { useFormulaDraft } from "./use-formula-draft"
 
@@ -162,11 +157,9 @@ export function FormulaDialog({
   ...props
 }: FormProps & { open: boolean }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
-        {open && <FormulaForm onClose={onClose} {...props} />}
-      </DialogContent>
-    </Dialog>
+    <FormDialog open={open} onClose={onClose} className="sm:max-w-2xl">
+      <FormulaForm onClose={onClose} {...props} />
+    </FormDialog>
   )
 }
 
@@ -183,6 +176,7 @@ function FormulaForm({ place, expected, source, onClose, onSave }: FormProps) {
   const columns = usePlaceColumns(place)
   const draft = useFormulaDraft(columns, source)
   const { formula } = draft
+  useUnsaved(draft.changed)
   const { needs } = tables.placed(place, formula ?? "")
   const { reader } = useReader(tables, needs)
   const error =
@@ -199,30 +193,30 @@ function FormulaForm({ place, expected, source, onClose, onSave }: FormProps) {
   }
   return (
     <>
-      <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>
-          {expected === "condition"
+      <Heading
+        title={
+          expected === "condition"
             ? "Formula condition"
             : expected === "text"
               ? "Formula"
-              : `Formula for ${expected.name || "Untitled"}`}
-        </DialogTitle>
-        <DialogDescription>{place.hint}</DialogDescription>
-      </div>
+              : `Formula for ${expected.name || "Untitled"}`
+        }
+      >
+        {place.hint}
+      </Heading>
       <FormulaEditor
         draft={draft}
         error={error}
         status={status}
         onSubmit={submit}
       />
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button disabled={!formula || error !== undefined} onClick={submit}>
-          Save formula
-        </Button>
-      </DialogFooter>
+      <Actions
+        onClose={onClose}
+        disabled={!formula || error !== undefined}
+        onClick={submit}
+      >
+        Save formula
+      </Actions>
     </>
   )
 }

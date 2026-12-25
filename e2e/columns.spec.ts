@@ -61,6 +61,7 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
     ["Harga", /Rp\s17,500$/],
     ["Lama", /2h 15m$/],
   ] as const) {
+    await expect(page.getByRole("menu")).toHaveCount(0)
     await page.getByRole("button", { name: `Calculate ${column}` }).click()
     await page.getByRole("menuitem", { name: "Sum" }).click()
     await expect(

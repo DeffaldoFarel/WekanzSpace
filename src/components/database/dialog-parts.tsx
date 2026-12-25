@@ -1,5 +1,26 @@
 import { Button } from "@/components/ui/button"
-import { DialogFooter } from "@/components/ui/dialog"
+import {
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog"
+
+// Letak menempelnya dihitung dari dalam jarak tepi dialognya.
+
+/** Judul dialog, yang tetap terlihat saat isinya digulir. */
+export const Heading = ({
+  title,
+  children,
+}: {
+  title: string
+  /** Penjelasan singkatnya. */
+  children?: React.ReactNode
+}) => (
+  <div className="sticky -top-4 z-10 -mx-4 -mt-4 flex flex-col gap-1 border-b bg-popover py-3 pr-12 pl-4">
+    <DialogTitle>{title}</DialogTitle>
+    {children && <DialogDescription>{children}</DialogDescription>}
+  </div>
+)
 
 export const Field = ({
   label,
@@ -14,11 +35,18 @@ export const Field = ({
   </label>
 )
 
+/** Tombol di bawah formulirnya, yang juga tetap terlihat. */
 export const Actions = ({
   onClose,
+  note,
   ...props
-}: { onClose: () => void } & React.ComponentProps<typeof Button>) => (
-  <DialogFooter>
+}: {
+  onClose: () => void
+  /** Yang masih kurang sebelum bisa disimpan. */
+  note?: string | false
+} & React.ComponentProps<typeof Button>) => (
+  <DialogFooter className="sticky -bottom-4 z-10 -mx-4 -mb-4 border-t bg-popover px-4 py-3 sm:items-center">
+    {note && <p className="mr-auto text-xs text-muted-foreground">{note}</p>}
     <Button variant="outline" onClick={onClose}>
       Cancel
     </Button>

@@ -2,9 +2,9 @@ import { useMemo, useState } from "react"
 import { createReactBlockSpec } from "@blocknote/react"
 import { MousePointerClickIcon, SettingsIcon } from "lucide-react"
 import { ButtonForm } from "@/components/database/button-form"
+import { FormDialog } from "@/components/database/form-dialog"
 import { RunButton } from "@/components/database/run-button"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { BUTTON } from "@/lib/blocks"
 import {
   isStepReady,
@@ -124,20 +124,22 @@ function ActionButton({
           >
             <SettingsIcon />
           </Button>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
-              <PageButtonForm
-                id={id}
-                button={button}
-                editor={editor}
-                onClose={() => setOpen(false)}
-                onSave={(next) => {
-                  setOpen(false)
-                  onChange(next)
-                }}
-              />
-            </DialogContent>
-          </Dialog>
+          <FormDialog
+            open={open}
+            onClose={() => setOpen(false)}
+            className="sm:max-w-xl"
+          >
+            <PageButtonForm
+              id={id}
+              button={button}
+              editor={editor}
+              onClose={() => setOpen(false)}
+              onSave={(next) => {
+                setOpen(false)
+                onChange(next)
+              }}
+            />
+          </FormDialog>
         </>
       )}
     </div>
@@ -171,7 +173,6 @@ function PageButtonForm({
     <ButtonForm
       home={home}
       button={button}
-      description="Runs its actions from top to bottom."
       onClose={onClose}
       onSave={({ label = "", steps, look }) => onSave({ label, steps, look })}
     />

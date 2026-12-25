@@ -1,13 +1,6 @@
 import { useState } from "react"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { isRuleActive, newRule } from "@/lib/automation"
 import { updateDatabase, type Database } from "@/lib/databases"
@@ -21,6 +14,8 @@ import {
   type Rule,
 } from "@/lib/table"
 import { AssignmentList } from "./assignment-list"
+import { Actions, Heading } from "./dialog-parts"
+import { FormDialog, useUnsaved } from "./form-dialog"
 import { FilterValue } from "./view-controls"
 
 /** Aturan yang mengisi kolom secara otomatis. */
@@ -33,13 +28,13 @@ export const RulesDialog = ({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) => (
-  <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-xl">
-      {open && (
-        <RulesForm database={database} onClose={() => onOpenChange(false)} />
-      )}
-    </DialogContent>
-  </Dialog>
+  <FormDialog
+    open={open}
+    onClose={() => onOpenChange(false)}
+    className="sm:max-w-xl"
+  >
+    <RulesForm database={database} onClose={() => onOpenChange(false)} />
+  </FormDialog>
 )
 
 function RulesForm({
@@ -50,7 +45,9 @@ function RulesForm({
   onClose: () => void
 }) {
   const { columns } = database
-  const [rules, setRules] = useState(database.automations?.rules ?? [])
+  const [initial] = useState(database.automations?.rules ?? [])
+  const [rules, setRules] = useState(initial)
+  useUnsaved(rules !== initial)
   const triggers = assignableColumns(columns)
   const change = (id: string, next: Partial<Rule>) =>
     setRules((all) => all.map((r) => (r.id === id ? { ...r, ...next } : r)))
@@ -60,13 +57,10 @@ function RulesForm({
 
   return (
     <>
-      <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Automations</DialogTitle>
-        <DialogDescription>
-          When a row changes, other columns are filled in too. For example, when
-          Status becomes Done, set its date to today.
-        </DialogDescription>
-      </div>
+      <Heading title="Automations">
+        When a row changes, other columns are filled in too. For example, when
+        Status becomes Done, set its date to today.
+      </Heading>
       {rules.map((rule, index) => {
         const { when } = rule
         const column = triggers.find((c) => c.id === when.column)
@@ -82,7 +76,8 @@ function RulesForm({
               <NativeSelect
                 size="sm"
                 aria-label="Trigger column"
-                className="w-32"
+                title={column.name}
+                className="w-32 sm:w-40"
                 value={column.id}
                 onChange={(event) =>
                   change(rule.id, {
@@ -165,28 +160,22 @@ function RulesForm({
       >
         <PlusIcon /> Add automation
       </Button>
-      <DialogFooter className="items-center">
-        {incomplete && (
-          <p className="mr-auto text-xs text-muted-foreground">
-            Complete the condition and values of each automation.
-          </p>
-        )}
-        <Button variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          disabled={incomplete}
-          onClick={() => {
-            updateDatabase(
-              database.id,
-              changeRules(() => rules)
-            )
-            onClose()
-          }}
-        >
-          Save
-        </Button>
-      </DialogFooter>
+      <Actions
+        onClose={onClose}
+        note={
+          incomplete && "Complete the condition and values of each automation."
+        }
+        disabled={incomplete}
+        onClick={() => {
+          updateDatabase(
+            database.id,
+            changeRules(() => rules)
+          )
+          onClose()
+        }}
+      >
+        Save
+      </Actions>
     </>
   )
 }

@@ -210,3 +210,56 @@ test("menu tambah kolom: berkelompok dan bisa dicari", async ({ page }) => {
   await expect(search).toHaveCount(0)
   await expect(headers).toHaveCount(count)
 })
+
+test("dialog tombol dan rumus bertanya sebelum membuang perubahan", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Gudang")
+  await addColumn(page, "Number", "Jumlah barang yang masih tersisa")
+  await addRow(page, "Kopi")
+  const add = async (type: string) => {
+    await page.getByRole("button", { name: "Add column" }).click()
+    await page.getByRole("option", { name: type, exact: true }).click()
+  }
+  const dialogs = page.getByRole("dialog")
+  const ask = page.getByRole("alertdialog")
+
+  // Belum ada yang diubah: langsung tertutup.
+  await add("Button")
+  await expect(dialogs).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(dialogs).toHaveCount(0)
+
+  await add("Button")
+  await page.getByRole("button", { name: "Fill a column" }).click()
+  await page.getByRole("button", { name: /^Appearance/ }).click()
+  await page.getByLabel(/^Color/).selectOption("green")
+  // Bagian yang ditutup meringkas isinya.
+  await page.getByRole("button", { name: /^Appearance/ }).click()
+  await expect(
+    page.getByRole("button", { name: "Appearance Green" })
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(ask).toContainText("Discard your changes?")
+  await ask.getByRole("button", { name: "Keep editing" }).click()
+  await expect(ask).toHaveCount(0)
+  await expect(
+    page.getByRole("button", { name: "Appearance Green" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Close" }).click()
+  await ask.getByRole("button", { name: "Discard" }).click()
+  await expect(dialogs).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Button column" })).toHaveCount(
+    0
+  )
+
+  await add("Formula")
+  await page.getByRole("button", { name: "Tips" }).click()
+  await expect(page.getByText("Decimals use a dot.")).toBeVisible()
+  // Kursornya tetap di rumus.
+  await expect(page.getByRole("textbox", { name: "Formula" })).toBeFocused()
+  await page.keyboard.type("1 + 2")
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect(dialogs).toHaveCount(0)
+})

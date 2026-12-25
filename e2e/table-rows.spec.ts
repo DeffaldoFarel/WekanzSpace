@@ -85,6 +85,7 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
     dialog.getByLabel("Link the new row to this one").locator(":checked")
   ).toHaveText("In “Sub-items”")
   await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Discard" }).click()
 
   // Dijatuhkan di bawah induk lain, lalu dikeluarkan dengan papan ketik.
   const row = (name: string) =>

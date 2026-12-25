@@ -1,11 +1,5 @@
 import { useMemo, useState } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { today } from "@/lib/calendar"
 import {
@@ -29,7 +23,8 @@ import {
 } from "@/lib/table"
 import { relatedColumns, tryColumn } from "@/lib/tables"
 import { ButtonForm } from "./button-form"
-import { Actions, Field } from "./dialog-parts"
+import { Actions, Field, Heading } from "./dialog-parts"
+import { FormDialog, useUnsaved } from "./form-dialog"
 import { FormulaEditor } from "./formula-editor"
 import { useFormulaDraft } from "./use-formula-draft"
 
@@ -50,14 +45,13 @@ export function ColumnDialog({
 }: Props & { type: ConfiguredType | null }) {
   const Form = type && FORMS[type]
   return (
-    <Dialog
+    <FormDialog
       open={type !== null}
-      onOpenChange={(open) => !open && props.onClose()}
+      onClose={props.onClose}
+      className={type ? WIDTHS[type] : ""}
     >
-      <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
-        {Form && <Form {...props} />}
-      </DialogContent>
-    </Dialog>
+      {Form && <Form {...props} />}
+    </FormDialog>
   )
 }
 
@@ -109,13 +103,10 @@ function RelationForm({ databaseId, onClose, onSaved }: Props) {
   }
   return (
     <>
-      <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>New relation</DialogTitle>
-        <DialogDescription>
-          Connect rows in this table to rows in another, such as Tasks to
-          Projects.
-        </DialogDescription>
-      </div>
+      <Heading title="New relation">
+        Connect rows in this table to rows in another, such as Tasks to
+        Projects.
+      </Heading>
       <Field label="Relate to">
         <NativeSelect
           className="w-full"
@@ -164,13 +155,10 @@ function RollupForm(props: Props) {
   if (!relation) {
     return (
       <>
-        <div className="flex flex-col gap-1 pr-6">
-          <DialogTitle>Rollup</DialogTitle>
-          <DialogDescription>
-            A rollup calculates from related rows, so this table needs a
-            Relation column first.
-          </DialogDescription>
-        </div>
+        <Heading title="Rollup">
+          A rollup calculates from related rows, so this table needs a Relation
+          column first.
+        </Heading>
         <Actions onClose={onClose} onClick={onClose}>
           Got it
         </Actions>
@@ -201,13 +189,10 @@ function RollupForm(props: Props) {
 
   return (
     <>
-      <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Rollup</DialogTitle>
-        <DialogDescription>
-          Calculate from related rows, such as the share of tasks done in each
-          project.
-        </DialogDescription>
-      </div>
+      <Heading title="Rollup">
+        Calculate from related rows, such as the share of tasks done in each
+        project.
+      </Heading>
       <Field label="Relation">
         <NativeSelect
           className="w-full"
@@ -280,6 +265,7 @@ function FormulaForm(props: Props) {
   const save = useSave(props)
   const draft = useFormulaDraft(columns, column?.formula)
   const { formula } = draft
+  useUnsaved(draft.changed)
 
   const tried = useMemo(() => {
     if (!formula) return undefined
@@ -309,15 +295,9 @@ function FormulaForm(props: Props) {
   }
   return (
     <>
-      <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Formula</DialogTitle>
-        <DialogDescription>
-          Calculate from other columns, such as [Price] * [Quantity], or from
-          another table, such as sum([Orders.Total]). Use a dot for decimals and
-          quotes around text. Percents count from 0 to 100, durations in
-          minutes.
-        </DialogDescription>
-      </div>
+      <Heading title="Formula">
+        Calculated for every row, such as [Price] * [Quantity].
+      </Heading>
       <FormulaEditor
         draft={draft}
         self={column?.id}
@@ -348,7 +328,6 @@ function ButtonColumnForm(props: Props) {
         steps: props.column?.steps ?? [],
         look: props.column?.look ?? {},
       }}
-      description="Every row gets its own button."
       onClose={props.onClose}
       onSave={({ label, steps, look }) =>
         save("Button", {
@@ -360,6 +339,13 @@ function ButtonColumnForm(props: Props) {
       }
     />
   )
+}
+
+const WIDTHS: Record<ConfiguredType, string> = {
+  relation: "sm:max-w-md",
+  rollup: "sm:max-w-md",
+  formula: "sm:max-w-2xl",
+  button: "sm:max-w-xl",
 }
 
 const FORMS: Record<ConfiguredType, React.ComponentType<Props>> = {
