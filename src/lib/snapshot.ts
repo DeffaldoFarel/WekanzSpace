@@ -10,7 +10,7 @@ import { loadContents, saveEverything, type Blocks } from "./documents"
 import { formulaNeeds, withFormulaTexts } from "./page-formulas"
 import { fetchPages } from "./pages"
 import { buildTree, type Page, type PageNode } from "./page-tree"
-import type { Column, Values } from "./table"
+import { columnOrder, orderedColumns, type Column, type Values } from "./table"
 
 /** Halaman beserta seluruh isinya, untuk diekspor atau disalin. */
 export type Snapshot = {
@@ -140,7 +140,12 @@ export async function takeSnapshot(pageId?: string): Promise<FullSnapshot> {
       })
     ),
     calculated: {
-      columns: new Map(databases.map((d) => [d.id, tables.columns(d.id)])),
+      columns: new Map(
+        databases.map((d) => [
+          d.id,
+          orderedColumns(tables.columns(d.id), columnOrder(d.views)),
+        ])
+      ),
       values: new Map(
         tableRows.map((node) => [node.id, row(node.parent!, node).values])
       ),

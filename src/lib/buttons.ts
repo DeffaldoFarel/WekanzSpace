@@ -30,10 +30,12 @@ import { isInTrash, type Page } from "./page-tree"
 import {
   TITLE_COLUMN,
   allFilters,
+  columnOrder,
   filterTest,
   getValue,
   isComplete,
   linkTarget,
+  orderedColumns,
   valuesFromFilters,
   type ButtonLook,
   type Column,
@@ -491,7 +493,12 @@ async function exportStep(place: Place, step: StepOf<"export">) {
     return { idle: true, message: `No rows match in “${title}”.` }
   // Pengekspornya besar dan jarang dipakai.
   const { exportRows } = await import("./export")
-  const name = exportRows(title, columns, rows)
+  const views = cachedDatabases().find((d) => d.id === table)?.views ?? []
+  const name = exportRows(
+    title,
+    orderedColumns(columns, columnOrder(views)),
+    rows
+  )
   return { message: `${plural(rows.length, "row")} exported to ${name}.` }
 }
 

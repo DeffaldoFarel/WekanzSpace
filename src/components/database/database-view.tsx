@@ -29,6 +29,8 @@ import {
   valuesFromFilters,
   viewColumn,
   visibleColumns,
+  columnOrder,
+  orderedColumns,
   type Values,
 } from "@/lib/table"
 import { cn, plural } from "@/lib/utils"
@@ -145,9 +147,14 @@ export function DatabaseView({
     [rows, view, columns, fresh, query, formulaTest]
   )
 
+  const order = columnOrder(views, view)
+  const ordered = useMemo(
+    () => orderedColumns(columns, order),
+    [columns, order]
+  )
   const visible = useMemo(
-    () => visibleColumns(columns, view.hidden),
-    [columns, view.hidden]
+    () => visibleColumns(ordered, view.hidden),
+    [ordered, view.hidden]
   )
 
   const paint = useMemo(
@@ -239,7 +246,7 @@ export function DatabaseView({
                     <FormControl
                       databaseId={database.id}
                       view={view}
-                      columns={columns}
+                      columns={ordered}
                     />
                   ) : (
                     <>
@@ -260,7 +267,7 @@ export function DatabaseView({
                     <ColumnsControl
                       databaseId={database.id}
                       view={view}
-                      columns={columns}
+                      columns={ordered}
                     />
                   )}
                   {showsColumns(view) && (
@@ -349,7 +356,7 @@ export function DatabaseView({
           pages={pages}
           view={view}
           columns={visible}
-          allColumns={columns}
+          allColumns={ordered}
           rows={shown}
           paint={paint}
           selectable={!bare}
@@ -385,7 +392,7 @@ export function DatabaseView({
           key={view.id}
           databaseId={database.id}
           view={view}
-          columns={columns}
+          columns={ordered}
         />
       ) : view.type === "chart" ? (
         <ChartView

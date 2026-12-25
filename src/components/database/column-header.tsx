@@ -285,7 +285,7 @@ export function ColumnHeader({
     }
   }
   const place = (before: string | null) => {
-    update(placeColumn(column.id, before))
+    update(placeColumn(view.id, column.id, before))
     onOpenChange(false)
   }
 

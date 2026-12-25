@@ -201,6 +201,19 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await page.mouse.up()
   await expect(headers).toHaveText(["Name", "Date", "Status"])
 
+  // Tiap tampilan punya urutannya sendiri; yang baru mulai dari yang pertama.
+  await page.getByRole("button", { name: "Add view" }).click()
+  await page.getByRole("menuitem", { name: "Table", exact: true }).click()
+  await expect(headers).toHaveText(["Name", "Date", "Status"])
+  await drag("Status", "Name", 0.8)
+  await page.mouse.up()
+  await expect(headers).toHaveText(["Name", "Status", "Date"])
+  await expectSaved(page)
+  await page.reload()
+  await expect(headers).toHaveText(["Name", "Status", "Date"])
+  await page.getByRole("button", { name: "Table", exact: true }).click()
+  await expect(headers).toHaveText(["Name", "Date", "Status"])
+
   const handle = page.locator("th").nth(1).locator("div[aria-hidden]")
   const box = (await handle.boundingBox())!
   await page.mouse.move(box.x + 4, box.y + 10)

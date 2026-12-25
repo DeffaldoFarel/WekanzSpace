@@ -360,7 +360,7 @@ export function TableView({
               <ColumnOrderArea
                 columns={columns}
                 onPlace={(id, before) =>
-                  updateDatabase(databaseId, placeColumn(id, before))
+                  updateDatabase(databaseId, placeColumn(view.id, id, before))
                 }
               >
                 <tr className="group/head">

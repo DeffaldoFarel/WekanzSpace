@@ -27,6 +27,8 @@ import {
   viewColumn,
   visibleColumns,
   alwaysHidden,
+  columnOrder,
+  orderedColumns,
   type Column,
   type DatabaseConfig,
   type Filter,
@@ -198,22 +200,48 @@ describe("susunan kolom", () => {
     expect(ids(removeColumn("title")(config))).toContain("title")
   })
 
-  test("memindahkan kolom", () => {
-    expect(ids(placeColumn("lunas", "harga")(config))).toEqual([
-      "title",
-      "lunas",
-      "harga",
-      "tgl",
-      "status",
-    ])
-    expect(ids(placeColumn("harga", null)(config)).at(-1)).toBe("harga")
+  test("memindahkan kolom di satu tampilan saja", () => {
+    const [first] = config.views
+    const two = { ...config, views: [first, { ...first, id: "lain" }] }
+    const shown = (c: DatabaseConfig, index = 0) =>
+      orderedColumns(c.columns, columnOrder(c.views, c.views[index])).map(
+        (x) => x.id
+      )
+    const place = (id: string, before: string | null) =>
+      placeColumn(first.id, id, before)
+    const next = place("lunas", "harga")(two)
+    const moved = ["title", "lunas", "harga", "tgl", "status"]
+    expect(shown(next)).toEqual(moved)
+    expect(shown(next, 1)).toEqual(ids(config))
+    expect(shown(place("harga", null)(two)).at(-1)).toBe("harga")
+    expect(place("hilang", "harga")(two)).toEqual(two)
+
+    // Tampilan selain tabel dan tabel baru mengikuti tabel yang pertama.
+    const board = newView("board", next)
+    expect(columnOrder([...next.views, board], board)).toEqual(moved)
+    expect(newView("table", next).order).toEqual(moved)
+    expect(newView("table", two)).not.toHaveProperty("order")
+
+    // Kolom baru, pengganti, dan yang dihapus menyesuaikan di tiap tampilan.
+    const added: Column = { id: "baru", name: "New", type: "text" }
+    const inserted = insertColumn(added, "right", "lunas")(next)
+    expect(shown(inserted).slice(0, 3)).toEqual(["title", "lunas", "baru"])
+    expect(shown(inserted, 1).at(-1)).toBe("baru")
+    expect(shown(addColumn(added)(next)).at(-1)).toBe("baru")
+    expect(shown(replaceColumn("lunas", added)(next))[1]).toBe("baru")
+    expect(shown(removeColumn("lunas")(next))).toEqual(
+      moved.filter((id) => id !== "lunas")
+    )
+
     // Batas kolom beku tidak terbawa oleh kolom yang dipindah.
-    const frozen = { ...config, views: [{ ...view(), frozen: "tgl" }] }
+    const frozen = { ...config, views: [{ ...first, frozen: "tgl" }] }
     const limit = (change: ReturnType<typeof placeColumn>) =>
       change(frozen).views[0].frozen
-    expect(limit(placeColumn("tgl", null))).toBe("harga")
-    expect(limit(placeColumn("tgl", "harga"))).toBe("harga")
-    expect(limit(placeColumn("status", "harga"))).toBe("tgl")
+    expect(limit(place("tgl", null))).toBe("harga")
+    expect(limit(place("tgl", "harga"))).toBe("harga")
+    expect(limit(place("status", "harga"))).toBe("tgl")
+    const reordered = place("status", "harga")(frozen)
+    expect(removeColumn("tgl")(reordered).views[0].frozen).toBe("harga")
   })
 
   test("menambah kolom atau pilihan dua kali tidak menggandakan", () => {

@@ -318,6 +318,8 @@ export type View = {
   calculations?: Record<string, Calculation>
   /** ID kolom yang tidak ditampilkan. */
   hidden?: string[]
+  /** Urutan ID kolomnya, setelah ada yang digeser di sini; lihat columnOrder. */
+  order?: string[]
   /** Kolom ini dan semua di kirinya tetap terlihat saat tabelnya digulir. */
   frozen?: string
   /** Baris tulisan paling banyak di tiap sel tabel; 0 berarti semuanya. */
@@ -1042,6 +1044,26 @@ export function alwaysHidden(views: View[]): string[] {
   )
 }
 
+/**
+ * Urutan kolom sebuah tampilan. Kolom hanya bisa digeser di tabel, jadi
+ * tampilan lain dan halaman barisnya mengikuti tabel yang pertama.
+ */
+export const columnOrder = (views: View[], view?: View) =>
+  view?.type === "table"
+    ? view.order
+    : (view?.order ?? views.find((v) => v.type === "table")?.order)
+
+/** Nama barisnya selalu pertama; kolom yang belum tercatat ada di akhir. */
+export function orderedColumns(columns: Column[], order?: string[]): Column[] {
+  if (!order) return columns
+  const places = new Map(order.map((id, index) => [id, index]))
+  const placeOf = ({ id, type }: Column) =>
+    type === "title" ? -1 : (places.get(id) ?? order.length)
+  return [...columns].sort((a, b) => placeOf(a) - placeOf(b))
+}
+const orderedIds = ({ columns }: DatabaseConfig, { order }: View) =>
+  orderedColumns(columns, order).map((c) => c.id)
+
 /** Kolom yang tidak disembunyikan di tampilan ini. Nama selalu tampil. */
 export const visibleColumns = (columns: Column[], hidden: string[] = []) =>
   columns.some((c) => c.type !== "title" && hidden.includes(c.id))
@@ -1083,12 +1105,15 @@ export function newView(
     pivot: "Pivot table",
     form: "Form",
   }
+  const order = columnOrder(views)
   return {
     id: newId(),
     name: uniqueName(name ?? names[type], views),
     type,
     filters: [],
     sorts: [],
+    // Tabel baru mulai dari urutan yang sudah dikenal.
+    ...(type === "table" && order && { order }),
   }
 }
 
@@ -1119,7 +1144,14 @@ export const insertColumn =
     if (index < 0) return addColumn(column)(config)
     const columns = [...config.columns]
     columns.splice(side === "left" ? index : index + 1, 0, column)
-    return { ...config, columns }
+    const views = config.views.map((view) => {
+      if (!view.order) return view
+      const order = orderedIds(config, view)
+      const at = order.indexOf(beside)
+      order.splice(side === "left" ? at : at + 1, 0, column.id)
+      return { ...view, order }
+    })
+    return { ...config, columns, views }
   }
 
 /** Sembunyikan atau tampilkan sebuah kolom di satu tampilan. */
@@ -1158,23 +1190,26 @@ export const removeOption = (id: string, optionId: string) =>
     options: options.filter((o) => o.id !== optionId),
   }))
 
-/** Pindahkan kolom ke sebelah kiri `before`, atau ke paling kanan. */
+/**
+ * Pindahkan kolom ke sebelah kiri `before`, atau ke paling kanan, di satu
+ * tampilan saja.
+ */
 export const placeColumn =
-  (id: string, before: string | null): Change =>
-  (config) => {
-    const column = config.columns.find((c) => c.id === id)
-    if (!column || id === before) return config
-    const columns = config.columns.filter((c) => c.id !== id)
-    const index = columns.findIndex((c) => c.id === before)
-    columns.splice(index < 0 ? columns.length : index, 0, column)
-    // Batas kolom beku yang dipindah digantikan kolom di kirinya, supaya
-    // kolom lain tidak ikut membeku atau terlepas.
-    const left = config.columns[config.columns.indexOf(column) - 1]?.id
-    const views = config.views.map((view) =>
-      view.frozen === id ? { ...view, frozen: left } : view
-    )
-    return { ...config, columns, views }
-  }
+  (viewId: string, id: string, before: string | null): Change =>
+  (config) =>
+    changeView(viewId, (view) => {
+      const ids = orderedIds(config, view)
+      if (!ids.includes(id) || id === before) return {}
+      const order = ids.filter((other) => other !== id)
+      const index = before === null ? -1 : order.indexOf(before)
+      order.splice(index < 0 ? order.length : index, 0, id)
+      return {
+        order,
+        // Batas kolom beku yang dipindah digantikan kolom di kirinya, supaya
+        // kolom lain tidak ikut membeku atau terlepas.
+        ...(view.frozen === id && { frozen: ids[ids.indexOf(id) - 1] }),
+      }
+    })(config)
 
 /** Hitungan bawah kolom `id` dipindah ke kolom `next`, atau dibuang. */
 function moveCalculation(view: View, id: string, next?: string): View {
@@ -1219,6 +1254,9 @@ function moveView(view: View, id: string, next: string): View {
   if (view.frozen === id) moved.frozen = next
   if (view.hidden?.includes(id)) {
     moved.hidden = view.hidden.map((h) => (h === id ? next : h))
+  }
+  if (view.order?.includes(id)) {
+    moved.order = view.order.map((o) => (o === id ? next : o))
   }
   return moved
 }
@@ -1477,8 +1515,10 @@ export const removeColumn =
   (config) => {
     const moved = moveAutomation(config, id)
     // Yang beku tinggal sampai kolom di kirinya.
-    const left =
-      config.columns[config.columns.findIndex((c) => c.id === id) - 1]
+    const leftOf = (view: View) => {
+      const ids = orderedIds(config, view)
+      return ids[ids.indexOf(id) - 1]
+    }
     return {
       ...moved,
       columns: moved.columns.filter((c) => c.id !== id || c.type === "title"),
@@ -1490,7 +1530,8 @@ export const removeColumn =
             required: view.form.required.filter((r) => r !== id),
           },
         }),
-        ...(view.frozen === id && { frozen: left?.id }),
+        ...(view.frozen === id && { frozen: leftOf(view) }),
+        ...(view.order && { order: view.order.filter((o) => o !== id) }),
         ...(view.hidden && { hidden: view.hidden.filter((h) => h !== id) }),
         ...(view.colors && {
           colors: view.colors.filter(

@@ -10,7 +10,13 @@ import {
   type Database,
 } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
-import { addOption, alwaysHidden, getValue } from "@/lib/table"
+import {
+  addOption,
+  alwaysHidden,
+  columnOrder,
+  getValue,
+  orderedColumns,
+} from "@/lib/table"
 import { plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
 import { Cell } from "./cells"
@@ -38,7 +44,10 @@ export function RowProperties({
   }
   if (!table.readRow) return null
   const row = table.readRow(page)
-  const columns = table.columns.filter(
+  const columns = orderedColumns(
+    table.columns,
+    columnOrder(database.views)
+  ).filter(
     (column) =>
       column.type !== "title" &&
       // Isi sisi balik ada di baris lain, jadi tidak bisa menjadi pola, dan
