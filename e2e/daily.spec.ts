@@ -12,6 +12,7 @@ import {
   editor,
   expectSaved,
   register,
+  openPage,
   sidebar,
   titleBox,
   uploadImage,
@@ -147,6 +148,51 @@ test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
   await expect(favorites(page)).toHaveCount(0)
 })
 
+test("nama halaman diganti langsung di sidebar", async ({ page }) => {
+  await signIn(page)
+  await createPage(page, "Draf", "isi")
+  await createPage(page, "Lain")
+  const name = sidebar(page).getByRole("textbox", { name: "Page name" })
+
+  // Klik ganda membuka halamannya sekaligus memilih namanya.
+  await link(page, "Draf").dblclick()
+  await expect(name).toBeFocused()
+  await page.keyboard.type("Catatan")
+  await page.keyboard.press("Enter")
+  await expect(link(page, "Catatan")).toBeFocused()
+  await expect(titleBox(page)).toHaveValue("Catatan")
+
+  // Esc membatalkan, dan nama kosong tidak dipakai.
+  await page.keyboard.press("F2")
+  await page.keyboard.type("Salah")
+  await page.keyboard.press("Escape")
+  await expect(link(page, "Catatan")).toBeFocused()
+  await page.keyboard.press("F2")
+  await page.keyboard.press("Delete")
+  await page.keyboard.press("Enter")
+  await expect(link(page, "Catatan")).toBeVisible()
+
+  // Dari menunya, tanpa membuka halamannya; klik di luar menyimpan.
+  await link(page, "Lain").hover()
+  await page.getByRole("button", { name: "Lain menu" }).click()
+  await page.getByRole("menuitem", { name: "Rename" }).click()
+  await expect(name).toBeFocused()
+  await page.waitForTimeout(400)
+  await expect(name).toBeFocused()
+  await page.keyboard.type("Arsip")
+  await titleBox(page).click()
+  await expect(link(page, "Arsip")).toBeVisible()
+  await expect(titleBox(page)).toHaveValue("Catatan")
+  await expectSaved(page)
+  await page.reload()
+  await expect(sidebar(page).getByRole("link")).toHaveText(["Catatan", "Arsip"])
+
+  // Yang dikunci tidak bisa diganti.
+  await pageAction(page, "Lock page")
+  await link(page, "Catatan").dblclick()
+  await expect(name).toHaveCount(0)
+})
+
 test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async ({
   page,
 }) => {
@@ -191,11 +237,9 @@ test("duplikat membawa sub-halaman, tabel, file, dan tautannya sendiri", async (
         .evaluate((img: HTMLImageElement) => img.naturalWidth)
     )
     .toBe(2)
-  const expand = page.getByRole("button", { name: "Expand Induk (copy)" })
-  if (await expand.isVisible()) await expand.click()
-  await link(page, "Tugas").click()
+  await openPage(page, "Tugas")
   await expect(cell(page, "Status", "Bayar listrik")).toContainText("Done")
-  await link(page, "Anak").click()
+  await openPage(page, "Anak")
   await mention(page, "Induk (copy)").click()
   await expect(page).toHaveURL(copyUrl)
 })
@@ -310,7 +354,7 @@ test("hapus akun butuh kata sandi dan menghapus semuanya", async ({ page }) => {
   await expect(dialog.getByRole("alert")).toHaveText("Incorrect password.")
   // Kata sandi salah: belum ada yang dihapus. Dialog menutupi sidebar.
   await expect(
-    page.getByRole("link", { name: "Tugas", includeHidden: true })
+    page.getByRole("link", { name: "Rumah", includeHidden: true })
   ).toBeAttached()
 
   await dialog.getByLabel("Password").fill(PASSWORD)

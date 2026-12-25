@@ -95,7 +95,7 @@ test("baris dibuka sebagai halaman lengkap dan tidak memenuhi sidebar", async ({
   await signIn(page)
   const table = await createTable(page, "Buku")
   await addRow(page, "Laskar Pelangi")
-  await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah", "Buku"])
+  await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah"])
 
   await cell(page, "Name", "Laskar Pelangi").hover()
   await openRow(page, "Laskar Pelangi")
@@ -201,8 +201,7 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await expect(headers).toHaveText(["Name", "Date"])
   await expect.poll(width).toBe(380)
 
-  await sidebar(page).getByRole("link", { name: "Atur" }).hover()
-  await page.getByRole("button", { name: "Atur menu" }).click()
+  await page.getByRole("button", { name: "Page menu" }).click()
   await page.getByRole("menuitem", { name: "Move to Trash" }).click()
   await page.getByRole("link", { name: "Trash" }).click()
   await page.getByRole("button", { name: "Delete permanently" }).click()

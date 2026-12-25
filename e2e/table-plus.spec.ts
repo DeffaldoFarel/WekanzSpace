@@ -299,9 +299,19 @@ test("template baris mengisi kolom dan tulisan baris baru", async ({
   await page.getByRole("button", { name: "Row templates" }).click()
   await page.getByRole("button", { name: /^Delete template/ }).click()
   await expect(page.getByText("Template moved to Trash.")).toBeVisible()
-  await expect(sidebar(page).getByRole("link")).toHaveText([
-    "Rumah",
-    "Bug",
-    "Bug (copy)",
-  ])
+  await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah"])
+
+  // Salinannya disebut di halamannya sampai ditaruh di sana.
+  await sidebar(page).getByRole("link", { name: "Rumah" }).click()
+  await expect(page.getByRole("region", { name: "Table Bug" })).toBeVisible()
+  const unshown = page.getByRole("region", {
+    name: "Tables not shown on this page",
+  })
+  await expect(unshown.getByRole("link")).toHaveText(["Bug (copy)"])
+  await unshown.getByRole("button", { name: "Show Bug (copy) here" }).click()
+  await expect(
+    page.getByRole("region", { name: "Table Bug (copy)" })
+  ).toBeVisible()
+  await expect(unshown).toHaveCount(0)
+  await expectSaved(page)
 })

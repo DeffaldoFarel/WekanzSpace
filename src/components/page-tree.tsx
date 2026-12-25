@@ -13,6 +13,7 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   LayoutTemplateIcon,
+  PencilIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -27,10 +28,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { movePage } from "@/lib/pages"
+import { movePage, renamePage } from "@/lib/pages"
 import {
   ancestors,
   buildTree,
+  outsideTree,
   resolveDrop,
   type DropZone,
   type Page,
@@ -102,8 +104,18 @@ type Actions = {
   onTrash: (page: Page) => void
 }
 
-export function PageTree({ pages, ...actions }: Actions & { pages: Page[] }) {
-  const { expanded, toggle } = useExpanded(pages, actions.activeId)
+export function PageTree({
+  pages,
+  activeId: openId,
+  ...others
+}: Actions & { pages: Page[] }) {
+  const { databases } = others
+  // Tabel dan baris tidak ada di sini, jadi halaman tempatnya yang disorot.
+  const outside = outsideTree(pages, databases)
+  const activeId =
+    openId && ancestors(pages, openId).find((p) => !outside.has(p.id))?.id
+  const actions = { ...others, activeId, openId }
+  const { expanded, toggle } = useExpanded(pages, activeId)
   const [dragged, setDragged] = useState<Page | null>(null)
   const [drop, setDrop] = useState<Drop>(null)
   const sensors = useDragSensors()
@@ -162,6 +174,44 @@ export function PageTree({ pages, ...actions }: Actions & { pages: Page[] }) {
   )
 }
 
+/** Nama halaman yang sedang diganti di tempatnya. */
+function RenameInput({
+  page,
+  onDone,
+}: {
+  page: Page
+  /** `byKey` bila diakhiri dari papan ketik. */
+  onDone: (byKey: boolean) => void
+}) {
+  const [name, setName] = useState(page.title ?? "")
+  const save = () => {
+    const next = name.trim()
+    if (next && next !== page.title) renamePage(page.id, next)
+  }
+  return (
+    <input
+      autoFocus
+      aria-label="Page name"
+      maxLength={500}
+      value={name}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setName(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === "Enter") save()
+        else if (event.key !== "Escape") return
+        event.preventDefault()
+        onDone(true)
+      }}
+      onBlur={() => {
+        save()
+        onDone(false)
+      }}
+      className="h-6 min-w-0 flex-1 border border-ring bg-background px-1 text-xs font-normal text-foreground outline-none"
+    />
+  )
+}
+
 function TreeItem({
   node,
   depth,
@@ -169,11 +219,14 @@ function TreeItem({
   onToggle,
   drop,
   activeId,
+  openId,
   databases,
   onCreate,
   onUseTemplate,
   onTrash,
 }: Actions & {
+  /** Halaman yang terbuka, juga bila ia tidak ada di sini. */
+  openId?: string
   node: PageNode
   depth: number
   expanded: Set<string>
@@ -188,6 +241,8 @@ function TreeItem({
   const zone = drop?.id === node.id ? drop.zone : null
   const title = node.title || "Untitled"
   const isTable = databases.has(node.id)
+  const [renaming, setRenaming] = useState(false)
+  const rename = () => !node.locked && setRenaming(true)
 
   useEffect(() => {
     if (active) row.current?.scrollIntoView({ block: "nearest" })
@@ -226,18 +281,36 @@ function TreeItem({
             className={cn("size-3.5 transition-transform", open && "rotate-90")}
           />
         </button>
-        <Link
-          ref={setNodeRef}
-          {...listeners}
-          to="/p/$pageId"
-          params={{ pageId: node.id }}
-          aria-current={active ? "page" : undefined}
-          draggable={false}
-          className="flex h-full min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline"
-        >
-          <PageIcon page={node} />
-          <span className="truncate">{title}</span>
-        </Link>
+        {renaming ? (
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <PageIcon page={node} />
+            <RenameInput
+              page={node}
+              onDone={(byKey) => {
+                setRenaming(false)
+                if (!byKey) return
+                requestAnimationFrame(() =>
+                  row.current?.querySelector("a")?.focus()
+                )
+              }}
+            />
+          </div>
+        ) : (
+          <Link
+            ref={setNodeRef}
+            {...listeners}
+            to="/p/$pageId"
+            params={{ pageId: node.id }}
+            aria-current={openId === node.id ? "page" : undefined}
+            draggable={false}
+            onDoubleClick={rename}
+            onKeyDown={(event) => event.key === "F2" && rename()}
+            className="flex h-full min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline"
+          >
+            <PageIcon page={node} />
+            <span className="truncate">{title}</span>
+          </Link>
+        )}
         <div className="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -247,6 +320,12 @@ function TreeItem({
               <EllipsisIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-48">
+              {!node.locked && (
+                <DropdownMenuItem onClick={rename}>
+                  <PencilIcon />
+                  Rename
+                </DropdownMenuItem>
+              )}
               <PageActions page={node} />
               <DropdownMenuSeparator />
               {!isTable && (
@@ -288,6 +367,7 @@ function TreeItem({
               onToggle={onToggle}
               drop={drop}
               activeId={activeId}
+              openId={openId}
               databases={databases}
               onUseTemplate={onUseTemplate}
               onCreate={onCreate}

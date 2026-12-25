@@ -41,8 +41,8 @@ test("tabel langsung jadi di halaman, dan namanya diketik di judulnya", async ({
   await page.keyboard.press("Enter")
   await nameTable(page, "Belanja")
   const block = page.getByRole("region", { name: "Table Belanja" })
-  await page.getByRole("button", { name: "Expand Rumah", exact: true }).click()
-  await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah", "Belanja"])
+  // Tabelnya dibuka dari halamannya, bukan dari sidebar.
+  await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah"])
 
   // Satu tampilan: tanpa tab, dan toolbarnya baru terlihat saat disorot.
   await expect(block.getByRole("group", { name: "Display" })).toHaveCount(0)
@@ -58,10 +58,7 @@ test("tabel langsung jadi di halaman, dan namanya diketik di judulnya", async ({
   await expect.poll(opacity).toBe("1")
 
   await block.getByLabel("Table name").fill("Belanja bulanan")
-  await expect(sidebar(page).getByRole("link")).toHaveText([
-    "Rumah",
-    "Belanja bulanan",
-  ])
+  await expect(sidebar(page).getByRole("link")).toHaveText(["Rumah"])
   await block.getByRole("button", { name: "Add view" }).click()
   await page.getByRole("menuitem", { name: "Board" }).click()
   await expect(block.getByRole("group", { name: "Views" })).toBeVisible()

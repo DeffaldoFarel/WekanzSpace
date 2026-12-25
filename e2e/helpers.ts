@@ -36,6 +36,31 @@ export async function register(page: Page, name = "Uji") {
 
 export const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Pages" })
+/** Hasil pencarian yang judulnya `name`. Pencariannya harus sudah terbuka. */
+const found = (page: Page, name: string) =>
+  page
+    .getByRole("dialog")
+    .getByRole("option")
+    .filter({ has: page.getByText(name, { exact: true }) })
+
+/** Buka lewat pencarian, karena tabel tidak ada di sidebar. */
+export async function openPage(page: Page, name: string) {
+  await page.keyboard.press("Control+k")
+  await page.getByRole("dialog").getByRole("combobox").fill(name)
+  await found(page, name).first().click()
+  await expect(titleBox(page)).toHaveValue(name)
+}
+
+/** Masih ada, atau sudah di Sampah, menurut pencarian. */
+export async function expectPage(page: Page, name: string, exists: boolean) {
+  await page.keyboard.press("Control+k")
+  const query = page.getByRole("dialog").getByRole("combobox")
+  await query.fill(name)
+  await expect(found(page, name)).toHaveCount(exists ? 1 : 0)
+  await page.keyboard.press("Escape")
+  await expect(query).toHaveCount(0)
+}
+
 export const editor = (page: Page | Locator) => page.locator(".bn-editor")
 export const titleBox = (page: Page | Locator) => page.getByLabel("Page title")
 

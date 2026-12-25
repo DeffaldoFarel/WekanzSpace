@@ -271,11 +271,6 @@ test("tabel di tengah tulisan: buat, isi, dan tetap sama dengan tabelnya", async
 
   await page.reload()
   await expect(cell(page, "Name", "Bayar listrik")).toBeVisible()
-  // Tabelnya menjadi sub-halaman, jadi tidak hilang bila bloknya dihapus.
-  await page
-    .getByRole("button", { name: "Expand Beranda", exact: true })
-    .click()
-  await expect(link(page, "Tugas")).toBeVisible()
   // Layar penuh dibuka lewat toolbarnya, dengan tampilan yang sama.
   await block.getByRole("button", { name: "Add view" }).click()
   await page.getByRole("menuitem", { name: "List" }).click()
@@ -368,12 +363,15 @@ test("tabel yang ditampilkan: duplikat, ekspor, sampah, dan salin-tempel", async
   await expectSaved(page)
 
   await link(page, "Beranda").click()
-  await page
-    .getByRole("button", { name: "Expand Beranda", exact: true })
-    .click()
-  await link(page, "Tugas").hover()
-  await page.getByRole("button", { name: "Tugas menu" }).click()
-  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
+  await editor(page)
+    .getByRole("link", { name: "Open as full page" })
+    .first()
+    // BlockNote masih menyentuh editornya 10 ms setelah tombol mouse ditekan.
+    .click({ delay: 50 })
+  await expect(titleBox(page)).toHaveValue("Tugas")
+  await pageMenu(page, "Move to Trash")
+  await expect(page.getByText("This page is in the Trash.")).toBeVisible()
+  await link(page, "Beranda").click()
   await expect(editor(page)).toContainText("is in the Trash")
   expect(errors).toEqual([])
 })

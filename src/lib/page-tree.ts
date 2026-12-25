@@ -115,22 +115,36 @@ export function isInTrash(pages: Page[], id: string): boolean {
 }
 
 /**
+ * Halaman yang tidak punya tempat di sidebar: baris tabel dan isinya, juga
+ * tabel di sebuah halaman, yang dibuka dari halamannya. Tabel yang tidak punya
+ * halaman induk tetap ditampilkan supaya bisa ditemukan.
+ */
+export function outsideTree(
+  pages: Page[],
+  databases: ReadonlySet<string>
+): Set<string> {
+  const known = new Set(pages.map((p) => p.id))
+  return withMarkedAncestor(
+    pages,
+    ({ id, parent }) =>
+      parent !== null &&
+      (databases.has(parent) || (databases.has(id) && known.has(parent)))
+  )
+}
+
+/**
  * Menyusun halaman aktif menjadi pohon. Halaman yang induknya hilang, atau yang
  * saling menjadi induk (dua perangkat memindahkan bersamaan), tetap ditampilkan
  * di tingkat teratas supaya tidak pernah lenyap dari sidebar.
- *
- * Isi halaman di `databases` adalah baris tabel, jadi tidak ikut ditampilkan.
+ * `databases` adalah halaman yang berupa tabel, lihat `outsideTree`.
  */
 export function buildTree(
   pages: Page[],
   databases: ReadonlySet<string> = new Set()
 ): PageNode[] {
-  const rows = withMarkedAncestor(
-    pages,
-    (p) => p.parent !== null && databases.has(p.parent)
-  )
+  const outside = outsideTree(pages, databases)
   const visible = pages
-    .filter((p) => !isInTrash(pages, p.id) && !rows.has(p.id))
+    .filter((p) => !isInTrash(pages, p.id) && !outside.has(p.id))
     .sort(byPosition)
   const nodes = new Map<string, PageNode>(
     visible.map((p) => [p.id, { ...p, children: [] }])

@@ -19,6 +19,7 @@ import {
   type PastedLink,
 } from "@/components/editor/paste-link"
 import { initialContent, schema } from "@/components/editor/schema"
+import { UnshownTables } from "@/components/editor/unshown-tables"
 import { useTableHomes } from "@/components/editor/use-table-homes"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
@@ -220,6 +221,7 @@ function LoadedEditor({
           onClose={() => setPasted(undefined)}
         />
       </BlockNoteView>
+      <UnshownTables editor={editor} pageId={page.id} editable={editable} />
       {!isPanel && <LinkedBlock editor={editor} />}
       {!hideOutline && (
         <Outline

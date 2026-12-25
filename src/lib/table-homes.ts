@@ -1,5 +1,5 @@
 /**
- * Tabel yang dibuat di sebuah halaman menjadi sub-halamannya di sidebar. Di
+ * Tabel yang dibuat di sebuah halaman menjadi sub-halamannya. Di
  * sini tempatnya mengikuti blok yang menampilkannya: bloknya dihapus, tabelnya
  * masuk Sampah; bloknya kembali, tabelnya juga.
  */

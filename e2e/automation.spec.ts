@@ -7,17 +7,13 @@ import {
   createTable,
   editor,
   expectSaved,
+  openPage,
   openRow,
-  sidebar,
   titleBox,
   signIn,
   test,
 } from "./helpers"
 
-const open = async (page: Page, name: string) => {
-  await sidebar(page).getByRole("link", { name, exact: true }).click()
-  await expect(titleBox(page)).toHaveValue(name)
-}
 const setStatus = async (page: Page, row: string, name: string) => {
   await cell(page, "Status", row).click()
   await page.getByRole("option", { name, exact: true }).click()
@@ -256,6 +252,6 @@ test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
   await page.getByRole("button", { name: "Ide baru", exact: true }).click()
   await expect(page).not.toHaveURL(home)
   await expect(cell(page, "Status", "Untitled")).toBeVisible()
-  await open(page, "Ide")
+  await openPage(page, "Ide")
   await expect(page.getByText("1 row")).toBeVisible()
 })

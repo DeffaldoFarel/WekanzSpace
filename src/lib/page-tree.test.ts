@@ -72,6 +72,24 @@ test("baris tabel dan isinya tidak muncul di sidebar", () => {
   ])
 })
 
+test("tabel tinggal di halamannya, bukan di sidebar", () => {
+  const list = [
+    ...pages,
+    page("tabel", "a", "a9"),
+    page("baris", "tabel", "a0"),
+    page("lepas", null, "z0"),
+    page("yatim", "hilang", "z1"),
+  ]
+  const tables = new Set(["tabel", "lepas", "yatim"])
+  expect(shape(buildTree(list, tables))).toEqual([
+    ["a", [["a1", ["deep"]], "a2"]],
+    "b",
+    // Tanpa halaman induk, sidebar satu-satunya jalan ke sana.
+    "lepas",
+    "yatim",
+  ])
+})
+
 test("ribuan halaman tetap cepat", () => {
   const list = Array.from({ length: 5000 }, (_, i) =>
     page(`p${i}`, i % 50 ? `p${i - 1}` : null, "a0")

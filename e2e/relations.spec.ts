@@ -7,9 +7,9 @@ import {
   createTable,
   expectSaved,
   fill,
+  openPage,
   openRow,
   panel,
-  sidebar,
   titleBox,
   signIn,
   test,
@@ -66,10 +66,6 @@ const setStatus = async (page: Page, row: string, name: string) => {
   await cell(page, "Status", row).click()
   await page.getByRole("option", { name }).click()
 }
-const open = async (page: Page, name: string) => {
-  await sidebar(page).getByRole("link", { name, exact: true }).click()
-  await expect(titleBox(page)).toHaveValue(name)
-}
 
 /** Tabel Proyek berisi Rumah dan Toko, dan Tugas yang terhubung dengannya. */
 async function projects(page: Page) {
@@ -90,7 +86,7 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
   await projects(page)
   await expect(cell(page, "Untuk", "Cat")).toHaveText("Rumah")
 
-  await open(page, "Proyek")
+  await openPage(page, "Proyek")
   await expect(cell(page, "Tugas", "Rumah")).toHaveText("CatAtap")
   await addRollup(page, "Kemajuan", "Status", "Percent Done")
   await expect(cell(page, "Kemajuan", "Rumah")).toHaveText("50%")
@@ -106,13 +102,13 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
   await page.keyboard.press("Escape")
   await expectSaved(page)
 
-  await open(page, "Tugas")
+  await openPage(page, "Tugas")
   await expect(cell(page, "Untuk", "Lampu")).toHaveText("Toko")
   await expect(cell(page, "Untuk", "Papan")).toHaveText("")
   await setStatus(page, "Atap", "Done")
   await expectSaved(page)
   await page.reload()
-  await open(page, "Proyek")
+  await openPage(page, "Proyek")
   await expect(cell(page, "Kemajuan", "Rumah")).toHaveText("100%")
 
   // Di halaman barisnya, tugas bisa dibuka.
@@ -128,19 +124,19 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
   await expect(titleBox(panel(page))).toHaveValue("Atap")
 
   // Tugas yang dihapus tidak ikut dihitung, dan kembali saat dipulihkan.
-  await open(page, "Tugas")
+  await openPage(page, "Tugas")
   await cell(page, "Name", "Cat").hover()
   await page.getByRole("button", { name: "Delete Cat" }).click()
-  await open(page, "Proyek")
+  await openPage(page, "Proyek")
   await expect(cell(page, "Tugas", "Rumah")).toHaveText("Atap")
 
   // Kolom yang dirangkum boleh berganti jenis.
-  await open(page, "Tugas")
+  await openPage(page, "Tugas")
   await page.getByRole("button", { name: "Status column" }).click()
   await page.getByLabel("Column type").selectOption({ label: "Multi-select" })
   await expect(page.getByText("is now a Multi-select column")).toBeVisible()
   await expectSaved(page)
-  await open(page, "Proyek")
+  await openPage(page, "Proyek")
   await expect(cell(page, "Kemajuan", "Rumah")).toHaveText("100%")
 })
 
@@ -274,7 +270,7 @@ test("menghapus relasi ikut menghapus pasangannya, salinan tetap terhubung", asy
   page,
 }) => {
   await projects(page)
-  await open(page, "Proyek")
+  await openPage(page, "Proyek")
   await addRollup(page, "Banyaknya", "Name", "Count all")
   await expect(cell(page, "Banyaknya", "Rumah")).toHaveText("2")
   await expectSaved(page)
@@ -290,7 +286,7 @@ test("menghapus relasi ikut menghapus pasangannya, salinan tetap terhubung", asy
   await page.keyboard.press("Escape")
   await expect(cell(page, "Banyaknya", "Rumah")).toHaveText("1")
 
-  await open(page, "Tugas")
+  await openPage(page, "Tugas")
   await expect(cell(page, "Untuk", "Cat")).toHaveText("Rumah")
   await page.getByRole("button", { name: "Untuk column" }).click()
   await page.getByRole("button", { name: "Delete column" }).click()
@@ -298,7 +294,7 @@ test("menghapus relasi ikut menghapus pasangannya, salinan tetap terhubung", asy
   await expect(dialog).toContainText("the “Tugas” column in the “Proyek” table")
   await dialog.getByRole("button", { name: "Delete column" }).click()
 
-  await open(page, "Proyek")
+  await openPage(page, "Proyek")
   await expect(page.getByRole("button", { name: "Tugas column" })).toHaveCount(
     0
   )

@@ -13,6 +13,7 @@ import {
   HistoryIcon,
   LockIcon,
   Maximize2Icon,
+  Trash2Icon,
 } from "lucide-react"
 import { Backlinks } from "@/components/backlinks"
 import { PageActions } from "@/components/page-actions"
@@ -24,6 +25,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -37,6 +39,7 @@ import { useSyncedStatus } from "@/lib/synced"
 import { layoutOf } from "@/lib/page-layout"
 import {
   restorePage,
+  trashPage,
   saveTitle,
   typeTitle,
   updatePage,
@@ -287,6 +290,13 @@ function PageView({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <PageActions page={page} />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => void trashPage(page.id)}
+              >
+                <Trash2Icon />
+                Move to Trash
+              </DropdownMenuItem>
               {!database && (
                 <>
                   <PageViewMenu page={page} />
