@@ -1,5 +1,11 @@
 import { parseRange } from "./calendar"
-import { formatValue, type Column, type ColumnType, type Value } from "./table"
+import {
+  formatValue,
+  type Column,
+  type ColumnType,
+  type Value,
+  type Values,
+} from "./table"
 
 // Isian kecil di tengah tulisan, misalnya penggeser atau centang. Isinya bisa
 // dibaca rumus di halaman yang sama, seperti sebuah kolom.
@@ -99,6 +105,31 @@ export function controlValue(control: Control): Value {
     default:
       return value || null
   }
+}
+
+/** Kontrol yang bisa dibaca rumus, dengan isinya sekarang. */
+export type ControlPlace = { controls: Column[]; values: Values }
+export const controlPlace = (controls: Control[]): ControlPlace => ({
+  controls: controls.map(controlColumn),
+  values: Object.fromEntries(controls.map((c) => [c.id, controlValue(c)])),
+})
+
+/** Kolom untuk mengisi kontrolnya; pilihannya dikenali dari namanya. */
+export function fillableControl(control: Control): Column {
+  const column = controlColumn(control)
+  if (control.kind !== "select") return column
+  const options = controlOptions(control).map((name) => ({
+    id: name,
+    name,
+    color: "gray" as const,
+  }))
+  return { ...column, type: "select", options }
+}
+
+/** Seperti disimpan di dalam blok, dan tidak melewati batas penggesernya. */
+export function controlSource(control: Control, value: Value): string {
+  const next = { ...control, value: value === null ? "" : String(value) }
+  return String(controlValue(next) ?? "")
 }
 
 /** "Discount: 10", untuk dibaca di luar editor. */

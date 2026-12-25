@@ -5,7 +5,6 @@ import { today } from "./calendar"
 import { copyTemplate } from "./copy-pages"
 import {
   cachedDatabases,
-  createRow,
   fetchRowValues,
   loadInputs,
   setValues,
@@ -246,21 +245,14 @@ export async function createDueRows(): Promise<string[]> {
 
 // ── Tombol di halaman ────────────────────────────────────────────────────────
 
-export type PageButton = {
-  /** "page" membuat halaman, "row" menambah baris ke tabel `target`. */
-  action: string
-  /** ID template bawaan atau template sendiri; kosong berarti tanpa template. */
-  source: string
-  /** Induk halaman baru, atau tabelnya. Kosong berarti tingkat teratas. */
-  target: string
-}
-
-/** Jalankan tombol. Mengembalikan ID halaman yang perlu dibuka. */
-export async function runPageButton({
-  action,
-  source,
-  target,
-}: PageButton): Promise<string | undefined> {
+/**
+ * Halaman baru di bawah `target`, atau di tingkat teratas bila kosong.
+ * `source` adalah ID template bawaan atau template sendiri. Null bila gagal.
+ */
+export async function createTemplatePage(
+  target: string,
+  source?: string
+): Promise<{ id: string; created: boolean } | null> {
   const pages = cachedPages()
   const builtIn = builtInTemplates.find((t) => t.id === source)
   const template = pages.find((p) => p.id === source)
@@ -277,12 +269,6 @@ export async function runPageButton({
       "This button’s target has been deleted. Set up the button again."
     )
   }
-  if (action === "row") {
-    return template
-      ? createRowFromTemplate(target, source, {})
-      : (await createRow(target, {}))?.id
-  }
-
   const parent = target || null
   // Halaman untuk hari ini cukup satu; menekan lagi membukanya kembali.
   const pattern = builtIn?.title ?? template?.title ?? ""
@@ -295,9 +281,13 @@ export async function runPageButton({
         !p.template &&
         !isInTrash(pages, p.id)
     )
-    if (existing) return existing.id
+    if (existing) return { id: existing.id, created: false }
   }
-  if (builtIn) return (await createFromBuiltIn(parent, builtIn))?.id
-  if (template) return createFromPage(parent, source)
-  return (await createPage(parent))?.id
+  if (template) {
+    return { id: await createFromPage(parent, template.id), created: true }
+  }
+  const page = builtIn
+    ? await createFromBuiltIn(parent, builtIn)
+    : await createPage(parent)
+  return page && { id: page.id, created: true }
 }

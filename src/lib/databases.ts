@@ -52,7 +52,14 @@ import {
   type View,
   type ViewType,
 } from "./table"
-import { Tables, reverseColumns, type Reader, type RowPlace } from "./tables"
+import {
+  Tables,
+  reverseColumns,
+  scopeOf,
+  type ButtonPlace,
+  type Reader,
+  type RowPlace,
+} from "./tables"
 
 export type Database = DatabaseConfig & { id: string; version: string }
 
@@ -317,7 +324,7 @@ export function useTable(id: string, view?: View) {
 }
 
 /**
- * Penguji baris `table` dari rumus syarat. `button` adalah baris yang tombolnya
+ * Penguji baris `table` dari rumus syarat. `button` adalah tempat tombolnya
  * ditekan, bila syaratnya milik tombol itu.
  */
 export const formulaTester =
@@ -325,10 +332,14 @@ export const formulaTester =
     tables: Tables,
     reader: Reader,
     table: string,
-    button?: RowPlace
+    button?: ButtonPlace
   ): FormulaTest =>
   (source) => {
-    const { formula } = tables.expression(table, source, button?.table)
+    const { formula } = tables.expression(
+      table,
+      source,
+      button && scopeOf(button)
+    )
     if (formula?.type !== "checkbox") return null
     return ({ page }) =>
       reader.evaluate({ table, page }, formula, button) === true
@@ -379,7 +390,7 @@ function calculator(database: string, page: Page): Calculate {
 }
 
 /** Baris yang belum ada di daftar halaman. */
-const newRow = (database: string, id: string, title = ""): Page => {
+export const newRow = (database: string, id: string, title = ""): Page => {
   const now = new Date().toISOString()
   return {
     id,

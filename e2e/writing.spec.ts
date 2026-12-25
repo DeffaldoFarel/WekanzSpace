@@ -482,6 +482,7 @@ test("klik ruang kosong di bawah tulisan melanjutkan di baris baru", async ({
   await expectSaved(page)
 
   await pageMenu(page, "Lock page")
+  await expect(page.getByRole("button", { name: "Unlock page" })).toBeVisible()
   await click()
   await expect(blocks.last()).toHaveText("Setelah garis")
 })

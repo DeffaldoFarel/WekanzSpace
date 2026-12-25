@@ -293,10 +293,11 @@ test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
   await expect(page.getByLabel("Button label")).toHaveCount(0)
   await page.getByRole("button", { name: "New button" }).click()
   await page.getByLabel("Button label").fill("Ide baru")
-  await page.getByLabel("When clicked").selectOption("row")
+  await page.getByLabel("When pressed").selectOption("add")
   await page
     .getByRole("combobox", { name: "Table" })
     .selectOption({ label: "Ide" })
+  await page.getByRole("checkbox", { name: "Open the new row" }).check()
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expectSaved(page)
   await page.getByRole("button", { name: "Ide baru", exact: true }).click()

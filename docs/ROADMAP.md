@@ -105,7 +105,7 @@ Rumus juga bisa dipakai sebagai syarat filter dan warna otomatis, sebagai isi aw
 Di tengah tulisan, rumus bisa membaca tabel mana pun dan kontrol di halaman yang sama: penggeser, centang, pilihan, tanggal, angka, dan teks.
 
 ### 7. Tombol dan otomatisasi: selesai
-Tombol di baris dan di halaman (mengisi kolom, menambah, menduplikat, atau menghapus baris, mengubah banyak baris di tabel mana pun, dan membuka tautan), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom. Satu tombol di baris bisa menjalankan beberapa aksi berurutan, dan semuanya bisa diurungkan sekaligus.
+Tombol di baris dan di halaman (mengisi kolom, menambah, mengubah, menduplikat, membuka, atau menghapus baris di tabel mana pun dengan syarat, membuat halaman, mengisi kontrol, menyalin teks, dan membuka tautan), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom. Satu tombol bisa menjalankan beberapa aksi berurutan, dan semuanya bisa diurungkan sekaligus. Tombol punya ikon, warna, dan tulisan dari rumus, bisa mati menurut syarat, dan bisa bertanya dulu sebelum dijalankan.
 
 Semuanya berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada, dengan fungsi terjadwal BaseForge.
 

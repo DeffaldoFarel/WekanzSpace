@@ -61,6 +61,7 @@ export function RowProperties({
                 databaseId={database.id}
                 row={page}
                 column={column}
+                value={row.values[column.id]}
                 rowName={page.title || "Untitled"}
               />
             ) : (

@@ -940,6 +940,7 @@ const TableRow = memo(function TableRow({
                 databaseId={databaseId}
                 row={page}
                 column={column}
+                value={values[column.id]}
                 rowName={name}
               />
             ) : (

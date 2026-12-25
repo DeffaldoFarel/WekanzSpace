@@ -1,4 +1,6 @@
+import { moveSteps } from "./button-steps"
 import { thisMinute } from "./calendar"
+import type { ControlPlace } from "./controls"
 import { fileName } from "./file-ref"
 import {
   FormulaError,
@@ -17,15 +19,19 @@ import {
 import {
   BUTTON_ROW,
   allFilters,
+  formatValue,
   getValue,
+  hasFormulaLook,
   isComputed,
   mapFormulas,
+  mapSteps,
   selectedOptions,
   valueType,
-  type Assignment,
   type Column,
+  type Content,
   type DatabaseConfig,
   type Row,
+  type Step,
   type Value,
   type Values,
   type View,
@@ -106,11 +112,23 @@ export const reverseColumns = (
 /** Sebuah baris beserta tabelnya. */
 export type RowPlace = { table: string; page: Page }
 
+/** Tempat sebuah tombol ditekan: baris, atau halaman dengan kontrolnya. */
+export type ButtonPlace = RowPlace | ControlPlace
+/** Kolom yang bisa dibaca dari sana: milik sebuah tabel, atau kontrolnya. */
+export type ButtonScope = string | Column[]
+export const scopeOf = (place: ButtonPlace): ButtonScope =>
+  "table" in place ? place.table : place.controls
+/**
+ * Tempat sebuah rumus berdiri: baris `table`, atau halaman bila kosong.
+ * `button` diisi bila rumusnya milik tombol di tempat lain, atau di halaman.
+ */
+export type FormulaSpot = { table?: string; button?: ButtonScope }
+
 /** Penghitung isi sel dan rumus dari isi tersimpan tabel-tabelnya. */
 export type Reader = {
   row: (table: string, page: Page) => Row
-  /** Hasil rumus di sebuah baris. `button` adalah baris yang tombolnya ditekan. */
-  evaluate: (row: RowPlace, formula: Formula, button?: RowPlace) => Value
+  /** Hasil rumus di sebuah baris. `button` adalah tempat tombolnya ditekan. */
+  evaluate: (row: ButtonPlace, formula: Formula, button?: ButtonPlace) => Value
   /** `read` memberi isi kolom yang disebut rumus tanpa nama tabel. */
   run: (formula: Formula, read: (id: string) => Value) => Value
 }
@@ -290,6 +308,18 @@ export class Tables {
         needs,
       }
     }
+    if (column.type === "button" && hasFormulaLook(column)) {
+      const { label, disabled } = column.look!
+      for (const source of [label, disabled]) {
+        if (!source) continue
+        const formula = this.compile(source, needs, (id) =>
+          this.use(table, id, needs)
+        )
+        if (source === disabled && formula.type !== "checkbox") {
+          throw new FormulaError("“Disable if” needs to be true or false.")
+        }
+      }
+    }
     if (column.type === "formula") {
       const formula = this.compile(column.formula ?? "", needs, (id) =>
         this.use(table, id, needs)
@@ -344,29 +374,65 @@ export class Tables {
 
   /** Rumus di tengah tulisan, yang membaca `controls` dan tabel mana pun. */
   pageFormula(source: string, controls: Column[]): PageFormula {
-    return this.attempt(this.current(source), (id) => {
-      const control = controls.find((c) => c.id === id)
-      if (control) return control
-      throw new FormulaError("A control it uses has been deleted.")
-    })
+    return this.attempt(this.current(source), (id) => findControl(controls, id))
   }
 
   /**
    * Rumus di sebuah baris `table`: syarat filter, atau isian. `button` adalah
-   * tabel tombolnya, bila rumusnya berdiri di baris yang diubah tombol.
+   * tabel tombolnya, atau kontrol di halamannya, bila rumusnya berdiri di baris
+   * yang diubah tombol.
    */
-  expression(table: string, source: string, button?: string): PageFormula {
-    const key = `${table}|${button ?? ""}|${source}`
+  expression(table: string, source: string, button?: ButtonScope): PageFormula {
+    const scope = Array.isArray(button) ? JSON.stringify(button) : button
+    const key = `${table}|${scope ?? ""}|${source}`
     let known = this.expressions.get(key)
     if (!known) {
-      known = this.attempt(source, (id, needs) =>
-        button !== undefined && id.startsWith(BUTTON_ROW)
-          ? this.use(button, id.slice(BUTTON_ROW.length), needs)
-          : this.use(table, id, needs)
-      )
+      known = this.attempt(source, (id, needs) => {
+        if (button === undefined || !id.startsWith(BUTTON_ROW)) {
+          return this.use(table, id, needs)
+        }
+        const outside = id.slice(BUTTON_ROW.length)
+        return Array.isArray(button)
+          ? findControl(button, outside)
+          : this.use(button, outside, needs)
+      })
       this.expressions.set(key, known)
     }
     return known
+  }
+
+  /** Rumus di mana pun ia berdiri. */
+  placed({ table, button }: FormulaSpot, source: string): PageFormula {
+    return table === undefined
+      ? this.pageFormula(source, Array.isArray(button) ? button : [])
+      : this.expression(table, source, button)
+  }
+
+  /**
+   * Langkah tombol di halaman, dengan ID terbaru untuk kolom yang jenisnya
+   * diganti. Syarat pada kolomnya sengaja tidak ikut, seperti di tombol baris.
+   */
+  currentSteps(steps: Step[]): Step[] {
+    const latest = (table: string, id: string) => {
+      const columns = this.configs.get(table)?.columns ?? []
+      if (columns.some((c) => c.id === id)) return id
+      return columns.find((c) => c.was?.includes(id))?.id ?? id
+    }
+    return mapSteps(steps, (formula, target) =>
+      this.current(formula).replace(/\{([^{}/:]+)\}/g, (match, id: string) =>
+        target === undefined ? match : `{${latest(target, id)}}`
+      )
+    ).map((step) =>
+      step.kind === "add" || step.kind === "change"
+        ? {
+            ...step,
+            values: step.values.map((v) => ({
+              ...v,
+              column: latest(step.table, v.column),
+            })),
+          }
+        : step
+    )
   }
 
   /** Tabel yang dibaca rumus di isi awal dan aturan `table`. */
@@ -376,18 +442,12 @@ export class Tables {
       ...(config?.columns.flatMap((c) => c.initial ?? []) ?? []),
       ...(config?.automations?.rules?.flatMap((rule) => rule.then) ?? []),
     ]
-    return this.assignmentNeeds(table, inputs)
+    return this.contentNeeds({ table }, inputs)
   }
 
-  assignmentNeeds(
-    table: string,
-    values: Pick<Assignment, "kind" | "value">[],
-    button?: string
-  ): string[] {
+  contentNeeds(spot: FormulaSpot, values: Content[]): string[] {
     const needs = values.flatMap(({ kind, value }) =>
-      kind === "formula"
-        ? this.expression(table, String(value), button).needs
-        : []
+      kind === "formula" ? this.placed(spot, String(value)).needs : []
     )
     return [...new Set(needs)]
   }
@@ -532,15 +592,36 @@ export class Tables {
     const evaluate: Reader["evaluate"] = (row, formula, button) =>
       run(formula, (id) => {
         const outside = button && id.startsWith(BUTTON_ROW)
-        const { table, page } = outside ? button : row
-        const used = find(table, outside ? id.slice(BUTTON_ROW.length) : id)
+        const place = outside ? button : row
+        const name = outside ? id.slice(BUTTON_ROW.length) : id
+        if (!("table" in place)) return place.values[name] ?? null
+        const { table, page } = place
+        const used = find(table, name)
         return formulaValue(used, cell(table, page, used))
       })
+    /** Tulisan tombolnya di baris ini, dan apakah ia sedang mati. */
+    const buttonState = (place: RowPlace, { look }: Column): Value => {
+      const result = (source?: string) => {
+        const { formula } = source
+          ? this.expression(place.table, source)
+          : { formula: undefined }
+        if (!formula) return undefined
+        return { formula, value: evaluate(place, formula) }
+      }
+      const label = result(look!.label)
+      return [
+        label ? resultText(label.formula, label.value) : "",
+        result(look!.disabled)?.value === true ? "disabled" : "",
+      ]
+    }
 
     const row: Reader["row"] = (table, page) => {
       const values = valuesOf(table, page.id)
       const derived = this.columns(table).filter(
-        (column) => column.type === "relation" || isComputed(column)
+        (column) =>
+          column.type === "relation" ||
+          isComputed(column) ||
+          (hasFormulaLook(column) && !column.error)
       )
       // Tabel biasa memakai objek aslinya, jadi barisnya tidak digambar ulang.
       if (derived.length === 0) return { page, values }
@@ -549,13 +630,31 @@ export class Tables {
         values: {
           ...values,
           ...Object.fromEntries(
-            derived.map((column) => [column.id, cell(table, page, column)])
+            derived.map((column) => [
+              column.id,
+              column.type === "button"
+                ? buttonState({ table, page }, column)
+                : cell(table, page, column),
+            ])
           ),
         },
       }
     }
     return { row, run, evaluate }
   }
+}
+
+/** Hasil rumus sebagai tulisan. */
+export const resultText = ({ type, format }: Formula, value: Value) =>
+  formatValue(
+    { id: "", name: "", type: "formula", result: type, format },
+    value
+  )
+
+function findControl(controls: Column[], id: string): Column {
+  const control = controls.find((c) => c.id === id)
+  if (control) return control
+  throw new FormulaError("A control it uses has been deleted.")
 }
 
 /**
@@ -596,14 +695,7 @@ export function copyFormulas(
     ...moved,
     columns: moved.columns.map((column) =>
       column.steps
-        ? {
-            ...column,
-            steps: column.steps.map((step) =>
-              step.kind === "add" || step.kind === "change"
-                ? { ...step, table: copyOf(step.table) }
-                : step
-            ),
-          }
+        ? { ...column, steps: moveSteps(column.steps, copyOf) }
         : column
     ),
   }

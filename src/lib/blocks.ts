@@ -1,3 +1,4 @@
+import { movePageButton } from "./button-steps"
 import { formatRange } from "./calendar"
 import { CONTROL, controlText, readControl } from "./controls"
 import { parseCards } from "./dashboard"
@@ -292,11 +293,7 @@ export function rewriteBlocks(
       return { ...value, props: { ...props, cards: JSON.stringify(cards) } }
     }
     if (database && value.type === BUTTON) {
-      const props = value.props as Node
-      const [target, source] = [props.target, props.source].map((id) =>
-        id ? database(String(id)) : id
-      )
-      return { ...value, props: { ...props, target, source } }
+      return { ...value, props: movePageButton(value.props, database) }
     }
     if (database && value.type === FORMULA) {
       const props = value.props as Node

@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react"
 import { createExtension } from "@blocknote/core"
 import type { Node } from "@tiptap/pm/model"
 import { Plugin } from "@tiptap/pm/state"
+import type { EditorView } from "@tiptap/pm/view"
 import { CONTROL, controlName, readControl, type Control } from "@/lib/controls"
 import { newId, uniqueName } from "@/lib/table"
 
@@ -39,6 +40,14 @@ export function controlsOf(editor: unknown): Control[] {
         : NONE
   known.set(source, { doc, controls })
   return controls
+}
+
+/** Isi sebuah kontrol dari luar, misalnya dari tombol. */
+export function setControl(editor: unknown, id: string, value: string) {
+  const view = (editor as { prosemirrorView: EditorView }).prosemirrorView
+  const found = positions(view.state.doc).find((c) => c.control.id === id)
+  if (!found) return
+  view.dispatch(view.state.tr.setNodeAttribute(found.pos, "value", value))
 }
 
 export const useControls = (editor: unknown) =>

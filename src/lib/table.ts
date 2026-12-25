@@ -49,7 +49,7 @@ export type Column = {
   /** Untuk angka, juga yang berasal dari rumus atau ringkasan. */
   format?: NumberFormat
   /** Isi awal baris baru. */
-  initial?: Pick<Assignment, "kind" | "value">
+  initial?: Content
   /**
    * Baris di tabel `table`. Dengan `column`, kolom ini sisi baliknya: isinya
    * dibaca dari kolom relasi itu di sana, dan tidak disimpan dua kali.
@@ -61,6 +61,7 @@ export type Column = {
   formula?: string
   /** Yang dilakukan tombol, berurutan. */
   steps?: Step[]
+  look?: ButtonLook
   /** Hanya untuk kolom tanggal. */
   reminder?: Reminder
   /** Awalan nomor otomatis, dan nomor untuk baris berikutnya. */
@@ -92,13 +93,23 @@ export type Assignment = {
   value: Value
 }
 
+/** Isian tanpa kolomnya: nilai biasa atau rumus. */
+export type Content = Pick<Assignment, "kind" | "value">
+
 /**
- * Awalan kolom milik baris yang tombolnya ditekan, di rumus yang berdiri di
- * baris lain: "{button:ID}".
+ * Awalan kolom milik baris yang tombolnya ditekan, atau kontrol di halamannya,
+ * di rumus yang berdiri di baris lain: "{button:ID}".
  */
 export const BUTTON_ROW = "button:"
 
-/** Satu langkah tombol. */
+/** Baris yang memenuhi syaratnya; tanpa `table`, baris tombolnya sendiri. */
+export type Picked = {
+  table?: string
+  filters?: FilterItem[]
+  match?: FilterGroup["match"]
+}
+
+/** Satu langkah tombol, di baris tabel atau di halaman. */
 export type Step =
   /** Isi kolom di baris tombolnya. */
   | { kind: "fill"; values: Assignment[] }
@@ -109,6 +120,9 @@ export type Step =
       values: Assignment[]
       /** Relasi di tabel tombolnya yang menghubungkan kedua barisnya. */
       link?: string
+      template?: string
+      /** Baris barunya langsung dibuka. */
+      open?: boolean
     }
   /**
    * Ubah semua baris `table` yang memenuhi syaratnya. Rumusnya membaca baris
@@ -120,11 +134,34 @@ export type Step =
       filters: FilterItem[]
       match?: FilterGroup["match"]
       values: Assignment[]
+      /** Tambahkan satu baris bila tidak ada yang cocok. */
+      orAdd?: boolean
     }
-  | { kind: "duplicate" }
-  | { kind: "delete" }
-  /** Tautan di kolom `column`, atau alamat yang selalu sama. */
-  | { kind: "open"; column?: string; url?: string }
+  | ({ kind: "duplicate" } & Picked)
+  | ({ kind: "delete" } & Picked)
+  /** Buka baris pertama yang cocok. */
+  | ({ kind: "show" } & Picked)
+  /** Tautan di kolom `column`, dari rumus, atau alamat yang selalu sama. */
+  | { kind: "open"; column?: string; formula?: string; url?: string }
+  | { kind: "copy"; content: Content }
+  /** Hanya di halaman. `parent` kosong berarti tingkat teratas. */
+  | { kind: "page"; parent: string; template?: string; open?: boolean }
+  | { kind: "control"; control: string; content: Content }
+
+/** Tampilan tombol dan kapan ia boleh ditekan. */
+export type ButtonLook = {
+  icon?: string
+  color?: OptionColor
+  /** Rumus tulisannya, menggantikan nama tombolnya. */
+  label?: string
+  /** Ditanyakan dulu sebelum dijalankan; kosong memakai pertanyaan umum. */
+  confirm?: string
+  /** Rumus; tombolnya mati selama hasilnya benar. */
+  disabled?: string
+}
+/** Tampilannya dihitung lebih dulu, karena memakai rumus. */
+export const hasFormulaLook = ({ look }: Pick<Column, "look">) =>
+  Boolean(look?.label || look?.disabled)
 
 /** Saat isi sebuah baris mulai memenuhi `when`, kolom lainnya ikut diisi. */
 export type Rule = { id: string; when: Filter; then: Assignment[] }
@@ -723,7 +760,10 @@ const withoutColumn = (items: FilterItem[], id: string): FilterItem[] =>
   })
 
 /** Semua syarat sebuah tampilan sebagai satu kelompok. */
-const rootFilter = ({ filters, match = "all" }: View): FilterGroup => ({
+const rootFilter = ({
+  filters,
+  match = "all",
+}: Pick<View, "filters" | "match">): FilterGroup => ({
   id: "",
   match,
   filters,
@@ -874,8 +914,15 @@ export function searchRows(
   })
 }
 
-/** Nilai awal baris baru supaya cocok dengan filter yang sedang aktif. */
-export function valuesFromFilters(view: View, columns: Column[]): Values {
+/**
+ * Nilai awal baris baru supaya cocok dengan filter yang sedang aktif. Namanya
+ * hanya ikut bila diminta: di tabel, pengguna mengetiknya sendiri.
+ */
+export function valuesFromFilters(
+  view: Pick<View, "filters" | "match">,
+  columns: Column[],
+  withTitle = false
+): Values {
   const values: Values = {}
   /** Mengembalikan true bila ada kolom yang terisi. */
   const fill = (item: FilterItem): boolean => {
@@ -887,11 +934,16 @@ export function valuesFromFilters(view: View, columns: Column[]): Values {
     }
     if (item.formula !== undefined || !isActive(item, columns)) return false
     const column = columns.find((c) => c.id === item.column)!
+    if (column.type === "title") {
+      if (!withTitle || item.operator !== "is") return false
+      values[column.id] = item.value
+      return true
+    }
     if (!isStored(column)) return false
     if (valueType(column) === "multi" && item.operator === "contains") {
       const chosen = (values[column.id] ?? []) as string[]
       values[column.id] = [...chosen, String(item.value)]
-    } else if (item.operator === "is" && column.type !== "title") {
+    } else if (item.operator === "is") {
       values[column.id] = item.value
     } else return false
     return true
@@ -1194,65 +1246,108 @@ function moveAutomation(
   }
 }
 
-type ChangeStep = Extract<Step, { kind: "change" }>
+/** `target` adalah tabel dari baris tempat rumusnya berdiri, bila lain. */
+type FormulaChange = (formula: string, target?: string) => string
+
+const mapContent = <T extends Content>(
+  item: T,
+  change: FormulaChange,
+  target?: string
+): T =>
+  item.kind === "formula"
+    ? { ...item, value: change(String(item.value), target) }
+    : item
+const mapFilter = (
+  item: Filter,
+  change: FormulaChange,
+  target?: string
+): Filter =>
+  item.formula === undefined
+    ? item
+    : { ...item, formula: change(item.formula, target) }
+const mapFilters = (
+  items: FilterItem[],
+  change: FormulaChange,
+  target?: string
+): FilterItem[] =>
+  items.map((item) =>
+    isFilterGroup(item)
+      ? { ...item, filters: mapFilters(item.filters, change, target) }
+      : mapFilter(item, change, target)
+  )
+
+/** Ubah semua rumus di langkah-langkah tombol. */
+export const mapSteps = (steps: Step[], change: FormulaChange): Step[] =>
+  steps.map((step): Step => {
+    switch (step.kind) {
+      case "fill":
+      case "add":
+        return {
+          ...step,
+          values: step.values.map((v) => mapContent(v, change)),
+        }
+      case "change":
+        return {
+          ...step,
+          filters: mapFilters(step.filters, change, step.table),
+          values: step.values.map((v) => mapContent(v, change, step.table)),
+        }
+      case "duplicate":
+      case "delete":
+      case "show":
+        return step.filters
+          ? {
+              ...step,
+              filters: mapFilters(step.filters, change, step.table),
+            }
+          : step
+      case "open":
+        return step.formula === undefined
+          ? step
+          : { ...step, formula: change(step.formula) }
+      case "copy":
+      case "control":
+        return { ...step, content: mapContent(step.content, change) }
+      default:
+        return step
+    }
+  })
+
+export const mapLook = (look: ButtonLook, change: FormulaChange) => ({
+  ...look,
+  ...(look.label && { label: change(look.label) }),
+  ...(look.disabled && { disabled: change(look.disabled) }),
+})
 
 /**
- * Ubah semua rumus di sebuah tabel. `step` diisi untuk rumus yang berdiri di
- * baris yang diubah tombol, bukan di baris tabel ini.
+ * Ubah semua rumus di sebuah tabel. `target` diisi untuk rumus yang berdiri di
+ * baris yang dipilih tombol, bukan di baris tabel ini.
  */
 export function mapFormulas(
   config: DatabaseConfig,
-  change: (formula: string, step?: ChangeStep) => string
+  change: FormulaChange
 ): DatabaseConfig {
-  const value = <T extends Pick<Assignment, "kind" | "value">>(
-    item: T,
-    step?: ChangeStep
-  ): T =>
-    item.kind === "formula"
-      ? { ...item, value: change(String(item.value), step) }
-      : item
-  const filter = (item: Filter, step?: ChangeStep): Filter =>
-    item.formula === undefined
-      ? item
-      : { ...item, formula: change(item.formula, step) }
-  const filters = (items: FilterItem[], step?: ChangeStep): FilterItem[] =>
-    items.map((item) =>
-      isFilterGroup(item)
-        ? { ...item, filters: filters(item.filters, step) }
-        : filter(item, step)
-    )
   const { automations } = config
   return {
     ...config,
     columns: config.columns.map((column) => {
-      const { formula, initial, steps } = column
-      if (!formula && !initial && !steps) return column
+      const { formula, initial, steps, look } = column
+      if (!formula && !initial && !steps && !look) return column
       return {
         ...column,
         ...(formula && { formula: change(formula) }),
-        ...(initial && { initial: value(initial) }),
-        ...(steps && {
-          steps: steps.map((step): Step => {
-            if (step.kind === "fill" || step.kind === "add") {
-              return { ...step, values: step.values.map((v) => value(v)) }
-            }
-            if (step.kind !== "change") return step
-            return {
-              ...step,
-              filters: filters(step.filters, step),
-              values: step.values.map((v) => value(v, step)),
-            }
-          }),
-        }),
+        ...(initial && { initial: mapContent(initial, change) }),
+        ...(steps && { steps: mapSteps(steps, change) }),
+        ...(look && { look: mapLook(look, change) }),
       }
     }),
     views: config.views.map((view) => ({
       ...view,
-      filters: filters(view.filters),
+      filters: mapFilters(view.filters, change),
       ...(view.colors && {
         colors: view.colors.map((rule) => ({
           ...rule,
-          when: filter(rule.when),
+          when: mapFilter(rule.when, change),
         })),
       }),
     })),
@@ -1261,7 +1356,7 @@ export function mapFormulas(
         ...automations,
         rules: automations.rules.map((rule) => ({
           ...rule,
-          then: rule.then.map((v) => value(v)),
+          then: rule.then.map((v) => mapContent(v, change)),
         })),
       },
     }),
@@ -1275,12 +1370,12 @@ export function mapFormulas(
 export const retargetColumn =
   (table: string, id: string, next: string): Change =>
   (config) => {
-    const moved = mapFormulas(config, (formula, step) => {
+    const moved = mapFormulas(config, (formula, target) => {
       const outside = formula.replaceAll(
         `{${table}/${id}}`,
         `{${table}/${next}}`
       )
-      return step?.table === table
+      return target === table
         ? outside.replaceAll(`{${id}}`, `{${next}}`)
         : outside
     })
@@ -1319,8 +1414,8 @@ export const retargetColumn =
 export const replaceColumn =
   (id: string, column: Column): Change =>
   (current) => {
-    const config = mapFormulas(current, (formula, step) => {
-      const prefix = step ? BUTTON_ROW : ""
+    const config = mapFormulas(current, (formula, target) => {
+      const prefix = target === undefined ? "" : BUTTON_ROW
       return formula.replaceAll(`{${prefix}${id}}`, `{${prefix}${column.id}}`)
     })
     const moved = moveAutomation(config, id, column.id)

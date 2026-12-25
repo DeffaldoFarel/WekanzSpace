@@ -188,6 +188,8 @@ test("memulihkan versi lama halaman ikut mengembalikan tabelnya", async ({
   await signIn(page)
   await pageWithTable(page)
   await editor(page).locator(".bn-block-outer").last().click()
+  // Editor memasang kursornya sesaat setelah diklik.
+  await page.waitForTimeout(150)
   await page.keyboard.type(
     "Catatan yang cukup panjang supaya versinya tercatat"
   )

@@ -1,35 +1,67 @@
-import { useState } from "react"
-import { PlusIcon, Trash2Icon } from "lucide-react"
+import { useMemo, useState } from "react"
+import { ChevronRightIcon, PlusIcon, SmileIcon, Trash2Icon } from "lucide-react"
+import { EmojiPicker } from "@/components/emoji-picker"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { fillableColumns } from "@/lib/automation"
-import { isStepReady } from "@/lib/buttons"
-import { useTables } from "@/lib/databases"
+import { fillableColumns, newAssignment } from "@/lib/automation"
+import { isStepReady } from "@/lib/button-steps"
+import { controlPlace, fillableControl, type Control } from "@/lib/controls"
+import { useDatabaseIds, useTables } from "@/lib/databases"
+import { isInTrash } from "@/lib/page-tree"
+import { usePages } from "@/lib/pages"
 import {
+  OPTION_COLORS,
   allFilters,
   dataColumns,
   isComplete,
+  type ButtonLook,
   type Column,
+  type FilterItem,
+  type OptionColor,
   type Step,
 } from "@/lib/table"
-import { relatedColumns } from "@/lib/tables"
-import { AssignmentList } from "./assignment-list"
+import { relatedColumns, type Tables } from "@/lib/tables"
+import { builtInTemplates } from "@/lib/templates"
+import { cn } from "@/lib/utils"
+import { AssignmentList, AssignmentValue } from "./assignment-list"
+import { optionColors } from "./cell-class"
 import { Actions, Field } from "./dialog-parts"
-import type { FormulaPlace } from "./formula-dialog"
+import {
+  OptionalFormula,
+  formulaProblem,
+  type FormulaPlace,
+} from "./formula-dialog"
 import { FilterList } from "./view-controls"
 
-const stepKinds: Record<Step["kind"], string> = {
+/** Tempat tombolnya: di tiap baris sebuah tabel, atau di sebuah halaman. */
+type Home = { table: string } | { page: string; controls: Control[] }
+
+const ROW_STEPS: Partial<Record<Step["kind"], string>> = {
   fill: "Fill columns in this row",
   add: "Add a row to a table",
   change: "Change rows in a table",
-  duplicate: "Duplicate this row",
-  delete: "Move this row to Trash",
+  duplicate: "Duplicate rows",
+  delete: "Move rows to Trash",
+  show: "Open a row",
   open: "Open a link",
+  copy: "Copy text",
+}
+const PAGE_STEPS: typeof ROW_STEPS = {
+  page: "Create a page",
+  add: "Add a row to a table",
+  change: "Change rows in a table",
+  duplicate: "Duplicate rows",
+  delete: "Move rows to Trash",
+  show: "Open a row",
+  control: "Set a control on this page",
+  open: "Open a link",
+  copy: "Copy text",
 }
 
-const newStep = (kind: Step["kind"]): Step => {
+function newStep(kind: Step["kind"], home: Home): Step {
   switch (kind) {
     case "fill":
       return { kind, values: [] }
@@ -37,9 +69,68 @@ const newStep = (kind: Step["kind"]): Step => {
       return { kind, table: "", values: [] }
     case "change":
       return { kind, table: "", filters: [], values: [] }
-    default:
+    case "copy":
+      return { kind, content: { kind: "set", value: null } }
+    case "control":
+      return { kind, control: "", content: { kind: "set", value: null } }
+    case "page":
+      return { kind, parent: "page" in home ? home.page : "", open: true }
+    case "open":
       return { kind }
+    default:
+      // Di halaman tidak ada "baris ini", jadi tabelnya harus dipilih.
+      return "table" in home ? { kind } : { kind, table: "" }
   }
+}
+
+/** Rumus yang dihitung di tempat tombolnya. */
+function useOwnPlace(home: Home): FormulaPlace {
+  return useMemo(() => {
+    if ("table" in home) {
+      return {
+        table: home.table,
+        hint: "Calculated from the row whose button is pressed, such as [Price] * [Quantity].",
+      }
+    }
+    const { controls, values } = controlPlace(home.controls)
+    return {
+      button: controls,
+      controls: values,
+      hint: "Can read any table and the controls on this page, such as sum([Table.Price]).",
+    }
+  }, [home])
+}
+
+/** Rumus yang dihitung di tiap baris `table`, dan bisa membaca tempat tombolnya. */
+function targetPlace(own: FormulaPlace, table: string): FormulaPlace {
+  return own.table === undefined
+    ? {
+        ...own,
+        table,
+        hint: "[Name] is the row being checked or changed. [Button page.Name] is a control on this page.",
+      }
+    : {
+        table,
+        button: own.table,
+        hint: "[Name] is the row being checked or changed. [Button row.Name] is the row whose button is pressed.",
+      }
+}
+
+/** Tidak ada yang akan membuat tombolnya menolak bekerja. */
+function isUsable(step: Step, tables: Tables, home: Home): boolean {
+  if (!isStepReady(step, !("table" in home))) return false
+  if (step.kind === "control") {
+    return (
+      "controls" in home && home.controls.some((c) => c.id === step.control)
+    )
+  }
+  if (!("table" in step) || step.table === undefined) return true
+  const { table } = step
+  if (!tables.available().includes(table)) return false
+  const filters = "filters" in step ? (step.filters ?? []) : []
+  return allFilters(filters).every((filter) =>
+    isComplete(filter, tables.columns(table))
+  )
 }
 
 /** Lebih dari ini tombolnya sulit dimengerti. */
@@ -47,64 +138,67 @@ const MAX_STEPS = 10
 
 type StepOf<K extends Step["kind"]> = Extract<Step, { kind: K }>
 type StepProps<K extends Step["kind"]> = {
-  /** Tabel tombolnya, dan kolom-kolomnya. */
-  databaseId: string
-  columns: Column[]
+  home: Home
+  /** Tempat rumus yang tidak berdiri di baris tabel lain. */
+  own: FormulaPlace
   step: StepOf<K>
   onChange: (step: StepOf<K>) => void
 }
 
+type Settings = {
+  /** Kosong untuk tombol baru di tabel, yang namanya diisi di judul kolomnya. */
+  label?: string
+  steps: Step[]
+  look: ButtonLook
+}
+
 export function ButtonForm({
-  databaseId,
-  column,
+  home,
+  button,
+  description,
   onClose,
   onSave,
 }: {
-  databaseId: string
-  /** Tombol yang diubah; tanpa ini, tombol baru dibuat. */
-  column?: Column
+  home: Home
+  button: Settings
+  description: string
   onClose: () => void
-  /** `label` menjadi nama kolomnya; kosong untuk tombol baru. */
-  onSave: (steps: Step[], label?: string) => void
+  onSave: (button: Settings) => void
 }) {
   const tables = useTables()
-  const columns = tables.columns(databaseId)
-  const [label, setLabel] = useState(column?.name)
-  const [steps, setSteps] = useState(() =>
-    (column?.steps?.length ? column.steps : [newStep("fill")]).map((step) => ({
+  const own = useOwnPlace(home)
+  const onPage = "page" in home
+  const kinds = onPage ? PAGE_STEPS : ROW_STEPS
+  const first = () => newStep(onPage ? "page" : "fill", home)
+  const [label, setLabel] = useState(button.label)
+  const [look, setLook] = useState(button.look)
+  const [steps, setSteps] = useState(() => {
+    const stored = onPage ? tables.currentSteps(button.steps) : button.steps
+    return (stored.length > 0 ? stored : [first()]).map((step) => ({
       key: crypto.randomUUID(),
       step,
     }))
-  )
+  })
   const replace = (key: string, step: Step) =>
     setSteps((all) => all.map((s) => (s.key === key ? { key, step } : s)))
-  const ready = steps.every(({ step }) => {
-    if (!isStepReady(step)) return false
-    if (step.kind !== "add" && step.kind !== "change") return true
-    if (!tables.available().includes(step.table)) return false
-    // Syarat yang belum lengkap akan membuat tombolnya menolak bekerja.
-    return (
-      step.kind === "add" ||
-      allFilters(step.filters).every((filter) =>
-        isComplete(filter, tables.columns(step.table))
-      )
-    )
-  })
   const several = steps.length > 1
+  const ready =
+    label?.trim() !== "" &&
+    steps.every(({ step }) => isUsable(step, tables, home)) &&
+    !(look.disabled && formulaProblem(tables, own, "condition", look.disabled))
 
   return (
     <>
       <div className="flex flex-col gap-1 pr-6">
         <DialogTitle>Button</DialogTitle>
-        <DialogDescription>
-          Every row gets its own button. The button label follows the column
-          name.
-        </DialogDescription>
+        <DialogDescription>{description}</DialogDescription>
       </div>
       {label !== undefined && (
-        <Field label="Label">
+        <Field label="Button label">
           <Input
+            autoFocus={label === ""}
             maxLength={100}
+            placeholder={onPage ? "Create today’s note" : undefined}
             value={label}
             onChange={(event) => setLabel(event.target.value)}
           />
@@ -125,10 +219,13 @@ export function ButtonForm({
                   className="w-full"
                   value={step.kind}
                   onChange={(event) =>
-                    replace(key, newStep(event.target.value as Step["kind"]))
+                    replace(
+                      key,
+                      newStep(event.target.value as Step["kind"], home)
+                    )
                   }
                 >
-                  {Object.entries(stepKinds).map(([id, label]) => (
+                  {Object.entries(kinds).map(([id, label]) => (
                     <NativeSelectOption key={id} value={id}>
                       {label}
                     </NativeSelectOption>
@@ -150,8 +247,8 @@ export function ButtonForm({
             )}
           </div>
           <StepSettings
-            databaseId={databaseId}
-            columns={columns}
+            home={home}
+            own={own}
             step={step}
             onChange={(next) => replace(key, next)}
           />
@@ -165,26 +262,155 @@ export function ButtonForm({
           onClick={() =>
             setSteps((all) => [
               ...all,
-              { key: crypto.randomUUID(), step: newStep("fill") },
+              {
+                key: crypto.randomUUID(),
+                step: onPage ? newStep("add", home) : first(),
+              },
             ])
           }
         >
           <PlusIcon /> Add another action
         </Button>
       )}
+      <LookSettings look={look} own={own} onChange={setLook} />
       <Actions
         onClose={onClose}
         disabled={!ready}
         onClick={() =>
-          onSave(
-            steps.map(({ step }) => step),
-            label?.trim() || column?.name
-          )
+          onSave({
+            label: label?.trim(),
+            steps: steps.map(({ step }) => step),
+            look: tidy(look),
+          })
         }
       >
         Save
       </Actions>
     </>
+  )
+}
+
+const tidy = (look: ButtonLook): ButtonLook =>
+  Object.fromEntries(
+    Object.entries(look).filter(([, value]) => value !== undefined)
+  )
+
+function LookSettings({
+  look,
+  own,
+  onChange,
+}: {
+  look: ButtonLook
+  own: FormulaPlace
+  onChange: (look: ButtonLook) => void
+}) {
+  const [open, setOpen] = useState(() => Object.keys(look).length > 0)
+  const patch = (change: ButtonLook) => onChange({ ...look, ...change })
+  return (
+    <div className="flex flex-col gap-3">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="w-fit"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronRightIcon className={cn(open && "rotate-90")} /> More options
+      </Button>
+      {open && (
+        <div className="flex flex-col gap-3 border p-3 text-xs">
+          <div className="flex items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-muted-foreground">Icon</span>
+              <EmojiPicker
+                trigger={
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Button icon"
+                    className={cn(look.icon && "text-base")}
+                  />
+                }
+                onSelect={(icon) => patch({ icon })}
+                onRemove={
+                  look.icon ? () => patch({ icon: undefined }) : undefined
+                }
+              >
+                {look.icon ?? <SmileIcon className="text-muted-foreground" />}
+              </EmojiPicker>
+            </div>
+            <Field label="Color">
+              <span className="flex items-center gap-1.5">
+                <NativeSelect
+                  value={look.color ?? ""}
+                  onChange={(event) =>
+                    patch({
+                      color: (event.target.value || undefined) as
+                        OptionColor | undefined,
+                    })
+                  }
+                >
+                  <NativeSelectOption value="">Default</NativeSelectOption>
+                  {OPTION_COLORS.map((color) => (
+                    <NativeSelectOption key={color} value={color}>
+                      {color[0].toUpperCase() + color.slice(1)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                {look.color && (
+                  <span
+                    aria-hidden
+                    className={cn("size-5", optionColors[look.color])}
+                  />
+                )}
+              </span>
+            </Field>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-muted-foreground">
+              Label from a formula, instead of the text above
+            </span>
+            <OptionalFormula
+              label="Label formula"
+              place={own}
+              expected="text"
+              source={look.label}
+              onChange={(label) => patch({ label })}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-muted-foreground">
+              Disable if this is true
+            </span>
+            <OptionalFormula
+              label="Disable if"
+              place={own}
+              expected="condition"
+              source={look.disabled}
+              onChange={(disabled) => patch({ disabled })}
+            />
+          </div>
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={look.confirm !== undefined}
+              onCheckedChange={(checked) =>
+                patch({ confirm: checked ? "" : undefined })
+              }
+            />
+            Ask for confirmation first
+          </label>
+          {look.confirm !== undefined && (
+            <Input
+              aria-label="Question"
+              maxLength={300}
+              placeholder="Do you want to run this button?"
+              value={look.confirm}
+              onChange={(event) => patch({ confirm: event.target.value })}
+            />
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -195,12 +421,15 @@ function StepSettings({
   step: Step
   onChange: (step: Step) => void
 }) {
+  const tables = useTables()
   switch (step.kind) {
     case "fill":
       return (
         <AssignmentList
-          place={pressedRow(props.databaseId)}
-          columns={fillableColumns(props.columns)}
+          place={props.own}
+          columns={fillableColumns(
+            "table" in props.home ? tables.columns(props.home.table) : []
+          )}
           assignments={step.values}
           onChange={(values) => props.onChange({ ...step, values })}
         />
@@ -209,40 +438,55 @@ function StepSettings({
       return <AddStep step={step} {...props} />
     case "change":
       return <ChangeStep step={step} {...props} />
+    case "duplicate":
+    case "delete":
+    case "show":
+      return <PickStep step={step} {...props} />
     case "open":
       return <OpenStep step={step} {...props} />
-    default:
-      return null
+    case "copy":
+      return <CopyStep step={step} {...props} />
+    case "page":
+      return <PageStep step={step} {...props} />
+    case "control":
+      return <ControlStep step={step} {...props} />
   }
 }
 
-const pressedRow = (table: string): FormulaPlace => ({
-  table,
-  hint: "Calculated from the row whose button is pressed, such as [Price] * [Quantity].",
-})
-
 function TableSelect({
-  databaseId,
+  home,
   value,
+  thisRow = false,
   onChange,
 }: {
-  databaseId: string
-  value: string
-  onChange: (table: string) => void
+  home: Home
+  /** Undefined berarti baris tombolnya sendiri. */
+  value: string | undefined
+  /** Baris tombolnya sendiri bisa dipilih. */
+  thisRow?: boolean
+  onChange: (table: string | undefined) => void
 }) {
   const tables = useTables()
+  const THIS_ROW = "this-row"
   return (
-    <Field label="Table">
+    <Field label={thisRow ? "Which rows" : "Table"}>
       <NativeSelect
         className="w-full"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
+        value={value ?? THIS_ROW}
+        onChange={(event) => {
+          const next = event.target.value
+          onChange(next === THIS_ROW ? undefined : next)
+        }}
       >
-        <NativeSelectOption value="">Select a table…</NativeSelectOption>
+        {thisRow ? (
+          <NativeSelectOption value={THIS_ROW}>This row</NativeSelectOption>
+        ) : (
+          <NativeSelectOption value="">Select a table…</NativeSelectOption>
+        )}
         {tables.available().map((id) => (
           <NativeSelectOption key={id} value={id}>
-            {tables.title(id)}
-            {id === databaseId && " (this table)"}
+            {thisRow ? `Rows in ${tables.title(id)}` : tables.title(id)}
+            {"table" in home && id === home.table && " (this table)"}
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -250,25 +494,101 @@ function TableSelect({
   )
 }
 
-function AddStep({ databaseId, columns, step, onChange }: StepProps<"add">) {
+function TemplateSelect({
+  parent,
+  value,
+  onChange,
+}: {
+  /** Tabel yang templatenya ditampilkan; tanpa ini, template halaman. */
+  parent?: string
+  value?: string
+  onChange: (template?: string) => void
+}) {
+  const pages = usePages().data ?? []
+  const databases = useDatabaseIds()
+  const templates = pages.filter(
+    (p) =>
+      p.template &&
+      !isInTrash(pages, p.id) &&
+      (parent === undefined
+        ? !(p.parent && databases.has(p.parent))
+        : p.parent === parent)
+  )
+  // Tabel tanpa template tidak perlu ditanya.
+  if (parent !== undefined && templates.length === 0 && !value) return null
+  const builtIn = parent === undefined ? builtInTemplates : []
+  const known = [...builtIn, ...templates].some(({ id }) => id === value)
+  return (
+    <Field label="Template">
+      <NativeSelect
+        className="w-full"
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value || undefined)}
+      >
+        <NativeSelectOption value="">No template</NativeSelectOption>
+        {value && !known && (
+          <NativeSelectOption value={value}>
+            Deleted template
+          </NativeSelectOption>
+        )}
+        {builtIn.map(({ id, name }) => (
+          <NativeSelectOption key={id} value={id}>
+            {name}
+          </NativeSelectOption>
+        ))}
+        {templates.map((page) => (
+          <NativeSelectOption key={page.id} value={page.id}>
+            {page.title || "Untitled"}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </Field>
+  )
+}
+
+const Check = ({
+  label,
+  checked = false,
+  onChange,
+}: {
+  label: string
+  checked?: boolean
+  onChange: (checked: true | undefined) => void
+}) => (
+  <label className="flex items-center gap-2 text-xs">
+    <Checkbox
+      checked={checked}
+      onCheckedChange={(next) => onChange(next || undefined)}
+    />
+    {label}
+  </label>
+)
+
+function AddStep({ home, own, step, onChange }: StepProps<"add">) {
   const tables = useTables()
   const between = (table: string) =>
-    relatedColumns(columns).filter((c) => c.relation?.table === table)
+    "table" in home
+      ? relatedColumns(tables.columns(home.table)).filter(
+          (c) => c.relation?.table === table
+        )
+      : []
   const relations = between(step.table)
   return (
     <>
       <TableSelect
-        databaseId={databaseId}
+        home={home}
         value={step.table}
-        onChange={(table) => {
+        onChange={(table = "") => {
           // Relasi di antara keduanya hampir selalu yang dimaksud. Di tabel
           // yang sama, baris barunya menjadi bagian baris ini.
           const found = between(table)
           const link = (
-            (table === databaseId && found.find((c) => c.relation?.column)) ||
+            ("table" in home &&
+              table === home.table &&
+              found.find((c) => c.relation?.column)) ||
             found[0]
           )?.id
-          onChange({ kind: "add", table, values: [], link })
+          onChange({ kind: "add", table, values: [], link, open: step.open })
         }}
       />
       {relations.length > 0 && (
@@ -290,64 +610,22 @@ function AddStep({ databaseId, columns, step, onChange }: StepProps<"add">) {
         </Field>
       )}
       {step.table && (
-        <AssignmentList
-          place={pressedRow(databaseId)}
-          columns={fillableColumns(tables.columns(step.table))}
-          assignments={step.values}
-          onChange={(values) => onChange({ ...step, values })}
-        />
-      )}
-    </>
-  )
-}
-
-function ChangeStep({ databaseId, step, onChange }: StepProps<"change">) {
-  const tables = useTables()
-  const { table, filters, match = "all", values } = step
-  const columns = tables.columns(table)
-  const place: FormulaPlace = {
-    table,
-    button: databaseId,
-    hint: "[Name] is the row being changed. [Button row.Name] is the row whose button is pressed.",
-  }
-  return (
-    <>
-      <TableSelect
-        databaseId={databaseId}
-        value={table}
-        onChange={(next) =>
-          onChange({ kind: "change", table: next, filters: [], values: [] })
-        }
-      />
-      {table && (
         <>
-          <div
-            role="group"
-            aria-label="Rows to change"
-            className="flex flex-col gap-2 text-xs"
-          >
-            <p className="text-muted-foreground">
-              {filters.length === 0
-                ? "Every row in the table is changed. Add a filter to pick some."
-                : "Only rows that match are changed."}
-            </p>
-            <FilterList
-              label="Change rows that match"
-              place={place}
-              columns={dataColumns(columns)}
-              filters={filters}
-              match={match}
-              onMatch={(next) => onChange({ ...step, match: next })}
-              onChange={(change) =>
-                onChange({ ...step, filters: change(filters) })
-              }
-            />
-          </div>
+          <TemplateSelect
+            parent={step.table}
+            value={step.template}
+            onChange={(template) => onChange({ ...step, template })}
+          />
           <AssignmentList
-            place={place}
-            columns={fillableColumns(columns)}
-            assignments={values}
-            onChange={(next) => onChange({ ...step, values: next })}
+            place={own}
+            columns={fillableColumns(tables.columns(step.table))}
+            assignments={step.values}
+            onChange={(values) => onChange({ ...step, values })}
+          />
+          <Check
+            label="Open the new row"
+            checked={step.open}
+            onChange={(open) => onChange({ ...step, open })}
           />
         </>
       )}
@@ -355,17 +633,175 @@ function ChangeStep({ databaseId, step, onChange }: StepProps<"change">) {
   )
 }
 
-function OpenStep({ columns, step, onChange }: StepProps<"open">) {
-  const links = columns.filter((c) => c.type === "url")
+/** Syarat yang memilih baris-barisnya. */
+function RowFilter({
+  label,
+  matching,
+  every,
+  some,
+  place,
+  columns,
+  step,
+  onChange,
+}: {
+  label: string
+  /** Di depan pilihan "all conditions". */
+  matching: string
+  /** Penjelasan tanpa syarat, dan dengan syarat. */
+  every: string
+  some: string
+  place: FormulaPlace
+  columns: Column[]
+  step: Pick<StepOf<"delete">, "filters" | "match">
+  onChange: (change: Pick<StepOf<"delete">, "filters" | "match">) => void
+}) {
+  const { filters = [], match = "all" } = step
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-col gap-2 text-xs"
+    >
+      <p className="text-muted-foreground">
+        {filters.length === 0 ? every : some}
+      </p>
+      <FilterList
+        label={matching}
+        place={place}
+        columns={dataColumns(columns)}
+        filters={filters}
+        match={match}
+        onMatch={(next) => onChange({ match: next })}
+        onChange={(change: (all: FilterItem[]) => FilterItem[]) =>
+          onChange({ filters: change(filters) })
+        }
+      />
+    </div>
+  )
+}
+
+function ChangeStep({ home, own, step, onChange }: StepProps<"change">) {
+  const tables = useTables()
+  const { table, values } = step
+  const columns = tables.columns(table)
+  const place = targetPlace(own, table)
+  return (
+    <>
+      <TableSelect
+        home={home}
+        value={table}
+        onChange={(next = "") =>
+          onChange({ kind: "change", table: next, filters: [], values: [] })
+        }
+      />
+      {table && (
+        <>
+          <RowFilter
+            label="Rows to change"
+            matching="Change rows that match"
+            every="Every row in the table is changed. Add a filter to pick some."
+            some="Only rows that match are changed."
+            place={place}
+            columns={columns}
+            step={step}
+            onChange={(change) => onChange({ ...step, ...change })}
+          />
+          <AssignmentList
+            place={place}
+            columns={fillableColumns(columns)}
+            assignments={values}
+            onChange={(next) => onChange({ ...step, values: next })}
+          />
+          <Check
+            label="If no row matches, add one"
+            checked={step.orAdd}
+            onChange={(orAdd) => onChange({ ...step, orAdd })}
+          />
+          {step.orAdd &&
+            allFilters(step.filters).some((f) => f.formula !== undefined) && (
+              <p className="text-xs text-muted-foreground">
+                Also fill the columns your formula condition checks, so the new
+                row is found next time.
+              </p>
+            )}
+        </>
+      )}
+    </>
+  )
+}
+
+const PICKED = {
+  duplicate: {
+    label: "Rows to duplicate",
+    matching: "Duplicate rows that match",
+    every: "Every row in the table is duplicated. Add a filter to pick some.",
+    some: "Only rows that match are duplicated.",
+  },
+  delete: {
+    label: "Rows to delete",
+    matching: "Delete rows that match",
+    every: "Every row in the table goes to Trash. Add a filter to pick some.",
+    some: "Only rows that match go to Trash.",
+  },
+  show: {
+    label: "Row to open",
+    matching: "Open a row that matches",
+    every: "Opens the first row of the table. Add a filter to pick another.",
+    some: "Opens the first row that matches.",
+  },
+}
+
+function PickStep({
+  home,
+  own,
+  step,
+  onChange,
+}: StepProps<"duplicate" | "delete" | "show">) {
+  const tables = useTables()
+  const { kind, table } = step
+  return (
+    <>
+      <TableSelect
+        home={home}
+        value={table}
+        thisRow={"table" in home}
+        onChange={(next) =>
+          onChange(next === undefined ? { kind } : { kind, table: next })
+        }
+      />
+      {table && (
+        <RowFilter
+          {...PICKED[kind]}
+          place={targetPlace(own, table)}
+          columns={tables.columns(table)}
+          step={step}
+          onChange={(change) => onChange({ ...step, ...change })}
+        />
+      )}
+    </>
+  )
+}
+
+function OpenStep({ home, own, step, onChange }: StepProps<"open">) {
+  const tables = useTables()
+  const links =
+    "table" in home
+      ? tables.columns(home.table).filter((c) => c.type === "url")
+      : []
+  const FORMULA = "formula"
+  const isFormula = step.formula !== undefined
   return (
     <>
       <Field label="Link">
         <NativeSelect
           className="w-full"
-          value={step.column ?? ""}
-          onChange={(event) =>
-            onChange({ ...step, column: event.target.value || undefined })
-          }
+          value={isFormula ? FORMULA : (step.column ?? "")}
+          onChange={(event) => {
+            const { value } = event.target
+            const { kind, url } = step
+            if (value === FORMULA) return onChange({ kind, formula: "" })
+            onChange(value ? { kind, column: value } : { kind, url })
+          }}
         >
           <NativeSelectOption value="">Always the same</NativeSelectOption>
           {links.map((c) => (
@@ -373,9 +809,21 @@ function OpenStep({ columns, step, onChange }: StepProps<"open">) {
               From “{c.name || "Untitled"}”
             </NativeSelectOption>
           ))}
+          <NativeSelectOption value={FORMULA}>
+            From a formula
+          </NativeSelectOption>
         </NativeSelect>
       </Field>
-      {!step.column && (
+      {isFormula && (
+        <OptionalFormula
+          label="Link formula"
+          place={own}
+          expected="text"
+          source={step.formula}
+          onChange={(formula = "") => onChange({ ...step, formula })}
+        />
+      )}
+      {!isFormula && !step.column && (
         <Field label="Address">
           <Input
             inputMode="url"
@@ -385,6 +833,119 @@ function OpenStep({ columns, step, onChange }: StepProps<"open">) {
             onChange={(event) => onChange({ ...step, url: event.target.value })}
           />
         </Field>
+      )}
+    </>
+  )
+}
+
+const COPIED: Column = { id: "", name: "Text to copy", type: "text" }
+
+const CopyStep = ({ own, step, onChange }: StepProps<"copy">) => (
+  <div role="group" aria-label="Text to copy" className="flex gap-1.5">
+    <AssignmentValue
+      place={own}
+      column={COPIED}
+      assignment={step.content}
+      onChange={(change) =>
+        onChange({ ...step, content: { ...step.content, ...change } })
+      }
+    />
+  </div>
+)
+
+function PageStep({ home, step, onChange }: StepProps<"page">) {
+  const pages = usePages().data ?? []
+  const here = "page" in home ? home.page : ""
+  const parent = pages.find((p) => p.id === step.parent)
+  return (
+    <>
+      <Field label="Where to put the page">
+        <NativeSelect
+          className="w-full"
+          value={step.parent}
+          onChange={(event) =>
+            onChange({ ...step, parent: event.target.value })
+          }
+        >
+          <NativeSelectOption value={here}>Under this page</NativeSelectOption>
+          {step.parent !== here && parent && (
+            <NativeSelectOption value={parent.id}>
+              Under {parent.title || "Untitled"}
+            </NativeSelectOption>
+          )}
+          <NativeSelectOption value="">At the top level</NativeSelectOption>
+        </NativeSelect>
+      </Field>
+      <TemplateSelect
+        value={step.template}
+        onChange={(template) => onChange({ ...step, template })}
+      />
+      <p className="text-xs text-muted-foreground">
+        If the template title contains {"{date}"}, pressing the button twice on
+        the same day opens the existing page.
+      </p>
+      <Check
+        label="Open the page"
+        checked={step.open}
+        onChange={(open) => onChange({ ...step, open })}
+      />
+    </>
+  )
+}
+
+function ControlStep({ home, own, step, onChange }: StepProps<"control">) {
+  const controls = "controls" in home ? home.controls : []
+  const columns = controls.map(fillableControl)
+  const column = columns.find((c) => c.id === step.control)
+  if (controls.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        This page has no controls yet. Type / in the text to add one, such as a
+        slider or a checkbox.
+      </p>
+    )
+  }
+  return (
+    <>
+      <Field label="Control">
+        <NativeSelect
+          className="w-full"
+          value={column?.id ?? ""}
+          onChange={(event) => {
+            const next = columns.find((c) => c.id === event.target.value)
+            if (!next) return
+            const { kind, value } = newAssignment(next)
+            onChange({
+              kind: "control",
+              control: next.id,
+              content: { kind, value },
+            })
+          }}
+        >
+          <NativeSelectOption value="">Select a control…</NativeSelectOption>
+          {columns.map((c) => (
+            <NativeSelectOption key={c.id} value={c.id}>
+              {c.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      {column && (
+        <div
+          role="group"
+          aria-label={`${column.name} value`}
+          className="flex gap-1.5"
+        >
+          <AssignmentValue
+            key={column.id}
+            place={own}
+            column={column}
+            assignment={step.content}
+            onChange={(change) =>
+              onChange({ ...step, content: { ...step.content, ...change } })
+            }
+          />
+        </div>
       )}
     </>
   )

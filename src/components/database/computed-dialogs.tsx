@@ -342,11 +342,21 @@ function ButtonColumnForm(props: Props) {
   const save = useSave(props)
   return (
     <ButtonForm
-      databaseId={props.databaseId}
-      column={props.column}
+      home={{ table: props.databaseId }}
+      button={{
+        label: props.column?.name,
+        steps: props.column?.steps ?? [],
+        look: props.column?.look ?? {},
+      }}
+      description="Every row gets its own button."
       onClose={props.onClose}
-      onSave={(steps, name) =>
-        save("Button", { type: "button", steps, ...(name && { name }) })
+      onSave={({ label, steps, look }) =>
+        save("Button", {
+          type: "button",
+          steps,
+          look: Object.keys(look).length > 0 ? look : undefined,
+          ...(label && { name: label }),
+        })
       }
     />
   )

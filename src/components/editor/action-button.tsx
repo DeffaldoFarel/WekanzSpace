@@ -1,245 +1,151 @@
-import { useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { createReactBlockSpec } from "@blocknote/react"
-import { useNavigate } from "@tanstack/react-router"
 import { MousePointerClickIcon, SettingsIcon } from "lucide-react"
-import { toast } from "sonner"
+import { ButtonForm } from "@/components/database/button-form"
+import { RunButton } from "@/components/database/run-button"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { errorMessage } from "@/lib/baseforge"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { BUTTON } from "@/lib/blocks"
-import { useDatabaseIds, useTables } from "@/lib/databases"
-import { isInTrash } from "@/lib/page-tree"
+import {
+  isStepReady,
+  pageButtonProps,
+  readPageButton,
+  type PageButton,
+} from "@/lib/button-steps"
+import { controlPlace } from "@/lib/controls"
+import { useDatabases, useReader, useTables } from "@/lib/databases"
 import { usePages } from "@/lib/pages"
 import { useCurrentPage } from "@/lib/row-panel"
-import {
-  builtInTemplates,
-  runPageButton,
-  type PageButton,
-} from "@/lib/templates"
+import type { ButtonLook } from "@/lib/table"
+import { resultText } from "@/lib/tables"
+import { controlsOf, setControl, useControls } from "./use-controls"
 import { useEditable } from "./use-editable"
 
-type Settings = PageButton & { label: string }
+/** Tulisan dan keadaan tombolnya menurut rumusnya sekarang. */
+function useButtonState({ label, disabled }: ButtonLook, editor: unknown) {
+  const tables = useTables()
+  const databases = useDatabases().data
+  const pages = usePages().data
+  const loaded = databases !== undefined && pages !== undefined
+  const controls = useControls(editor)
+  const place = useMemo(() => controlPlace(controls), [controls])
+  const { labelled, off, needs } = useMemo(() => {
+    const labelled = label ? tables.pageFormula(label, place.controls) : null
+    const off = disabled ? tables.pageFormula(disabled, place.controls) : null
+    return {
+      labelled,
+      off,
+      needs: [...new Set([...(labelled?.needs ?? []), ...(off?.needs ?? [])])],
+    }
+  }, [tables, label, disabled, place])
+  const { reader } = useReader(tables, needs)
+  if ((!labelled && !off) || !loaded) return { disabled: Boolean(off) }
+  const problem =
+    off?.error ??
+    (off?.formula && off.formula.type !== "checkbox"
+      ? "“Disable if” needs to be true or false."
+      : undefined)
+  if (problem) return { problem }
+  return {
+    label:
+      reader && labelled?.formula
+        ? resultText(labelled.formula, reader.evaluate(place, labelled.formula))
+        : undefined,
+    // Selama belum diketahui, tombolnya belum boleh ditekan.
+    disabled: off?.formula
+      ? !reader || reader.evaluate(place, off.formula) === true
+      : false,
+  }
+}
 
 function ActionButton({
-  settings,
-  editable,
+  button,
+  editor,
   onChange,
 }: {
-  settings: Settings
-  editable: boolean
-  onChange: (settings: Settings) => void
+  button: PageButton
+  editor: unknown
+  onChange: (button: PageButton) => void
 }) {
-  const navigate = useNavigate()
-  const [busy, setBusy] = useState(false)
-  const configured = settings.label !== ""
+  const editable = useEditable(editor)
+  const { label, steps, look } = button
+  const configured = label !== ""
   const [open, setOpen] = useState(editable && !configured)
-  const anchor = useRef<HTMLSpanElement>(null)
-
-  const run = async () => {
-    setBusy(true)
-    try {
-      const pageId = await runPageButton(settings)
-      if (pageId) await navigate({ to: "/p/$pageId", params: { pageId } })
-    } catch (error) {
-      toast.error(errorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const state = useButtonState(look, editor)
+  const ready = steps.every((step) => isStepReady(step, true))
   return (
     <div className="flex items-center gap-1">
-      {/* Tombol yang sedang mati tidak menerima klik kanan; bungkusnya ya. */}
-      <span
-        ref={anchor}
-        title={editable ? "Right-click to edit" : undefined}
-        onContextMenu={(event) => {
-          if (!editable) return
-          event.preventDefault()
-          setOpen(true)
-        }}
-      >
-        <Button
-          variant="outline"
-          disabled={!editable || busy}
-          onClick={() => (configured ? void run() : setOpen(true))}
-        >
-          <MousePointerClickIcon /> {settings.label || "New button"}
-        </Button>
-      </span>
+      <RunButton
+        place={() => ({
+          controls: () => controlsOf(editor),
+          setControl: (id, value) => setControl(editor, id, value),
+        })}
+        steps={steps}
+        look={look}
+        label={state.label || label || "New button"}
+        icon={<MousePointerClickIcon />}
+        disabled={!editable || state.disabled}
+        problem={
+          configured && !ready ? "This button isn’t set up yet." : state.problem
+        }
+        hint={editable ? "Right-click to edit" : undefined}
+        onEdit={editable ? () => setOpen(true) : undefined}
+        onPress={configured ? undefined : () => setOpen(true)}
+      />
       {editable && (
-        <Popover open={open} onOpenChange={setOpen}>
+        <>
           {/* Layar sentuh tidak selalu punya klik kanan. */}
-          <PopoverTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Edit button ${settings.label}`.trim()}
-                title="Edit button"
-                className="hidden pointer-coarse:inline-flex"
-              />
-            }
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Edit button ${label}`.trim()}
+            title="Edit button"
+            className="hidden pointer-coarse:inline-flex"
+            onClick={() => setOpen(true)}
           >
             <SettingsIcon />
-          </PopoverTrigger>
-          <PopoverContent anchor={anchor} align="start" className="w-72">
-            <SettingsForm
-              settings={settings}
-              onSave={(next) => {
-                setOpen(false)
-                onChange(next)
-              }}
-            />
-          </PopoverContent>
-        </Popover>
+          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
+              <PageButtonForm
+                button={button}
+                editor={editor}
+                onClose={() => setOpen(false)}
+                onSave={(next) => {
+                  setOpen(false)
+                  onChange(next)
+                }}
+              />
+            </DialogContent>
+          </Dialog>
+        </>
       )}
     </div>
   )
 }
 
-const Field = ({
-  label,
-  ...props
-}: { label: string } & React.ComponentProps<typeof NativeSelect>) => (
-  <label className="flex flex-col gap-1">
-    <span className="text-muted-foreground">{label}</span>
-    <NativeSelect size="sm" className="w-full" {...props} />
-  </label>
-)
-
-function SettingsForm({
-  settings,
+function PageButtonForm({
+  button,
+  editor,
+  onClose,
   onSave,
 }: {
-  settings: Settings
-  onSave: (settings: Settings) => void
+  button: PageButton
+  editor: unknown
+  onClose: () => void
+  onSave: (button: PageButton) => void
 }) {
-  const pageId = useCurrentPage()
-  const pages = usePages().data ?? []
-  const databases = useDatabaseIds()
-  const tables = useTables()
-  const [draft, setDraft] = useState(
-    settings.label ? settings : { ...settings, target: pageId }
-  )
-  const isRow = draft.action === "row"
-  const templates = pages.filter(
-    (p) =>
-      p.template &&
-      !isInTrash(pages, p.id) &&
-      (isRow
-        ? p.parent === draft.target
-        : !(p.parent && databases.has(p.parent)))
-  )
-  const parent = pages.find((p) => p.id === draft.target)
-  const valid = draft.label.trim() !== "" && (!isRow || draft.target !== "")
-
+  const page = useCurrentPage()
+  const controls = useControls(editor)
+  const home = useMemo(() => ({ page, controls }), [page, controls])
   return (
-    <form
-      className="flex flex-col gap-2.5 text-xs"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (valid) onSave({ ...draft, label: draft.label.trim() })
-      }}
-    >
-      <label className="flex flex-col gap-1">
-        <span className="text-muted-foreground">Button label</span>
-        <Input
-          autoFocus
-          maxLength={100}
-          placeholder="Create today’s note"
-          value={draft.label}
-          onChange={(event) =>
-            setDraft({ ...draft, label: event.target.value })
-          }
-        />
-      </label>
-      <Field
-        label="When clicked"
-        value={draft.action}
-        onChange={(event) => {
-          const action = event.target.value
-          setDraft({
-            ...draft,
-            action,
-            source: "",
-            target: action === "row" ? "" : pageId,
-          })
-        }}
-      >
-        <NativeSelectOption value="page">Create a page</NativeSelectOption>
-        <NativeSelectOption value="row">
-          Add a row to a table
-        </NativeSelectOption>
-      </Field>
-      {isRow ? (
-        <Field
-          label="Table"
-          value={draft.target}
-          onChange={(event) =>
-            setDraft({ ...draft, target: event.target.value, source: "" })
-          }
-        >
-          <NativeSelectOption value="">Select a table…</NativeSelectOption>
-          {tables.available().map((id) => (
-            <NativeSelectOption key={id} value={id}>
-              {tables.title(id)}
-            </NativeSelectOption>
-          ))}
-        </Field>
-      ) : (
-        <Field
-          label="Where to put the page"
-          value={draft.target}
-          onChange={(event) =>
-            setDraft({ ...draft, target: event.target.value })
-          }
-        >
-          <NativeSelectOption value={pageId}>
-            Under this page
-          </NativeSelectOption>
-          {draft.target !== pageId && parent && (
-            <NativeSelectOption value={parent.id}>
-              Under {parent.title || "Untitled"}
-            </NativeSelectOption>
-          )}
-          <NativeSelectOption value="">At the top level</NativeSelectOption>
-        </Field>
-      )}
-      <Field
-        label="Template"
-        value={draft.source}
-        onChange={(event) => setDraft({ ...draft, source: event.target.value })}
-      >
-        <NativeSelectOption value="">No template</NativeSelectOption>
-        {!isRow &&
-          builtInTemplates.map(({ id, name }) => (
-            <NativeSelectOption key={id} value={id}>
-              {name}
-            </NativeSelectOption>
-          ))}
-        {templates.map((page) => (
-          <NativeSelectOption key={page.id} value={page.id}>
-            {page.title || "Untitled"}
-          </NativeSelectOption>
-        ))}
-      </Field>
-      {!isRow && (
-        <p className="text-muted-foreground">
-          If the template title contains {"{date}"}, pressing the button twice
-          on the same day opens the existing page.
-        </p>
-      )}
-      <Button type="submit" size="sm" className="w-fit" disabled={!valid}>
-        Save
-      </Button>
-    </form>
+    <ButtonForm
+      home={home}
+      button={button}
+      description="Runs its actions from top to bottom."
+      onClose={onClose}
+      onSave={({ label = "", steps, look }) => onSave({ label, steps, look })}
+    />
   )
 }
 
@@ -248,6 +154,10 @@ export const actionButton = createReactBlockSpec(
     type: BUTTON,
     propSchema: {
       label: { default: "" },
+      /** JSON; lihat button-steps.ts. */
+      steps: { default: "" },
+      look: { default: "" },
+      // Tombol lama, yang hanya membuat satu halaman atau satu baris.
       action: { default: "page", values: ["page", "row"] },
       source: { default: "" },
       target: { default: "" },
@@ -258,20 +168,15 @@ export const actionButton = createReactBlockSpec(
     // Ketikan di pengaturannya bukan urusan editor.
     meta: { selectable: false },
     render: function Button({ block, editor }) {
+      const { props } = block
+      const button = useMemo(() => readPageButton(props), [props])
       return (
         <div contentEditable={false} className="action-button py-1">
           <ActionButton
-            settings={block.props}
-            editable={useEditable(editor)}
-            onChange={({ label, action, source, target }) =>
-              editor.updateBlock(block, {
-                props: {
-                  label,
-                  action: action === "row" ? "row" : "page",
-                  source,
-                  target,
-                },
-              })
+            button={button}
+            editor={editor}
+            onChange={(next) =>
+              editor.updateBlock(block, { props: pageButtonProps(next) })
             }
           />
         </div>

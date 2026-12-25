@@ -123,6 +123,18 @@ describe("rumus di filter dan warna", () => {
     expect(needs).toEqual(["jual"])
   })
 
+  test("nama dari filter hanya dipakai bila diminta", () => {
+    const filters = [
+      { id: "1", column: "title", operator: "is" as const, value: "Susu" },
+      { id: "2", column: "stok", operator: "is" as const, value: 3 },
+    ]
+    expect(valuesFromFilters({ filters }, barang)).toEqual({ stok: 3 })
+    expect(valuesFromFilters({ filters }, barang, true)).toEqual({
+      title: "Susu",
+      stok: 3,
+    })
+  })
+
   test("tidak menentukan isi baris baru", () => {
     expect(
       valuesFromFilters(

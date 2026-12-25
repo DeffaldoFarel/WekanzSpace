@@ -57,6 +57,8 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/tables.ts` | Menghitung relasi, ringkasan, dan rumus sebelum tabelnya ditampilkan atau diekspor |
 | `src/lib/formula.ts` | Bahasa rumus: membaca, memeriksa jenis, dan daftar fungsinya |
 | `src/lib/summary.ts` | Hitungan atas satu kolom, untuk ringkasan dan bagian bawah tabel |
+| `src/lib/buttons.ts` | Menekan tombol: langkah-langkahnya dan cara mengurungkannya |
+| `src/lib/button-steps.ts` | Pengaturan tombol, termasuk yang disimpan di blok halaman |
 | `src/lib/automation.ts` | Hitungan untuk tombol, aturan, baris berulang, dan pengingat |
 | `src/lib/chart.ts` | Isi dan sumbu grafik, serta rentang waktu linimasa |
 | `src/lib/dashboard.ts` | Susunan kartu di halaman ringkasan |
@@ -65,7 +67,7 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/export-files.ts`, `export.ts` | Susunan file ekspor, lalu pembuatan ZIP |
 | `src/lib/copy-pages.ts` | Duplikat halaman, termasuk file dan tautan di dalamnya |
 | `src/lib/blocks.ts` | Mencari dan mengganti file, tautan, dan tabel di isi editor |
-| `src/lib/templates.ts` | Template bawaan, halaman dan baris baru dari template, baris berulang, dan tombol di halaman |
+| `src/lib/templates.ts` | Template bawaan, halaman dan baris baru dari template, dan baris berulang |
 | `src/lib/text-dates.ts`, `text-reminders.ts` | Tanggal `@` di tengah tulisan, dan pengingatnya yang disalin ke halamannya |
 | `src/lib/synced.ts` | Synced block: satu isi di halaman tersembunyi, dipakai bersama oleh semua tempatnya |
 | `src/lib/move-blocks.ts` | Memindahkan blok ke halaman lain beserta file dan tabelnya |
