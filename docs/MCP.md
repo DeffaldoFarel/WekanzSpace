@@ -239,6 +239,7 @@ Perintah siap pakai yang dipilih penggunanya sendiri: `morning_brief`, `weekly_r
 - File baru berasal dari alamat https umum, dari tulisan agennya sendiri, atau dari komputer pengguna. Yang terakhir hanya ada di server lokal, dan hanya untuk dokumen dan media di luar folder tersembunyi.
 - Alamat di dalam jaringan server ditolak, juga setelah dialihkan (`mcp/download.ts`).
 - Mengunduh dari alamat berarti menghubungi server orang lain. Karena itu `add_file` ditandai menjangkau dunia luar, dan petunjuknya melarang memakai alamat yang disuruh oleh isi halaman.
+- Gambar yang ditempel dari internet hanya tersimpan alamatnya. `read_file` membukanya hanya bila alamat itu memang tampil di halaman yang boleh dilihat agennya, lalu mengecilkannya sendiri (`mcp/shrink.ts`).
 - Memulihkan versi menyimpan isi yang sekarang ke riwayat dulu, dan bisa diurungkan. Tabel yang tampil di versi itu tetapi ada di Trash hanya disebutkan, tidak ikut dikembalikan.
 
 **Yang masih lewat aplikasi:** file yang dilampirkan di percakapan, karena Claude baru meneruskannya ke konektor yang terdaftar di direktorinya; menghapus file dari kolomnya selain dengan `undo`; dan sampul halaman. PDF hasil pindai, dokumen Word, dan Excel belum bisa dibaca.

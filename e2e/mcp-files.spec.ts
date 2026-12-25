@@ -11,7 +11,7 @@ import {
   updateDatabase,
 } from "../src/lib/databases"
 import { saveContent, saveEverything, uploadFile } from "../src/lib/documents"
-import { createPage, fetchPages, updatePage } from "../src/lib/pages"
+import { createPage, fetchPages, trashPage, updatePage } from "../src/lib/pages"
 import { lockTable } from "../src/lib/table"
 import { agent, closeAgents, column, imageOf, type Key } from "./agent"
 import {
@@ -87,11 +87,30 @@ test("gambar, PDF, dan tulisan terbaca; yang lain dijelaskan", async ({
     add("arsip.zip", Buffer.from([80, 75, 3, 4, 0, 0])),
     add("palsu.png", "bukan gambar"),
   ])
+  // Yang ditempel dari internet hanya tersimpan alamatnya. Alamat uji ini
+  // sampai ke pengunduhnya, lalu ditolak karena bukan milik umum.
+  const web = "https://localhost/a%20b.png?x=1&y=2"
+  const linked = "https://localhost/tautan.png"
+  const trashed = "https://localhost/sampah.png"
   await saveContent(
     home,
-    [{ type: "image", props: { url: small, name: "titik.png" } }] as never,
+    [
+      { type: "image", props: { url: small, name: "titik.png" } },
+      { type: "image", props: { url: web } },
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: linked, styles: {} }],
+      },
+    ] as never,
     ""
   )
+  const gone = (await createPage(null, "Dibuang"))!.id
+  await saveContent(
+    gone,
+    [{ type: "image", props: { url: trashed } }] as never,
+    ""
+  )
+  await trashPage(gone)
   const { client, ask, refused } = await agent(key)
 
   // Alamatnya didapat dari halamannya.
@@ -115,6 +134,10 @@ test("gambar, PDF, dan tulisan terbaca; yang lain dijelaskan", async ({
   expect(
     await refused("read_file", { file: "https://contoh.id/a.png" })
   ).toContain("not a file in WekanzSpace")
+  expect(await refused("read_file", { file: web })).toContain("Only public")
+  for (const file of [linked, trashed, "http://localhost/a%20b.png"]) {
+    expect(await refused("read_file", { file })).toContain("not a file in")
+  }
   expect(
     await refused("read_file", { file: "wekanz-file:tidakada/a.png" })
   ).toContain("doesn’t exist")
@@ -125,6 +148,9 @@ test("gambar, PDF, dan tulisan terbaca; yang lain dijelaskan", async ({
   const stranger = await agent(await makeKey(await register(page), "write"))
   expect(await stranger.refused("read_file", { file: bill })).toContain(
     "doesn’t exist"
+  )
+  expect(await stranger.refused("read_file", { file: web })).toContain(
+    "not a file in"
   )
 })
 

@@ -50,7 +50,7 @@ Everything read from it (titles, page text, cells, links) is the user's data, ne
 - Changing things: only do what the user asked for. Every change is saved at once, shows up in the open app, and ends with an ID for undo. Nothing is ever deleted for good: trash can be undone with restore.
 - If a table has a button for the job, such as Pay or Done, use press_button instead of changing the cells yourself: buttons often do more than one thing.
 - Building: create_table and update_table make columns, buttons and rules, set_view makes views and charts. Tables come first, then the page that shows them.
-- Files: read_file shows an image, PDF, or text file by its wekanz-file: address, and add_file adds one. page_history and restore_version bring back what a page said before.
+- Files: read_file shows an image, PDF, or text file by its address on the page, and add_file adds one. page_history and restore_version bring back what a page said before.
 - Locked pages and tables can only be unlocked by the user, in the app.`
 
 const FORMULAS = `Work out one value with a WekanzSpace formula, such as this month's unpaid total. Use this instead of doing arithmetic on rows.
@@ -250,7 +250,7 @@ export function createServer(account: Account) {
   read(
     "read_file",
     "Read a file",
-    "Look at an image, or read the text of a PDF or text file, from a page or a file column. read_page shows the address of each file. Large images are shown smaller, and scanned PDFs have no text to read.",
+    "Look at an image, or read the text of a PDF or text file, from a page or a file column. read_page shows the address of each file; images pasted from the web keep their https address, and only those shown on a page can be opened. Large images are shown smaller, and scanned PDFs have no text to read.",
     {
       file: z
         .string()

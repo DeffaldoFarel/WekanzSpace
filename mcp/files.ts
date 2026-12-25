@@ -2,8 +2,9 @@ import { readFile as readFromDisk, realpath, stat } from "node:fs/promises"
 import { basename, isAbsolute } from "node:path"
 import { ClientResponseError } from "@wekanz/baseforge"
 import { bf, errorMessage } from "../src/lib/baseforge"
+import { visitNodes } from "../src/lib/blocks"
 import { cachedValues, loadTables, setValues } from "../src/lib/databases"
-import { downloadFile, uploadFile } from "../src/lib/documents"
+import { downloadFile, uploadFile, type Blocks } from "../src/lib/documents"
 import {
   FILE_SCHEME,
   fileName,
@@ -11,9 +12,11 @@ import {
   isImage,
   withName,
 } from "../src/lib/file-ref"
+import { isInTrash } from "../src/lib/page-tree"
 import type { Answer, Change, Image } from "./changes"
-import { download, DownloadError } from "./download"
+import { download, DownloadError, isPublicUrl } from "./download"
 import { lines, partOf, titleOf } from "./read"
+import { shrinker } from "./shrink"
 import { whyFixed } from "./values"
 import { ToolError, Workspace } from "./workspace"
 import { appendBlock, refuseLocked } from "./write-pages"
@@ -31,6 +34,8 @@ const sizeOf = (bytes: number) =>
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
+type Source = { name: string; bytes: Buffer }
+
 // ── Membaca ──────────────────────────────────────────────────────────────────
 
 /** Dari isinya, karena namanya bisa keliru. Hanya yang bisa dilihat Claude. */
@@ -46,10 +51,24 @@ const bytesOf = async (blob: Blob) => Buffer.from(await blob.arrayBuffer())
 
 const SMALLER = [1568, 1200, 900, 700, 500, 350, 200]
 
-/** Gambarnya apa adanya, atau dikecilkan server sampai muat di jawaban. */
+/** Isi salinan yang lebih kecil; undefined bila tidak bisa dibuat. */
+type Shrink = (size: number) => Promise<Buffer | undefined>
+
+const shrinkStored =
+  (file: string): Shrink =>
+  async (size) => {
+    try {
+      return await bytesOf(await downloadFile(file, `${size}x${size}f`))
+    } catch (error) {
+      if (error instanceof ClientResponseError && error.status === 400) return
+      throw error
+    }
+  }
+
+/** Gambarnya apa adanya, atau dikecilkan sampai muat di jawaban. */
 async function fitImage(
-  file: string,
-  original: Buffer,
+  { name, bytes }: Source,
+  shrink: Shrink | undefined,
   most: number
 ): Promise<Image> {
   const fits = (bytes: Buffer): Image | undefined => {
@@ -57,19 +76,16 @@ async function fitImage(
     const data = bytes.toString("base64")
     return mimeType && data.length <= most ? { data, mimeType } : undefined
   }
-  let image = fits(original)
-  for (const size of SMALLER) {
-    if (image) return image
-    try {
-      image = fits(await bytesOf(await downloadFile(file, `${size}x${size}f`)))
-    } catch (error) {
-      if (error instanceof ClientResponseError && error.status === 400) break
-      throw error
-    }
-  }
+  const image = fits(bytes)
   if (image) return image
+  for (const size of shrink ? SMALLER : []) {
+    const smaller = await shrink!(size)
+    if (!smaller) break
+    const image = fits(smaller)
+    if (image) return image
+  }
   throw new ToolError(
-    `“${fileName(file)}” can’t be shown here. JPEG, PNG, GIF, and WebP images can.`
+    `“${name}” can’t be shown here. JPEG, PNG, GIF, and WebP images can.`
   )
 }
 
@@ -109,29 +125,78 @@ function readText(bytes: Buffer): string[] | undefined {
   }
 }
 
-export async function readFile(
-  { file: reference, offset = 1 }: { file: string; offset?: number },
-  mostImage: number
-): Promise<Answer> {
-  const file = reference.trim()
-  if (!isFileUrl(file) || !file.slice(FILE_SCHEME.length).includes("/")) {
-    throw new ToolError(
-      `“${file}” is not a file in WekanzSpace. Give the whole ${FILE_SCHEME}… address that read_page shows.`
-    )
-  }
+async function openStored(file: string): Promise<Source> {
   const name = fileName(file)
-  let bytes: Buffer
   try {
-    bytes = await bytesOf(await downloadFile(file))
+    return { name, bytes: await bytesOf(await downloadFile(file)) }
   } catch (error) {
     if (error instanceof ClientResponseError && error.status === 404) {
       throw new ToolError(`The file “${name}” doesn’t exist anymore.`)
     }
     throw error
   }
+}
+
+const MEDIA = new Set(["image", "file"])
+
+/** Alamat gambar atau file dari internet yang tampil di sebuah halaman. */
+async function shownOnPage(wanted: string): Promise<string | undefined> {
+  const { href } = new URL(wanted)
+  // Pencariannya mengartikan beberapa tanda secara khusus.
+  const part = wanted
+    .split(/["\\%_&]/)
+    .reduce((a, b) => (b.length > a.length ? b : a))
+  const space = await Workspace.open()
+  const records = await bf.collection("page_contents").getFullList(50, {
+    filter: `content ~ "${part}"`,
+    sort: "created",
+  })
+  let found: string | undefined
+  for (const { id, content } of records) {
+    if (isInTrash(space.pages, id)) continue
+    visitNodes((content ?? []) as Blocks, ({ type, props }) => {
+      const url = (props as { url?: unknown } | undefined)?.url
+      if (!MEDIA.has(String(type)) || typeof url !== "string") return
+      if (URL.canParse(url) && new URL(url).href === href) found = url
+    })
+  }
+  return found
+}
+
+export async function readFile(
+  { file: reference, offset = 1 }: { file: string; offset?: number },
+  mostImage: number
+): Promise<Answer> {
+  const file = reference.trim()
+  let source: Source
+  let shrink: Shrink | undefined
+  if (isFileUrl(file) && file.slice(FILE_SCHEME.length).includes("/")) {
+    source = await openStored(file)
+    shrink = shrinkStored(file)
+  } else {
+    // Gambar yang ditempel dari internet hanya tersimpan alamatnya. Alamat lain
+    // tidak dibuka, supaya alat ini tidak bisa dipakai menghubungi siapa saja.
+    const url = isPublicUrl(file) ? await shownOnPage(file) : undefined
+    if (!url) {
+      throw new ToolError(
+        `“${file}” is not a file in WekanzSpace, nor an image or file from the web that one of its pages shows. Give the whole address as read_page shows it.`
+      )
+    }
+    source = await fromUrl(url)
+    const type = imageType(source.bytes)
+    if (type && source.bytes.length * (4 / 3) > mostImage) {
+      shrink = await shrinker(source.bytes, type)
+      if (!shrink) {
+        throw new ToolError(
+          `“${source.name}” is too large to show from the web. Save it in WekanzSpace with add_file, then read that file.`
+        )
+      }
+    }
+  }
+  const { name, bytes } = source
   const head = `${name}, ${sizeOf(bytes.length)}`
-  if (imageType(bytes) || isImage(file)) {
-    const image = await fitImage(file, bytes, mostImage)
+  if (imageType(bytes) || isImage(name)) {
+    const image = await fitImage(source, shrink, mostImage)
     const whole = image.data.length === bytes.toString("base64").length
     return { text: whole ? head : `${head}, shown smaller`, image }
   }
@@ -147,8 +212,6 @@ export async function readFile(
 }
 
 // ── Menambah ─────────────────────────────────────────────────────────────────
-
-type Source = { name: string; bytes: Buffer }
 
 /** Nama untuk alamat yang tidak menyebutkan jenisnya. */
 const EXTENSIONS: Record<string, string> = {
