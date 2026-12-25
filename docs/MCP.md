@@ -140,7 +140,7 @@ Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, 
 
 ### 4. Login dan pemasangan di VPS
 
-Kodenya selesai dan sudah diuji. BaseForge dan servernya sudah berjalan di VPS sejak 25 Desember 2026, tetapi **belum bisa dibuka dari luar**: alamatnya di DNS dan Caddy, serta dua koleksi barunya, belum ditambahkan.
+Kodenya selesai dan sudah diuji. BaseForge dan servernya sudah berjalan di VPS sejak 25 Desember 2026, tetapi **belum bisa dibuka dari luar**: alamatnya di DNS dan dua koleksi barunya belum ditambahkan.
 
 - Login dan izin lewat browser, meniru dashboard lama, dengan pilihan **hanya membaca** atau **membaca dan menulis**.
 - Pendaftaran aplikasi lewat CIMD, dan cara lama (DCR) sebagai cadangan karena sudah ditinggalkan di MCP 2026-07-28.
@@ -184,7 +184,7 @@ Selesai bila: Claude di web, desktop, dan ponsel bisa tersambung dengan akun mas
    DATA_DIR=/home/ubuntu/wekanzspace-mcp/data
    ```
 
-5. Pasang `deploy/wekanzspace-mcp.service` dan `deploy/Caddyfile`.
+5. Pasang `deploy/wekanzspace-mcp.service` dan `deploy/Caddyfile`. `/etc/caddy/Caddyfile` di VPS dikunci dengan `chattr +i`: buka dengan `chattr -i`, lalu kunci kembali.
 6. Di Claude, tambahkan konektor dengan alamat `https://space.wekanz.id/mcp`.
 
 ### 5. Membangun (ukuran: besar)
