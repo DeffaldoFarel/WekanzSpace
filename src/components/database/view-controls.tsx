@@ -34,6 +34,8 @@ import {
   hideColumn,
   isChoice,
   isFilterGroup,
+  LOAD_LIMITS,
+  loadLimit,
   needsValue,
   newFilter,
   newId,
@@ -705,6 +707,12 @@ export function LayoutControl({ databaseId, view, columns }: Props) {
           value={String(view.lines ?? 1)}
           options={ROW_HEIGHTS.map(([lines, label]) => [String(lines), label])}
           onChange={(value) => update({ lines: Number(value) })}
+        />
+        <LayoutChoice
+          label="Load limit"
+          value={String(loadLimit(view))}
+          options={LOAD_LIMITS.map((n) => [String(n), `${n} rows`])}
+          onChange={(value) => update({ limit: Number(value) })}
         />
         <LayoutChoice
           label="Group by"

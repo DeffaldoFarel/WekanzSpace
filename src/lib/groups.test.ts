@@ -5,6 +5,7 @@ import {
   painter,
   rowGroups,
   tableItems,
+  limitItems,
   type Grouping,
 } from "./groups"
 import type { Page } from "./page-tree"
@@ -111,6 +112,29 @@ test("kelompok yang dilipat hanya menyisakan judulnya", () => {
   expect(
     tableItems(nestRows(rows, undefined), view({ column: "hilang" }), columns)
   ).toHaveLength(5)
+})
+
+test("batas baris menyisakan yang pertama dan baris yang baru dibuat", () => {
+  const text = (limit: number, kept: string[] = [], v = view()) =>
+    limitItems(
+      tableItems(nestRows(rows, undefined), v, columns),
+      limit,
+      new Set(kept)
+    ).map((i) => ("row" in i ? i.row.page.id : `${i.group.key}:`))
+  const all = rows.map((row) => row.page.id)
+  expect(text(2)).toEqual(all.slice(0, 2))
+  expect(text(9)).toEqual(all)
+  expect(text(2, [all[4]])).toEqual([...all.slice(0, 2), all[4]])
+  // Judul kelompok tidak dihitung, dan hanya ikut bila ada barisnya.
+  const grouped = view({ column: "s" })
+  const full = text(9, [], grouped)
+  const last = full.at(-1)!
+  const upTo = full.indexOf(full.filter((x) => !x.endsWith(":"))[1]) + 1
+  expect(text(2, [], grouped)).toEqual(full.slice(0, upTo))
+  expect(text(2, [last], grouped)).toEqual([
+    ...full.slice(0, upTo),
+    ...full.slice(-2),
+  ])
 })
 
 test("baris baru mendapat isi kelompoknya", () => {

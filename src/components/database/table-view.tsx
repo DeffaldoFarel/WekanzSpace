@@ -14,11 +14,13 @@ import {
   groupKey,
   groupValues,
   groupings,
+  limitItems,
   nestRows,
   rowKey,
   tableItems,
   type Painter,
   type RowGroup,
+  type TableItem,
   type Tints,
 } from "@/lib/groups"
 import { moveInGrid } from "@/lib/grid"
@@ -31,6 +33,7 @@ import {
   changeView,
   getValue,
   isStored,
+  loadLimit,
   placeColumn,
   sameValue,
   type Column,
@@ -60,7 +63,6 @@ import {
   type Drop,
 } from "./row-drag"
 
-const PAGE_SIZE = 100
 const MIN_WIDTH = 80
 const defaultWidths: Record<ColumnType, number> = {
   title: 280,
@@ -80,6 +82,9 @@ const defaultWidths: Record<ColumnType, number> = {
   updated: 180,
   serial: 100,
 }
+
+const rowsIn = (items: TableItem[]) =>
+  items.flatMap((item) => ("row" in item ? [item.row] : []))
 
 const widthOf = (column: Column) => column.width ?? defaultWidths[column.type]
 const totalWidth = (columns: Column[]) =>
@@ -135,7 +140,15 @@ export function TableView({
   /** Banyak baris sekaligus, misalnya dari tempelan. */
   onCreate: (rows: { title: string; values: Values }[]) => Promise<string[]>
 }) {
-  const [limit, setLimit] = useState(PAGE_SIZE)
+  const size = loadLimit(view)
+  // Baris yang baru ditambah tetap tampil walau melewati batasnya.
+  const [shown, setShown] = useState({ size, batches: 1, added: NONE })
+  if (shown.size !== size) {
+    // Batas yang baru dipilih berlaku dari awal lagi.
+    setShown({ size, batches: 1, added: NONE })
+  } else if (naming && !shown.added.has(naming)) {
+    setShown({ ...shown, added: new Set(shown.added).add(naming) })
+  }
   const [openColumn, setOpenColumn] = useState<string | null>(null)
   const [marked, setMarked] = useState(NONE)
   const [area, areaWidth] = useWidth()
@@ -149,10 +162,14 @@ export function TableView({
     () => tableItems(nesting, view, allColumns),
     [nesting, view, allColumns]
   )
-  const visible = useMemo(
-    () => items.flatMap((item) => ("row" in item ? [item.row] : [])),
-    [items]
+  const visible = useMemo(() => rowsIn(items), [items])
+  const limit = size * shown.batches
+  const loaded = useMemo(
+    () => limitItems(items, limit, shown.added),
+    [items, limit, shown.added]
   )
+  const loadedRows = useMemo(() => rowsIn(loaded), [loaded])
+  const rest = visible.length - loadedRows.length
   const groupedBy = groupings(view, allColumns).map(({ column }) => column)
   const fold = useCallback(
     (key: string, closed: boolean) =>
@@ -177,12 +194,9 @@ export function TableView({
     [nest]
   )
 
-  // Baris baru ada di urutan terakhir, yang mungkin belum ikut ditampilkan.
-  const newest = naming ? visible.findIndex((r) => r.page.id === naming) + 1 : 0
-  if (newest > limit) setLimit(newest)
-  // Kelompok atau induknya bisa sedang dilipat.
+  // Kelompok atau induk baris yang baru bisa sedang dilipat.
   let unfold: string | null = null
-  if (naming && newest === 0) {
+  if (naming && !visible.some((row) => row.page.id === naming)) {
     for (const item of items) {
       if ("group" in item) {
         if (item.open) continue
@@ -208,18 +222,18 @@ export function TableView({
     if (!name) return
     name.click()
     onNamed()
-  }, [naming, onNamed, items, limit])
+  }, [naming, onNamed, loaded])
 
   const last = visible.at(-1)
   const cells = useCellRange({
     databaseId,
     body,
-    rows: visible.length > limit ? visible.slice(0, limit) : visible,
+    rows: loadedRows,
     columns,
     onCreate:
       // Selama masih ada baris yang belum tampil, tempelannya tidak berlanjut
       // ke bawah semuanya.
-      selectable && visible.length <= limit
+      selectable && rest === 0
         ? (added) =>
             onCreate(
               last
@@ -435,8 +449,7 @@ export function TableView({
                 moveInGrid(event)
               }}
             >
-              {items.map((item) => {
-                if (shownRows >= limit) return null
+              {loaded.map((item) => {
                 if ("group" in item) {
                   const { group, open } = item
                   const values = selectable && groupValues(group, today())
@@ -488,7 +501,7 @@ export function TableView({
                   />
                 )
               })}
-              {selectable && visible.length <= limit && (
+              {selectable && (
                 <tr>
                   <td style={gutter.style} className={gutter.className} />
                   <td colSpan={columns.length + 1} className="border-b p-0">
@@ -531,14 +544,14 @@ export function TableView({
         )}
       </div>
 
-      {visible.length > limit && (
+      {rest > 0 && (
         <Button
           variant="outline"
           size="sm"
           className="mt-2"
-          onClick={() => setLimit((n) => n + PAGE_SIZE)}
+          onClick={() => setShown({ ...shown, batches: shown.batches + 1 })}
         >
-          Show {Math.min(PAGE_SIZE, visible.length - limit)} more rows
+          Show {plural(Math.min(size, rest), "more row")}
         </Button>
       )}
     </RowOrderArea>

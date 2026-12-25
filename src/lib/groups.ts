@@ -326,6 +326,36 @@ export function tableItems(
   return divide(roots, groupings(view, columns))
 }
 
+/**
+ * Sebanyak `limit` baris pertama. Baris di `kept` tetap ikut, bersama judul
+ * kelompoknya, supaya yang baru dibuat tidak langsung lenyap.
+ */
+export function limitItems(
+  items: TableItem[],
+  limit: number,
+  kept: ReadonlySet<string>
+): TableItem[] {
+  let count = 0
+  let heads: (TableItem & { group: RowGroup })[] = []
+  return items.flatMap((item): TableItem[] => {
+    if (count < limit) {
+      if ("row" in item) count++
+      return [item]
+    }
+    if ("group" in item) {
+      const outer = item.group.within
+        ? heads.filter(({ group }) => !group.within)
+        : []
+      heads = [...outer, item]
+      return []
+    }
+    if (!kept.has(item.row.page.id)) return []
+    const above = heads
+    heads = []
+    return [...above, item]
+  })
+}
+
 // ── Warna otomatis ───────────────────────────────────────────────────────────
 
 /** Warna per ID kolom; "" untuk seluruh barisnya. */

@@ -324,7 +324,14 @@ export type View = {
   frozen?: string
   /** Baris tulisan paling banyak di tiap sel tabel; 0 berarti semuanya. */
   lines?: number
+  /** Banyaknya baris tabel yang dimuat sekaligus; lihat LOAD_LIMITS. */
+  limit?: number
 }
+
+/** Pilihan banyaknya baris tabel yang dimuat sekaligus. */
+export const LOAD_LIMITS = [10, 25, 50, 100]
+export const loadLimit = ({ limit }: Pick<View, "limit">) =>
+  limit && LOAD_LIMITS.includes(limit) ? limit : 100
 export type DatabaseConfig = {
   columns: Column[]
   views: View[]

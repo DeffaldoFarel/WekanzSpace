@@ -152,3 +152,48 @@ test("tinggi baris menampilkan tulisan yang panjang", async ({ page }) => {
   await expect(cell(page, "Isi", "Satu")).toBeVisible()
   expect(await height()).toBeGreaterThan(medium)
 })
+
+test("batas baris berlaku per tampilan dan tidak menyembunyikan baris baru", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Panjang")
+  await addRow(page, "Baris 1")
+  // Sisanya ditempel sekaligus di bawahnya.
+  const names = Array.from({ length: 27 }, (_, i) => `Baris ${i + 1}`)
+  await page.evaluate(
+    (text) => navigator.clipboard.writeText(text),
+    names.join("\n")
+  )
+  await cell(page, "Name", "Baris 1").focus()
+  await page.keyboard.press("Control+v")
+  const rows = page.locator("tbody tr[data-row]")
+  await expect(rows).toHaveCount(27)
+
+  const limit = async (label: string) => {
+    await page.getByRole("button", { name: "Table layout" }).click()
+    await page
+      .getByRole("combobox", { name: "Load limit" })
+      .selectOption({ label })
+    await page.keyboard.press("Escape")
+  }
+  await limit("10 rows")
+  await expect(rows).toHaveCount(10)
+  // Jumlahnya tetap menghitung semua baris.
+  await expect(page.getByText("27 rows", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Show 10 more rows" }).click()
+  await expect(rows).toHaveCount(20)
+  await page.getByRole("button", { name: "Show 7 more rows" }).click()
+  await expect(rows).toHaveCount(27)
+
+  await limit("25 rows")
+  await expect(rows).toHaveCount(25)
+  await limit("10 rows")
+  await addRow(page, "Baru")
+  await expect(rows).toHaveCount(11)
+  await expect(rows.last()).toContainText("Baru")
+
+  await expectSaved(page)
+  await page.reload()
+  await expect(rows).toHaveCount(10)
+})
