@@ -59,10 +59,12 @@ const offset = (start: number) => z.number().int().min(start).optional()
 const limit = (most: number) => z.number().int().min(1).max(most).optional()
 
 export type Account = {
-  /** Menyambungkan bila belum. */
-  connect: () => Promise<unknown>
+  /** Menyambungkan bila belum. Dipanggil sebelum setiap alat. */
+  connect: () => Promise<void>
   /** Kuncinya ditolak; sambungkan ulang pada panggilan berikutnya. */
-  reset: () => void
+  rejected: () => void
+  /** Catat perubahan untuk dibaca pengguna di Settings. */
+  log: (action: string, summary: string) => Promise<void>
   /** Yang harus dilakukan pengguna bila kuncinya ditolak. */
   help: string
   /** Yang harus dilakukan pengguna bila kuncinya hanya bisa membaca. */
@@ -104,7 +106,7 @@ export function createServer(account: Account) {
     } catch (error) {
       const rejected =
         error instanceof ClientResponseError && error.status === 401
-      if (rejected) account.reset()
+      if (rejected) account.rejected()
       result = {
         text: rejected ? account.help : errorMessage(error),
         failed: true,
@@ -164,7 +166,13 @@ export function createServer(account: Account) {
       [name, title, description],
       shape,
       { readOnlyHint: false, destructiveHint: destructive },
-      (input) => writes(title, (change) => run(input, change))
+      async (input) => {
+        const { changed, ...answer } = await writes(title, (change) =>
+          run(input, change)
+        )
+        if (changed) await account.log(title, changed).catch(console.error)
+        return answer
+      }
     )
 
   read(

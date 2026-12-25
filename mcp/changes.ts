@@ -13,13 +13,17 @@ type Undo = () => unknown
 /** Satu pemanggilan alat yang mengubah isi. */
 export class Change {
   readonly undos: Undo[] = []
+  changed = false
   /** Dicatat segera setelah tiap langkah, supaya yang gagal di tengah pun bisa. */
   undoWith(undo: Undo) {
     this.undos.push(undo)
+    this.changed = true
   }
 }
 
 export type Answer = { text: string; failed?: boolean }
+/** `changed` menceritakan apa yang berubah; kosong bila tidak ada. */
+export type WriteAnswer = Answer & { changed: string }
 
 // ── Giliran ──────────────────────────────────────────────────────────────────
 
@@ -108,7 +112,10 @@ function remember(what: string, undos: Undo[]) {
   return id
 }
 
-export async function undoChange({ change: id }: { change: string }) {
+export async function undoChange(
+  { change: id }: { change: string },
+  change: Change
+) {
   const found = done.get(id)
   if (!found) {
     throw new ToolError(
@@ -119,6 +126,7 @@ export async function undoChange({ change: id }: { change: string }) {
   await Workspace.open()
   const { what, undos } = found
   while (undos.length > 0) {
+    change.changed = true
     await undos.at(-1)!()
     await settle()
     if (problems.length > 0) return `Undoing “${what}” stopped halfway.`
@@ -132,7 +140,7 @@ export async function undoChange({ change: id }: { change: string }) {
 export const writes = (
   what: string,
   run: (change: Change) => Promise<string>
-): Promise<Answer> =>
+): Promise<WriteAnswer> =>
   alone(async () => {
     problems = []
     notes = []
@@ -157,15 +165,14 @@ export const writes = (
         ? `To undo this, call undo with change: ${remember(text.split("\n")[0].replace(/:$/, "") || what, change.undos)}`
         : ""
     const failed = problems.length > 0
+    const report = [
+      text,
+      failed &&
+        `${undo || text ? "Not everything was saved" : "Nothing was saved"}: ${[...new Set(problems)].join(" ")}`,
+    ].filter(Boolean)
     return {
-      text: [
-        text,
-        failed &&
-          `${undo || text ? "Not everything was saved" : "Nothing was saved"}: ${[...new Set(problems)].join(" ")}`,
-        undo,
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      text: [...report, undo].filter(Boolean).join("\n"),
       failed,
+      changed: change.changed ? report.join("\n") : "",
     }
   })

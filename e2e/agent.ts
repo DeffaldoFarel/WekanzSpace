@@ -30,6 +30,10 @@ export async function agent({ baseUrl, projectId, key }: Key) {
       },
     })
   )
+  return { client, ...toolsOf(client) }
+}
+
+export function toolsOf(client: Client) {
   const call = async (name: string, input: object = {}) => {
     const result = await client.callTool({
       name,
@@ -39,7 +43,6 @@ export async function agent({ baseUrl, projectId, key }: Key) {
     return { text: first.text, failed: result.isError === true }
   }
   return {
-    client,
     call,
     ask: async (name: string, input: object = {}) => {
       const { text, failed } = await call(name, input)

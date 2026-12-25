@@ -1,4 +1,5 @@
 import { ClientResponseError } from "@wekanz/baseforge"
+import { fetchAgentRecords } from "./agents"
 import { bf, inTransactions } from "./baseforge"
 import { clearDrafts } from "./drafts"
 import { fetchAllPages } from "./pages"
@@ -30,6 +31,12 @@ export async function deleteAccount(password: string) {
       }))
     )
   }
+  await inTransactions(
+    (await fetchAgentRecords()).map((record) => ({
+      action: "delete",
+      ...record,
+    }))
+  )
   await bf.auth.deleteAccount(password)
   clearDrafts(user.id)
 }

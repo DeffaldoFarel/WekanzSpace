@@ -1,0 +1,93 @@
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { Store, type Grant, type Tokens } from "./store"
+
+const KEY = "bfp_kunci-uji"
+const DAY = 24 * 60 * 60 * 1000
+const grant: Grant = {
+  id: "g",
+  userId: "u",
+  keyId: "k",
+  clientId: "c",
+  scope: "write",
+  zone: "Asia/Jakarta",
+}
+
+let folder: string
+let store: Store
+beforeEach(() => {
+  vi.useFakeTimers()
+  folder = mkdtempSync(join(tmpdir(), "ws-store-"))
+  store = new Store(join(folder, "a.db"))
+})
+afterEach(() => {
+  store.close()
+  rmSync(folder, { recursive: true })
+  vi.useRealTimers()
+})
+
+describe("akses aplikasi", () => {
+  it("token membuka kuncinya, sesuai jenisnya, sampai kedaluwarsa", () => {
+    const { access, refresh } = store.addGrant(grant, KEY)
+    expect(store.open(access, "access")).toEqual({ grant, key: KEY })
+    expect(store.open(refresh, "access")).toBeUndefined()
+    expect(store.open(access, "refresh")).toBeUndefined()
+    expect(store.open(`${access}x`)).toBeUndefined()
+    vi.advanceTimersByTime(61 * 60 * 1000)
+    expect(store.open(access)).toBeUndefined()
+    expect(store.open(refresh, "refresh")?.key).toBe(KEY)
+  })
+
+  it("berkasnya tidak memuat kunci maupun token", () => {
+    const { access, refresh } = store.addGrant(grant, KEY)
+    const files = readdirSync(folder)
+      .map((name) => readFileSync(join(folder, name), "latin1"))
+      .join("")
+    expect(files).toContain("Asia/Jakarta")
+    for (const secret of [KEY, access, refresh]) {
+      expect(files).not.toContain(secret)
+    }
+  })
+
+  it("token penyegar diganti; yang lama hanya boleh diulang sebentar", () => {
+    const { refresh } = store.addGrant(grant, KEY)
+    const next = store.refresh(refresh) as Tokens
+    expect(store.open(next.access, "access")?.key).toBe(KEY)
+    vi.advanceTimersByTime(30_000)
+    expect(store.refresh(refresh)).toHaveProperty("access")
+    vi.advanceTimersByTime(31_000)
+    expect(store.refresh(refresh)).toBe("stolen")
+    expect(store.refresh(next.refresh)).toHaveProperty("access")
+    expect(store.refresh(next.access)).toBeUndefined()
+  })
+
+  it("yang diputus langsung mati, beserta semua tokennya", () => {
+    const { access, refresh } = store.addGrant(grant, KEY)
+    store.removeGrant(grant.id)
+    expect(store.open(access)).toBeUndefined()
+    expect(store.refresh(refresh)).toBeUndefined()
+    store.cleanUp()
+    expect(store.unusedKeys("u")).toEqual([])
+  })
+
+  it("yang lama tidak dipakai dibersihkan, dan kuncinya diingat", () => {
+    const app = { id: "c", name: "App", redirects: ["https://example.com/"] }
+    store.addClient(app)
+    store.addClient({ ...app, id: "lain" })
+    store.addGrant(grant, KEY)
+    vi.advanceTimersByTime(2 * DAY)
+    store.cleanUp()
+    expect(store.client("c")).toEqual(app)
+    expect(store.client("lain")).toBeUndefined()
+    expect(store.unusedKeys("u")).toEqual([])
+    vi.advanceTimersByTime(60 * DAY)
+    store.cleanUp()
+    expect(store.client("c")).toBeUndefined()
+    expect(store.unusedKeys("u")).toEqual(["k"])
+    expect(store.unusedKeys("orang lain")).toEqual([])
+    store.forgetKey("k")
+    expect(store.unusedKeys("u")).toEqual([])
+  })
+})

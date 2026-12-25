@@ -1,0 +1,12 @@
+# Tambahkan ke /etc/caddy/Caddyfile, lalu `sudo systemctl reload caddy`.
+# Websitenya nanti di alamat yang sama, menggantikan jawaban 404 di bawah.
+
+space.wekanz.id {
+	@mcp path /mcp /oauth/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server
+	handle @mcp {
+		reverse_proxy 127.0.0.1:5121
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

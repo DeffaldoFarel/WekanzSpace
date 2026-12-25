@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { DownloadIcon } from "lucide-react"
 import { toast } from "sonner"
+import { ConnectedApps } from "@/components/connected-apps"
 import { runExport } from "@/components/page-actions"
 import {
   AlertDialog,
@@ -61,6 +62,12 @@ export function SettingsPage() {
         description="After a change, other devices have to log in again."
       >
         <PasswordForm />
+      </Section>
+      <Section
+        title="Connected apps"
+        description="Agents such as Claude that can use your workspace. Changing your password disconnects them all."
+      >
+        <ConnectedApps />
       </Section>
       <Section
         title="Export all content"

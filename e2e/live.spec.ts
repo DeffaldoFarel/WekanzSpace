@@ -99,7 +99,8 @@ test("yang sedang dibaca tidak bergeser saat isinya diperbarui", async ({
   const other = await context.newPage()
   await other.goto(url)
   const read = editor(other).getByText("Paragraf 40", { exact: true })
-  await read.scrollIntoViewIfNeeded()
+  // Editor menggambar ulang paragrafnya sekali, sesaat setelah terpasang.
+  await expect(() => read.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass()
   const before = (await read.boundingBox())!.y
 
   await page.keyboard.press("Control+End")

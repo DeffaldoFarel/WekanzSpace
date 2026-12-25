@@ -52,7 +52,7 @@ export function ancestors(pages: Page[], id: string): Page[] {
 }
 
 /** ID halaman yang dirinya atau salah satu induknya memenuhi `test`. */
-function withMarkedAncestor(
+export function withMarkedAncestor(
   pages: Page[],
   test: (page: Page) => boolean
 ): Set<string> {

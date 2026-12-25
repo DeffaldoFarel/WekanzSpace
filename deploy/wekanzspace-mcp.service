@@ -1,0 +1,23 @@
+# Gerbang MCP di VPS, dijalankan systemd milik pengguna:
+#   ~/.config/systemd/user/wekanzspace-mcp.service
+# Pengaturannya di ~/wekanzspace-mcp/.env, lihat docs/MCP.md.
+
+[Unit]
+Description=WekanzSpace MCP (127.0.0.1:5121)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/wekanzspace-mcp
+EnvironmentFile=%h/wekanzspace-mcp/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --no-warnings dist-mcp/http.js
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+# Sampai delapan aplikasi yang sedang dipakai, masing-masing satu proses.
+MemoryMax=1200M
+
+[Install]
+WantedBy=default.target

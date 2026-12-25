@@ -138,7 +138,9 @@ Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, 
 - Halaman yang ditulis lagi oleh pengguna tidak tertimpa saat agen mengurungkan perubahannya.
 - 200 baris diubah lalu diurungkan, sampai melewati batas permintaan server. Ini dicoba sekali dengan tangan, tidak ikut di kedua berkas itu karena makan waktu semenit.
 
-### 4. Login dan pemasangan di VPS (ukuran: sedang)
+### 4. Login dan pemasangan di VPS
+
+Kodenya selesai dan sudah diuji di komputer ini. **Belum dipasang di VPS.**
 
 - Login dan izin lewat browser, meniru dashboard lama, dengan pilihan **hanya membaca** atau **membaca dan menulis**.
 - Pendaftaran aplikasi lewat CIMD, dan cara lama (DCR) sebagai cadangan karena sudah ditinggalkan di MCP 2026-07-28.
@@ -146,6 +148,44 @@ Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, 
 - Bisa membatasi agen ke halaman tertentu, misalnya semua kecuali Finance.
 
 Selesai bila: Claude di web, desktop, dan ponsel bisa tersambung dengan akun masing-masing, dan akses yang dicabut langsung mati.
+
+**Cara kerjanya**
+
+- `mcp/http.ts` adalah gerbangnya: melayani login, menukar token, lalu meneruskan pesan MCP. Isi akun tidak pernah dibuka di proses ini.
+- Tiap aplikasi yang tersambung mendapat **satu kunci API pribadi** di BaseForge dan satu proses sendiri (`mcp/worker.ts`). Prosesnya dimatikan setelah 30 menit tidak dipakai, paling banyak delapan sekaligus. `undo` berlaku selama prosesnya hidup.
+- Mencabut akses berarti mencabut kuncinya, jadi tidak ada jeda. Ganti kata sandi mencabut semuanya.
+- Gerbang hanya menyimpan hash tokennya. Kunci API-nya dienkripsi dengan token yang dipegang aplikasinya, jadi berkas datanya saja tidak bisa membuka akun siapa pun. Kata sandi hanya diingat selama halaman izinnya terbuka.
+- Akses berakhir setelah 60 hari tidak dipakai. Kuncinya masih terlihat di Connected apps sampai pemiliknya menyambungkan aplikasi lagi atau memutusnya sendiri.
+- Batas halaman (`mcp/guard.ts`) disaring di setiap permintaan ke BaseForge. Bagi agen, halaman yang tidak boleh dipakai tidak ada: tidak di pencarian, rumus, relasi, pengingat, maupun Trash. Batas dari Settings berlaku di pemanggilan alat berikutnya, juga untuk Claude Code di komputer sendiri.
+- Halaman yang berisi halaman tersembunyi tidak bisa dibuang agen, karena yang di dalamnya akan ikut terbuang.
+- Yang dicatat hanya perubahan, bukan pembacaan. Catatannya disimpan 90 hari.
+- Akun dengan verifikasi dua langkah belum bisa menyambungkan aplikasi, sama seperti belum bisa masuk ke WekanzSpace.
+
+**Yang sudah diuji** (`e2e/mcp-http.spec.ts`, `e2e/mcp-limits.spec.ts`, dan `mcp/gateway/*.test.ts`)
+
+- Klien MCP resmi mendaftar, login di browser, memilih izin dan halaman, lalu membaca dan menulis. Settings mencatat perubahannya dan memutusnya saat itu juga.
+- Dua akun lewat gerbang yang sama tidak bercampur, juga saat dipakai bersamaan.
+- Kode curian, alamat kembali palsu, permintaan milik browser lain, dan token yang dipakai ulang semuanya ditolak.
+- Halaman tersembunyi dicoba lewat ID di semua alat, lewat relasi, rumus, synced block, favorit, dan pengingat.
+- Keterangan aplikasi Claude Code yang asli terbaca lewat CIMD. Claude di web, desktop, dan ponsel baru bisa dicoba setelah alamatnya ada.
+
+**Memasangnya di VPS**
+
+1. Arahkan alamat barunya ke VPS (record A).
+2. Pasang BaseForge yang punya `auth/api-keys/current`, lalu jalankan `npm run connect` untuk menambah koleksi `agent_access` dan `agent_changes`.
+3. `npm run mcp:build`, lalu salin `dist-mcp/` ke `~/wekanzspace-mcp/` di VPS. Tidak perlu `node_modules`.
+4. Isi `~/wekanzspace-mcp/.env`:
+
+   ```
+   PORT=5121
+   PUBLIC_URL=https://space.wekanz.id
+   BASEFORGE_URL=http://127.0.0.1:5100
+   BASEFORGE_PROJECT=…
+   DATA_DIR=/home/ubuntu/wekanzspace-mcp/data
+   ```
+
+5. Pasang `deploy/wekanzspace-mcp.service` dan `deploy/Caddyfile`.
+6. Di Claude, tambahkan konektor dengan alamat `https://space.wekanz.id/mcp`.
 
 ### 5. Membangun (ukuran: besar)
 

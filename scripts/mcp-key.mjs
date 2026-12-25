@@ -31,13 +31,30 @@ try {
         ? new Error("BaseForge di server itu belum mengenal kunci API pribadi.")
         : error
     })
-    const { key } = await bf.auth.createApiKey({ name, scope, password })
+    const { key, apiKey } = await bf.auth.createApiKey({
+      name,
+      scope,
+      password,
+    })
+    const replaced = old.filter((other) => other.name === name)
+    // Batas halaman dari Settings ikut pindah ke kunci yang baru.
+    const limits = bf.collection("agent_access")
+    for (const { id } of replaced.slice(0, 1)) {
+      try {
+        const { userId, mode, pages } = await limits.getOne(id)
+        await limits.create({ id: apiKey.id, userId, mode, pages })
+      } catch (error) {
+        if (error.status === 404) continue
+        await bf.auth.revokeApiKey(apiKey.id)
+        throw error
+      }
+    }
     fs.writeFileSync(
       file,
       `WEKANZSPACE_URL=${online.url}\nWEKANZSPACE_PROJECT=${online.project}\nWEKANZSPACE_KEY=${key}\n`,
       { mode: 0o600 }
     )
-    for (const { id } of old.filter((other) => other.name === name)) {
+    for (const { id } of replaced) {
       await bf.auth.revokeApiKey(id)
     }
   } finally {

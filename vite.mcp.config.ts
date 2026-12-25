@@ -1,7 +1,10 @@
 import { resolve } from "node:path"
 import { defineConfig } from "vite"
 
-/** Server MCP menjadi satu berkas yang dijalankan Node: dist-mcp/stdio.js. */
+/**
+ * Server MCP untuk dijalankan Node, tanpa node_modules: stdio.js untuk komputer
+ * sendiri, http.js beserta worker.js untuk di server.
+ */
 export default defineConfig({
   resolve: {
     alias: { "@": resolve(import.meta.dirname, "./src") },
@@ -10,7 +13,14 @@ export default defineConfig({
   publicDir: false,
   ssr: { noExternal: true },
   build: {
-    ssr: "mcp/stdio.ts",
+    ssr: true,
+    rollupOptions: {
+      input: {
+        stdio: "mcp/stdio.ts",
+        http: "mcp/http.ts",
+        worker: "mcp/worker.ts",
+      },
+    },
     outDir: "dist-mcp",
     target: "node22",
   },

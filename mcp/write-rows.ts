@@ -233,7 +233,7 @@ export async function addRows(
               ({ column }) => column.type !== "title" && !isStored(column)
             ),
         // Membuang barisnya sudah mengurungkan semuanya.
-        { undos: [], undoWith: () => {} }
+        { undos: [], changed: false, undoWith: () => {} }
       )
   )
   if (columns.some(({ type }) => type === "serial")) {

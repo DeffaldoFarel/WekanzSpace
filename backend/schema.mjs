@@ -145,4 +145,29 @@ export const collections = [
     indexes: [{ name: "idx_page_files_page", fields: ["page"] }],
     rules,
   },
+  {
+    // Halaman yang boleh dipakai sebuah agen. ID sama dengan ID kunci API-nya;
+    // tanpa record berarti semua halaman.
+    name: "agent_access",
+    fields: [
+      userId,
+      { name: "mode", type: "text", required: true, options: { max: 10 } },
+      { name: "pages", type: "json" },
+    ],
+    rules,
+  },
+  {
+    // Yang diubah agen, untuk dibaca pemiliknya di Settings.
+    name: "agent_changes",
+    fields: [
+      userId,
+      // Kuncinya bisa sudah dicabut, jadi namanya ikut disimpan.
+      { name: "key", type: "text", required: true, options: { max: 64 } },
+      { name: "app", type: "text", options: { max: 100 } },
+      { name: "action", type: "text", required: true, options: { max: 100 } },
+      { name: "summary", type: "text", options: { max: 2000 } },
+    ],
+    indexes: [{ name: "idx_agent_changes_key", fields: ["key"] }],
+    rules: readOnly,
+  },
 ]

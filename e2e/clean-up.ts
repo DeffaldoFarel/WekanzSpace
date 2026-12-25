@@ -32,6 +32,15 @@ export default async function cleanUp() {
       }
       await deletePages(items.map(({ id }) => id))
     }
+    for (const collection of ["agent_access", "agent_changes"]) {
+      const { items } = await call<{ items: { id: string }[] }>(
+        `/collections/${collection}/records?perPage=100&filter=${filter}`
+      )
+      if (items.length === 0) continue
+      await call(`/collections/${collection}/records/batch-delete`, {
+        ids: items.map(({ id }) => id),
+      })
+    }
     await call(`/auth-users/${user}`, undefined, "DELETE")
   }
   for (;;) {

@@ -86,6 +86,10 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 | `src/lib/edit-queue.ts`, `edits.ts` | Antrean simpan sel: coba lagi, gabungkan dengan perubahan perangkat lain |
 | `src/components/database/` | Tampilan tabel, kanban, kalender, linimasa, daftar, galeri, grafik, formulir, dan kolom di halaman baris |
 | `mcp/` | Server MCP supaya agen seperti Claude bisa membaca dan mengubah isinya; cara memasangnya di [docs/MCP.md](docs/MCP.md) |
+| `mcp/http.ts`, `mcp/gateway/` | Gerbang MCP di server: login, izin, dan satu proses untuk tiap aplikasi yang tersambung |
+| `mcp/guard.ts`, `src/lib/agent-access.ts` | Halaman yang boleh dipakai tiap agen |
+| `src/lib/agents.ts`, `src/components/connected-apps.tsx` | Connected apps di Settings: batas halaman, catatan perubahan, dan memutusnya |
+| `deploy/` | Berkas systemd dan Caddy untuk gerbang MCP di VPS |
 | `src/lib/live.ts` | Perubahan dari tab, perangkat, atau agen lain langsung tampil, lewat realtime BaseForge |
 | `src/lib/reminders.ts` | Semua pengingat yang sudah tiba, untuk tombol lonceng dan server MCP |
 | `src/lib/baseforge.ts` | Sesi login dan perubahan banyak sekaligus dalam transaksi |
