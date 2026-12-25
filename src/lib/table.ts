@@ -294,6 +294,9 @@ export type PivotSettings = Omit<ChartSettings, "kind"> & {
   across?: string
   acrossInterval: ChartSettings["interval"]
 }
+/** Halaman baris dibuka di panel samping, di tengah layar, atau sepenuhnya. */
+export type OpenIn = "side" | "center" | "full"
+
 /** Kartu di galeri. Yang kosong memakai bawaannya. */
 export type CardSettings = {
   /** "cover" (bawaan), "content", "none", atau ID kolom file. */
@@ -356,8 +359,10 @@ export type View = {
   frozen?: string
   /** Baris tulisan paling banyak di tiap sel tabel; 0 berarti semuanya. */
   lines?: number
-  /** Banyaknya baris tabel yang dimuat sekaligus; lihat LOAD_LIMITS. */
+  /** Banyaknya baris tabel atau galeri yang dimuat sekaligus. */
   limit?: number
+  /** Tempat kartu galeri dibuka; bawaannya panel samping. */
+  openIn?: OpenIn
   /** Seperti `lines`, untuk nama kolomnya. */
   nameLines?: number
   /** Bagian yang disembunyikan supaya tampilannya lebih bersih. */
@@ -379,10 +384,10 @@ export type ViewPart =
 export const showsPart = ({ without }: Pick<View, "without">, part: ViewPart) =>
   !without?.includes(part)
 
-/** Pilihan banyaknya baris tabel yang dimuat sekaligus. */
+/** Pilihan banyaknya baris yang dimuat sekaligus. */
 export const LOAD_LIMITS = [10, 25, 50, 100]
-export const loadLimit = ({ limit }: Pick<View, "limit">) =>
-  limit && LOAD_LIMITS.includes(limit) ? limit : 100
+export const loadLimit = ({ limit, type }: Pick<View, "limit" | "type">) =>
+  limit && LOAD_LIMITS.includes(limit) ? limit : type === "table" ? 100 : 50
 export type DatabaseConfig = {
   columns: Column[]
   views: View[]

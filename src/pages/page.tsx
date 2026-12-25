@@ -17,6 +17,7 @@ import {
   LockIcon,
   Maximize2Icon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react"
 import { Backlinks } from "@/components/backlinks"
 import { PageActions } from "@/components/page-actions"
@@ -54,7 +55,7 @@ import {
   CurrentPageContext,
   useCloseRow,
   useNeighbors,
-  useOpenedRow,
+  usePeek,
   useSwitchRow,
 } from "@/lib/row-panel"
 import { cn } from "@/lib/utils"
@@ -100,17 +101,22 @@ export function HomePage() {
 }
 
 /**
- * Baris yang dibuka dari sebuah tabel. Melayang di atas halaman tabelnya, yang
- * lebarnya tidak berubah dan bagian yang terlihat tetap bisa dipakai.
+ * Baris yang dibuka dari sebuah tabel. Di samping, ia melayang di atas halaman
+ * tabelnya, yang lebarnya tidak berubah dan bagian yang terlihat tetap bisa
+ * dipakai. Di tengah, halaman di belakangnya menunggu sampai ditutup.
  */
 export function RowPanel() {
-  const { pageId } = useParams({ strict: false })
-  const row = useOpenedRow()
-  const pages = usePages().data ?? []
+  const peek = usePeek()
   const close = useCloseRow()
-  const page = pages.find((p) => p.id === row)
-  const shown =
-    page !== undefined && page.id !== pageId && !isInTrash(pages, page.id)
+  const panel = useRef<HTMLElement>(null)
+  const shown = peek !== null
+  const centered = peek?.centered ? peek.page.id : null
+
+  // Halaman di belakangnya tidak bisa dipakai, jadi fokusnya pindah ke sini.
+  useEffect(() => {
+    if (centered && !panel.current?.contains(document.activeElement))
+      panel.current?.focus()
+  }, [centered])
 
   useEffect(() => {
     if (!shown) return
@@ -125,19 +131,39 @@ export function RowPanel() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [shown, close])
 
-  if (!shown) return null
+  if (!peek) return null
+  const { page, pages } = peek
   return (
-    <aside
-      aria-label="Opened row"
-      className="fixed inset-y-0 right-0 z-20 w-full animate-in overflow-y-auto overscroll-contain border-l bg-background shadow-2xl duration-150 fade-in-0 slide-in-from-right-8 motion-reduce:animate-none lg:w-[45%] lg:max-w-3xl"
-    >
-      <PageView
-        key={page.id}
-        page={page}
-        pages={pages}
-        onClose={() => void close()}
-      />
-    </aside>
+    <>
+      {centered && (
+        <div
+          data-testid="peek-backdrop"
+          className="fixed inset-0 z-40 animate-in bg-black/40 duration-150 fade-in-0 motion-reduce:animate-none"
+          onClick={() => void close()}
+        />
+      )}
+      <aside
+        ref={panel}
+        aria-label="Opened row"
+        role={centered ? "dialog" : undefined}
+        aria-modal={centered ? true : undefined}
+        tabIndex={centered ? -1 : undefined}
+        className={cn(
+          "fixed animate-in overflow-y-auto overscroll-contain bg-background shadow-2xl duration-150 fade-in-0 outline-none motion-reduce:animate-none",
+          centered
+            ? "inset-0 z-40 mx-auto zoom-in-95 lg:inset-y-12 lg:w-[calc(100%-6rem)] lg:max-w-4xl lg:border"
+            : "inset-y-0 right-0 z-20 w-full border-l slide-in-from-right-8 lg:w-[45%] lg:max-w-3xl"
+        )}
+      >
+        <PageView
+          key={page.id}
+          page={page}
+          pages={pages}
+          centered={centered !== null}
+          onClose={() => void close()}
+        />
+      </aside>
+    </>
   )
 }
 
@@ -180,10 +206,12 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
 function PageView({
   page,
   pages,
+  centered = false,
   onClose,
 }: {
   page: Page
   pages: Page[]
+  centered?: boolean
   /** Hanya di panel samping. */
   onClose?: () => void
 }) {
@@ -259,7 +287,7 @@ function PageView({
               title="Close"
               onClick={onClose}
             >
-              <ChevronsRightIcon />
+              {centered ? <XIcon /> : <ChevronsRightIcon />}
             </Button>
             <Link
               to="/p/$pageId"

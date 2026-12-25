@@ -59,6 +59,7 @@ import { useLive } from "@/lib/live"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
 import { createDueRows } from "@/lib/templates"
+import { usePeek } from "@/lib/row-panel"
 import { RowPanel } from "@/pages/page"
 
 export function AppLayout() {
@@ -77,6 +78,7 @@ function Workspace() {
   const error = pages.error ?? databases.error
   const navigate = useNavigate()
   const { pageId } = useParams({ strict: false })
+  const covered = usePeek()?.centered ?? false
   const [sidebar, setSidebar] = useState(() => !narrow())
   const peek = useSidebarPeek(!sidebar)
   const [width, setWidth] = useSidebarWidth()
@@ -181,6 +183,7 @@ function Workspace() {
             />
           )}
           <aside
+            inert={covered}
             data-peek={peek || undefined}
             style={{ "--width": `${width}px` } as React.CSSProperties}
             className={cn(
@@ -260,6 +263,7 @@ function Workspace() {
         </>
       )}
       <div
+        inert={covered}
         data-sidebar={sidebar ? "open" : "closed"}
         // Menu dan pegangan di halaman tidak menembus panel baris di atasnya.
         className="group/main relative isolate min-w-0 flex-1"

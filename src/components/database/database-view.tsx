@@ -17,9 +17,15 @@ import {
 import { dependencyColumn } from "@/lib/dependencies"
 import { painter } from "@/lib/groups"
 import type { Page } from "@/lib/page-tree"
-import { RowListContext, useOpenRow, useRowList } from "@/lib/row-panel"
+import {
+  OpenInContext,
+  RowListContext,
+  useOpenRow,
+  useRowList,
+} from "@/lib/row-panel"
 import { createRowFromTemplate } from "@/lib/templates"
 import {
+  loadLimit,
   activeFilters,
   applyView,
   colorColumn,
@@ -134,7 +140,8 @@ export function DatabaseView({
   const column = viewColumn(view, columns)
   const isForm = view.type === "form"
   const listId = useId()
-  const openRow = useOpenRow()
+  const openIn = view.type === "gallery" ? (view.openIn ?? "side") : undefined
+  const openRow = useOpenRow(openIn)
   const [adding, setAdding] = useState(false)
   /** Baris baru yang namanya langsung siap diketik. */
   const [naming, setNaming] = useState<string | null>(null)
@@ -260,233 +267,237 @@ export function DatabaseView({
 
   return (
     <RowListContext value={listId}>
-      <LockContext value={lock}>
-        <div inert={!editable} className={cn("group/table", className)}>
-          {!bare && (
-            <div
-              className={cn(
-                "flex flex-wrap items-center gap-1 border-b pb-1.5",
-                single && !titled && "border-b-transparent"
-              )}
-            >
-              {titled && (
-                <div
-                  className={
-                    single ? "min-w-20 flex-1" : "w-full min-w-0 pb-0.5"
-                  }
-                >
-                  {heading}
-                </div>
-              )}
-              {readRow && (
-                <>
-                  {!single && <ViewTabs {...tabs} />}
-                  <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-                    <div
-                      className={cn(
-                        "flex flex-wrap items-center justify-end gap-0.5",
-                        quiet &&
-                          "opacity-0 group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100"
-                      )}
-                    >
-                      {single && <SingleView {...tabs} />}
-                      {searching && (
-                        <SearchControl query={query} onChange={setQuery} />
-                      )}
-                      <OptionsMenu
-                        key={view.id}
-                        database={database}
-                        view={view}
-                        columns={columns}
-                        ordered={ordered}
-                        embedded={heading !== undefined}
-                      />
-                      {heading !== undefined && (
-                        <Link
-                          to="/p/$pageId"
-                          params={{ pageId: database.id }}
-                          draggable={false}
-                          aria-label="Open as full page"
-                          title="Open as full page"
-                          className={buttonVariants({
-                            variant: "ghost",
-                            size: "icon-sm",
-                          })}
-                          // Tampilan yang sedang dilihat ikut terbuka di sana.
-                          onClick={() =>
-                            localStorage.setItem(
-                              lastViewKey(database.id),
-                              view.id
-                            )
-                          }
-                        >
-                          <Maximize2Icon />
-                        </Link>
+      <OpenInContext value={openIn}>
+        <LockContext value={lock}>
+          <div inert={!editable} className={cn("group/table", className)}>
+            {!bare && (
+              <div
+                className={cn(
+                  "flex flex-wrap items-center gap-1 border-b pb-1.5",
+                  single && !titled && "border-b-transparent"
+                )}
+              >
+                {titled && (
+                  <div
+                    className={
+                      single ? "min-w-20 flex-1" : "w-full min-w-0 pb-0.5"
+                    }
+                  >
+                    {heading}
+                  </div>
+                )}
+                {readRow && (
+                  <>
+                    {!single && <ViewTabs {...tabs} />}
+                    <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+                      <div
+                        className={cn(
+                          "flex flex-wrap items-center justify-end gap-0.5",
+                          quiet &&
+                            "opacity-0 group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                        )}
+                      >
+                        {single && <SingleView {...tabs} />}
+                        {searching && (
+                          <SearchControl query={query} onChange={setQuery} />
+                        )}
+                        <OptionsMenu
+                          key={view.id}
+                          database={database}
+                          view={view}
+                          columns={columns}
+                          ordered={ordered}
+                          embedded={heading !== undefined}
+                        />
+                        {heading !== undefined && (
+                          <Link
+                            to="/p/$pageId"
+                            params={{ pageId: database.id }}
+                            draggable={false}
+                            aria-label="Open as full page"
+                            title="Open as full page"
+                            className={buttonVariants({
+                              variant: "ghost",
+                              size: "icon-sm",
+                            })}
+                            // Tampilan yang sedang dilihat ikut terbuka di sana.
+                            onClick={() =>
+                              localStorage.setItem(
+                                lastViewKey(database.id),
+                                view.id
+                              )
+                            }
+                          >
+                            <Maximize2Icon />
+                          </Link>
+                        )}
+                      </div>
+                      {creating && (
+                        <div className="flex">
+                          <Button
+                            size="sm"
+                            disabled={adding}
+                            // Fokus yang lepas direbut menu sel yang sedang menutup.
+                            focusableWhenDisabled
+                            className="data-disabled:opacity-50"
+                            title="Add row"
+                            onClick={() => void addRow()}
+                          >
+                            <PlusIcon /> New
+                          </Button>
+                          <RowTemplates
+                            database={database}
+                            templates={templates}
+                            disabled={adding}
+                            onUse={(template) => void addRow(template)}
+                          />
+                        </div>
                       )}
                     </div>
-                    {creating && (
-                      <div className="flex">
-                        <Button
-                          size="sm"
-                          disabled={adding}
-                          // Fokus yang lepas direbut menu sel yang sedang menutup.
-                          focusableWhenDisabled
-                          className="data-disabled:opacity-50"
-                          title="Add row"
-                          onClick={() => void addRow()}
-                        >
-                          <PlusIcon /> New
-                        </Button>
-                        <RowTemplates
-                          database={database}
-                          templates={templates}
-                          disabled={adding}
-                          onUse={(template) => void addRow(template)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-          {!readRow ? (
-            error ? (
-              <div className="flex flex-col items-start gap-3 py-3 text-sm">
-                <p>Couldn’t load the table. {errorMessage(error)}</p>
-                <Button variant="outline" onClick={retry}>
-                  Try again
-                </Button>
+                  </>
+                )}
               </div>
+            )}
+            {!readRow ? (
+              error ? (
+                <div className="flex flex-col items-start gap-3 py-3 text-sm">
+                  <p>Couldn’t load the table. {errorMessage(error)}</p>
+                  <Button variant="outline" onClick={retry}>
+                    Try again
+                  </Button>
+                </div>
+              ) : (
+                <Skeleton className="mt-2 h-24 w-full" />
+              )
+            ) : view.type === "table" ? (
+              <TableView
+                key={view.id}
+                databaseId={database.id}
+                pages={pages}
+                view={view}
+                columns={visible}
+                allColumns={ordered}
+                rows={shown}
+                count={bare ? undefined : count}
+                paint={paint}
+                selectable={!bare && lock !== "rows"}
+                naming={naming}
+                onNamed={onNamed}
+                adding={adding}
+                onAdd={(values, position) =>
+                  void addRow(undefined, values, position)
+                }
+                onCreate={async (added) => {
+                  const ids = await createRows(
+                    database.id,
+                    added.map(({ title, values }) => ({
+                      title,
+                      values: { ...defaults, ...values },
+                    }))
+                  )
+                  keepShown(...ids)
+                  return ids
+                }}
+              />
+            ) : view.type === "list" || view.type === "gallery" ? (
+              <ListView
+                key={view.id}
+                tiles={view.type === "gallery"}
+                cards={view.cards}
+                size={view.type === "gallery" ? loadLimit(view) : undefined}
+                kept={fresh.ids}
+                allColumns={columns}
+                pages={pages}
+                columns={visible}
+                rows={shown}
+                sorted={sorted || lock === "rows"}
+                paint={paint}
+                onAdd={
+                  bare || lock === "rows" || !showsPart(view, "newRow")
+                    ? undefined
+                    : () => void addRow()
+                }
+              />
+            ) : isForm ? (
+              <FormView
+                key={view.id}
+                databaseId={database.id}
+                view={view}
+                columns={ordered}
+              />
+            ) : view.type === "chart" ? (
+              <ChartView
+                key={view.id}
+                databaseId={database.id}
+                view={view}
+                columns={columns}
+                rows={shown}
+                quiet={bare}
+              />
+            ) : view.type === "pivot" ? (
+              <PivotView
+                key={view.id}
+                databaseId={database.id}
+                view={view}
+                columns={columns}
+                rows={shown}
+                quiet={bare}
+              />
+            ) : !column ? (
+              <div className="flex flex-col items-start gap-3 py-6 text-sm">
+                <p>
+                  {view.type === "board"
+                    ? "A board view needs a select column to group cards by."
+                    : `${viewTypes[view.type].label} view needs a date column.`}
+                </p>
+                {!lock && (
+                  <Button
+                    variant="outline"
+                    onClick={() => addMissingColumn(database, view)}
+                  >
+                    <PlusIcon /> Add the column
+                  </Button>
+                )}
+              </div>
+            ) : view.type === "timeline" ? (
+              <TimelineView
+                key={view.id}
+                databaseId={database.id}
+                view={view}
+                column={column}
+                color={colorColumn(view, columns)}
+                dependency={dependencyColumn(view, columns)}
+                rows={shown}
+                onAdd={addCard}
+              />
+            ) : view.type === "calendar" ? (
+              <CalendarView
+                key={view.id}
+                databaseId={database.id}
+                viewId={view.id}
+                column={column}
+                rows={shown}
+                onAdd={addCard}
+              />
             ) : (
-              <Skeleton className="mt-2 h-24 w-full" />
-            )
-          ) : view.type === "table" ? (
-            <TableView
-              key={view.id}
-              databaseId={database.id}
-              pages={pages}
-              view={view}
-              columns={visible}
-              allColumns={ordered}
-              rows={shown}
-              count={bare ? undefined : count}
-              paint={paint}
-              selectable={!bare && lock !== "rows"}
-              naming={naming}
-              onNamed={onNamed}
-              adding={adding}
-              onAdd={(values, position) =>
-                void addRow(undefined, values, position)
-              }
-              onCreate={async (added) => {
-                const ids = await createRows(
-                  database.id,
-                  added.map(({ title, values }) => ({
-                    title,
-                    values: { ...defaults, ...values },
-                  }))
-                )
-                keepShown(...ids)
-                return ids
-              }}
-            />
-          ) : view.type === "list" || view.type === "gallery" ? (
-            <ListView
-              key={view.id}
-              tiles={view.type === "gallery"}
-              cards={view.cards}
-              allColumns={columns}
-              pages={pages}
-              columns={visible}
-              rows={shown}
-              sorted={sorted || lock === "rows"}
-              paint={paint}
-              onAdd={
-                bare || lock === "rows" || !showsPart(view, "newRow")
-                  ? undefined
-                  : () => void addRow()
-              }
-            />
-          ) : isForm ? (
-            <FormView
-              key={view.id}
-              databaseId={database.id}
-              view={view}
-              columns={ordered}
-            />
-          ) : view.type === "chart" ? (
-            <ChartView
-              key={view.id}
-              databaseId={database.id}
-              view={view}
-              columns={columns}
-              rows={shown}
-              quiet={bare}
-            />
-          ) : view.type === "pivot" ? (
-            <PivotView
-              key={view.id}
-              databaseId={database.id}
-              view={view}
-              columns={columns}
-              rows={shown}
-              quiet={bare}
-            />
-          ) : !column ? (
-            <div className="flex flex-col items-start gap-3 py-6 text-sm">
-              <p>
-                {view.type === "board"
-                  ? "A board view needs a select column to group cards by."
-                  : `${viewTypes[view.type].label} view needs a date column.`}
-              </p>
-              {!lock && (
-                <Button
-                  variant="outline"
-                  onClick={() => addMissingColumn(database, view)}
-                >
-                  <PlusIcon /> Add the column
-                </Button>
-              )}
-            </div>
-          ) : view.type === "timeline" ? (
-            <TimelineView
-              key={view.id}
-              databaseId={database.id}
-              view={view}
-              column={column}
-              color={colorColumn(view, columns)}
-              dependency={dependencyColumn(view, columns)}
-              rows={shown}
-              onAdd={addCard}
-            />
-          ) : view.type === "calendar" ? (
-            <CalendarView
-              key={view.id}
-              databaseId={database.id}
-              viewId={view.id}
-              column={column}
-              rows={shown}
-              onAdd={addCard}
-            />
-          ) : (
-            <BoardView
-              key={view.id}
-              databaseId={database.id}
-              pages={pages}
-              column={column}
-              columns={visible}
-              rows={shown}
-              sorted={sorted}
-              paint={paint}
-              onAdd={addCard}
-            />
-          )}
-          {!bare && readRow && !isForm && !counted && (
-            <p className="py-2 text-xs text-muted-foreground">{count}</p>
-          )}
-        </div>
-      </LockContext>
+              <BoardView
+                key={view.id}
+                databaseId={database.id}
+                pages={pages}
+                column={column}
+                columns={visible}
+                rows={shown}
+                sorted={sorted}
+                paint={paint}
+                onAdd={addCard}
+              />
+            )}
+            {!bare && readRow && !isForm && !counted && (
+              <p className="py-2 text-xs text-muted-foreground">{count}</p>
+            )}
+          </div>
+        </LockContext>
+      </OpenInContext>
     </RowListContext>
   )
 }

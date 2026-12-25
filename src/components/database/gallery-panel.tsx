@@ -1,5 +1,8 @@
 import { updateDatabase } from "@/lib/databases"
 import {
+  LOAD_LIMITS,
+  loadLimit,
+  type OpenIn,
   changeView,
   type CardSettings,
   type Column,
@@ -12,6 +15,12 @@ const SIZES: [NonNullable<CardSettings["size"]>, string][] = [
   ["small", "Small"],
   ["medium", "Medium"],
   ["large", "Large"],
+]
+
+const OPEN_IN: [OpenIn, string][] = [
+  ["side", "Side peek"],
+  ["center", "Center peek"],
+  ["full", "Full page"],
 ]
 
 /** Bagaimana kartu galeri ditampilkan. */
@@ -31,6 +40,11 @@ export function GalleryPanel({
       changeView(view.id, (current) => ({
         cards: { ...current.cards, ...patch },
       }))
+    )
+  const updateView = (patch: Partial<View>) =>
+    updateDatabase(
+      databaseId,
+      changeView(view.id, () => patch)
     )
   const files = columns.filter((c) => c.type === "file")
   const preview = previewSource(cards, columns)
@@ -69,6 +83,18 @@ export function GalleryPanel({
         label="Wrap all text"
         checked={cards.wrap ?? false}
         onChange={(wrap) => update({ wrap })}
+      />
+      <LayoutChoice
+        label="Open pages in"
+        value={view.openIn ?? "side"}
+        options={OPEN_IN}
+        onChange={(value) => updateView({ openIn: value as OpenIn })}
+      />
+      <LayoutChoice
+        label="Load limit"
+        value={String(loadLimit(view))}
+        options={LOAD_LIMITS.map((n) => [String(n), `${n} cards`])}
+        onChange={(value) => updateView({ limit: Number(value) })}
       />
       <div role="group" aria-label="Card layout" className="mt-1">
         <p className="pb-1.5 text-muted-foreground">Card layout</p>

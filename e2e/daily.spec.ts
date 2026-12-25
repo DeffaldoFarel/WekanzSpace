@@ -146,6 +146,8 @@ test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
 
   await pageAction(page, "Remove from Favorites")
   await expect(favorites(page).getByRole("link")).toHaveText(["Dua"])
+  // Menu sebelumnya masih ada sebentar selama menutup.
+  await expect(page.getByRole("menu")).toHaveCount(0)
   await link(page, "Dua").hover()
   await page.getByRole("button", { name: "Dua menu" }).click()
   await page.getByRole("menuitem", { name: "Move to Trash" }).click()

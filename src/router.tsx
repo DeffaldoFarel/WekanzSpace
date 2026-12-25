@@ -35,8 +35,12 @@ const routeTree = root.addChildren([
     createRoute({
       getParentRoute: () => app,
       path: "/p/$pageId",
-      validateSearch: ({ row }: Record<string, unknown>): RowSearch =>
-        typeof row === "string" ? { row } : {},
+      validateSearch: ({ row, peek }: Record<string, unknown>): RowSearch =>
+        typeof row !== "string"
+          ? {}
+          : peek === "center"
+            ? { row, peek }
+            : { row },
       component: PageRoute,
     }),
     createRoute({

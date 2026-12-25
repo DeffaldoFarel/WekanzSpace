@@ -72,7 +72,7 @@ export function RowMenu({
   children?: React.ReactNode
 }) {
   const navigate = useNavigate()
-  const openRow = useOpenRow()
+  const openRow = useOpenRow("side")
   // Nama baris yang baru disisipkan langsung diketik; fokusnya jangan direbut.
   const inserted = useRef(false)
   const insert = (after: boolean) => {

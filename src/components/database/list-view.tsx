@@ -13,7 +13,7 @@ import {
   type OptionColor,
   type Row,
 } from "@/lib/table"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { CardContent, CardCover } from "./card-preview"
 import { tintColors } from "./cell-class"
 import { AddRowButton, CardValues, RowTitle, rowName } from "./cards"
@@ -53,15 +53,27 @@ export function ListView({
   tiles = false,
   cards = NO_SETTINGS,
   allColumns,
+  size = PAGE_SIZE,
+  kept,
   ...props
 }: Props & {
   tiles?: boolean
+  /** Banyaknya baris yang dimuat sekaligus. */
+  size?: number
+  /** Baris yang baru ditambah tetap tampil walau melewati batasnya. */
+  kept: ReadonlySet<string>
   cards?: CardSettings
   /** Juga yang disembunyikan, karena gambarnya bisa menjadi pratinjau. */
   allColumns: Column[]
 }) {
   const { columns, rows, paint, onAdd } = props
-  const [limit, setLimit] = useState(PAGE_SIZE)
+  // Batas yang baru dipilih berlaku dari awal lagi.
+  const [batch, setBatch] = useState({ size, count: 1 })
+  const limit = size * (batch.size === size ? batch.count : 1)
+  const loaded = rows.filter(
+    (row, index) => index < limit || kept.has(row.page.id)
+  )
+  const rest = rows.length - loaded.length
   const source = previewSource(cards, allColumns)
   const files = useMemo(
     () =>
@@ -85,7 +97,7 @@ export function ListView({
       <RowOrderArea {...props} tiles={tiles}>
         <div className={cn(tiles && cn("grid gap-3 py-3", grid))}>
           <ul className={tiles ? "contents" : "-ml-5 py-1 pl-5"}>
-            {rows.slice(0, limit).map((row) => {
+            {loaded.map((row) => {
               const item = { row, columns, tint: paint(row)?.[""] }
               return tiles ? (
                 <Tile
@@ -113,14 +125,14 @@ export function ListView({
       {rows.length === 0 && (
         <p className="py-3 text-sm text-muted-foreground">No rows to show.</p>
       )}
-      {rows.length > limit && (
+      {rest > 0 && (
         <Button
           variant="outline"
           size="sm"
           className="mt-2"
-          onClick={() => setLimit((n) => n + PAGE_SIZE)}
+          onClick={() => setBatch({ size, count: limit / size + 1 })}
         >
-          Show {Math.min(PAGE_SIZE, rows.length - limit)} more rows
+          Show {plural(Math.min(size, rest), "more row")}
         </Button>
       )}
     </>

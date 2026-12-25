@@ -79,3 +79,68 @@ test("kartu galeri ditampilkan sesuai pengaturannya", async ({ page }) => {
   await expect(image).toHaveCount(0)
   await expect(page.locator("[data-preview]")).toHaveCount(0)
 })
+
+test("galeri membuka kartu di tempat pilihannya dan memuat sebagian", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Buku")
+  for (let n = 1; n <= 12; n++) await addRow(page, `Buku ${n}`)
+  await addView(page, "Gallery")
+  const cards = page.locator("article li").filter({ hasText: /^Buku \d/ })
+  await expect(cards).toHaveCount(12)
+
+  await openOption(page, "Cards")
+  const options = page.getByRole("dialog", { name: "Cards" })
+  await options.getByLabel("Load limit").selectOption("10 cards")
+  await options.getByLabel("Open pages in").selectOption("Center peek")
+  await page.keyboard.press("Escape")
+  await expect(cards).toHaveCount(10)
+
+  // Di tengah layar, dan halaman di belakangnya tidak bisa dipakai.
+  const first = page.getByRole("link", { name: "Buku 1", exact: true })
+  const center = page.getByRole("dialog", { name: "Opened row" })
+  await first.click()
+  await expect(center.getByLabel("Page title")).toHaveValue("Buku 1")
+  await expect(center).toBeFocused()
+  const box = (await center.boundingBox())!
+  const { width } = page.viewportSize()!
+  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2)
+  await center.getByRole("button", { name: "Next row" }).click()
+  await expect(center.getByLabel("Page title")).toHaveValue("Buku 2")
+  await page.reload()
+  await expect(center.getByLabel("Page title")).toHaveValue("Buku 2")
+  await page.keyboard.press("Escape")
+  await expect(center).toHaveCount(0)
+
+  await first.click()
+  await expect(center).toBeVisible()
+  await page.getByTestId("peek-backdrop").click({ position: { x: 5, y: 5 } })
+  await expect(center).toHaveCount(0)
+  await expect(first).toBeFocused()
+
+  // Menu barisnya tetap bisa membukanya di samping.
+  await first.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Open in side peek" }).click()
+  await expect(
+    page.getByRole("complementary", { name: "Opened row" })
+  ).toBeVisible()
+  await closePanel(page)
+
+  // Kartu baru tetap tampil walau melewati batasnya.
+  await page.getByRole("button", { name: "New row" }).click()
+  await expect(center.getByLabel("Page title")).toBeFocused()
+  await page.keyboard.type("Buku 13")
+  await center.getByRole("button", { name: "Close panel" }).click()
+  await expect(cards).toHaveCount(11)
+  await expect(cards.last()).toHaveText(/^Buku 13/)
+  await page.getByRole("button", { name: "Show 2 more rows" }).click()
+  await expect(cards).toHaveCount(13)
+
+  await openOption(page, "Cards")
+  await options.getByLabel("Open pages in").selectOption("Full page")
+  await page.keyboard.press("Escape")
+  await first.click()
+  await expect(page.getByLabel("Page title")).toHaveValue("Buku 1")
+  await expect(page).not.toHaveURL(/row=/)
+})
