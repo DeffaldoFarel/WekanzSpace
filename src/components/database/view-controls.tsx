@@ -71,7 +71,8 @@ const ColumnSelect = ({
   <NativeSelect
     size="sm"
     aria-label="Columns"
-    className="w-32 shrink-0"
+    title={columns.find((c) => c.id === value)?.name}
+    className="w-32 shrink-0 sm:w-44"
     value={value}
     onChange={(event) => {
       const { value } = event.target

@@ -1,4 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react"
+import { CircleHelpIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import {
   accept,
   pairTyped,
@@ -63,6 +65,15 @@ function Colored({
   )
 }
 
+/** Cara menulis yang tidak bisa ditebak dari sarannya. */
+const TIPS = [
+  ["[Price] * 2", "Column names go in brackets."],
+  ["sum([Orders.Total])", "Reads a column of another table."],
+  ['"Done"', "Text goes in quotes."],
+  ["1.5", "Decimals use a dot."],
+  ["50", "Percents count from 0 to 100, durations in minutes."],
+]
+
 /** Kotak rumus dengan warna, hasil langsung, dan saran selama mengetik. */
 export function FormulaEditor({
   draft,
@@ -94,6 +105,7 @@ export function FormulaEditor({
   const [dismissed, setDismissed] = useState("")
   const [picked, setPicked] = useState({ key: "", index: 0 })
   const [hovered, setHovered] = useState<Suggestion>()
+  const [tips, setTips] = useState(false)
 
   const pieces = useMemo(() => piecesOf(text), [text])
   const typing = useMemo(() => typingAt(text, caret), [text, caret])
@@ -259,19 +271,42 @@ export function FormulaEditor({
       >
         {wrong ?? status ?? good}
       </p>
-      <div className="min-h-4 border-t pt-2 text-xs text-muted-foreground">
-        {call ? (
-          <span className="flex flex-wrap gap-x-2">
-            <span className="text-foreground">
-              <Signature {...call} />
+      <div className="flex items-start gap-2 border-t pt-2 text-xs text-muted-foreground">
+        <div className="min-h-4 min-w-0 flex-1">
+          {call ? (
+            <span className="flex flex-wrap gap-x-2">
+              <span className="text-foreground">
+                <Signature {...call} />
+              </span>
+              {call.info.help}
             </span>
-            {call.info.help}
-          </span>
-        ) : (
-          "Tab inserts a suggestion, Enter saves, Shift+Enter adds a line."
-        )}
+          ) : (
+            "Tab inserts a suggestion, Enter saves, Shift+Enter adds a line."
+          )}
+        </div>
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-expanded={tips}
+          className="-my-1"
+          // Kursornya tetap di rumus.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setTips(!tips)}
+        >
+          <CircleHelpIcon /> Tips
+        </Button>
       </div>
-      <div className="grid h-44 grid-cols-2 border text-xs">
+      {tips && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border bg-muted/30 p-2 text-xs">
+          {TIPS.map(([example, help]) => (
+            <Fragment key={example}>
+              <dt className="font-mono">{example}</dt>
+              <dd className="text-muted-foreground">{help}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      <div className="grid h-[clamp(11rem,34svh,17rem)] grid-cols-2 border text-xs">
         <div
           ref={list}
           id={`${id}-list`}

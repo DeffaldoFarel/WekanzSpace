@@ -207,7 +207,7 @@ export function OptionsMenu({
           aria-label={!lock && current ? current.label : "Options"}
           className={cn(
             "max-h-(--available-height) max-w-[95vw] gap-2 overflow-y-auto",
-            !lock && current && current.wide ? "w-[27rem]" : "w-76",
+            !lock && current && current.wide ? "w-[31rem]" : "w-76",
             !current && !lock && "gap-0 p-1"
           )}
         >

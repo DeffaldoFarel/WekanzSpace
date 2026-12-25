@@ -319,7 +319,7 @@ export function ColumnMenu({
           className={cn(
             "max-h-(--available-height) max-w-[95vw] overflow-y-auto p-2",
             current ? "gap-2" : "gap-1",
-            !current ? "w-60" : current.wide ? "w-[27rem]" : "w-72"
+            !current ? "w-60" : current.wide ? "w-[31rem]" : "w-72"
           )}
         >
           {current ? (
