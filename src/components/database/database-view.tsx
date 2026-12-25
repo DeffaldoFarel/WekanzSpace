@@ -395,6 +395,8 @@ export function DatabaseView({
             <ListView
               key={view.id}
               tiles={view.type === "gallery"}
+              cards={view.cards}
+              allColumns={columns}
               pages={pages}
               columns={visible}
               rows={shown}

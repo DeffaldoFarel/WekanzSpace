@@ -3,7 +3,7 @@ import { notifyManager } from "@tanstack/react-query"
 import type { RealtimeEvent, RecordModel } from "@wekanz/baseforge"
 import { bf } from "./baseforge"
 import { receiveDatabase, receiveValues, refreshTables } from "./databases"
-import { announceContent, receiveContent } from "./documents"
+import { announceContent, announceStored, receiveContent } from "./documents"
 import { receiveFavorite } from "./favorites"
 import { receivePage, refreshPages } from "./pages"
 
@@ -51,6 +51,7 @@ function catchUp() {
   void refreshPages()
   refreshTables()
   announceContent()
+  announceStored()
 }
 
 async function connect() {

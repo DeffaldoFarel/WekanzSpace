@@ -6,6 +6,7 @@ import {
   Columns3Icon,
   Grid3X3Icon,
   LayersIcon,
+  LayoutGridIcon,
   ListFilterIcon,
   LockIcon,
   PaintBucketIcon,
@@ -38,6 +39,7 @@ import {
 import { cn } from "@/lib/utils"
 import { ChartPanel } from "./chart-view"
 import { FormPanel } from "./form-view"
+import { GalleryPanel } from "./gallery-panel"
 import { Choice, MenuBack, MenuItem } from "./menu-parts"
 import { PivotPanel } from "./pivot-view"
 import { RulesDialog } from "./rules-dialog"
@@ -119,6 +121,11 @@ export function OptionsMenu({
       label: "Pivot settings",
       icon: <Grid3X3Icon />,
       panel: <PivotPanel {...props} />,
+    },
+    cards: view.type === "gallery" && {
+      label: "Cards",
+      icon: <LayoutGridIcon />,
+      panel: <GalleryPanel {...props} />,
     },
     form: isForm && {
       label: "Form questions",

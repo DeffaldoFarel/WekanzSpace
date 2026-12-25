@@ -294,6 +294,20 @@ export type PivotSettings = Omit<ChartSettings, "kind"> & {
   across?: string
   acrossInterval: ChartSettings["interval"]
 }
+/** Kartu di galeri. Yang kosong memakai bawaannya. */
+export type CardSettings = {
+  /** "cover" (bawaan), "content", "none", atau ID kolom file. */
+  preview?: string
+  /** Bawaannya "medium". */
+  size?: "small" | "medium" | "large"
+  /** Gambarnya terlihat utuh, tidak dipotong. */
+  fit?: boolean
+  noIcon?: boolean
+  /** Isi yang panjang turun ke baris berikutnya. */
+  wrap?: boolean
+  /** Isi kolomnya berderet, bukan bertumpuk. */
+  compact?: boolean
+}
 export type View = {
   id: string
   name: string
@@ -327,6 +341,7 @@ export type View = {
   chart?: ChartSettings
   pivot?: PivotSettings
   form?: FormSettings
+  cards?: CardSettings
   filters: FilterItem[]
   /** "any": cukup satu filter yang cocok. Bawaannya semua harus cocok. */
   match?: "all" | "any"

@@ -83,11 +83,18 @@ export function CardValues({
   row,
   columns,
   inline = false,
+  compact = false,
+  wrap = false,
 }: {
   row: Row
   columns: Column[]
   inline?: boolean
+  /** Berderet di bawah judul, bukan bertumpuk. */
+  compact?: boolean
+  /** Isi yang panjang tidak dipotong. */
+  wrap?: boolean
 }) {
+  const text = wrap ? "wrap-anywhere" : "truncate"
   const filled = columns
     .map((column) => ({ column, value: getValue(row, column) }))
     .filter(({ value }) => value !== null && value !== false)
@@ -98,7 +105,9 @@ export function CardValues({
         "flex text-xs text-muted-foreground",
         inline
           ? "min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end"
-          : "mt-1.5 flex-col items-start gap-1"
+          : compact
+            ? "mt-1.5 flex-wrap items-center gap-x-2.5 gap-y-1"
+            : "mt-1.5 flex-col items-start gap-1"
       )}
     >
       {filled.map(({ column, value }) => (
@@ -112,10 +121,10 @@ export function CardValues({
             ) : valueType(column) === "checkbox" ? (
               <>
                 <SquareCheckIcon className="size-3.5 shrink-0" />
-                <span className="truncate">{column.name}</span>
+                <span className={text}>{column.name}</span>
               </>
             ) : (
-              <span className="truncate">{formatValue(column, value)}</span>
+              <span className={text}>{formatValue(column, value)}</span>
             )}
           </dd>
         </div>

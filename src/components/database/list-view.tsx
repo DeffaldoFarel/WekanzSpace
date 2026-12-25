@@ -1,16 +1,23 @@
-import { memo, useState } from "react"
+import { memo, useMemo, useState } from "react"
 import { EllipsisIcon } from "lucide-react"
 import { PageIcon } from "@/components/page-icon"
-import { CoverImage } from "@/components/page-look"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import type { Page } from "@/lib/page-tree"
 import type { Painter } from "@/lib/groups"
 import { isImage } from "@/lib/file-ref"
-import { getValue, type Column, type OptionColor, type Row } from "@/lib/table"
+import {
+  getValue,
+  type CardSettings,
+  type Column,
+  type OptionColor,
+  type Row,
+} from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { CardContent, CardCover } from "./card-preview"
 import { tintColors } from "./cell-class"
 import { AddRowButton, CardValues, RowTitle, rowName } from "./cards"
+import { previewSource } from "./gallery-panel"
 import {
   RowDropLine,
   RowGrip,
@@ -22,6 +29,14 @@ import { useRowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
+
+/** Lebar kartu paling kecil, dan tinggi pratinjaunya. */
+const SIZES = {
+  small: ["grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]", "h-20"],
+  medium: ["grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]", "h-28"],
+  large: ["grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]", "h-52"],
+}
+const NO_SETTINGS: CardSettings = {}
 
 type Props = {
   pages: Page[]
@@ -36,27 +51,51 @@ type Props = {
 /** Tampilan daftar, atau galeri bila `tiles`. */
 export function ListView({
   tiles = false,
+  cards = NO_SETTINGS,
+  allColumns,
   ...props
-}: Props & { tiles?: boolean }) {
+}: Props & {
+  tiles?: boolean
+  cards?: CardSettings
+  /** Juga yang disembunyikan, karena gambarnya bisa menjadi pratinjau. */
+  allColumns: Column[]
+}) {
   const { columns, rows, paint, onAdd } = props
   const [limit, setLimit] = useState(PAGE_SIZE)
+  const source = previewSource(cards, allColumns)
+  const files = useMemo(
+    () =>
+      source === "cover"
+        ? columns.filter((c) => c.type === "file")
+        : allColumns.filter((c) => c.id === source),
+    [source, columns, allColumns]
+  )
   // Tanpa satu gambar pun, kotak gambarnya hanya ruang kosong.
   const pictured =
-    tiles && rows.some((row) => coverOf(row, columns) || row.page.icon)
+    tiles &&
+    source !== "none" &&
+    (source === "content" ||
+      rows.some(
+        (row) =>
+          coverOf(row, files, source) || (source === "cover" && row.page.icon)
+      ))
+  const [grid] = SIZES[cards.size ?? "medium"]
   return (
     <>
       <RowOrderArea {...props} tiles={tiles}>
-        <div
-          className={cn(
-            tiles &&
-              "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3 py-3"
-          )}
-        >
+        <div className={cn(tiles && cn("grid gap-3 py-3", grid))}>
           <ul className={tiles ? "contents" : "-ml-5 py-1 pl-5"}>
             {rows.slice(0, limit).map((row) => {
               const item = { row, columns, tint: paint(row)?.[""] }
               return tiles ? (
-                <Tile key={row.page.id} {...item} pictured={pictured} />
+                <Tile
+                  key={row.page.id}
+                  {...item}
+                  pictured={pictured}
+                  cards={cards}
+                  source={source}
+                  files={files}
+                />
               ) : (
                 <ListRow key={row.page.id} {...item} />
               )
@@ -125,7 +164,14 @@ const Tile = memo(function Tile({
   columns,
   tint,
   pictured,
+  cards,
+  source,
+  files,
 }: ItemProps & {
+  cards: CardSettings
+  /** Lihat previewSource. */
+  source: string
+  files: Column[]
   /** Semua kartu punya ruang gambar, supaya judulnya sejajar. */
   pictured: boolean
 }) {
@@ -134,7 +180,8 @@ const Tile = memo(function Tile({
   const { onContextMenu, menu, button } = useRowMenu(row)
   const locked = useTableLock().rows
   const { icon } = row.page
-  const cover = coverOf(row, columns)
+  const cover = coverOf(row, files, source)
+  const fit = cards.fit ?? false
   return (
     <li
       ref={setDropRef}
@@ -161,15 +208,31 @@ const Tile = memo(function Tile({
         )}
       >
         {pictured && (
-          <span className="flex h-28 shrink-0 items-center justify-center border-b bg-muted/60 text-4xl">
-            {cover ? <CoverImage cover={cover} /> : icon}
+          <span
+            className={cn(
+              "flex shrink-0 items-center justify-center overflow-hidden border-b bg-muted/60 text-4xl",
+              SIZES[cards.size ?? "medium"][1]
+            )}
+          >
+            {source === "content" ? (
+              <CardContent page={row.page.id} fit={fit} />
+            ) : cover ? (
+              <CardCover cover={cover} fit={fit} />
+            ) : (
+              source === "cover" && icon
+            )}
           </span>
         )}
         <span className="block p-2.5">
           <span className="block text-sm font-medium wrap-break-word">
-            <RowTitle row={row} />
+            {cards.noIcon ? rowName(row) : <RowTitle row={row} />}
           </span>
-          <CardValues row={row} columns={shownColumns(columns)} />
+          <CardValues
+            row={row}
+            columns={shownColumns(columns)}
+            compact={cards.compact}
+            wrap={cards.wrap}
+          />
         </span>
       </RowLink>
       {!locked && (
@@ -188,11 +251,10 @@ const Tile = memo(function Tile({
   )
 })
 
-/** Baris tanpa sampul memakai gambar pertama di kolom filenya. */
-const coverOf = (row: Row, columns: Column[]) =>
-  row.page.cover ||
-  columns
-    .filter((column) => column.type === "file")
+/** Baris tanpa sampul memakai gambar pertama di kolom `files`. */
+const coverOf = (row: Row, files: Column[], source: string) =>
+  (source === "cover" && row.page.cover) ||
+  files
     .flatMap((column) => (getValue(row, column) ?? []) as string[])
     .find(isImage)
 

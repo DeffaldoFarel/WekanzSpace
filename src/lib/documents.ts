@@ -131,12 +131,14 @@ export async function loadContents(
   )
 }
 
-let contentListener:
-  ((page: string, blocks: Blocks, saved: boolean) => void) | undefined
+type ContentListener = (page: string, blocks: Blocks, saved: boolean) => void
+const contentListeners = new Set<ContentListener>()
 /** Dipanggil dengan isi halaman yang baru dibuka atau disimpan. */
-export const onContent = (listener: typeof contentListener) => {
-  contentListener = listener
+export const onContent = (listener: ContentListener) => {
+  contentListeners.add(listener)
 }
+const tellContent: ContentListener = (...content) =>
+  contentListeners.forEach((listener) => listener(...content))
 
 const contentData = (value: Blocks) => ({
   content: value,
@@ -180,7 +182,7 @@ async function open(page: string): Promise<OpenedDocument> {
     if (existing.draft) return { saver: existing, blocks: existing.draft }
   }
   const stored = await loadContent(page)
-  contentListener?.(page, stored.value, false)
+  tellContent(page, stored.value, false)
   if (existing) closeDocument(page, existing)
 
   const draft = await findOrphanedDraft(user, page)
@@ -192,7 +194,7 @@ async function open(page: string): Promise<OpenedDocument> {
   const save = async (value: Blocks, version: string) => {
     const previous = known
     const updated = await saveContent(page, value, version)
-    contentListener?.(page, value, true)
+    tellContent(page, value, true)
     known = {
       value,
       version: updated,
@@ -251,7 +253,7 @@ export async function appendContent(page: string, added: Blocks) {
   while (list.length > 0 && isBlank([list.at(-1)!])) list.pop()
   const next = [...list, ...added] as Blocks
   saver.version = await saveContent(page, next, saver.version)
-  contentListener?.(page, next, true)
+  tellContent(page, next, true)
 }
 
 function closeDocument(page: string, saver: AutoSaver<Blocks>) {
@@ -323,12 +325,24 @@ if (inBrowser) {
   document.addEventListener("visibilitychange", check)
 }
 
+const storedListeners = new Set<(page?: string) => void>()
+/**
+ * Dipanggil saat server menyimpan isi baru sebuah halaman, juga yang tidak
+ * sedang terbuka. Tanpa `page` berarti mungkin ada yang terlewat.
+ */
+export const onStoredContent = (listener: (page?: string) => void) => {
+  storedListeners.add(listener)
+}
+export const announceStored = (page?: string) =>
+  storedListeners.forEach((listener) => listener(page))
+
 /** Kabarkan isi yang disimpan di tempat lain. Lihat live.ts. */
 export function receiveContent(
   { id, updated }: { id: string; updated: string },
   deleted: boolean
 ): boolean {
   const saver = documents.get(id)
+  if (!saver || saver.version < updated) announceStored(id)
   // Yang bertabrakan sudah ditanyakan ke pengguna.
   if (!saver || deleted || saver.status === "conflict") return true
   if (saver.unsaved) return false
@@ -361,6 +375,22 @@ export function downloadFile(url: string, thumb?: string): Promise<Blob> {
     thumb,
   })
   return fetchPrivateFile(thumb ? `${file}&format=jpeg` : file)
+}
+
+/** Gambar yang dikecilkan server, atau aslinya bila tidak bisa dikecilkan. */
+export function resolveThumb(url: string): Promise<string> {
+  if (!url.startsWith(FILE_SCHEME)) return Promise.resolve(url)
+  const key = `${url}#thumb`
+  let result = fileUrls.get(key)
+  if (!result) {
+    result = downloadFile(url, "800x800f").then(
+      (blob) => URL.createObjectURL(blob),
+      () => resolveFileUrl(url)
+    )
+    result.catch(() => fileUrls.delete(key))
+    fileUrls.set(key, result)
+  }
+  return result
 }
 
 export function resolveFileUrl(url: string): Promise<string> {

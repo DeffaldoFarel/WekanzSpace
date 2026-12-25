@@ -632,7 +632,7 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
   <h3 className="mt-1 font-medium">{children}</h3>
 )
 
-const Toggle = ({
+export const Toggle = ({
   label,
   checked,
   onChange,
@@ -872,7 +872,7 @@ export function DependencyPanel({ databaseId, view, columns }: Props) {
   )
 }
 
-const LayoutChoice = ({
+export const LayoutChoice = ({
   label,
   value,
   options,
