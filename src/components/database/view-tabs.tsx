@@ -43,6 +43,7 @@ import { MenuBack, MenuItem, MenuSeparator } from "./menu-parts"
 import { TypePanel } from "./options-menu"
 import { isTouch } from "./row-menu"
 import { useTableLock } from "./table-lock"
+import { ViewOrderArea, ViewTab } from "./view-drag"
 import { viewTypes } from "./view-types"
 
 /** Tambahkan kolom yang dibutuhkan tampilan, bila tabelnya belum punya. */
@@ -62,52 +63,62 @@ export function ViewTabs(props: TabsProps) {
   const lock = useTableLock()
   const [opened, setOpened] = useState<string | null>(null)
   return (
-    <div
-      role="group"
-      aria-label="Views"
-      // Di ponsel tabnya sebaris dan digulir ke samping.
-      className="mr-auto flex min-w-0 flex-wrap items-center gap-1 max-sm:no-scrollbar max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto"
+    <ViewOrderArea
+      views={database.views}
+      onPlace={(id, before) =>
+        updateDatabase(database.id, placeView(id, before))
+      }
     >
-      {database.views.map((view) => {
-        const Icon = viewTypes[view.type].icon
-        const name = view.name || viewTypes[view.type].label
-        if (view.id === active.id && !lock.setup) {
+      <div
+        role="group"
+        aria-label="Views"
+        data-views
+        // Di ponsel tabnya sebaris dan digulir ke samping.
+        className="mr-auto flex min-w-0 flex-wrap items-center gap-1 max-sm:no-scrollbar max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto"
+      >
+        {database.views.map((view) => {
+          const Icon = viewTypes[view.type].icon
+          const name = view.name || viewTypes[view.type].label
+          if (view.id === active.id && !lock.setup) {
+            return (
+              <ViewTab key={view.id} id={view.id}>
+                <ViewSettings
+                  database={database}
+                  view={view}
+                  open={opened === view.id}
+                  onOpenChange={(open) => setOpened(open ? view.id : null)}
+                  onSelect={onSelect}
+                />
+              </ViewTab>
+            )
+          }
           return (
-            <ViewSettings
-              key={view.id}
-              database={database}
-              view={view}
-              open={opened === view.id}
-              onOpenChange={(open) => setOpened(open ? view.id : null)}
-              onSelect={onSelect}
-            />
+            <ViewTab key={view.id} id={view.id}>
+              <Button
+                variant={view.id === active.id ? "secondary" : "ghost"}
+                aria-current={view.id === active.id || undefined}
+                size="sm"
+                className={
+                  view.id === active.id
+                    ? "max-w-48"
+                    : "max-w-40 font-normal text-muted-foreground"
+                }
+                onClick={() => onSelect(view.id)}
+                onContextMenu={(event) => {
+                  if (lock.setup || isTouch(event)) return
+                  event.preventDefault()
+                  onSelect(view.id)
+                  setOpened(view.id)
+                }}
+              >
+                <Icon /> <span className="truncate">{name}</span>
+              </Button>
+            </ViewTab>
           )
-        }
-        return (
-          <Button
-            key={view.id}
-            variant={view.id === active.id ? "secondary" : "ghost"}
-            aria-current={view.id === active.id || undefined}
-            size="sm"
-            className={
-              view.id === active.id
-                ? "max-w-48"
-                : "max-w-40 font-normal text-muted-foreground"
-            }
-            onClick={() => onSelect(view.id)}
-            onContextMenu={(event) => {
-              if (lock.setup || isTouch(event)) return
-              event.preventDefault()
-              onSelect(view.id)
-              setOpened(view.id)
-            }}
-          >
-            <Icon /> <span className="truncate">{name}</span>
-          </Button>
-        )
-      })}
-      {!lock.setup && <AddView {...props} />}
-    </div>
+        })}
+        {!lock.setup && <AddView {...props} />}
+      </div>
+    </ViewOrderArea>
   )
 }
 

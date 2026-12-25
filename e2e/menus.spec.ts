@@ -171,6 +171,53 @@ test("menu tab: salin, pindah, ganti wujud, dan hapus tampilan", async ({
   await expect(tabs).toHaveText(["Table", "List", "Table (copy)"])
 })
 
+test("tab tampilan digeser dengan ditarik", async ({ page }) => {
+  await signIn(page)
+  await createTable(page, "Tugas")
+  for (const type of ["List", "Gallery"] as const) await addView(page, type)
+  const views = page.getByRole("group", { name: "Views" })
+  const tabs = views.getByRole("button", { name: /^(?!Add view)/ })
+  const tab = (name: string) => views.getByRole("button", { name, exact: true })
+  const line = page.locator("[data-drop-line]")
+  const pull = async (name: string, over: string, ratio: number) => {
+    const from = (await tab(name).boundingBox())!
+    const to = (await tab(over).boundingBox())!
+    await page.mouse.move(from.x + 15, from.y + 14)
+    await page.mouse.down()
+    await page.mouse.move(to.x + to.width * ratio, to.y + 14, { steps: 8 })
+  }
+  await expect(tabs).toHaveText(["Table", "List", "Gallery"])
+
+  // Tab yang sedang dibuka, tanpa membuka pengaturannya.
+  await pull("Gallery", "Table", 0.2)
+  await expect(line).toBeVisible()
+  await page.mouse.up()
+  await expect(tabs).toHaveText(["Gallery", "Table", "List"])
+  await expect(page.getByLabel("View name")).toHaveCount(0)
+
+  // Tab lain dipindah tanpa ikut dibuka.
+  await pull("Table", "List", 0.8)
+  await page.mouse.up()
+  await expect(tabs).toHaveText(["Gallery", "List", "Table"])
+  await expect(tab("Gallery")).toHaveAttribute("aria-current", "true")
+
+  // Menyorot nama di pengaturannya tidak ikut menarik tabnya.
+  // Klik tepat setelah melepas tarikan memang diabaikan.
+  await page.waitForTimeout(200)
+  await tab("Gallery").click()
+  const box = (await page.getByLabel("View name").boundingBox())!
+  await page.mouse.move(box.x + 10, box.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 150, box.y + 10, { steps: 5 })
+  await expect(line).toHaveCount(0)
+  await page.mouse.up()
+  await page.keyboard.press("Escape")
+
+  await expectSaved(page)
+  await page.reload()
+  await expect(tabs).toHaveText(["Gallery", "List", "Table"])
+})
+
 test("menu tambah kolom: berkelompok dan bisa dicari", async ({ page }) => {
   await signIn(page)
   await createTable(page, "Belanja")
