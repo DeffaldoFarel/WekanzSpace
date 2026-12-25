@@ -128,7 +128,7 @@ Kanvas bebas berisi kartu, panah, dan gambar, dengan kartu yang tersambung ke ha
 - Kolaborasi: berbagi, komentar, dan menulis bersama. Ini mengubah aturan akses dan cara simpan, jadi biayanya paling besar.
 
 ## Ditunda
-Pemasangan di VPS, aplikasi desktop dan mobile (Tauri), dan mode offline. Selama ditunda, data hanya ada di komputer ini.
+Aplikasi desktop dan mobile (Tauri), dan mode offline. Websitenya sudah terpasang di VPS.
 
 ## Yang sebaiknya tidak ditiru dulu
 - Agen AI yang bekerja sendiri berjam-jam.

@@ -44,9 +44,13 @@ Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 ## Memasang websitenya secara online
 
 1. `npm run connect` seperti di atas. Alamat dan ID proyeknya ada di `.env.online.local`.
-2. Isi `.env.production.local` mengikuti `.env.example`, lalu `npm run build`. Hasilnya di `dist/`;
-   semua alamat yang tidak dikenal harus diarahkan ke `index.html`.
-3. Di server BaseForge, tambahkan alamat web ke `CORS_ALLOWED_ORIGINS` dan `AUTH_REDIRECT_ORIGINS`.
+2. Isi `.env.production.local` mengikuti `.env.example`, dengan alamat websitenya sendiri.
+3. Di server, buat `/var/www/space` milik pengguna SSH-nya, dan pasang `deploy/Caddyfile`. Caddy meneruskan `/api`
+   ke BaseForge di server yang sama, jadi `CORS_ALLOWED_ORIGINS` tidak perlu diubah.
+4. `bash deploy/website.sh NAMA_SSH`, dan lagi setiap kali ada versi baru.
+
+Email lupa kata sandi dan verifikasi baru terkirim setelah SMTP diatur di BaseForge. Supaya tautannya kembali ke
+website ini, tambahkan alamatnya ke `AUTH_REDIRECT_ORIGINS`.
 
 ## Peta kode
 

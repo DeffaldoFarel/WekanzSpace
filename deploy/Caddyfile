@@ -1,12 +1,56 @@
 # Tambahkan ke /etc/caddy/Caddyfile, lalu `sudo systemctl reload caddy`.
-# Websitenya nanti di alamat yang sama, menggantikan jawaban 404 di bawah.
+# Ganti ID_PROYEK dengan BASEFORGE_PROJECT di .env.online.local.
 
 space.wekanz.id {
 	@mcp path /mcp /oauth/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server
 	handle @mcp {
 		reverse_proxy 127.0.0.1:5121
 	}
-	handle {
+
+	# API di alamat yang sama, jadi tidak perlu CORS. Hanya proyek ini: API admin
+	# dan proyek lain tidak ikut terbuka di sini.
+	@api path /api/p/ID_PROYEK/* /api/files/ID_PROYEK/*
+	handle @api {
+		# Siaran perubahan (event-stream) tidak ikut dipadatkan, supaya tidak tertahan.
+		encode {
+			zstd
+			gzip
+			match header Content-Type application/json*
+		}
+		reverse_proxy 127.0.0.1:5100
+	}
+	handle /api/* {
 		respond "Not found" 404
+	}
+
+	handle {
+		root * /var/www/space
+		encode zstd gzip
+		header {
+			Content-Security-Policy "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			Strict-Transport-Security max-age=31536000
+			X-Robots-Tag noindex
+		}
+
+		# Nama berkasnya berganti setiap isinya berubah.
+		@asset {
+			path /assets/*
+			file
+		}
+		handle @asset {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle /assets/* {
+			header Cache-Control no-store
+			respond "Not found" 404
+		}
+		handle {
+			header Cache-Control no-cache
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
