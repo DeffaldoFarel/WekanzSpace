@@ -140,7 +140,7 @@ Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, 
 
 ### 4. Login dan pemasangan di VPS
 
-Kodenya selesai dan sudah diuji. BaseForge dan servernya sudah berjalan di VPS sejak 25 Desember 2026, tetapi **belum bisa dibuka dari luar**: alamatnya belum ada di DNS.
+Kodenya selesai dan sudah diuji. BaseForge dan servernya sudah berjalan di VPS sejak 25 Desember 2026, di `https://space.wekanz.id/mcp`. Yang tersisa: mencobanya dari Claude di web, desktop, dan ponsel.
 
 - Login dan izin lewat browser, meniru dashboard lama, dengan pilihan **hanya membaca** atau **membaca dan menulis**.
 - Pendaftaran aplikasi lewat CIMD, dan cara lama (DCR) sebagai cadangan karena sudah ditinggalkan di MCP 2026-07-28.
@@ -167,7 +167,7 @@ Selesai bila: Claude di web, desktop, dan ponsel bisa tersambung dengan akun mas
 - Dua akun lewat gerbang yang sama tidak bercampur, juga saat dipakai bersamaan.
 - Kode curian, alamat kembali palsu, permintaan milik browser lain, dan token yang dipakai ulang semuanya ditolak.
 - Halaman tersembunyi dicoba lewat ID di semua alat, lewat relasi, rumus, synced block, favorit, dan pengingat.
-- Keterangan aplikasi Claude Code yang asli terbaca lewat CIMD. Claude di web, desktop, dan ponsel baru bisa dicoba setelah alamatnya ada.
+- Keterangan aplikasi Claude Code yang asli terbaca lewat CIMD. Claude di web, desktop, dan ponsel belum dicoba.
 
 **Memasangnya di VPS**
 
