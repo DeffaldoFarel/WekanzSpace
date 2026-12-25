@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import {
+  chooseAction,
   addRow,
   addColumn,
   cell,
@@ -67,7 +68,7 @@ async function addButtonColumn(
   await page.getByRole("button", { name: "Add column" }).click()
   await page.getByRole("menuitem", { name: "Button", exact: true }).click()
   const step = action(page, 1)
-  await step.getByLabel("When pressed").selectOption(kind)
+  await chooseAction(step.getByLabel("When pressed"), kind)
   await setUp(step)
   await save(page)
   await page.getByLabel("Column name").fill(name)
@@ -115,7 +116,7 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
 
   await page.getByLabel("Button label").fill("Jual")
   const first = action(page, 1)
-  await first.getByLabel("When pressed").selectOption("change")
+  await chooseAction(first.getByLabel("When pressed"), "Change rows in a table")
   await chooseTable(first, "Barang")
   await where(first, "Name", "Kopi")
   await first.getByRole("button", { name: "Fill a column" }).click()
@@ -129,7 +130,7 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   const more = page.getByRole("button", { name: "Add another action" })
   await more.click()
   const second = action(page, 2)
-  await second.getByLabel("Then").selectOption("copy")
+  await chooseAction(second.getByLabel("Then"), "Copy text")
   await formula(
     page,
     second.getByRole("button", { name: "Use a formula" }),
@@ -138,7 +139,7 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   )
   await more.click()
   const third = action(page, 3)
-  await third.getByLabel("Then").selectOption("control")
+  await chooseAction(third.getByLabel("Then"), "Set a control on this page")
   await third.getByLabel(/^Control/).selectOption({ label: "Jumlah" })
   await third.getByLabel("Value", { exact: true }).fill("0")
 
@@ -216,7 +217,7 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
     await addRow(page, name)
     await fill(page, "Sisa", name, count)
   }
-  await addButtonColumn(page, "Buang", "delete", async (step) => {
+  await addButtonColumn(page, "Buang", "Move rows to Trash", async (step) => {
     await chooseTable(step, "Rows in Stok (this table)")
     await expect(step).toContainText("Every row in the table goes to Trash")
     await where(step, "Sisa", "0")
@@ -239,7 +240,7 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
       "Matches 2 of 3 rows."
     )
   })
-  await addButtonColumn(page, "Isi", "change", async (step) => {
+  await addButtonColumn(page, "Isi", "Change rows in a table", async (step) => {
     await chooseTable(step, "Stok (this table)")
     await where(step, "Name", "Susu")
     await step.getByRole("button", { name: "Fill a column" }).click()
@@ -250,7 +251,7 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
       .getByRole("checkbox", { name: "If no row matches, add one" })
       .check()
   })
-  await addButtonColumn(page, "Lihat", "show", async (step) => {
+  await addButtonColumn(page, "Lihat", "Open a row", async (step) => {
     await chooseTable(step, "Rows in Stok (this table)")
     await where(step, "Name", "Teh")
   })
@@ -305,28 +306,59 @@ test("tombol menekan tombol lain dan mengekspor baris", async ({ page }) => {
     await addRow(page, name)
     await fill(page, "Sisa", name, count)
   }
-  await addButtonColumn(page, "Kurangi", "fill", async (step) => {
-    await step.getByRole("button", { name: "Fill a column" }).click()
-    await step.getByLabel("Column to fill").selectOption({ label: "Sisa" })
-    await step.getByLabel("How to fill").selectOption("add")
-    await step.getByRole("spinbutton", { name: "Value" }).fill("-1")
-    await page.getByRole("button", { name: "More options" }).click()
-    await formula(
-      page,
-      page.getByRole("button", { name: "Disable if" }),
-      "[Sisa] = 0",
-      "Matches 1 of 3 rows."
-    )
-  })
-  await addButtonColumn(page, "Semua", "push", async (step) => {
+  await addButtonColumn(
+    page,
+    "Kurangi",
+    "Fill columns in this row",
+    async (step) => {
+      await step.getByRole("button", { name: "Fill a column" }).click()
+      await step.getByLabel("Column to fill").selectOption({ label: "Sisa" })
+      await step.getByLabel("How to fill").selectOption("add")
+      await step.getByRole("spinbutton", { name: "Value" }).fill("-1")
+      await page.getByRole("button", { name: "More options" }).click()
+      await formula(
+        page,
+        page.getByRole("button", { name: "Disable if" }),
+        "[Sisa] = 0",
+        "Matches 1 of 3 rows."
+      )
+    }
+  )
+  await addButtonColumn(page, "Semua", "Press other buttons", async (step) => {
     await step
       .getByLabel(/^Where the button is/)
       .selectOption({ label: "Rows in Gudang (this table)" })
     await step.getByLabel(/^Button to press/).selectOption({ label: "Kurangi" })
   })
-  await addButtonColumn(page, "Unduh", "export", async (step) => {
+  await addButtonColumn(page, "Unduh", "Export rows to CSV", async (step) => {
     await where(step, "Sisa", "4")
   })
+
+  // Daftar aksinya: sebutan lain ikut dicari, dan memilih aksi yang sama
+  // tidak menghapus isiannya.
+  await page
+    .getByRole("button", { name: "Unduh, Kopi" })
+    .click({ button: "right" })
+  const kind = action(page, 1).getByLabel("When pressed")
+  const options = page.getByRole("listbox").getByRole("option")
+  const search = page.getByLabel("Search actions")
+  await kind.click()
+  await expect(options.filter({ hasText: "Create a page" })).toHaveCount(0)
+  await expect(
+    page.getByRole("group", { name: "Rows", exact: true }).getByRole("option")
+  ).toHaveCount(7)
+  await search.fill("hyperlink")
+  await expect(options).toHaveText(["Open a link"])
+  await search.fill("zzz")
+  await expect(page.getByText("No matching actions.")).toBeVisible()
+  await search.fill("download")
+  await expect(options).toHaveText(["Export rows to CSV"])
+  await page.keyboard.press("Enter")
+  await expect(search).toHaveCount(0)
+  await expect(
+    action(page, 1).getByRole("group", { name: "Sisa filter" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Cancel" }).click()
 
   // Yang sedang mati dilewati, dan satu Undo mengembalikan semuanya.
   await page.getByRole("button", { name: "Semua, Teh" }).click()
@@ -385,7 +417,7 @@ test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
     await slash(page, "/button", /^Button/)
     await page.getByLabel("Button label").fill(label)
     const step = action(page, 1)
-    await step.getByLabel("When pressed").selectOption(kind)
+    await chooseAction(step.getByLabel("When pressed"), kind)
     await setUp?.(step)
     await save(page)
   }
@@ -394,7 +426,7 @@ test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
   const pushes = (name: string) => (step: Locator) =>
     step.getByLabel(/^Button to press/).selectOption({ label: name })
 
-  await addButton("Awal", "reset")
+  await addButton("Awal", "Reset controls on this page")
   await button("Awal").click()
   await expect(slider).toHaveValue("4")
   await toast(page, "Controls updated.")
@@ -403,20 +435,23 @@ test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
   await expect(slider).toHaveValue("9")
 
   // Menekan tombol lain di halaman yang sama.
-  await addButton("Tekan", "push", pushes("Awal"))
+  await addButton("Tekan", "Press other buttons", pushes("Awal"))
   await button("Tekan").click()
   await expect(toast(page, "“Awal” pressed.")).toBeVisible()
   await expect(slider).toHaveValue("4")
 
   // Dua tombol yang saling menekan berhenti dengan penjelasan.
   await button("Awal").click({ button: "right" })
-  await action(page, 1).getByLabel("When pressed").selectOption("push")
+  await chooseAction(
+    action(page, 1).getByLabel("When pressed"),
+    "Press other buttons"
+  )
   await pushes("Tekan")(action(page, 1))
   await save(page)
   await button("Tekan").click()
   await expect(toast(page, "“Tekan” ends up pressing itself.")).toBeVisible()
 
-  await addButton("Salin", "copyPage")
+  await addButton("Salin", "Duplicate a page")
   await expectSaved(page)
   const home = page.url()
   await button("Salin").click()

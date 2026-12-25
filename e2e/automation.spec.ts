@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import {
+  chooseAction,
   addColumn,
   addRow,
   cell,
@@ -293,7 +294,7 @@ test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
   await expect(page.getByLabel("Button label")).toHaveCount(0)
   await page.getByRole("button", { name: "New button" }).click()
   await page.getByLabel("Button label").fill("Ide baru")
-  await page.getByLabel("When pressed").selectOption("add")
+  await chooseAction(page.getByLabel("When pressed"), "Add a row to a table")
   await page
     .getByRole("combobox", { name: "Table" })
     .selectOption({ label: "Ide" })

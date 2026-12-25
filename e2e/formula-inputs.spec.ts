@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import {
+  chooseAction,
   addColumn,
   addRow,
   cell,
@@ -165,7 +166,10 @@ test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({
   const more = page.getByRole("button", { name: "Add another action" })
   const save = page.getByRole("button", { name: "Save", exact: true })
 
-  await action(1).getByLabel("When pressed").selectOption("change")
+  await chooseAction(
+    action(1).getByLabel("When pressed"),
+    "Change rows in a table"
+  )
   await action(1)
     .getByLabel(/^Table/)
     .selectOption({ label: "Barang" })
@@ -190,7 +194,7 @@ test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({
   )
 
   await more.click()
-  await action(2).getByLabel("Then").selectOption("add")
+  await chooseAction(action(2).getByLabel("Then"), "Add a row to a table")
   await action(2)
     .getByLabel(/^Table/)
     .selectOption({ label: "Catatan" })
@@ -273,7 +277,10 @@ test("tombol mengubah semua baris tabelnya sendiri", async ({
   await page.getByRole("button", { name: "Add column" }).click()
   await page.getByRole("menuitem", { name: "Button", exact: true }).click()
   const action = page.getByRole("region", { name: "Action 1" })
-  await action.getByLabel("When pressed").selectOption("change")
+  await chooseAction(
+    action.getByLabel("When pressed"),
+    "Change rows in a table"
+  )
   await action
     .getByLabel(/^Table/)
     .selectOption({ label: "Nilai (this table)" })

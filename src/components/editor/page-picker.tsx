@@ -42,9 +42,8 @@ function Choices({ label, placeholder, allowed, onSelect }: Props) {
   const [query, setQuery] = useState("")
   const found = findPages(pages, query, allowed)
   return (
-    <Command shouldFilter={false} loop>
+    <Command label={label} shouldFilter={false} loop>
       <CommandInput
-        aria-label={label}
         placeholder={placeholder}
         value={query}
         onValueChange={setQuery}

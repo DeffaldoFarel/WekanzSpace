@@ -39,6 +39,7 @@ import {
   formulaProblem,
   type FormulaPlace,
 } from "./formula-dialog"
+import { StepPicker } from "./step-picker"
 import { FilterList } from "./view-controls"
 
 /** Tempat tombolnya: di tiap baris sebuah tabel, atau di sebuah halaman. */
@@ -51,35 +52,6 @@ type Home =
       /** Tombol lain di halaman yang sama. */
       buttons: { id: string; button: PageButton }[]
     }
-
-const ROW_STEPS: Partial<Record<Step["kind"], string>> = {
-  fill: "Fill columns in this row",
-  add: "Add a row to a table",
-  change: "Change rows in a table",
-  duplicate: "Duplicate rows",
-  delete: "Move rows to Trash",
-  show: "Open a row",
-  export: "Export rows to CSV",
-  copyPage: "Duplicate a page",
-  open: "Open a link",
-  copy: "Copy text",
-  push: "Press other buttons",
-}
-const PAGE_STEPS: typeof ROW_STEPS = {
-  page: "Create a page",
-  copyPage: "Duplicate a page",
-  add: "Add a row to a table",
-  change: "Change rows in a table",
-  duplicate: "Duplicate rows",
-  delete: "Move rows to Trash",
-  show: "Open a row",
-  export: "Export rows to CSV",
-  control: "Set a control on this page",
-  reset: "Reset controls on this page",
-  open: "Open a link",
-  copy: "Copy text",
-  push: "Press other buttons",
-}
 
 function newStep(kind: Step["kind"], home: Home): Step {
   switch (kind) {
@@ -225,7 +197,6 @@ export function ButtonForm({
   const tables = useTables()
   const own = useOwnPlace(home)
   const onPage = "page" in home
-  const kinds = onPage ? PAGE_STEPS : ROW_STEPS
   const first = () => newStep(onPage ? "page" : "fill", home)
   const [label, setLabel] = useState(button.label)
   const [look, setLook] = useState(button.look)
@@ -271,24 +242,12 @@ export function ButtonForm({
         >
           <div className="flex items-end gap-1.5">
             <div className="min-w-0 flex-1">
-              <Field label={index === 0 ? "When pressed" : "Then"}>
-                <NativeSelect
-                  className="w-full"
-                  value={step.kind}
-                  onChange={(event) =>
-                    replace(
-                      key,
-                      newStep(event.target.value as Step["kind"], home)
-                    )
-                  }
-                >
-                  {Object.entries(kinds).map(([id, label]) => (
-                    <NativeSelectOption key={id} value={id}>
-                      {label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
+              <StepPicker
+                label={index === 0 ? "When pressed" : "Then"}
+                value={step.kind}
+                onPage={onPage}
+                onChange={(kind) => replace(key, newStep(kind, home))}
+              />
             </div>
             {several && (
               <Button

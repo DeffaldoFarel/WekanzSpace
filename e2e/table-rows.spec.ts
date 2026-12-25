@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import {
+  chooseAction,
   PNG,
   addColumn,
   addRow,
@@ -72,7 +73,7 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
   await page.getByRole("button", { name: "Add column" }).click()
   await page.getByRole("menuitem", { name: "Button" }).click()
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("When pressed").selectOption("add")
+  await chooseAction(dialog.getByLabel("When pressed"), "Add a row to a table")
   await dialog
     .getByLabel(/^Table/)
     .selectOption({ label: "Proyek (this table)" })
@@ -192,7 +193,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
   }
   const action = page.getByLabel("When pressed")
   await addButton("Tambah", async () => {
-    await action.selectOption("add")
+    await chooseAction(action, "Add a row to a table")
     await page
       .getByRole("dialog")
       .getByLabel(/^Table/)
@@ -203,13 +204,13 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
     await page.getByRole("button", { name: "Fill a column" }).click()
   })
   await addButton("Salin", async () => {
-    await action.selectOption("duplicate")
+    await chooseAction(action, "Duplicate rows")
   })
   await addButton("Buang", async () => {
-    await action.selectOption("delete")
+    await chooseAction(action, "Move rows to Trash")
   })
   await addButton("Buka", async () => {
-    await action.selectOption("open")
+    await chooseAction(action, "Open a link")
     await page.getByLabel(/^Link/).selectOption({
       label: "From “Situs”",
     })
@@ -225,7 +226,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
       .getByLabel("Value", { exact: true })
       .selectOption({ label: "Done" })
     await dialog.getByRole("button", { name: "Add another action" }).click()
-    await dialog.getByLabel("Then").selectOption("open")
+    await chooseAction(dialog.getByLabel("Then"), "Open a link")
     await dialog.getByLabel(/^Link/).selectOption({ label: "From “Situs”" })
   })
   await cell(page, "Tandai", "Kosong").click()

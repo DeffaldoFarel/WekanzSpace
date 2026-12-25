@@ -34,6 +34,15 @@ export async function register(page: Page, name = "Uji") {
   return email
 }
 
+/** Pilih aksi tombol lewat pencariannya. `field` adalah pilihannya. */
+export async function chooseAction(field: Locator, name: string) {
+  const page = field.page()
+  await field.click()
+  await page.getByLabel("Search actions").fill(name)
+  await page.getByRole("option", { name, exact: true }).click()
+  await expect(field).toContainText(name)
+}
+
 export const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Pages" })
 /** Hasil pencarian yang judulnya `name`. Pencariannya harus sudah terbuka. */

@@ -151,10 +151,14 @@ function Chooser({
       <p className="flex items-center gap-1.5 px-3 pt-2.5 text-xs text-muted-foreground">
         <Icon className="size-3.5" /> {label}
       </p>
-      <Command shouldFilter={false} loop className="bg-transparent">
+      <Command
+        label="Search or create a table"
+        shouldFilter={false}
+        loop
+        className="bg-transparent"
+      >
         <CommandInput
           autoFocus={autoFocus}
-          aria-label="Search or create a table"
           placeholder="Search tables, or type a new table name…"
           maxLength={500}
           value={input}
