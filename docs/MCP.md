@@ -248,6 +248,7 @@ Perintah siap pakai yang dipilih penggunanya sendiri: `morning_brief`, `weekly_r
 
 - Gambar dan file yang ditambahkan agen tampil di halaman yang sedang terbuka, lalu diurungkan tanpa menghapus file lain yang ditambahkan setelahnya.
 - Halaman yang dikunci, kunci yang hanya bisa membaca, akun lain, dan halaman di luar batas agennya ditolak.
+- Foto struk yang ditempel dari internet terbaca lewat claude.ai di akun uji.
 
 ## Yang sengaja tidak dibuat
 
