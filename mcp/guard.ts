@@ -353,6 +353,8 @@ export class Guard {
       }
       if (!SAME_ID.has(collection) && !OF_PAGE.has(collection)) refuse()
       const creating = action === "create"
+      // Di BaseForge, ID di samping isinya menang atas yang di dalamnya.
+      const newId = id ?? data.id
       if (collection === "pages") {
         if (!creating && !(await has(id))) refuse()
         if (data.parent) {
@@ -365,13 +367,13 @@ export class Guard {
       } else if (creating) {
         if (!(await has(data.page))) refuse()
         const same = SAME_ID.has(collection)
-        if (same && data.id !== undefined && !(await has(data.id))) refuse()
+        if (same && newId !== undefined && !(await has(newId))) refuse()
         if (data.database !== undefined && !(await has(data.database))) refuse()
       } else if (SAME_ID.has(collection)) {
         if (!(await has(id))) refuse()
       } else if (!id || !(await this.ownsRecord(collection, id))) refuse()
-      if (creating && collection === "pages" && typeof data.id === "string") {
-        added.add(data.id)
+      if (creating && collection === "pages" && typeof newId === "string") {
+        added.add(newId)
       }
     }
 

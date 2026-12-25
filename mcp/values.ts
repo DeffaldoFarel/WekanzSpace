@@ -43,7 +43,7 @@ export function readInputs(
   return cells
 }
 
-function whyFixed(column: Column) {
+export function whyFixed(column: Column) {
   if (column.error) return `is broken: ${column.error}`
   switch (column.type) {
     case "button":
@@ -55,7 +55,7 @@ function whyFixed(column: Column) {
   }
 }
 
-function readValue(column: Column, label: string, input: Input): Value {
+export function readValue(column: Column, label: string, input: Input): Value {
   const type = valueType(column)
   const empty = input === null || input === "" || isEmptyList(input)
   if (type === "checkbox" && empty) return false

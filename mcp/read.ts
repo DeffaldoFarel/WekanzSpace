@@ -281,7 +281,7 @@ export const pageMarkdown = async (space: Workspace, blocks: Blocks) =>
     formula: await formulas(space, blocks),
   })
 
-const section = (title: string, items: string[]) =>
+export const section = (title: string, items: string[]) =>
   items.length > 0 ? ["", title, ...items] : []
 
 /** Kolom sebuah baris beserta isinya. */
@@ -402,7 +402,7 @@ const NO_VIEW: View = {
   sorts: [],
 }
 
-function findView(views: View[], wanted: string): View {
+export function findView(views: View[], wanted: string): View {
   const id = views.find((view) => view.id === wanted)
   const name = wanted.trim().toLowerCase()
   const named = views.filter((view) => view.name.toLowerCase() === name)

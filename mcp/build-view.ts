@@ -1,0 +1,407 @@
+import { chartCalculations, chartColumns } from "../src/lib/chart"
+import { groupColumns, nestColumns } from "../src/lib/groups"
+import { pivotSettings } from "../src/lib/pivot"
+import { calculationsFor } from "../src/lib/summary"
+import {
+  addView,
+  alwaysHidden,
+  changeView,
+  formColumns,
+  dataColumns,
+  formulaFilter,
+  isFilterGroup,
+  newId,
+  newView,
+  retypeView,
+  showsColumns,
+  valueType,
+  viewColumns,
+  type ChartSettings,
+  type Column,
+  type Filter,
+  type View,
+  type ViewType,
+} from "../src/lib/table"
+import { toFilters } from "./conditions"
+import type { Plan } from "./plan"
+import { findCalculation } from "./setup"
+import type { ViewInput } from "./shapes"
+import { ToolError } from "./workspace"
+
+// Tampilan sebuah tabel dari agen.
+
+const HEIGHTS = { short: 1, medium: 2, tall: 4, fit: 0 }
+
+/** Pengaturan yang hanya berarti untuk jenis tampilan tertentu. */
+const ONLY_FOR: Partial<Record<keyof ViewInput, ViewType[]>> = {
+  sort: [
+    "table",
+    "board",
+    "calendar",
+    "timeline",
+    "list",
+    "gallery",
+    "chart",
+    "pivot",
+  ],
+  columns: ["table", "board", "list", "gallery", "form"],
+  by: ["table", "board", "calendar", "timeline", "chart", "pivot"],
+  per: ["table", "chart", "pivot"],
+  then_by: ["table", "pivot"],
+  then_per: ["table", "pivot"],
+  chart: ["chart"],
+  value: ["chart", "pivot"],
+  calculation: ["chart", "pivot"],
+  totals: ["table"],
+  colors: ["table", "board", "list", "gallery"],
+  freeze: ["table"],
+  row_height: ["table"],
+  limit: ["table"],
+  sub_items: ["table"],
+  depends_on: ["timeline"],
+  scale: ["timeline"],
+  description: ["form"],
+  required: ["form"],
+}
+
+const CHART: ChartSettings = {
+  kind: "bar",
+  interval: "month",
+  calculation: "count",
+}
+
+/** Tambahkan tampilan, atau ubah tampilan `id`. Mengembalikan ID-nya. */
+export function buildView(
+  plan: Plan,
+  table: string,
+  given: ViewInput,
+  id?: string
+): string {
+  const config = plan.config(table)
+  let view: View
+  if (id === undefined) {
+    view = newView(given.type ?? "table", config, given.name?.trim())
+    // Yang tersembunyi di mana-mana hanya kolom pembantu.
+    const hidden = alwaysHidden(config.views)
+    if (showsColumns(view) && hidden.length > 0) view.hidden = hidden
+  } else {
+    view = config.views.find((v) => v.id === id)!
+    if (given.type) view = retypeView(view, given.type, config.views)
+  }
+  const name = given.name?.trim()
+  if (name) {
+    const twin = config.views.find(
+      (v) => v.id !== id && v.name.toLowerCase() === name.toLowerCase()
+    )
+    if (twin) {
+      throw new ToolError(
+        `“${twin.name}” is already a view of this table. To change it, give view: ${twin.id}.`
+      )
+    }
+    view = { ...view, name }
+  }
+  for (const [key, types] of Object.entries(ONLY_FOR)) {
+    if (given[key as keyof ViewInput] === undefined) continue
+    if (types.includes(view.type)) continue
+    throw new ToolError(
+      `“${key}” is only for ${types.join(", ")} views, and this is a ${view.type}.`
+    )
+  }
+  const next = { ...view, ...new Settings(plan, table, view, given).patch() }
+  const tidy = Object.fromEntries(
+    Object.entries(next).filter(([, value]) => value !== undefined)
+  ) as View
+  plan.change(
+    table,
+    id === undefined ? addView(tidy) : changeView(id, () => next)
+  )
+  return next.id
+}
+
+class Settings {
+  private readonly plan: Plan
+  private readonly table: string
+  private readonly view: View
+  private readonly given: ViewInput
+  private readonly columns: Column[]
+
+  constructor(plan: Plan, table: string, view: View, given: ViewInput) {
+    this.plan = plan
+    this.table = table
+    this.view = view
+    this.given = given
+    this.columns = plan.now.tables.columns(table)
+  }
+
+  private column = (name: string) => this.plan.now.column(this.table, name)
+
+  private among(name: string, fitting: Column[], what: string): Column {
+    const column = this.column(name)
+    if (fitting.includes(column)) return column
+    throw new ToolError(
+      `[${column.name}] can’t be ${what}. ${
+        fitting.length > 0
+          ? `Columns that can: ${fitting.map((c) => `[${c.name}]`).join(", ")}`
+          : "This table has no column that can."
+      }`
+    )
+  }
+
+  private condition(source: string, what: string): string {
+    return this.plan.now.condition(source, this.table, what).stored
+  }
+
+  patch(): Partial<View> {
+    const { given, view } = this
+    return {
+      ...(given.where !== undefined && this.filters(given.where)),
+      ...(given.sort && {
+        sorts: given.sort.map(({ column, direction = "asc" }) => ({
+          column: this.among(column, dataColumns(this.columns), "sorted by").id,
+          direction,
+        })),
+      }),
+      ...(given.columns && this.shown(given.columns)),
+      ...this.grouping(),
+      ...this.measure(),
+      ...(given.totals && { calculations: this.totals(given.totals) }),
+      ...(given.colors && {
+        colors: given.colors.map(({ where, color, column }) => ({
+          id: newId(),
+          when: this.oneFilter(where),
+          color,
+          ...(column && { column: this.column(column).id }),
+        })),
+      }),
+      ...(given.freeze !== undefined && {
+        frozen: given.freeze.trim() ? this.column(given.freeze).id : undefined,
+      }),
+      ...(given.row_height && { lines: HEIGHTS[given.row_height] }),
+      ...(given.limit && { limit: given.limit }),
+      ...(given.sub_items !== undefined && {
+        nest: given.sub_items.trim()
+          ? this.among(
+              given.sub_items,
+              nestColumns(this.columns, this.table),
+              "used for sub-items: it has to be a relation to this same table"
+            ).id
+          : undefined,
+      }),
+      ...(given.depends_on !== undefined && {
+        dependency: given.depends_on.trim()
+          ? {
+              ...view.dependency,
+              column: this.among(
+                given.depends_on,
+                nestColumns(this.columns, this.table),
+                "used for dependencies: it has to be a relation to this same table"
+              ).id,
+            }
+          : undefined,
+      }),
+      ...(given.scale && { scale: given.scale }),
+      ...this.form(),
+    }
+  }
+
+  private filters(where: string): Partial<View> {
+    if (!where.trim()) return { filters: [], match: undefined }
+    const { filters, match } = toFilters(
+      this.condition(where, "“where”"),
+      this.columns
+    )
+    return { filters, match: match === "any" ? match : undefined }
+  }
+
+  private oneFilter(where: string): Filter {
+    const stored = this.condition(where, "The condition of a color")
+    const { filters } = toFilters(stored, this.columns)
+    const [first] = filters
+    return filters.length === 1 && !isFilterGroup(first)
+      ? first
+      : formulaFilter(stored)
+  }
+
+  private shown(names: string[]): Partial<View> {
+    const chosen = [...new Set(names.map((name) => this.column(name).id))]
+    if (this.view.type === "form") {
+      const questions = formColumns({ ...this.view, hidden: [] }, this.columns)
+      for (const name of names) this.among(name, questions, "a question")
+    }
+    const others = this.columns
+      .map(({ id }) => id)
+      .filter((id) => id !== "title" && !chosen.includes(id))
+    return {
+      hidden: others,
+      order: ["title", ...chosen.filter((id) => id !== "title"), ...others],
+    }
+  }
+
+  // ── Kelompok ───────────────────────────────────────────────────────────────
+
+  private grouping(): Partial<View> {
+    const { view, given, columns } = this
+    const { by, per, then_by: thenBy, then_per: thenPer } = given
+    const patch: Partial<View> = {}
+    const isGroup = view.type === "chart" || view.type === "pivot"
+    const fitting =
+      view.type === "table"
+        ? groupColumns(columns)
+        : isGroup
+          ? chartColumns(columns)
+          : viewColumns(view, columns)
+    const isDate = (id?: string) =>
+      columns.some((c) => c.id === id && valueType(c) === "date")
+
+    if (by !== undefined) {
+      if (by.trim()) {
+        const what =
+          view.type === "calendar" || view.type === "timeline"
+            ? "its date: it needs a date column that is typed in"
+            : view.type === "board"
+              ? "its groups: a board needs a select column"
+              : "grouped by"
+        patch.column = this.among(by, fitting, what).id
+      } else if (view.type === "table") {
+        Object.assign(patch, { column: undefined, subgroup: undefined })
+      } else throw new ToolError(`A ${view.type} needs a column in “by”.`)
+      if (view.type === "table") patch.collapsed = undefined
+    } else if (fitting.length === 0 && view.type !== "table") {
+      const what = view.type === "board" ? "select" : "date"
+      if (!["list", "gallery", "form"].includes(view.type)) {
+        throw new ToolError(
+          `A ${view.type} needs a ${what} column. Add one with update_table first.`
+        )
+      }
+    }
+    const main = "column" in patch ? patch.column : view.column
+    if (per && !isDate(main)) {
+      throw new ToolError("“per” goes with a date column in “by”.")
+    }
+    if (view.type === "table") {
+      if (per) patch.interval = per
+      if (thenBy !== undefined || thenPer) {
+        const column = thenBy?.trim()
+          ? this.among(thenBy, fitting, "grouped by").id
+          : thenBy === undefined
+            ? view.subgroup?.column
+            : undefined
+        if (column && !main) {
+          throw new ToolError("“then_by” needs a first group in “by”.")
+        }
+        if (column === main && !isDate(column)) {
+          throw new ToolError("“by” and “then_by” are the same column.")
+        }
+        if (thenPer && !isDate(column)) {
+          throw new ToolError("“then_per” goes with a date in “then_by”.")
+        }
+        patch.subgroup = column
+          ? {
+              column,
+              ...(isDate(column) && {
+                interval: thenPer ?? view.subgroup?.interval ?? "month",
+              }),
+            }
+          : undefined
+      }
+    }
+    if (view.type === "chart" && per) {
+      patch.chart = { ...CHART, ...view.chart, interval: per }
+    }
+    if (view.type === "pivot" && (per || thenBy !== undefined || thenPer)) {
+      const settings = pivotSettings(view)
+      const across =
+        thenBy === undefined
+          ? settings.across
+          : thenBy.trim() && this.among(thenBy, fitting, "grouped by").id
+      if (thenPer && !isDate(across)) {
+        throw new ToolError("“then_per” goes with a date in “then_by”.")
+      }
+      patch.pivot = {
+        ...settings,
+        across,
+        interval: per ?? settings.interval,
+        acrossInterval: thenPer ?? settings.acrossInterval,
+      }
+    }
+    return patch
+  }
+
+  // ── Yang dihitung ──────────────────────────────────────────────────────────
+
+  private measure(): Partial<View> {
+    const { view, given } = this
+    const { chart: kind, value, calculation } = given
+    if (!kind && value === undefined && calculation === undefined) return {}
+    const isChart = view.type === "chart"
+    // Yang sudah diatur bersama kelompoknya ikut dibawa.
+    const grouped = this.grouping()
+    const settings = isChart
+      ? { ...CHART, ...view.chart, ...grouped.chart }
+      : { ...pivotSettings(view), ...grouped.pivot }
+    const type = isChart ? (kind ?? (settings as ChartSettings).kind) : "bar"
+    const measured =
+      value === undefined
+        ? this.columns.find((c) => c.id === settings.measure)
+        : value.trim()
+          ? this.among(value, dataColumns(this.columns), "calculated")
+          : undefined
+    let chosen = "count"
+    if (measured) {
+      const choices = chartCalculations(type, measured)
+      const wanted =
+        calculation ??
+        (value === undefined ? settings.calculation : choices[0]?.[0])
+      if (!wanted) {
+        throw new ToolError(`[${measured.name}] can’t be calculated here.`)
+      }
+      chosen = findCalculation(choices, wanted, measured)
+    } else if (
+      calculation !== undefined &&
+      calculation.toLowerCase() !== "count"
+    ) {
+      throw new ToolError("“calculation” needs a column in “value”.")
+    }
+    const result = {
+      ...settings,
+      measure: measured?.id,
+      calculation: chosen,
+    }
+    return isChart
+      ? { chart: { ...(result as ChartSettings), kind: type } }
+      : { pivot: { ...pivotSettings(view), ...result } }
+  }
+
+  private totals(given: NonNullable<ViewInput["totals"]>) {
+    const calculations = { ...this.view.calculations }
+    for (const [name, wanted] of Object.entries(given)) {
+      const column = this.column(name)
+      if (wanted === null || !wanted.trim()) delete calculations[column.id]
+      else {
+        calculations[column.id] = findCalculation(
+          calculationsFor(column),
+          wanted,
+          column
+        )
+      }
+    }
+    return calculations
+  }
+
+  private form(): Partial<View> {
+    const { description, required } = this.given
+    if (description === undefined && !required) return {}
+    const questions = formColumns(this.view, this.columns)
+    return {
+      form: {
+        ...this.view.form,
+        ...(description !== undefined && { description }),
+        ...(required && {
+          required: required.map(
+            (name) => this.among(name, questions, "required").id
+          ),
+        }),
+      },
+    }
+  }
+}

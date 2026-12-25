@@ -1,0 +1,318 @@
+import { z } from "zod"
+import { OPTION_COLORS, VIEW_TYPES } from "../src/lib/table"
+
+// Bentuk isian untuk alat yang membangun tabel. Keterangannya dibaca agen.
+
+const color = z.enum(OPTION_COLORS)
+const formula = (what: string) => z.string().describe(what)
+
+/** Isian sebuah sel: nilai biasa, atau rumus setelah "=". */
+const content = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+  z.null(),
+])
+const values = z
+  .record(z.string(), content)
+  .describe(
+    'Column name to value. Text starting with "=" is a formula, such as {"Status": "Paid", "Paid on": "= today()", "Count": "= [Count] + 1"}'
+  )
+
+const option = z.union([
+  z.string(),
+  z.object({
+    name: z.string(),
+    color: color.optional(),
+    was: z.string().optional().describe("Its old name, to rename it"),
+  }),
+])
+
+const step = z.object({
+  do: z
+    .enum([
+      "fill",
+      "add",
+      "change",
+      "duplicate",
+      "delete",
+      "show",
+      "export",
+      "press",
+      "open_link",
+      "copy",
+    ])
+    .describe(
+      "fill: set values in the button's own row. add: new row in table with values. change: set values in every row of table that matches where. duplicate, delete, show, export: the matching rows of table, or the button's own row when table is left out. press: another button. open_link: a url or a column. copy: text"
+    ),
+  table: z
+    .string()
+    .optional()
+    .describe('Name or ID; "this table" for the button\'s own'),
+  where: formula(
+    "Condition for rows of table. [Name] is a column of that row, [Button row.Name] one of the row whose button is pressed"
+  ).optional(),
+  values: values.optional(),
+  link: z
+    .string()
+    .optional()
+    .describe(
+      "add: relation column of the button's table that connects the new row to the button's row"
+    ),
+  template: z.string().optional().describe("add: a row template"),
+  open: z.boolean().optional().describe("add: open the new row"),
+  or_add: z
+    .boolean()
+    .optional()
+    .describe("change: add a row when none matches"),
+  button: z.string().optional().describe("press: its name"),
+  column: z.string().optional().describe("open_link: column with the link"),
+  url: z.string().optional().describe('open_link: address, or "= formula"'),
+  text: z.string().optional().describe('copy: text, or "= formula"'),
+})
+
+const look = z.object({
+  icon: z.string().nullable().optional().describe("One emoji"),
+  color: color.nullable().optional(),
+  size: z.enum(["small", "medium", "large"]).optional(),
+  label: formula("Formula for the text on it, instead of its name")
+    .nullable()
+    .optional(),
+  confirm: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Question to ask before it runs"),
+  disable_if: formula("Condition that turns it off").nullable().optional(),
+  message: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Shown when it’s done; text or "= formula"'),
+})
+
+export const COLUMN_TYPES = [
+  "title",
+  "text",
+  "number",
+  "select",
+  "multi",
+  "date",
+  "checkbox",
+  "url",
+  "file",
+  "relation",
+  "rollup",
+  "formula",
+  "button",
+  "created",
+  "updated",
+  "serial",
+] as const
+
+const settings = {
+  options: z
+    .array(option)
+    .optional()
+    .describe("select, multi: all options, in order"),
+  format: z
+    .enum(["plain", "currency", "percent", "progress", "rating", "duration"])
+    .optional()
+    .describe(
+      "Numbers, also from a formula or rollup. percent and progress count from 0 to 100, duration in minutes"
+    ),
+  currency: z.string().optional().describe("Three letters, such as IDR"),
+  max: z.number().optional().describe("rating: 3, 5, or 10 stars"),
+  initial: content
+    .optional()
+    .describe('What new rows start with: a value, or "= formula"'),
+  relation: z
+    .object({
+      table: z.string().describe('Name or ID, or "this table"'),
+      reverse: z
+        .string()
+        .optional()
+        .describe("Also add a column with this name to that table"),
+    })
+    .optional()
+    .describe("relation: links to rows of a table"),
+  rollup: z
+    .object({
+      through: z.string().describe("Relation column of this table"),
+      column: z.string().describe("Column of the related table"),
+      calculation: z
+        .string()
+        .describe(
+          "sum, average, min, max, earliest, latest, count, filled, empty, unique, checked, percent checked, percent filled, show, or count/percent and an option, such as count Paid"
+        ),
+    })
+    .optional()
+    .describe("rollup: calculates over the related rows"),
+  formula: formula(
+    "formula: such as [Price] * [Quantity], or sum([Orders.Total]) over another table"
+  ).optional(),
+  steps: z.array(step).optional().describe("button: what it does, in order"),
+  look: look.optional().describe("button: how it looks and behaves"),
+  remind: z
+    .object({
+      days: z
+        .union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)])
+        .describe("Days before; 0 is the day itself"),
+      until: formula(
+        "Condition that stops it, such as [Done] = true"
+      ).optional(),
+    })
+    .nullable()
+    .optional()
+    .describe("date: remind the user"),
+  prefix: z.string().optional().describe("serial: TASK gives TASK-1"),
+  on_page: z
+    .enum(["always", "filled", "hidden"])
+    .optional()
+    .describe("When it shows on the page of a row"),
+  hidden: z
+    .boolean()
+    .optional()
+    .describe("Hide it in, or show it in, all current views"),
+}
+
+export const newColumn = z.object({
+  name: z.string().min(1).max(100),
+  type: z
+    .enum(COLUMN_TYPES)
+    .describe(
+      "title is the row's name: only in create_table, to give that column another name. select is one option, multi several. created, updated and serial fill themselves in"
+    ),
+  ...settings,
+  after: z.string().optional().describe("Column to place it right after"),
+})
+export type NewColumn = z.infer<typeof newColumn>
+
+export const columnChange = z.object({
+  column: z.string().min(1).describe("Its current name"),
+  name: z.string().min(1).max(100).optional().describe("New name"),
+  type: z
+    .enum(["text", "number", "select", "multi", "date", "checkbox", "url"])
+    .optional()
+    .describe("Only between these types; cells are converted"),
+  add_options: z
+    .array(option)
+    .optional()
+    .describe("Options to add to the ones it has"),
+  ...settings,
+  after: z
+    .string()
+    .optional()
+    .describe("Column to move it right after, in every view"),
+})
+export type ColumnChange = z.infer<typeof columnChange>
+export type Settings = Omit<NewColumn, "name" | "type" | "after">
+export type StepInput = z.infer<typeof step>
+export type LookInput = z.infer<typeof look>
+export type OptionInput = z.infer<typeof option>
+
+export const rule = z.object({
+  when: formula(
+    'One column of this table compared with a fixed value, such as [Status] = "Done"'
+  ),
+  set: values,
+})
+export type RuleInput = z.infer<typeof rule>
+
+const per = z.enum(["day", "week", "month", "year"])
+export const viewSettings = {
+  name: z.string().min(1).max(100).optional(),
+  type: z.enum(VIEW_TYPES).optional(),
+  where: formula(
+    'Condition for the rows it shows, such as [Status] != "Done"; empty for all rows'
+  ).optional(),
+  sort: z
+    .array(
+      z.object({
+        column: z.string(),
+        direction: z.enum(["asc", "desc"]).optional(),
+      })
+    )
+    .optional(),
+  columns: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "The columns it shows, in order; all others are hidden. For a form, its questions"
+    ),
+  by: z
+    .string()
+    .optional()
+    .describe(
+      "Column that groups the rows of a table, board, chart, or pivot (down), or the date column of a calendar or timeline. Empty to stop grouping a table"
+    ),
+  per: per.optional().describe("Width of the groups when by is a date"),
+  then_by: z
+    .string()
+    .optional()
+    .describe(
+      "Second grouping: inside the groups of a table, or across in a pivot. Empty for none"
+    ),
+  then_per: per.optional(),
+  chart: z.enum(["bar", "line", "pie", "number"]).optional(),
+  value: z
+    .string()
+    .optional()
+    .describe("Column a chart or pivot calculates; empty counts the rows"),
+  calculation: z
+    .string()
+    .optional()
+    .describe("For value: sum, average, min, max, filled, unique, …"),
+  totals: z
+    .record(z.string(), z.string().nullable())
+    .optional()
+    .describe(
+      'Calculation under columns of a table, such as {"Amount": "sum"}; null removes it'
+    ),
+  colors: z
+    .array(
+      z.object({
+        where: z.string(),
+        color,
+        column: z
+          .string()
+          .optional()
+          .describe("Color only this cell, not the whole row"),
+      })
+    )
+    .optional()
+    .describe("Conditional colors; the first match wins"),
+  freeze: z
+    .string()
+    .optional()
+    .describe("table: keep columns up to this one in sight; empty for none"),
+  row_height: z
+    .enum(["short", "medium", "tall", "fit"])
+    .optional()
+    .describe("table"),
+  limit: z
+    .union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)])
+    .optional()
+    .describe("table: rows to load at a time"),
+  sub_items: z
+    .string()
+    .optional()
+    .describe(
+      "table: relation to this table that points to a row's parent; empty for none"
+    ),
+  depends_on: z
+    .string()
+    .optional()
+    .describe(
+      "timeline: relation to this table with the rows to finish first; empty for none"
+    ),
+  scale: z.enum(["month", "quarter", "year"]).optional().describe("timeline"),
+  description: z.string().max(2000).optional().describe("form"),
+  required: z
+    .array(z.string())
+    .optional()
+    .describe("form: questions that must be answered"),
+}
+export const newView = z.object(viewSettings)
+export type ViewInput = z.infer<typeof newView>

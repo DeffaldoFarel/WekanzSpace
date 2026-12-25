@@ -132,6 +132,7 @@ test("jawabannya sama dengan yang tampil di layar", async ({ page }) => {
     "read_table",
     "query_rows",
     "calculate",
+    "check_formula",
     "list_reminders",
     "create_page",
     "edit_page",
@@ -139,6 +140,9 @@ test("jawabannya sama dengan yang tampil di layar", async ({ page }) => {
     "add_rows",
     "update_rows",
     "press_button",
+    "create_table",
+    "update_table",
+    "set_view",
     "trash",
     "restore",
     "undo",
@@ -169,9 +173,9 @@ test("jawabannya sama dengan yang tampil di layar", async ({ page }) => {
   const setup = await ask("read_table", { table: "Tagihan" })
   expect(setup).toContain("[Payment]: one of Unpaid | Paid")
   expect(setup).toContain("[With tax]: number formula = [Amount] * 1.11")
-  expect(setup).toContain("reminds on the day, until [Payment] is Paid")
+  expect(setup).toContain('reminds on the day, until [Payment] = "Paid"')
   expect(setup).toContain(
-    "“Belum dibayar” (open): table; where [Payment] is Unpaid; sorted by [Amount] desc"
+    '“Belum dibayar” (open): table; where [Payment] = "Unpaid"; sorted by [Amount] desc'
   )
   expect(setup).toContain("- Contoh (")
 

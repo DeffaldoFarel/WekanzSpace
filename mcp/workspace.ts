@@ -22,13 +22,23 @@ import {
   type Page,
 } from "../src/lib/page-tree"
 import { allCachedPages, cachedPages, fetchAllPages } from "../src/lib/pages"
-import type { Column } from "../src/lib/table"
+import { BUTTON_ROW, type Column } from "../src/lib/table"
 import type { PageFormula, Reader, Tables } from "../src/lib/tables"
 
 /** Kesalahan yang bisa diperbaiki agen, jadi pesannya dibaca olehnya. */
 export class ToolError extends Error {}
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/**
+ * Tempat sebuah rumus berdiri: di baris `table`, atau di halaman bila kosong.
+ * `button` adalah tabel tombolnya, bila rumusnya berdiri di baris yang diubah
+ * tombol itu.
+ */
+export type Spot = { table?: string; button?: string }
+
+/** Agen kadang menyertakan tanda "=" seperti yang dibacanya. */
+export const bare = (source: string) => source.trim().replace(/^=(?!=)\s*/, "")
 
 /** Isi akun saat satu alat dipanggil. */
 export class Workspace {
@@ -43,17 +53,24 @@ export class Workspace {
   /** Selalu dari server, karena aplikasinya bisa sedang dipakai. */
   static async open() {
     await Promise.all([fetchAllPages(), fetchDatabases()])
-    return new Workspace()
+    return new Workspace(allCachedPages(), cachedPages(), cachedDatabases())
   }
 
-  private constructor() {
-    const all = allCachedPages()
-    this.pages = cachedPages()
+  private constructor(all: Page[], pages: Page[], databases: Database[]) {
+    this.pages = pages
     this.synced = all.filter((page) => page.synced)
-    this.databases = cachedDatabases()
+    this.databases = databases
     this.tables = getTables(this.databases, this.pages)
     this.byId = new Map(all.map((page) => [page.id, page]))
   }
+
+  /** Isi yang sama dengan tabel yang sudah diubah atau ditambah. */
+  draft = (databases: Database[], added: Page[]) =>
+    new Workspace(
+      [...this.synced, ...this.pages, ...added],
+      [...this.pages, ...added],
+      databases
+    )
 
   title = (id: string) => {
     const page = this.byId.get(id)
@@ -175,31 +192,42 @@ export class Workspace {
   editable = (source: string, labels: Map<string, string>) =>
     toEditable(this.tables.current(source), labels)
 
-  /** Rumus dari agen, dengan nama kolom di tempat ID-nya. */
-  compile(source: string, table?: string) {
-    const labels = this.labels(table)
-    let compiled: PageFormula
+  /** Nama kolom untuk rumus di `spot`, seperti yang dipakai aplikasinya. */
+  labelsAt({ table, button }: Spot) {
+    if (!table || !button) return this.labels(table)
+    const outside = this.tables.columns(button).map((c) => ({
+      ...c,
+      id: BUTTON_ROW + c.id,
+      name: `Button row.${c.name || "Untitled"}`,
+    }))
+    return this.labels(undefined, [...this.tables.columns(table), ...outside])
+  }
+
+  /** Rumus dari agen, dengan ID kolom di tempat namanya. */
+  store(source: string, spot: Spot): string {
     try {
-      const stored = toStored(source, labels)
-      compiled = table
-        ? this.tables.expression(table, stored)
-        : this.tables.pageFormula(stored, [])
+      return toStored(bare(source), this.labelsAt(spot))
     } catch (error) {
       if (!(error instanceof FormulaError)) throw error
-      compiled = { error: error.message, needs: [] }
+      throw new ToolError(`Formula error: ${error.message}`)
     }
+  }
+
+  compile(source: string, spot: Spot = {}) {
+    const stored = this.store(source, spot)
+    const compiled: PageFormula = this.tables.placed(spot, stored)
     const { formula, needs, error } = compiled
     if (!formula) throw new ToolError(`Formula error: ${error}`)
-    return { formula, needs }
+    return { formula, needs, stored }
   }
 
   /** Rumus yang memilih baris. */
-  condition(source: string, table: string) {
-    const compiled = this.compile(source, table)
+  condition(source: string, table: string, what = "“where”", button?: string) {
+    const compiled = this.compile(source, { table, button })
     const { type } = compiled.formula
     if (type === "checkbox") return compiled
     throw new ToolError(
-      `“where” needs to be true or false for each row, such as [Status] = "Done". This gives a ${type}.`
+      `${what} needs to be true or false for each row, such as [Status] = "Done". This gives a ${type}.`
     )
   }
 

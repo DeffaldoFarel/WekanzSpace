@@ -173,7 +173,7 @@ function fromMarkdown(space: Workspace, before: Blocks, source: string) {
 // ── Alat ─────────────────────────────────────────────────────────────────────
 
 const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v")
-function readIcon(icon: string) {
+export function readIcon(icon: string) {
   const text = icon.trim()
   if (text && !EMOJI.test(text)) {
     throw new ToolError(`The icon needs to be one emoji, not “${text}”.`)

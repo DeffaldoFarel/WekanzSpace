@@ -198,6 +198,17 @@ test("semua kecuali: isinya tidak terbaca dan tidak bisa diubah lewat alat mana 
       ["create_page", { title: "x", parent: id }],
       ["update_page", { page: ids.home, parent: id }],
       ["restore", { pages: [id] }],
+      ["create_table", { title: "x", parent: id, columns: [] }],
+      ["update_table", { table: id, remove: ["Amount"] }],
+      ["set_view", { table: id, type: "list" }],
+      ["check_formula", { formula: "1", table: id }],
+      [
+        "update_table",
+        {
+          table: ids.tasks,
+          add: [{ name: "x", type: "relation", relation: { table: id } }],
+        },
+      ],
     ] as const
     for (const [tool, input] of id === ids.bills ? [...all, ...rest] : all) {
       const answer = await call(tool, input)
@@ -214,6 +225,17 @@ test("semua kecuali: isinya tidak terbaca dan tidak bisa diubah lewat alat mana 
   })
   await ask("add_rows", { table: "Tugas", rows: [{ Name: "Sapu" }] })
   await ask("create_page", { title: "Di atas", markdown: "halo" })
+  await ask("create_table", {
+    title: "Tabel baru",
+    parent: ids.home,
+    columns: [
+      {
+        name: "Task",
+        type: "relation",
+        relation: { table: "Tugas", reverse: "New" },
+      },
+    ],
+  })
   await ask("edit_page", { page: ids.home, append: "akhir" })
   // Membuangnya akan ikut membuang halaman yang tidak terlihat.
   expect(await refused("trash", { pages: [ids.mixed] })).toContain(
@@ -249,6 +271,10 @@ test("hanya yang dipilih: selain itu tidak ada, dan tidak ada yang bisa keluar",
 
   const inside = "only add pages inside"
   expect(await refused("create_page", { title: "Baru" })).toContain(inside)
+  expect(
+    await refused("create_table", { title: "Baru", columns: [] })
+  ).toContain(inside)
+  await ask("create_table", { title: "Dalam", parent: ids.mixed, columns: [] })
   expect(
     await refused("update_page", { page: ids.nested, parent: "" })
   ).toContain(inside)

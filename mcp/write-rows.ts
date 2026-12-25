@@ -159,7 +159,11 @@ function changeLinks(
 
 // ── Menambah ─────────────────────────────────────────────────────────────────
 
-function findRowTemplate(space: Workspace, table: string, wanted: string) {
+export function findRowTemplate(
+  space: Workspace,
+  table: string,
+  wanted: string
+) {
   const templates = space.pages.filter(
     (page) => page.parent === table && page.template && !page.trashedAt
   )

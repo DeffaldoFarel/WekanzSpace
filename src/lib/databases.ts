@@ -20,6 +20,7 @@ import {
   cachedPages,
   createPage,
   deletePage,
+  fetchAllPages,
   pageCreated,
   queryClient,
   refreshPages,
@@ -27,7 +28,7 @@ import {
   startPage,
   usePages,
 } from "./pages"
-import { lastSibling, type Page } from "./page-tree"
+import { lastPosition, lastSibling, type Page } from "./page-tree"
 import {
   addColumn,
   changeColumn,
@@ -167,6 +168,28 @@ export async function createDatabase(
     await deletePage(page.id)
     return null
   }
+}
+
+/** Tabel baru dengan susunan yang sudah jadi: semuanya, atau tidak sama sekali. */
+export async function createTable(page: Page, config: DatabaseConfig) {
+  const { id, title, icon, parent } = page
+  if (parent) await pageCreated(parent)
+  const create = (collection: string, data: object): BatchRequest => ({
+    action: "create",
+    collection,
+    id,
+    data: { userId: userId(), ...data },
+  })
+  await inTransactions([
+    create("pages", {
+      title,
+      parent,
+      position: lastPosition(cachedPages(), parent),
+      ...(icon && { icon }),
+    }),
+    create("databases", { page: id, ...config }),
+  ])
+  await Promise.all([fetchAllPages(), fetchDatabases()])
 }
 
 export function updateDatabase(

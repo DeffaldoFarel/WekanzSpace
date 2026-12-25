@@ -128,7 +128,7 @@ Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, 
 - `undo` berlaku untuk 100 perubahan terakhir, selama servernya belum dijalankan ulang. Setelah itu masih ada riwayat halaman dan Trash. Sel yang sudah diubah lagi oleh pengguna tidak ikut dikembalikan.
 - Mengubah baris dengan syarat hanya menghitung dulu. Baru tersimpan setelah agen menyebutkan jumlah baris yang sama, paling banyak 200 baris.
 - Tombol yang bertanya dulu di aplikasi juga bertanya lewat agen. Tombol di tabel yang dikunci tetap berjalan, sama seperti di aplikasi.
-- Isian yang tidak cocok dengan kolomnya ditolak beserta pilihan yang ada. Agen belum bisa menambah pilihan baru; itu bagian tahap 5.
+- Isian yang tidak cocok dengan kolomnya ditolak beserta pilihan yang ada. Agen belum bisa menambah pilihan baru; itu lewat `update_table` di tahap 5.
 - BaseForge menerima 300 permintaan semenit dari satu kunci. Selebihnya ditunggu, jadi perubahan ratusan baris bisa memakan waktu sekitar semenit.
 
 **Yang sudah diuji** (`e2e/mcp-write.spec.ts` dan `e2e/live.spec.ts`)
@@ -138,9 +138,9 @@ Selesai bila: agen bisa mencatat pengingat, check-in kebiasaan, dan pembayaran, 
 - Halaman yang ditulis lagi oleh pengguna tidak tertimpa saat agen mengurungkan perubahannya.
 - 200 baris diubah lalu diurungkan, sampai melewati batas permintaan server. Ini dicoba sekali dengan tangan, tidak ikut di kedua berkas itu karena makan waktu semenit.
 
-### 4. Login dan pemasangan di VPS
+### 4. Login dan pemasangan di VPS ✅
 
-Kodenya selesai dan sudah diuji. BaseForge dan servernya sudah berjalan di VPS sejak 25 Desember 2026, di `https://space.wekanz.id/mcp`. Claude tersambung lewat claude.ai dan bisa membaca. Yang tersisa: mencobanya dari ponsel, dan memutusnya dari Settings.
+BaseForge dan servernya berjalan di VPS sejak 25 Desember 2026, di `https://space.wekanz.id/mcp`. Pemiliknya sudah mencoba membaca dan menulis lewat claude.ai, memakainya dari ponsel, dan memutusnya dari Settings.
 
 - Login dan izin lewat browser, meniru dashboard lama, dengan pilihan **hanya membaca** atau **membaca dan menulis**.
 - Pendaftaran aplikasi lewat CIMD, dan cara lama (DCR) sebagai cadangan karena sudah ditinggalkan di MCP 2026-07-28.
@@ -187,7 +187,9 @@ Selesai bila: Claude di web, desktop, dan ponsel bisa tersambung dengan akun mas
 5. Pasang `deploy/wekanzspace-mcp.service` dan `deploy/Caddyfile`. `/etc/caddy/Caddyfile` di VPS dikunci dengan `chattr +i`: buka dengan `chattr -i`, lalu kunci kembali.
 6. Di Claude, tambahkan konektor dengan alamat `https://space.wekanz.id/mcp`.
 
-### 5. Membangun (ukuran: besar)
+### 5. Membangun ✅
+
+Kodenya selesai dan sudah diuji di komputer ini. Server di VPS masih memakai versi tahap 4.
 
 | Alat | Kegunaan |
 | --- | --- |
@@ -197,6 +199,26 @@ Selesai bila: Claude di web, desktop, dan ponsel bisa tersambung dengan akun mas
 | `check_formula` | Memeriksa rumus dan menunjukkan salahnya sebelum disimpan |
 
 Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan biasa. Tahap ini juga yang membuat **migrasi ke akun asli** mudah diulang, karena agen bisa membaca dashboard lama dan menulis ke WekanzSpace tanpa skrip sementara.
+
+**Cara kerjanya**
+
+- Kolom, tampilan, dan tabel disebut dengan nama. Rumus dan syarat ditulis seperti di aplikasi, dan `read_table` menampilkan semuanya dalam bentuk yang sama.
+- Semua perubahan dicoba dulu di salinan susunannya, termasuk di tabel lain yang ikut berubah. Bila ada kolom, rumus, atau tombol yang akan rusak, tidak ada yang disimpan dan jawabannya menyebutkan apa yang salah.
+- Yang akan mengosongkan sel, misalnya membuang kolom atau mengganti jenisnya, hanya dihitung dulu. Baru tersimpan setelah agen menyebutkan jumlah sel yang sama.
+- `undo` mengembalikan susunannya, beserta isi kolom yang dibuang atau diganti jenisnya. Yang diubah pengguna setelah itu tetap.
+- Syarat sederhana disimpan sebagai filter biasa, jadi masih bisa diubah lewat pilihan di aplikasi. Selebihnya menjadi filter rumus.
+- Tabel yang dikunci tidak bisa diubah susunannya, juga lewat kolom balik dari tabel lain.
+
+**Yang masih lewat aplikasi:** baris yang berulang otomatis, tombol di tengah halaman, template baris, mengarahkan relasi ke tabel lain, dan mengganti jenis kolom yang isinya lebih dari 200 baris. Seperti di aplikasi, rumus di tengah tulisan yang memakai kolom yang dibuang tidak diperiksa lebih dulu.
+
+**Yang sudah diuji** (`e2e/mcp-build.spec.ts`, `e2e/mcp-limits.spec.ts`, dan `mcp/*.test.ts`)
+
+- Halaman seperti Finance dibuat dari nol hanya dengan alat ini: tagihan dan pembayaran yang saling terhubung, ringkasan, status, tombol **Pay**, grafik, pivot, dan total di tengah tulisan. Angka dan tombolnya diperiksa di browser.
+- Susunan tabel diubah lalu diurungkan, sementara pengguna mengganti nama kolom di antaranya.
+- Sekitar 30 permintaan yang salah ditolak, dan susunannya tidak berubah.
+- Agen yang dibatasi tidak bisa membuat, mengubah, atau menghubungkan tabel di luar batasnya.
+
+Pengujiannya memakai data contoh. Yang belum dicoba: model Claude membangun sendiri dari permintaan biasa.
 
 ### 6. Pelengkap (ukuran: kecil, bila dibutuhkan)
 

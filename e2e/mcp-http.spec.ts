@@ -74,7 +74,7 @@ test("login, memilih izin dan halaman, lalu agen menulis; Settings mencatatnya d
   )
   const tools = await app.use(answer)
 
-  expect((await tools.client.listTools()).tools).toHaveLength(16)
+  expect((await tools.client.listTools()).tools).toHaveLength(20)
   const list = await tools.ask("list_pages")
   expect(list).toContain("Rumah tangga")
   expect(list).not.toContain("Keuangan")

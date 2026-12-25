@@ -6,25 +6,34 @@ import { calculationsFor, showCalculation } from "../src/lib/summary"
 import {
   formatValue,
   isFilterGroup,
-  needsValue,
-  operatorsFor,
+  orderedColumns,
+  showsColumns,
   valueType,
   viewColumn,
+  visibleColumns,
   type Assignment,
   type Column,
   type Content,
   type FilterItem,
+  type Picked,
   type Rule,
   type Step,
   type View,
 } from "../src/lib/table"
-import { plural } from "../src/lib/utils"
-import type { Workspace } from "./workspace"
+import { filterFormula } from "./conditions"
+import type { Spot, Workspace } from "./workspace"
 
-// Susunan sebuah tabel sebagai kalimat pendek yang dibaca agen.
+// Susunan sebuah tabel sebagai kalimat pendek yang dibaca agen. Syarat dan
+// isiannya ditulis seperti yang diterima alat yang membangun tabel.
 
 /** Pilihan sebanyak ini cukup untuk mengenali polanya. */
 const MAX_OPTIONS = 60
+
+/** Hitungan menurut nama yang diterima alatnya. */
+const calculationName = (column: Column, id: string) =>
+  [showCalculation, ...calculationsFor(column)]
+    .find(([known]) => known === id)?.[1]
+    .toLowerCase()
 
 export class Describer {
   private readonly space: Workspace
@@ -40,77 +49,135 @@ export class Describer {
   }
 
   name = (id: string) => `[${this.labels.get(id) ?? "deleted column"}]`
-  private formula = (source: unknown) =>
-    this.space.editable(String(source), this.labels)
+  private formula = (source: unknown, spot?: Spot) =>
+    this.space.editable(
+      String(source),
+      spot ? this.space.labelsAt(spot) : this.labels
+    )
   private find = (id?: string) => this.columns.find((c) => c.id === id)
+  /** Nama kolom di tabel yang dibaca atau diisi tombol. */
+  private place = (spot?: Spot) =>
+    spot?.table
+      ? {
+          columns: this.space.tables.columns(spot.table),
+          labels: this.space.labels(spot.table),
+        }
+      : { columns: this.columns, labels: this.labels }
   private tableName = (id: string) =>
     `“${this.space.title(id) ?? "deleted table"}” (${id})`
 
-  filter = (item: FilterItem): string => {
-    if (isFilterGroup(item)) {
-      const word = item.match === "any" ? " or " : " and "
-      return `(${item.filters.map(this.filter).join(word)})`
+  filter = (item: FilterItem, spot?: Spot): string => {
+    if (isFilterGroup(item)) return `(${this.filters(item, spot)})`
+    if (item.formula !== undefined) {
+      const text = this.formula(item.formula, spot)
+      return / or | atau /i.test(text) ? `(${text})` : text
     }
-    if (item.formula !== undefined) return this.formula(item.formula)
-    const column = this.find(item.column)
+    const { columns, labels } = this.place(spot)
+    const column = columns.find((c) => c.id === item.column)
     if (!column) return "a deleted column"
-    const operator = operatorsFor(column).find(([id]) => id === item.operator)
-    const value = needsValue(item.operator)
-      ? ` ${formatValue(column, item.value) || "(not set)"}`
-      : ""
-    return `${this.name(column.id)} ${operator?.[1] ?? item.operator}${value}`
+    return filterFormula(column, `[${labels.get(column.id)}]`, item)
   }
 
-  private filters = ({ filters, match }: Pick<View, "filters" | "match">) =>
-    filters.map(this.filter).join(match === "any" ? " or " : " and ")
+  private filters = (
+    { filters, match }: Pick<View, "filters" | "match">,
+    spot?: Spot
+  ): string =>
+    filters
+      .map((item) => this.filter(item, spot))
+      .join(match === "any" ? " or " : " and ")
 
-  private content(column: Column | undefined, { kind, value }: Content) {
-    if (kind === "formula") return `= ${this.formula(value)}`
+  private content(
+    column: Column | undefined,
+    { kind, value }: Content,
+    spot?: Spot
+  ) {
+    if (kind === "formula") return `= ${this.formula(value, spot)}`
     if (kind === "today") {
       const days = Number(value) || 0
-      return days === 0
-        ? "today"
-        : `today ${days > 0 ? "+" : "−"} ${plural(Math.abs(days), "day")}`
+      return days === 0 ? "= today()" : `= adddays(today(), ${days})`
     }
     const text = column ? formatValue(column, value) : String(value ?? "")
-    return kind === "add" ? `its value + ${text}` : text || "empty"
+    if (kind === "add") return `= [${column?.name}] + ${String(value)}`
+    return text || "empty"
   }
 
-  private fill = (values: Assignment[]) =>
-    values
-      .map(
-        (v) =>
-          `${this.name(v.column)} to ${this.content(this.find(v.column), v)}`
-      )
+  private fill = (values: Assignment[], spot?: Spot) => {
+    const { columns, labels } = this.place(spot)
+    return values
+      .map((v) => {
+        const column = columns.find((c) => c.id === v.column)
+        return `[${labels.get(v.column) ?? "deleted column"}] to ${this.content(column, v, spot)}`
+      })
       .join(", ")
+  }
 
   private step = (step: Step): string => {
-    const at = (table?: string) =>
-      table && table !== this.table ? ` in ${this.tableName(table)}` : ""
+    const rows = ({ table, filters = [], match }: Picked) => {
+      if (!table) return "this row"
+      const place = table === this.table ? "this table" : this.tableName(table)
+      const which =
+        filters.length > 0
+          ? ` where ${this.filters({ filters, match }, { table, button: this.table })}`
+          : ""
+      return `${which ? "rows" : "all rows"} of ${place}${which}`
+    }
     switch (step.kind) {
       case "fill":
         return `set ${this.fill(step.values)}`
-      case "add":
-        return `add a row${at(step.table) || " to this table"}`
+      case "add": {
+        const { table, values, link, template, open } = step
+        // Isiannya milik tabel tujuan, tetapi rumusnya membaca baris tombolnya.
+        const { columns, labels } = this.place({ table })
+        const filled = values.map((v) => {
+          const column = columns.find((c) => c.id === v.column)
+          return `[${labels.get(v.column) ?? "deleted column"}] = ${this.content(column, v).replace(/^= /, "")}`
+        })
+        return [
+          `add a row ${table === this.table ? "to this table" : `in ${this.tableName(table)}`}`,
+          link && `linked through ${this.name(link)}`,
+          template &&
+            `from the template “${this.space.title(template) ?? "deleted"}”`,
+          filled.length > 0 && `with ${filled.join(", ")}`,
+          open && "and open it",
+        ]
+          .filter(Boolean)
+          .join(" ")
+      }
       case "change":
-        return `change matching rows${at(step.table)}`
+        return `change ${rows(step)}: set ${this.fill(step.values, { table: step.table, button: this.table })}${step.orAdd ? ", or add a row when none matches" : ""}`
       case "duplicate":
-        return `duplicate rows${at(step.table)}`
+        return `duplicate ${rows(step)}`
       case "delete":
-        return `move rows to the Trash${at(step.table)}`
-      case "push":
-        return `press another button${at(step.table)}`
+        return `move ${rows(step)} to the Trash`
+      case "push": {
+        const button = this.space.tables
+          .columns(step.table ?? this.table)
+          .find((c) => c.id === step.button)
+        return `press [${button?.name ?? "deleted button"}] in ${rows(step)}`
+      }
       case "show":
-        return `open a row${at(step.table)}`
+        return `open ${step.table ? `the first of ${rows(step)}` : "this row"}`
       case "export":
-        return `download rows${at(step.table)}`
+        return `download ${rows(step)}`
       case "open":
-        return "open a link"
+        return `open the link ${step.column ? `in ${this.name(step.column)}` : step.formula ? `= ${this.formula(step.formula)}` : step.url}`
       case "copy":
-        return "copy text"
+        return `copy ${this.content(undefined, step.content)}`
       default:
         return step.kind
     }
+  }
+
+  private look({ look }: Column): string[] {
+    if (!look) return []
+    const { icon, color, size, label, confirm, disabled, message } = look
+    return [
+      [icon, color, size].filter(Boolean).join(" "),
+      label && `labeled = ${this.formula(label)}`,
+      disabled && `off when ${this.formula(disabled)}`,
+      confirm !== undefined && `asks first${confirm ? `: “${confirm}”` : ""}`,
+      message && `then says ${this.content(undefined, message)}`,
+    ].filter((part): part is string => Boolean(part))
   }
 
   /** Jenis kolom beserta yang perlu diketahui untuk membacanya. */
@@ -127,12 +194,13 @@ export class Describer {
       const when = REMINDER_DAYS.find(([days]) => days === reminder.days)?.[1]
       const { unless } = reminder
       const stop = unless
-        ? `, until ${this.name(unless.column)} is ${this.content(this.find(unless.column), { kind: "set", value: unless.value })}`
+        ? `, until ${this.filter({ id: "", operator: "is", ...unless })}`
         : ""
       parts.push(
         `reminds ${when?.toLowerCase() ?? `${reminder.days} days before`}${stop}`
       )
     }
+    parts.push(...this.look(column))
     if (error) parts.push(`broken: ${error}`)
     return `- ${this.name(column.id)}: ${parts.join("; ")}`
   }
@@ -163,10 +231,8 @@ export class Describer {
           target &&
           this.space.tables.columns(target).find((c) => c.id === rollup?.column)
         if (!source) return "rollup"
-        const label = [showCalculation, ...calculationsFor(source)].find(
-          ([id]) => id === rollup!.calculation
-        )?.[1]
-        return `${label ?? "calculation"} of ${source.name} over ${this.name(rollup!.relation)}`
+        const label = calculationName(source, rollup!.calculation)
+        return `rollup: ${label ?? "calculation"} of ${source.name} over ${this.name(rollup!.relation)}`
       }
       case "formula":
         return `${valueType(column)} formula = ${this.formula(column.formula ?? "")}`
@@ -206,7 +272,46 @@ export class Describer {
       )
       parts.push(`sorted by ${sorts.join(", ")}`)
     }
+    parts.push(...this.display(view))
     return `- “${view.name || "Untitled"}” (${view.id}): ${[view.type, ...parts].join("; ")}`
+  }
+
+  /** Yang tidak memengaruhi baris mana yang tampil. */
+  private display(view: View): string[] {
+    const { columns } = this
+    const parts: string[] = []
+    const { nest, dependency, calculations = {}, colors = [], form } = view
+    if (nest) parts.push(`sub-items through ${this.name(nest)}`)
+    if (dependency) parts.push(`depends on ${this.name(dependency.column)}`)
+    const totals = Object.entries(calculations).flatMap(([id, wanted]) => {
+      const column = this.find(id)
+      const name = column && calculationName(column, wanted)
+      return name && view.type === "table" ? `${this.name(id)} ${name}` : []
+    })
+    if (totals.length > 0) parts.push(`totals: ${totals.join(", ")}`)
+    for (const { when, color, column } of colors) {
+      parts.push(
+        `${color}${column ? ` ${this.name(column)}` : ""} when ${this.filter(when)}`
+      )
+    }
+    if (form?.required?.length) {
+      parts.push(`required: ${form.required.map(this.name).join(", ")}`)
+    }
+    if (showsColumns(view) && view.hidden?.length) {
+      const ordered = orderedColumns(columns, view.order)
+      const shown = visibleColumns(ordered, view.hidden)
+      const hidden = ordered.filter((c) => !shown.includes(c))
+      const names = (list: Column[]) =>
+        list.map((c) => this.name(c.id)).join(", ")
+      if (hidden.length > 0) {
+        parts.push(
+          hidden.length < shown.length
+            ? `hides ${names(hidden)}`
+            : `shows ${names(shown)}`
+        )
+      }
+    }
+    return parts
   }
 
   rule = ({ when, then }: Rule) =>
