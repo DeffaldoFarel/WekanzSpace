@@ -166,13 +166,13 @@ test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
   await page.getByLabel("Calculation").selectOption({ label: "Average" })
   await page.keyboard.press("Escape")
   const average = page.getByRole("region", { name: "Average Harga" })
-  await expect(average).toContainText("33.3333")
+  await expect(average).toContainText(/33\.33(?!\d)/)
   await page.getByRole("button", { name: "Search this table" }).click()
   await page.keyboard.type("beras")
   await expect(average).toContainText("60")
   await expectSaved(page)
   await page.reload()
-  await expect(average).toContainText("33.3333")
+  await expect(average).toContainText(/33\.33(?!\d)/)
 })
 
 test("halaman ringkasan menggabungkan grafik dan tabel", async ({ page }) => {
