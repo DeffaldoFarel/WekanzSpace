@@ -17,6 +17,7 @@ import {
   signIn,
   test,
   openOption,
+  trashRow,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -249,7 +250,7 @@ test("tampilan daftar dan galeri", async ({ page }) => {
   // Menarik kartu tidak membuka halamannya.
   await expect(titleBox(page)).toHaveValue("Buku")
   await items.nth(0).hover()
-  await page.getByRole("button", { name: "Delete Dua" }).click()
+  await trashRow(page, "Dua")
   await expect(items).toHaveCount(2)
   await expectSaved(page)
   await page.reload()

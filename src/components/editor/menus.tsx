@@ -41,7 +41,8 @@ export function SlashMenu({
               move: onMove,
               linkPage: () => setLinking(true),
               newFromTemplate: () => setTemplating(true),
-            }),
+              // Satu baris per pilihan, supaya lebih banyak yang terlihat.
+            }).map((item) => ({ ...item, size: "small" as const })),
             query
           )
         }

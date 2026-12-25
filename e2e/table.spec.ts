@@ -16,6 +16,7 @@ import {
   test,
   openOption,
   withoutLive,
+  trashRow,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -239,7 +240,7 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await expect(headers).toHaveText(["Name", "Date"])
 
   await cell(page, "Name", "Pertama").hover()
-  await page.getByRole("button", { name: "Delete Pertama" }).click()
+  await trashRow(page, "Pertama")
   await expect(page.getByText("0 rows")).toBeVisible()
   await page.getByRole("button", { name: "Undo" }).click()
   await expect(rowNames(page)).toHaveText(["Pertama"])

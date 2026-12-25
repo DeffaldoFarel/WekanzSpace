@@ -205,7 +205,8 @@ function PageView({
     <CurrentPageContext value={page.id}>
       <header
         className={cn(
-          "sticky top-0 z-10 flex h-11 items-center gap-1.5 bg-background/95 px-4 text-xs text-muted-foreground group-data-[sidebar=closed]/main:pl-12",
+          // Di atas gagang blok, yang ikut bergulir bersama tulisannya.
+          "sticky top-0 z-30 flex h-11 items-center gap-1.5 bg-background px-4 text-xs text-muted-foreground group-data-[sidebar=closed]/main:pl-12",
           isPanel && "px-2"
         )}
       >
@@ -306,6 +307,8 @@ function PageView({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <PageActions page={page} />
+              {!database && <PageViewMenu page={page} />}
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
                 disabled={rowLocked}
@@ -316,7 +319,6 @@ function PageView({
               </DropdownMenuItem>
               {!database && (
                 <>
-                  <PageViewMenu page={page} />
                   <DropdownMenuSeparator />
                   <div className="px-2 py-1.5 text-xs text-muted-foreground tabular-nums">
                     <p>{describeCount(count)}</p>

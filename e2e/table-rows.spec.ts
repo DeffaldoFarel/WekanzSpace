@@ -16,6 +16,7 @@ import {
   signIn,
   test,
   openOption,
+  trashRow,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -242,7 +243,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
     .click()
   await expect(cell(page, "Status", "Kosong")).not.toHaveText("Done")
   await cell(page, "Name", "Kosong").hover()
-  await page.getByRole("button", { name: "Delete Kosong" }).click()
+  await trashRow(page, "Kosong")
   await expect(rowNames(page)).toHaveText(["Dapur"])
 
   await cell(page, "Tambah", "Dapur").click()

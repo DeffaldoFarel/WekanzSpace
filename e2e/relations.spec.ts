@@ -14,6 +14,7 @@ import {
   signIn,
   test,
   openOption,
+  trashRow,
 } from "./helpers"
 
 async function openDialog(page: Page, type: "Relasi" | "Ringkasan" | "Rumus") {
@@ -127,7 +128,7 @@ test("proyek menampilkan kemajuan tugasnya", async ({ page }) => {
   // Tugas yang dihapus tidak ikut dihitung, dan kembali saat dipulihkan.
   await openPage(page, "Tugas")
   await cell(page, "Name", "Cat").hover()
-  await page.getByRole("button", { name: "Delete Cat" }).click()
+  await trashRow(page, "Cat")
   await openPage(page, "Proyek")
   await expect(cell(page, "Tugas", "Rumah")).toHaveText("Atap")
 

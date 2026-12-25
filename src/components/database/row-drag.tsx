@@ -21,6 +21,8 @@ import { resolveDrop, type Page } from "@/lib/page-tree"
 import type { Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { RowTitle, rowName } from "./cards"
+import { RowMenu } from "./row-menu"
+import { useTableLock } from "./table-lock"
 
 export type Drop = { id: string; after: boolean }
 type RowOrder = {
@@ -196,10 +198,24 @@ export const RowDropLine = ({ side }: { side: "before" | "after" | null }) =>
     />
   )
 
-/** Pegangan di kiri baris: ditarik, atau digeser dengan panah atas dan bawah. */
-export function RowGrip({ row, className }: { row: Row; className?: string }) {
+/**
+ * Pegangan di kiri baris: ditarik, atau digeser dengan panah atas dan bawah.
+ * Menekannya membuka menu barisnya, juga saat urutannya tidak bisa diubah.
+ */
+export function RowGrip({
+  row,
+  onSelect,
+  className,
+}: {
+  row: Row
+  /** Mencentang barisnya, bila tampilannya punya kotak centang. */
+  onSelect?: () => void
+  className?: string
+}) {
   const { setDragRef, listeners, move } = useRowDrag(row.page.id)
   const button = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const locked = useTableLock().rows
   const { position } = row.page
   const refocus = useRef(false)
   // Elemen yang dipindahkan di halaman kehilangan fokusnya.
@@ -208,29 +224,44 @@ export function RowGrip({ row, className }: { row: Row; className?: string }) {
     refocus.current = false
   }, [position])
 
-  if (!move) return null
+  if (locked) return null
   return (
-    <button
-      ref={(element) => {
-        button.current = element
-        setDragRef(element)
-      }}
-      type="button"
-      {...listeners}
-      aria-label={`Move ${rowName(row)}`}
-      title="Drag to move, or press the up and down arrow keys"
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-        event.preventDefault()
-        refocus.current = true
-        move(row.page.id, event.key === "ArrowUp" ? -1 : 1)
-      }}
-      className={cn(
-        "flex w-5 cursor-grab items-center justify-center text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:opacity-100",
-        className
+    <>
+      <button
+        ref={(element) => {
+          button.current = element
+          setDragRef(element)
+        }}
+        type="button"
+        {...listeners}
+        aria-label={`${move ? "Move" : "Actions for"} ${rowName(row)}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={move ? "Drag to move, click for actions" : "Row actions"}
+        onClick={() => setOpen(true)}
+        onKeyDown={(event) => {
+          if (!move) return
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+          event.preventDefault()
+          refocus.current = true
+          move(row.page.id, event.key === "ArrowUp" ? -1 : 1)
+        }}
+        className={cn(
+          "flex w-5 items-center justify-center text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:opacity-100",
+          move && "cursor-grab",
+          className
+        )}
+      >
+        <GripVerticalIcon className="size-3.5" />
+      </button>
+      {open && (
+        <RowMenu
+          row={row}
+          anchor={button}
+          onClose={() => setOpen(false)}
+          onSelect={onSelect}
+        />
       )}
-    >
-      <GripVerticalIcon className="size-3.5" />
-    </button>
+    </>
   )
 }

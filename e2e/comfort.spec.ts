@@ -140,7 +140,7 @@ test("sub-halaman dari menu / dan dari @", async ({ page }) => {
   const url = await createPage(page, "Induk", "Isi")
   await page.keyboard.press("Enter")
   await page.keyboard.type("/page")
-  await choose(page, /^Page.*sub-page/i)
+  await choose(page, /^Page$/)
   await expect(page).not.toHaveURL(url)
   await expect(titleBox(page)).toBeFocused()
   await page.keyboard.type("Anak satu")

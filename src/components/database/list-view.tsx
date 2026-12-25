@@ -1,5 +1,5 @@
-import { memo, useState } from "react"
-import { Trash2Icon } from "lucide-react"
+import { memo, useRef, useState } from "react"
+import { EllipsisIcon } from "lucide-react"
 import { PageIcon } from "@/components/page-icon"
 import { CoverImage } from "@/components/page-look"
 import { RowLink } from "@/components/row-link"
@@ -10,7 +10,7 @@ import { isImage } from "@/lib/file-ref"
 import { getValue, type Column, type OptionColor, type Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { tintColors } from "./cell-class"
-import { AddRowButton, CardValues, RowTitle, rowName, trashRow } from "./cards"
+import { AddRowButton, CardValues, RowTitle, rowName } from "./cards"
 import {
   RowDropLine,
   RowGrip,
@@ -18,6 +18,7 @@ import {
   useRowDrag,
   useRowDrop,
 } from "./row-drag"
+import { RowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
@@ -39,7 +40,9 @@ export function ListView({
 }: Props & { tiles?: boolean }) {
   const { columns, rows, paint, onAdd } = props
   const [limit, setLimit] = useState(PAGE_SIZE)
-  const Item = tiles ? Tile : ListRow
+  // Tanpa satu gambar pun, kotak gambarnya hanya ruang kosong.
+  const pictured =
+    tiles && rows.some((row) => coverOf(row, columns) || row.page.icon)
   return (
     <>
       <RowOrderArea {...props} tiles={tiles}>
@@ -50,14 +53,14 @@ export function ListView({
               : "-ml-5 py-1 pl-5"
           )}
         >
-          {rows.slice(0, limit).map((row) => (
-            <Item
-              key={row.page.id}
-              row={row}
-              columns={columns}
-              tint={paint(row)?.[""]}
-            />
-          ))}
+          {rows.slice(0, limit).map((row) => {
+            const item = { row, columns, tint: paint(row)?.[""] }
+            return tiles ? (
+              <Tile key={row.page.id} {...item} pictured={pictured} />
+            ) : (
+              <ListRow key={row.page.id} {...item} />
+            )
+          })}
         </ul>
       </RowOrderArea>
       {onAdd && (
@@ -83,22 +86,30 @@ export function ListView({
   )
 }
 
-function TrashButton({ row, className }: { row: Row; className: string }) {
+/** Menu kartu galeri, yang tidak punya pegangan. */
+function TileMenu({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   if (useTableLock().rows) return null
   return (
-    <Button
-      variant="outline"
-      size="icon-xs"
-      aria-label={`Delete ${rowName(row)}`}
-      title="Move to Trash"
-      className={cn(
-        "absolute bg-background opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 dark:bg-background pointer-coarse:opacity-100",
-        className
+    <>
+      <Button
+        ref={button}
+        variant="outline"
+        size="icon-xs"
+        aria-label={`Actions for ${rowName(row)}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Row actions"
+        className="absolute top-1.5 right-1.5 bg-background opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 dark:bg-background pointer-coarse:opacity-100"
+        onClick={() => setOpen(true)}
+      >
+        <EllipsisIcon />
+      </Button>
+      {open && (
+        <RowMenu row={row} anchor={button} onClose={() => setOpen(false)} />
       )}
-      onClick={() => void trashRow(row.page)}
-    >
-      <Trash2Icon />
-    </Button>
+    </>
   )
 }
 
@@ -109,6 +120,7 @@ const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
   return (
     <li
       ref={setDropRef}
+      data-tinted={tint}
       className={cn("group/row relative", isDragging && "opacity-40")}
     >
       <RowDropLine side={side} />
@@ -116,7 +128,7 @@ const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
       <RowLink
         id={row.page.id}
         className={cn(
-          "flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-1.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:pr-9",
+          "flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-1.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
           tint ? cn("bg-(--tint)", tintColors[tint]) : "hover:bg-muted/60"
         )}
       >
@@ -126,19 +138,27 @@ const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
         </span>
         <CardValues row={row} columns={shownColumns(columns)} inline />
       </RowLink>
-      <TrashButton row={row} className="top-1.5 right-1.5" />
     </li>
   )
 })
 
-const Tile = memo(function Tile({ row, columns, tint }: ItemProps) {
+const Tile = memo(function Tile({
+  row,
+  columns,
+  tint,
+  pictured,
+}: ItemProps & {
+  /** Semua kartu punya ruang gambar, supaya judulnya sejajar. */
+  pictured: boolean
+}) {
   const { setDropRef, side, isDragging } = useRowDrop(row.page.id)
   const { setDragRef, listeners } = useRowDrag(row.page.id)
   const { icon } = row.page
-  const cover = row.page.cover || firstImage(row, columns)
+  const cover = coverOf(row, columns)
   return (
     <li
       ref={setDropRef}
+      data-tinted={tint}
       className={cn("group/row relative", isDragging && "opacity-40")}
     >
       {side && (
@@ -158,9 +178,11 @@ const Tile = memo(function Tile({ row, columns, tint }: ItemProps) {
           tint && cn("bg-(--tint)", tintColors[tint])
         )}
       >
-        <span className="flex h-28 shrink-0 items-center justify-center border-b bg-muted/60 text-4xl">
-          {cover ? <CoverImage cover={cover} /> : icon}
-        </span>
+        {pictured && (
+          <span className="flex h-28 shrink-0 items-center justify-center border-b bg-muted/60 text-4xl">
+            {cover ? <CoverImage cover={cover} /> : icon}
+          </span>
+        )}
         <span className="block p-2.5">
           <span className="block text-sm font-medium wrap-break-word">
             <RowTitle row={row} />
@@ -168,13 +190,14 @@ const Tile = memo(function Tile({ row, columns, tint }: ItemProps) {
           <CardValues row={row} columns={shownColumns(columns)} />
         </span>
       </RowLink>
-      <TrashButton row={row} className="top-1.5 right-1.5" />
+      <TileMenu row={row} />
     </li>
   )
 })
 
 /** Baris tanpa sampul memakai gambar pertama di kolom filenya. */
-const firstImage = (row: Row, columns: Column[]) =>
+const coverOf = (row: Row, columns: Column[]) =>
+  row.page.cover ||
   columns
     .filter((column) => column.type === "file")
     .flatMap((column) => (getValue(row, column) ?? []) as string[])

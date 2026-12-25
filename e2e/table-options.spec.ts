@@ -206,9 +206,9 @@ test("tabel yang dikunci menjaga susunannya, lalu juga isinya", async ({
     page.getByText("This table is locked, so its rows can’t be changed.")
   ).toBeVisible()
   await expect(cell(page, "Name", "Telur")).toBeVisible()
-  await expect(block.getByRole("button", { name: "Delete Telur" })).toHaveCount(
-    0
-  )
+  await expect(
+    block.getByRole("button", { name: /^(Move|Actions for) Telur$/ })
+  ).toHaveCount(0)
   await expectSaved(page)
   await page.reload()
   await cell(page, "Name", "Telur").hover()

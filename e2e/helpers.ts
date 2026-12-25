@@ -307,3 +307,11 @@ export async function makeKey(email: string, scope: "read" | "write") {
   )
   return { baseUrl: API, projectId: id, key: key as string }
 }
+
+/** Pindahkan baris ke Trash dari menu pegangan atau kartunya. */
+export async function trashRow(page: Page, name: string) {
+  await page
+    .getByRole("button", { name: new RegExp(`^(Move|Actions for) ${name}$`) })
+    .click()
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click()
+}

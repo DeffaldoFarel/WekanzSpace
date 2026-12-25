@@ -157,7 +157,7 @@ function Workspace() {
             <div className="px-2 pb-2">
               <SidebarButton onClick={() => setSearching(true)}>
                 <SearchIcon /> Search
-                <kbd className="ml-auto font-sans text-muted-foreground">
+                <kbd className="ml-auto font-sans text-muted-foreground pointer-coarse:hidden">
                   {isMac ? "⌘K" : "Ctrl K"}
                 </kbd>
               </SidebarButton>
@@ -212,7 +212,7 @@ function Workspace() {
             variant="ghost"
             size="icon-sm"
             aria-label="Open sidebar"
-            className="absolute top-2 left-2 z-20"
+            className="absolute top-2 left-2 z-40"
             onClick={() => setSidebar(true)}
           >
             <PanelLeftIcon />

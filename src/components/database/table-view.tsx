@@ -1,10 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import {
-  ChevronRightIcon,
-  PanelRightOpenIcon,
-  PlusIcon,
-  Trash2Icon,
-} from "lucide-react"
+import { ChevronRightIcon, PanelRightOpenIcon, PlusIcon } from "lucide-react"
 import { RowLink } from "@/components/row-link"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -37,6 +32,7 @@ import {
   placeColumn,
   sameValue,
   showsPart,
+  valueType,
   type Column,
   type ColumnType,
   type Row,
@@ -50,7 +46,7 @@ import { tintColors } from "./cell-class"
 import { Cell, InputCell } from "./cells"
 import { ColumnHead, ColumnOrderArea } from "./column-drag"
 import { AddColumnButton, ColumnHeader } from "./column-header"
-import { AddRowButton, trashRow } from "./cards"
+import { AddRowButton } from "./cards"
 import { OptionTag } from "./option-tag"
 import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
@@ -88,7 +84,17 @@ const defaultWidths: Record<ColumnType, number> = {
 const rowsIn = (items: TableItem[]) =>
   items.flatMap((item) => ("row" in item ? [item.row] : []))
 
-const widthOf = (column: Column) => column.width ?? defaultWidths[column.type]
+/** Di layar ponsel nama barisnya disempitkan, supaya kolom lain ikut terlihat. */
+const compact = window.matchMedia("(max-width: 640px)")
+const widthOf = (column: Column) =>
+  column.width ??
+  (column.type === "title" && compact.matches
+    ? 180
+    : defaultWidths[column.type])
+
+/** Angka rata kanan, supaya satuannya sejajar dari baris ke baris. */
+const isNumber = (column: Column) =>
+  column.format?.style !== "rating" && valueType(column) === "number"
 const totalWidth = (columns: Column[]) =>
   columns.reduce((sum, column) => sum + widthOf(column), 0)
 
@@ -352,7 +358,7 @@ export function TableView({
           ref={area}
           className={cn(
             "-ml-5 overflow-x-auto pl-5",
-            selectable && "sm:-ml-12"
+            selectable && "sm:-ml-12 pointer-coarse:pl-0"
           )}
           style={
             frozen > 0
@@ -701,8 +707,9 @@ const SelectBox = ({
     checked={checked}
     onCheckedChange={onChange}
     className={cn(
-      "mx-auto after:-inset-x-1.5 focus-visible:opacity-100 pointer-coarse:opacity-100",
-      !shown && "opacity-0",
+      "mx-auto after:-inset-x-1.5 focus-visible:opacity-100",
+      // Di layar sentuh barisnya dicentang dari menunya.
+      !shown && "opacity-0 pointer-coarse:hidden",
       className
     )}
   />
@@ -839,11 +846,11 @@ const TableRow = memo(function TableRow({
 }: RowProps) {
   const name = page.title || "Untitled"
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
-  const lock = useTableLock()
   return (
     <tr
       ref={setDropRef}
       data-row={page.id}
+      data-tinted={tints?.[""]}
       aria-selected={selectable ? selected : undefined}
       className={cn(
         "group/row relative",
@@ -877,6 +884,7 @@ const TableRow = memo(function TableRow({
             key={column.id}
             data-column={column.id}
             data-picked={picked || undefined}
+            data-tinted={tints?.[column.id]}
             data-name={column.type === "title" ? "" : undefined}
             style={pin.style}
             className={cn(
@@ -884,6 +892,8 @@ const TableRow = memo(function TableRow({
               // Isi selnya hanya bisa setinggi barisnya bila tingginya ditulis.
               lines !== 1 && "h-px",
               pin.className ?? cellLayers,
+              isNumber(column) &&
+                "[&>[data-cell]]:justify-end [&>input]:text-right",
               tints?.[column.id] && tintColors[tints[column.id]],
               picked &&
                 "[--pick:color-mix(in_oklab,var(--color-blue-500)_16%,transparent)]",
@@ -906,16 +916,23 @@ const TableRow = memo(function TableRow({
               <div
                 className={cn(
                   "relative flex",
-                  openButton && "pr-7",
+                  openButton ? "pr-7" : "pointer-coarse:pr-8",
                   lines === 1 ? "items-center" : "h-full items-start"
                 )}
                 style={{ paddingLeft: depth * 20 || undefined }}
               >
                 <RowGrip
                   row={{ page, values }}
+                  onSelect={
+                    selectable ? () => onSelect(page.id, true) : undefined
+                  }
                   className={cn(
                     "absolute inset-y-0",
-                    selectable ? "-left-12" : "-left-5"
+                    selectable
+                      ? // Di layar sentuh pegangannya menempati ruang centang.
+                        "-left-12 pointer-coarse:-left-7 pointer-coarse:w-7"
+                      : "-left-5",
+                    selecting && "pointer-coarse:hidden"
                   )}
                 />
                 {nested && (
@@ -979,18 +996,6 @@ const TableRow = memo(function TableRow({
                   >
                     <PanelRightOpenIcon />
                   </RowLink>
-                  {!lock.rows && (
-                    <Button
-                      variant="outline"
-                      size="icon-xs"
-                      aria-label={`Delete ${name}`}
-                      title="Move to Trash"
-                      className={rowAction}
-                      onClick={() => void trashRow(page)}
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  )}
                 </div>
               </div>
             ) : column.type === "button" ? (

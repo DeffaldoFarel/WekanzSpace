@@ -16,6 +16,7 @@ import {
   signIn,
   test,
   openOption,
+  trashRow,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -338,7 +339,7 @@ test("baris baru langsung bisa diketik walau servernya lambat", async ({
   await page.keyboard.type("Salah")
   await page.keyboard.press("Enter")
   await cell(page, "Name", "Salah").hover()
-  await page.getByRole("button", { name: "Delete Salah" }).click()
+  await trashRow(page, "Salah")
   await add("New row")
   await page.keyboard.type("Dibuka")
   await page.keyboard.press("Enter")
