@@ -116,6 +116,8 @@ type ValueProps = {
   assignment: Pick<Assignment, "kind" | "value">
   /** Angka boleh ditambahkan ke isi yang sudah ada. */
   additive?: boolean
+  /** Untuk isian teks yang bukan kolom; kosongnya bukan "dikosongkan". */
+  placeholder?: string
   onChange: (change: Partial<Pick<Assignment, "kind" | "value">>) => void
 }
 
@@ -170,6 +172,7 @@ function PlainValue({
   column,
   assignment: { kind, value },
   additive = true,
+  placeholder,
   onChange,
 }: ValueProps) {
   const number = (text: string) => (text === "" ? null : Number(text))
@@ -280,11 +283,12 @@ function PlainValue({
         maxLength={500}
         aria-label="Value"
         placeholder={
-          column.format?.style === "duration"
+          placeholder ??
+          (column.format?.style === "duration"
             ? "minutes"
             : kind === "set"
               ? "(clear)"
-              : "0"
+              : "0")
         }
         className="h-7 min-w-0 flex-1"
         defaultValue={value === null ? "" : String(value)}

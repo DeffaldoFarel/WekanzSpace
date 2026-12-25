@@ -162,6 +162,8 @@ export type Step =
 /** Tampilan tombol dan kapan ia boleh ditekan. */
 export type ButtonLook = {
   icon?: string
+  /** Kosong berarti sedang. */
+  size?: "small" | "large"
   color?: OptionColor
   /** Rumus tulisannya, menggantikan nama tombolnya. */
   label?: string
@@ -169,6 +171,8 @@ export type ButtonLook = {
   confirm?: string
   /** Rumus; tombolnya mati selama hasilnya benar. */
   disabled?: string
+  /** Muncul setelah berhasil, menggantikan laporan yang biasa. */
+  message?: Content
 }
 /** Tampilannya dihitung lebih dulu, karena memakai rumus. */
 export const hasFormulaLook = ({ look }: Pick<Column, "look">) =>
@@ -1330,6 +1334,9 @@ export const mapLook = (look: ButtonLook, change: FormulaChange) => ({
   ...look,
   ...(look.label && { label: change(look.label) }),
   ...(look.disabled && { disabled: change(look.disabled) }),
+  ...(look.message?.kind === "formula" && {
+    message: { ...look.message, value: change(String(look.message.value)) },
+  }),
 })
 
 /**

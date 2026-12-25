@@ -20,6 +20,21 @@ import type { RowPlace } from "@/lib/tables"
 import { cn } from "@/lib/utils"
 import { optionColors } from "./cell-class"
 
+type Sizes = Record<
+  NonNullable<ButtonLook["size"]> | "medium",
+  Pick<React.ComponentProps<typeof Button>, "size"> & { className?: string }
+>
+const PAGE_SIZES: Sizes = {
+  small: { size: "xs" },
+  medium: { size: "default" },
+  large: { size: "lg", className: "h-11 px-4 text-sm" },
+}
+const ROW_SIZES: Sizes = {
+  small: { size: "xs", className: "h-5 px-1.5 text-[0.6875rem]" },
+  medium: { size: "xs" },
+  large: { size: "default" },
+}
+
 const report = (error: unknown) => {
   toast.error(errorMessage(error))
 }
@@ -62,7 +77,7 @@ export function RunButton({
   hint,
   onEdit,
   onPress,
-  className,
+  inRow = false,
   ...props
 }: {
   /** Pengenal tombolnya, lihat pressButton. */
@@ -79,20 +94,22 @@ export function RunButton({
   onEdit?: () => void
   /** Menggantikan langkahnya, untuk tombol yang belum diatur. */
   onPress?: () => void
-} & Pick<
-  React.ComponentProps<typeof Button>,
-  "size" | "disabled" | "className" | "aria-label"
->) {
+  /** Di sel tabel, tempatnya lebih sempit. */
+  inRow?: boolean
+} & Pick<React.ComponentProps<typeof Button>, "disabled" | "aria-label">) {
   const navigate = useNavigate()
   const openRow = useOpenRow()
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
+  const { size, className } = (inRow ? ROW_SIZES : PAGE_SIZES)[
+    look.size ?? "medium"
+  ]
 
   const run = async () => {
     if (busy) return
     setBusy(true)
     try {
-      const pressed = await pressButton(place(), steps, id)
+      const pressed = await pressButton(place(), { id, steps, look })
       showResult(pressed, openRow)
       const { row, page } = pressed.open ?? {}
       if (row) await openRow(row)
@@ -117,6 +134,7 @@ export function RunButton({
       >
         <Button
           variant="outline"
+          size={size}
           aria-busy={busy}
           {...props}
           disabled={props.disabled || problem !== undefined}

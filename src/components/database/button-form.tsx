@@ -306,6 +306,8 @@ export function ButtonForm({
   )
 }
 
+const MESSAGE: Column = { id: "", name: "Message", type: "text" }
+
 const tidy = (look: ButtonLook): ButtonLook =>
   Object.fromEntries(
     Object.entries(look).filter(([, value]) => value !== undefined)
@@ -381,6 +383,21 @@ function LookSettings({
                 )}
               </span>
             </Field>
+            <Field label="Size">
+              <NativeSelect
+                value={look.size ?? ""}
+                onChange={(event) =>
+                  patch({
+                    size: (event.target.value ||
+                      undefined) as ButtonLook["size"],
+                  })
+                }
+              >
+                <NativeSelectOption value="small">Small</NativeSelectOption>
+                <NativeSelectOption value="">Medium</NativeSelectOption>
+                <NativeSelectOption value="large">Large</NativeSelectOption>
+              </NativeSelect>
+            </Field>
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-muted-foreground">
@@ -405,6 +422,31 @@ function LookSettings({
               source={look.disabled}
               onChange={(disabled) => patch({ disabled })}
             />
+          </div>
+          <div
+            role="group"
+            aria-label="Message when it’s done"
+            className="flex flex-col gap-1.5"
+          >
+            <span className="text-muted-foreground">
+              Message when it’s done, instead of the usual one
+            </span>
+            <span className="flex gap-1.5">
+              <AssignmentValue
+                place={own}
+                column={MESSAGE}
+                placeholder="Usual message"
+                assignment={look.message ?? { kind: "set", value: null }}
+                onChange={(change) => {
+                  const message = {
+                    ...(look.message ?? { kind: "set", value: null }),
+                    ...change,
+                  }
+                  const empty = message.value === null || message.value === ""
+                  patch({ message: empty ? undefined : message })
+                }}
+              />
+            </span>
           </div>
           <label className="flex items-center gap-2">
             <Checkbox
@@ -959,6 +1001,7 @@ const CopyStep = ({ own, step, onChange }: StepProps<"copy">) => (
     <AssignmentValue
       place={own}
       column={COPIED}
+      placeholder="Text"
       assignment={step.content}
       onChange={(change) =>
         onChange({ ...step, content: { ...step.content, ...change } })

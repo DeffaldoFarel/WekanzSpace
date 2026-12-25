@@ -112,12 +112,18 @@ describe("pengaturan tombol di halaman", () => {
         { kind: "page", parent: "p1" },
         { kind: "delete", table: "lain" },
       ],
-      look: { label: "count({a/n})" },
+      look: {
+        label: "count({a/n})",
+        message: { kind: "formula", value: "sum({a/n})" },
+      },
     })
     const ids: Record<string, string> = { a: "b", tpl: "tpl2", p1: "p2" }
     const move = (id: string) => ids[id] ?? id
     const moved = readPageButton(movePageButton(props, move))
-    expect(moved.look.label).toBe("count({b/n})")
+    expect(moved.look).toEqual({
+      label: "count({b/n})",
+      message: { kind: "formula", value: "sum({b/n})" },
+    })
     expect(moved.steps).toMatchObject([
       {
         table: "b",

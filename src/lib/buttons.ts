@@ -35,6 +35,7 @@ import {
   isComplete,
   linkTarget,
   valuesFromFilters,
+  type ButtonLook,
   type Column,
   type Content,
   type Picked,
@@ -63,6 +64,8 @@ export type StepResult = {
   added?: string
   /** Yang harus langsung dibuka. */
   open?: { row?: string; page?: string }
+  /** Ternyata tidak ada yang perlu dikerjakan. */
+  idle?: boolean
   /** Gagal di tengah jalan; `undo` tetap berisi yang sempat dikerjakan. */
   error?: unknown
 }
@@ -346,7 +349,8 @@ async function picked(place: Place, step: Picked, what: string) {
 
 async function remove(place: Place, step: StepOf<"delete">) {
   const { pages, where } = await picked(place, step, "deletes from")
-  if (pages.length === 0) return { message: `No rows match${where}.` }
+  if (pages.length === 0)
+    return { idle: true, message: `No rows match${where}.` }
   const trashed: Page[] = []
   for (let i = 0; i < pages.length; i += 20) {
     const part = pages.slice(i, i + 20)
@@ -365,7 +369,8 @@ async function remove(place: Place, step: StepOf<"delete">) {
 
 async function duplicate(place: Place, step: StepOf<"duplicate">) {
   const { pages, where } = await picked(place, step, "duplicates")
-  if (pages.length === 0) return { message: `No rows match${where}.` }
+  if (pages.length === 0)
+    return { idle: true, message: `No rows match${where}.` }
   const copies: string[] = []
   const undo = () => Promise.all(copies.map(trashPage))
   try {
@@ -461,7 +466,7 @@ function resetControls(place: Place, { control: id }: StepOf<"reset">) {
   for (const control of changed) {
     place.setControl(control.id, initialSource(control))
   }
-  if (changed.length === 0) return { message: "Nothing to reset." }
+  if (changed.length === 0) return { idle: true, message: "Nothing to reset." }
   return {
     undo: () => {
       const now = new Map(place.controls().map((c) => [c.id, c.value]))
@@ -482,7 +487,8 @@ async function exportStep(place: Place, step: StepOf<"export">) {
     { ...step, table },
     "exports"
   )
-  if (rows.length === 0) return { message: `No rows match in “${title}”.` }
+  if (rows.length === 0)
+    return { idle: true, message: `No rows match in “${title}”.` }
   // Pengekspornya besar dan jarang dipakai.
   const { exportRows } = await import("./export")
   const name = exportRows(title, columns, rows)
@@ -508,10 +514,12 @@ type Chain = readonly string[]
 export const columnButton = (table: string, column: string) =>
   `${table}/${column}`
 
+type Target = { id: string; name: string; steps: Step[]; look?: ButtonLook }
+
 /** Jalankan tombol lain, sebagai bagian dari langkah tombol ini. */
 async function pressOther(
   place: Place,
-  { id, name, steps }: { id: string; name: string; steps: Step[] },
+  { id, name, steps }: Target,
   chain: Chain
 ) {
   if (chain.includes(id)) {
@@ -530,20 +538,24 @@ async function push(
 ): Promise<StepResult> {
   const deleted = "The button this button presses has been deleted."
   /** Satu tombol: hasilnya sama seperti ditekan sendiri. */
-  const single = async (
-    at: Place,
-    target: { id: string; name: string; steps: Step[] },
-    disabled?: string
-  ): Promise<StepResult> => {
+  const single = async (at: Place, target: Target): Promise<StepResult> => {
+    const disabled = target.look?.disabled
     if (disabled) {
       const { test } = await reading(at, [formula(disabled)])
       if (test(disabled, "“Disable if”")) {
-        return { message: `“${target.name}” is disabled right now.` }
+        return {
+          idle: true,
+          message: `“${target.name}” is disabled right now.`,
+        }
       }
     }
-    const { messages, undo, open, error } = await pressOther(at, target, chain)
+    const run = await pressOther(at, target, chain)
+    const { messages, idle, undo, open, error } = run
     return {
-      message: messages.join(" ") || `“${target.name}” pressed.`,
+      message:
+        (await ownMessage(at, target.look, run)) ??
+        (messages.join(" ") || `“${target.name}” pressed.`),
+      idle,
       undo,
       open,
       error,
@@ -554,7 +566,7 @@ async function push(
     if (!found) throw new Error(deleted)
     const { label, steps, look } = found.button
     const name = label || "New button"
-    return single(place, { id: found.id, name, steps }, look.disabled)
+    return single(place, { id: found.id, name, steps, look })
   }
 
   const table = step.table ?? (place as RowPlace).table
@@ -564,13 +576,14 @@ async function push(
   if (!column) throw new Error(deleted)
   const { name, steps = [], look, error: broken } = column
   if (broken) throw new Error(`“${name}” can’t be pressed. ${broken}`)
-  const target = { id: columnButton(table, column.id), name, steps }
+  const target = { id: columnButton(table, column.id), name, steps, look }
   if (step.table === undefined) {
-    return single(latest(place as RowPlace), target, look?.disabled)
+    return single(latest(place as RowPlace), target)
   }
 
   const { rows, title } = await matching(place, { ...step, table }, "presses")
-  if (rows.length === 0) return { message: `No rows match in “${title}”.` }
+  if (rows.length === 0)
+    return { idle: true, message: `No rows match in “${title}”.` }
   const undos: (() => unknown)[] = []
   let pressed = 0
   let skipped = 0
@@ -601,6 +614,7 @@ async function push(
     message:
       `“${name}” pressed in ${plural(pressed, "row")} of “${title}”.` +
       (skipped > 0 ? ` ${skipped} skipped because it’s disabled there.` : ""),
+    idle: pressed === 0,
     undo: undos.length > 0 ? () => inTurn(undos) : undefined,
     error,
   }
@@ -640,7 +654,8 @@ async function runStep(
       return remove(place, step)
     case "show": {
       const { pages, where } = await picked(place, step, "opens a row of")
-      if (pages.length === 0) return { message: `No rows match${where}.` }
+      if (pages.length === 0)
+        return { idle: true, message: `No rows match${where}.` }
       return { open: { row: pages[0].id } }
     }
     case "open":
@@ -669,6 +684,7 @@ async function runStep(
 async function runSteps(place: Place, steps: Step[], chain: Chain) {
   const results: StepResult[] = []
   let error: unknown
+  let complete = false
   try {
     const current = isRow(place) ? steps : currentTables().currentSteps(steps)
     for (const step of current) {
@@ -678,12 +694,16 @@ async function runSteps(place: Place, steps: Step[], chain: Chain) {
       error = result.error
       if (error !== undefined) break
     }
+    complete = error === undefined && results.length === current.length
   } catch (caught) {
     error = caught
   }
   const undos = results.flatMap(({ undo }) => undo ?? []).reverse()
   return {
     results,
+    /** Semua langkahnya berhasil. */
+    complete,
+    idle: results.length > 0 && results.every((result) => result.idle),
     messages: results.flatMap(({ message }) => message ?? []),
     undo: undos.length > 0 ? () => inTurn(undos) : undefined,
     open: results.findLast((result) => result.open)?.open,
@@ -691,15 +711,39 @@ async function runSteps(place: Place, steps: Step[], chain: Chain) {
   }
 }
 
+/**
+ * Pesan yang ditulis pengguna untuk tombolnya. Hanya bila tombolnya memang
+ * mengerjakan sesuatu; selebihnya laporan yang biasa lebih jujur.
+ */
+async function ownMessage(
+  place: Place,
+  look: ButtonLook | undefined,
+  { complete, idle }: { complete: boolean; idle: boolean }
+): Promise<string | undefined> {
+  const message = look?.message
+  if (!message || !complete || idle) return undefined
+  let result = String(message.value ?? "")
+  if (message.kind === "formula") {
+    try {
+      const { text } = await reading(place, [message])
+      result = text(result, "the message")
+    } catch {
+      // Langkahnya sudah berhasil; rumus yang rusak tidak membatalkannya.
+      return undefined
+    }
+  }
+  return result.trim().slice(0, 300) || undefined
+}
+
 export type Pressed = Awaited<ReturnType<typeof pressButton>>
 
 /** `id` mengenali tombolnya, supaya ia tidak menekan dirinya sendiri. */
-export async function pressButton(place: Place, steps: Step[], id: string) {
-  const { results, messages, undo, open, error } = await runSteps(
-    place,
-    steps,
-    [id]
-  )
+export async function pressButton(
+  place: Place,
+  { id, steps, look }: Omit<Target, "name">
+) {
+  const run = await runSteps(place, steps, [id])
+  const { results, messages, undo, open, error } = run
   // Yang hanya mengisi barisnya sendiri atau kontrol juga harus bisa diurungkan.
   if (messages.length === 0 && undo) {
     messages.push(
@@ -709,7 +753,9 @@ export async function pressButton(place: Place, steps: Step[], id: string) {
   // Halaman yang langsung terbuka sudah menunjukkan hasilnya sendiri.
   const silent = steps.length === 1 && open?.page !== undefined
   return {
-    message: silent ? "" : messages.join(" "),
+    message:
+      (await ownMessage(place, look, run)) ??
+      (silent ? "" : messages.join(" ")),
     /** Hanya bila tombolnya memang cuma menambah satu baris. */
     added: steps.length === 1 ? results[0]?.added : undefined,
     open: error === undefined ? open : undefined,

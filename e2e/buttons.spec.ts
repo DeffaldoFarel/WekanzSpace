@@ -426,19 +426,34 @@ test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
   const pushes = (name: string) => (step: Locator) =>
     step.getByLabel(/^Button to press/).selectOption({ label: name })
 
-  await addButton("Awal", "Reset controls on this page")
+  await addButton("Awal", "Reset controls on this page", async () => {
+    await page.getByRole("button", { name: "More options" }).click()
+    await page.getByLabel(/^Size/).selectOption("large")
+    const message = page.getByRole("group", { name: "Message when it’s done" })
+    await formula(
+      page,
+      message.getByRole("button", { name: "Use a formula" }),
+      '"Kembali ke " + [Jumlah]',
+      "Result: Kembali ke 9"
+    )
+  })
+  await expect(button("Awal")).toHaveCSS("height", "44px")
+  // Pesannya dihitung setelah langkahnya selesai.
   await button("Awal").click()
   await expect(slider).toHaveValue("4")
-  await toast(page, "Controls updated.")
-    .getByRole("button", { name: "Undo" })
-    .click()
+  const done = toast(page, "Kembali ke 4")
+  await expect(done).toBeVisible()
+  // Bila tidak ada yang dikerjakan, laporannya tetap yang biasa.
+  await button("Awal").click()
+  await expect(toast(page, "Nothing to reset.")).toBeVisible()
+  await done.getByRole("button", { name: "Undo" }).click()
   await expect(slider).toHaveValue("9")
 
   // Menekan tombol lain di halaman yang sama.
   await addButton("Tekan", "Press other buttons", pushes("Awal"))
   await button("Tekan").click()
-  await expect(toast(page, "“Awal” pressed.")).toBeVisible()
   await expect(slider).toHaveValue("4")
+  await expect(toast(page, "Kembali ke 4")).toBeVisible()
 
   // Dua tombol yang saling menekan berhenti dengan penjelasan.
   await button("Awal").click({ button: "right" })

@@ -30,7 +30,7 @@ export function ButtonCell({
       <RunButton
         data-cell
         id={columnButton(databaseId, column.id)}
-        size="xs"
+        inRow
         place={() => ({ table: databaseId, page: row })}
         steps={steps}
         look={look}
