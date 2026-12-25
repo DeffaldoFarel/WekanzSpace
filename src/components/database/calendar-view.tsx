@@ -144,7 +144,7 @@ export function CalendarView({
         </Button>
       </div>
       <div className="overflow-x-auto">
-        <div className="grid min-w-[44rem] grid-cols-7 border-t border-l">
+        <div className="grid min-w-[35rem] grid-cols-7 border-t border-l">
           {days.slice(0, 7).map((day) => (
             <div
               key={day}

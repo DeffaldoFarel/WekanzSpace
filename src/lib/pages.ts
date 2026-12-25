@@ -212,6 +212,8 @@ export async function createPage(
       ...look,
       position: lastPosition(cachedPages(), parent),
     })
+    // Pemuatan yang dimulai sebelum ini belum berisi halamannya.
+    await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
     setPages((pages) => [...pages.filter((p) => p.id !== page.id), page])
     return page
   } catch (error) {

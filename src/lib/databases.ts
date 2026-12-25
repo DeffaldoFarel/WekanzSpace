@@ -136,6 +136,8 @@ export async function createDatabase(
       page: page.id,
       ...defaultDatabase(type),
     })
+    // Pemuatan yang dimulai sebelum ini belum berisi tabelnya.
+    await queryClient.cancelQueries({ queryKey: databasesQuery().queryKey })
     setDatabases((list) => [...list, toDatabase(record)])
     return page
   } catch (error) {

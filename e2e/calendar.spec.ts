@@ -140,3 +140,19 @@ test("rentang tampil di setiap harinya dan digeser utuh", async ({ page }) => {
   await drag(page, on("19"), undated(page))
   await expect(undated(page).getByRole("link")).toHaveText(["Liburan"])
 })
+
+test("seluruh minggu terlihat di tempat yang sempit", async ({ page }) => {
+  // Kira-kira selebar kalender di dalam kolom halaman yang lebar.
+  await page.setViewportSize({ width: 1010, height: 1000 })
+  await signIn(page)
+  await createTable(page, "Schedule")
+  await addView(page, "Calendar")
+  const grid = page.getByText("Sat", { exact: true }).locator("../..")
+  await expect(grid).toBeVisible()
+  const { hidden, width } = await grid.evaluate((e) => ({
+    hidden: e.scrollWidth - e.clientWidth,
+    width: e.clientWidth,
+  }))
+  expect(width).toBeLessThan(700)
+  expect(hidden).toBeLessThanOrEqual(0)
+})

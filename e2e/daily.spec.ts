@@ -397,3 +397,44 @@ test("daftar halaman yang dimuat ulang tidak mengembalikan judul lama", async ({
   await expectSaved(page)
   await expect(link(page, "New")).toBeVisible()
 })
+
+test("daftar yang dimuat ulang tidak menghilangkan halaman dan tabel baru", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createPage(page, "Rumah")
+  let release = () => {}
+  let held = 0
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    /collections\/(pages|databases)\/records\?/,
+    async (route) => {
+      if (route.request().method() !== "GET") return route.fallback()
+      // Daftarnya sudah dibaca server, tetapi baru sampai setelah yang baru ada.
+      const response = await route.fetch()
+      held++
+      await gate
+      await route.fulfill({ response }).catch(() => {})
+    }
+  )
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+  )
+  await expect.poll(() => held).toBe(2)
+
+  const table = page.getByRole("region", { name: "Table Untitled" })
+  await titleBox(page).press("Enter")
+  await page.keyboard.type("/table view")
+  await page.getByRole("option", { name: /^Table view/ }).click()
+  await expect(table).toBeVisible()
+  await page.getByRole("button", { name: "New page" }).click()
+  await expect(titleBox(page)).toHaveValue("")
+  await expect(link(page, "Untitled")).toBeVisible()
+
+  release()
+  await page.waitForTimeout(500)
+  await expect(titleBox(page)).toHaveValue("")
+  await expect(link(page, "Untitled")).toBeVisible()
+  await link(page, "Rumah").click()
+  await expect(table).toBeVisible()
+})
