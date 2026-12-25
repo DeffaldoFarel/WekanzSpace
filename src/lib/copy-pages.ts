@@ -17,7 +17,7 @@ import {
 import { flatten, takeSnapshot } from "./snapshot"
 import type { Values } from "./table"
 import { mergeReminders } from "./text-dates"
-import { copyRelations } from "./tables"
+import { copyFormulas, copyRelations } from "./tables"
 
 const copyTitle = (page: Page) =>
   `${(page.title || "Untitled").slice(0, 480)} (copy)`
@@ -184,12 +184,16 @@ async function copyTree(
             template: Boolean(node.template && databases.has(node.parent!)),
           }),
     })
-    const database = databases.get(node.id)
-    if (database) {
+    const source = databases.get(node.id)
+    if (source) {
+      const database = copyFormulas(
+        { ...source, columns: relations.get(node.id)!.columns },
+        copies
+      )
       create("databases", page, {
         userId,
         page,
-        columns: relations.get(node.id)!.columns,
+        columns: database.columns,
         views: database.views,
         // Baris berulang tidak ikut, supaya tidak muncul di dua tabel.
         ...(database.automations?.rules && {

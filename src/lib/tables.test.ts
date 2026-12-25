@@ -15,7 +15,7 @@ import {
   type Values,
   type View,
 } from "./table"
-import { Tables, copyRelations, type TableConfig } from "./tables"
+import { Tables, copyFormulas, copyRelations, type TableConfig } from "./tables"
 
 const page = (id: string, parent: string | null, more: Partial<Page> = {}) =>
   ({
@@ -413,8 +413,8 @@ test("rumus membaca tabel lain, mengikuti salinan dan sampahnya", () => {
     [10, 0.1],
   ])
 
-  const { columns } = copyRelations(
-    configs[1].columns,
+  const { columns } = copyFormulas(
+    { ...configs[1], views: [] },
     new Map([["beli", "beli'"]])
   )
   expect(columns[1].formula).toBe("sumif({beli'/n}, {beli'/k} = {title})")

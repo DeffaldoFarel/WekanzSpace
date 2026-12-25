@@ -150,7 +150,11 @@ function RulesForm({
               </span>
               <div className="min-w-0 flex-1">
                 <AssignmentList
-                  columns={columns}
+                  place={{
+                    table: database.id,
+                    hint: "Calculated from the row that changed, such as today() + [Days].",
+                  }}
+                  columns={triggers}
                   trigger={column.id}
                   assignments={rule.then}
                   onChange={(then) => change(rule.id, { then })}

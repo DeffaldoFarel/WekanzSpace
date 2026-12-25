@@ -100,10 +100,12 @@ Relasi dua arah antar tabel, ringkasan dari baris yang terhubung (misalnya perse
 
 Rumus juga bisa membaca tabel lain tanpa relasi, misalnya `sumif([Belanja.Harga], [Belanja.Pos] = [Name])`. Daftar bisa disaring, diurutkan, dan diolah per isinya, dan teks bisa dicari dengan pola (regex).
 
+Rumus juga bisa dipakai sebagai syarat filter dan warna otomatis, sebagai isi awal kolom di baris baru, dan sebagai isian tombol serta aturan.
+
 Di tengah tulisan, rumus bisa membaca tabel mana pun dan kontrol di halaman yang sama: penggeser, centang, pilihan, tanggal, angka, dan teks.
 
 ### 7. Tombol dan otomatisasi: selesai
-Tombol di baris dan di halaman (mengisi kolom, menambah, menduplikat, atau menghapus baris, dan membuka tautan), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom.
+Tombol di baris dan di halaman (mengisi kolom, menambah, menduplikat, atau menghapus baris, mengubah banyak baris di tabel mana pun, dan membuka tautan), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom. Satu tombol di baris bisa menjalankan beberapa aksi berurutan, dan semuanya bisa diurungkan sekaligus.
 
 Semuanya berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada, dengan fungsi terjadwal BaseForge.
 

@@ -6,7 +6,13 @@ import { toast } from "sonner"
 import type { Stored } from "./auto-saver"
 import { bf, errorMessage, inTransactions, saveVersioned } from "./baseforge"
 import type { CellEdit } from "./cell-blocks"
-import { applyRules, assign, initialValues, seenKey } from "./automation"
+import {
+  applyRules,
+  initialValues,
+  resultValue,
+  seenKey,
+  type Calculate,
+} from "./automation"
 import { today } from "./calendar"
 import { useToday } from "./clock"
 import { saveEverything } from "./documents"
@@ -33,18 +39,20 @@ import {
   numberRows,
   removeColumn,
   replaceColumn,
+  retargetColumn,
   uniqueName,
-  type ButtonAction,
+  upgradeColumn,
   type Column,
   type ColumnType,
   type Conversion,
   type DatabaseConfig,
+  type FormulaTest,
   type Value,
   type Values,
   type View,
   type ViewType,
 } from "./table"
-import { Tables, reverseColumns } from "./tables"
+import { Tables, reverseColumns, type Reader, type RowPlace } from "./tables"
 
 export type Database = DatabaseConfig & { id: string; version: string }
 
@@ -55,7 +63,7 @@ const userId = () => bf.auth.user?.id ?? ""
 type DatabaseRecord = DatabaseConfig & { id: string; updated: string }
 const toDatabase = (record: DatabaseRecord): Database => ({
   id: record.id,
-  columns: record.columns ?? [],
+  columns: (record.columns ?? []).map(upgradeColumn),
   views: record.views ?? [],
   ...(record.automations && { automations: record.automations }),
   version: record.updated,
@@ -203,6 +211,19 @@ const valuesQuery = (database: string) =>
 export const fetchRowValues = (database: string) =>
   queryClient.fetchQuery(valuesQuery(database))
 
+/** Muat isi tabel-tabel ini. Yang sedang tampil sudah yang terbaru. */
+export async function loadTables(ids: string[]) {
+  const cache = queryClient.getQueryCache()
+  const others = ids.filter((id) => {
+    const { queryKey } = valuesQuery(id)
+    return !isLoaded(id) || !cache.find({ queryKey })?.isActive()
+  })
+  if (others.length === 0) return
+  // Yang belum tersimpan tidak boleh tertimpa isi lama dari server.
+  await saveEverything()
+  await Promise.all(others.map(fetchRowValues))
+}
+
 // ── Tabel yang sudah dihitung ────────────────────────────────────────────────
 
 const NO_PAGES: Page[] = []
@@ -256,16 +277,31 @@ const combineValues = (results: ValuesResult[]) => {
   }
 }
 
-/** Kolom dan pembaca baris sebuah tabel, termasuk rumus dan relasinya. */
-export function useTable(id: string) {
+/**
+ * Kolom dan pembaca baris sebuah tabel, termasuk rumus dan relasinya. Dengan
+ * `view`, juga penguji rumus di filter dan warnanya.
+ */
+export function useTable(id: string, view?: View) {
   const tables = useTables()
-  const needs = tables.needs(id)
+  const needs = useMemo(() => {
+    const own = tables.needs(id)
+    const others = [
+      ...tables.inputNeeds(id),
+      ...(view ? tables.viewNeeds(id, view) : []),
+    ]
+    return others.length > 0 ? [...new Set([...own, ...others])] : own
+  }, [tables, id, view])
   const { reader, error } = useReader(tables, needs)
   const readRow = useMemo(
     () => reader && ((page: Page) => reader.row(id, page)),
     [reader, id]
   )
+  const formulaTest = useMemo(
+    () => reader && formulaTester(tables, reader, id),
+    [tables, reader, id]
+  )
   return {
+    formulaTest,
     columns: tables.columns(id),
     pages: tables.rowPages(id),
     /** Undefined selama isinya masih dimuat. */
@@ -279,6 +315,24 @@ export function useTable(id: string) {
       }),
   }
 }
+
+/**
+ * Penguji baris `table` dari rumus syarat. `button` adalah baris yang tombolnya
+ * ditekan, bila syaratnya milik tombol itu.
+ */
+export const formulaTester =
+  (
+    tables: Tables,
+    reader: Reader,
+    table: string,
+    button?: RowPlace
+  ): FormulaTest =>
+  (source) => {
+    const { formula } = tables.expression(table, source, button?.table)
+    if (formula?.type !== "checkbox") return null
+    return ({ page }) =>
+      reader.evaluate({ table, page }, formula, button) === true
+  }
 
 async function loadValues(
   database: string,
@@ -297,21 +351,88 @@ async function loadValues(
   }
 }
 
+/** Muat yang dibaca rumus di isi awal dan aturan tabel ini. */
+export async function loadInputs(database: string) {
+  const needs = getTables(cachedDatabases(), cachedPages()).inputNeeds(database)
+  // Bila gagal, isian dari rumus dilewati saja.
+  if (needs.length > 0) await loadTables(needs).catch(() => {})
+}
+
+/**
+ * Penghitung rumus untuk isi awal dan aturan di baris `page`, dengan isi yang
+ * belum tersimpan. Rumus yang tabelnya belum dimuat dilewati, daripada
+ * mengisi hasil yang salah.
+ */
+function calculator(database: string, page: Page): Calculate {
+  const tables = getTables(cachedDatabases(), cachedPages())
+  return (column, source, values) => {
+    const { formula, needs } = tables.expression(database, source)
+    if (!formula || !needs.every(isLoaded)) return undefined
+    const reader = tables.reader(
+      (table, row) => (row === page.id ? values : cachedValues(table, row)),
+      today(),
+      cachedVersion
+    )
+    const value = reader.evaluate({ table: database, page }, formula)
+    return resultValue(column, value, formula.type)
+  }
+}
+
+/** Baris yang belum ada di daftar halaman. */
+const newRow = (database: string, id: string, title = ""): Page => {
+  const now = new Date().toISOString()
+  return {
+    id,
+    title,
+    parent: database,
+    position: "",
+    trashedAt: null,
+    created: now,
+    updated: now,
+  }
+}
+
 /** Perubahan beserta yang diisi oleh aturan tabelnya. */
-function withRules(database: string, row: string, patch: Values): Values {
+function withRules(
+  database: string,
+  row: string,
+  patch: Values,
+  page = cachedPages().find((p) => p.id === row)
+): Values {
   const config = cachedDatabases().find((d) => d.id === database)
   const rules = config?.automations?.rules
   // Template hanya pola; aturannya berjalan di baris yang dibuat darinya.
-  if (!rules?.length || cachedPages().find((p) => p.id === row)?.template) {
-    return patch
-  }
-  const before = cachedValues(database, row) ?? {}
-  return applyRules(rules, config!.columns, before, patch, today())
+  if (!rules?.length || page?.template) return patch
+  return applyRules(
+    rules,
+    config!.columns,
+    cachedValues(database, row) ?? {},
+    patch,
+    today(),
+    calculator(database, page ?? newRow(database, row))
+  )
 }
 
-export function setValues(database: string, row: string, change: Values) {
+/** Mengembalikan cara mengurungkannya. */
+export function setValues(
+  database: string,
+  row: string,
+  change: Values
+): () => void {
   const patch = withRules(database, row, change)
+  const before = cachedValues(database, row) ?? {}
   editValues(database, row, (values) => ({ ...values, ...patch }))
+  return () =>
+    editValues(database, row, (values) => {
+      const restored = { ...values }
+      for (const [column, value] of Object.entries(patch)) {
+        // Yang sudah diubah lagi setelahnya dibiarkan.
+        if (sameValue(values[column], value)) {
+          restored[column] = before[column] ?? null
+        }
+      }
+      return restored
+    })
 }
 
 function editValues(
@@ -415,10 +536,20 @@ export const setValue = (
   value: Value
 ) => setValues(database, row, { [column]: value })
 
+const isLoaded = (database: string) =>
+  queryClient.getQueryData(valuesQuery(database).queryKey) !== undefined
+
+export const sameValue = (a: Value = null, b: Value = null) =>
+  JSON.stringify(a) === JSON.stringify(b)
+
 const idList = (value: Value | undefined) => (Array.isArray(value) ? value : [])
 /** Isi baris yang sudah dimuat, dengan perubahan yang belum tersimpan. */
 export const cachedValues = (database: string, row: string) =>
   queryClient.getQueryData(valuesQuery(database).queryKey)?.[row]?.value
+
+/** Kapan isi baris itu terakhir disimpan. */
+export const cachedVersion = (database: string, row: string) =>
+  queryClient.getQueryData(valuesQuery(database).queryKey)?.[row]?.version
 
 /** Nomori baris baru selama tabelnya tampil. `rows` berganti bersama isinya. */
 export function useNumbering(database: string, rows: unknown) {
@@ -463,14 +594,6 @@ export function setCell(
   }
 }
 
-/** Isi kolom di barisnya sesuai pengaturan tombol `column`. */
-export function pressButton(database: string, row: string, column: Column) {
-  const columns = cachedDatabases().find((d) => d.id === database)?.columns
-  const values = cachedValues(database, row) ?? {}
-  const patch = assign(column.button ?? [], columns ?? [], values, today())
-  if (Object.keys(patch).length > 0) setValues(database, row, patch)
-}
-
 /** Jangan ingatkan lagi untuk tanggal ini. */
 export const dismissReminder = (
   database: string,
@@ -480,22 +603,29 @@ export const dismissReminder = (
 ) => setValue(database, row, seenKey(column), value)
 
 /** `values` ditambah isi awal kolom yang tidak disebut di sana. */
-function withInitial(database: string, values: Values): Values {
+function withInitial(database: string, values: Values, page: Page): Values {
   const config = cachedDatabases().find((d) => d.id === database)
-  return { ...initialValues(config?.columns ?? [], today()), ...values }
+  return initialValues(
+    config?.columns ?? [],
+    today(),
+    values,
+    calculator(database, page)
+  )
 }
 
 export async function createRow(database: string, values: Values, title = "") {
+  await loadInputs(database)
   const page = await createPage(database, title)
-  const all = withInitial(database, values)
-  if (page && Object.keys(all).length > 0) setValues(database, page.id, all)
+  if (!page) return null
+  const all = withInitial(database, values, page)
+  if (Object.keys(all).length > 0) setValues(database, page.id, all)
   return page
 }
 
 /** Baris kosong yang langsung bisa diisi, tanpa menunggu server. */
 export function startRow(database: string, values: Values): string {
   const id = startPage(database)
-  const all = withInitial(database, values)
+  const all = withInitial(database, values, newRow(database, id))
   if (Object.keys(all).length > 0) setValues(database, id, all)
   return id
 }
@@ -534,7 +664,7 @@ export async function applyConversion(
 }
 
 /** Sedikit demi sedikit, supaya server tidak menerima ribuan simpanan sekaligus. */
-async function inBatches<T>(items: T[], change: (item: T) => void) {
+export async function inBatches<T>(items: T[], change: (item: T) => void) {
   for (let i = 0; i < items.length; i += 20) {
     items.slice(i, i + 20).forEach(change)
     await saveEverything()
@@ -572,7 +702,7 @@ export async function createRows(
   database: string,
   rows: { title: string; values: Values }[]
 ): Promise<string[]> {
-  await pageCreated(database)
+  await Promise.all([pageCreated(database), loadInputs(database)])
   const positions = generateNKeysBetween(
     lastSibling(cachedPages(), database),
     null,
@@ -581,7 +711,13 @@ export async function createRows(
   const requests: BatchRequest[] = []
   const ids = rows.map(({ title, values }, index) => {
     const page = crypto.randomUUID()
-    const properties = withRules(database, page, withInitial(database, values))
+    const draft = newRow(database, page, title)
+    const properties = withRules(
+      database,
+      page,
+      withInitial(database, values, draft),
+      draft
+    )
     const create = (collection: string, data: object) =>
       requests.push({
         action: "create",
@@ -635,32 +771,23 @@ export async function duplicateColumn(database: string, id: string) {
   return copy.id
 }
 
-/**
- * Baris baru dari tombol, terhubung dengan baris tombolnya bila diminta.
- * Mengembalikan halamannya, atau null bila gagal.
- */
-export async function addRowFrom(
+/** Hubungkan baris baru `added` ke `row` lewat relasi `link` di tabelnya. */
+export function linkRow(
   database: string,
   row: string,
-  { table, values, link }: Extract<ButtonAction, { kind: "add" }>
+  link: string,
+  added: RowPlace
 ) {
-  const configs = cachedDatabases()
-  const target = configs.find((d) => d.id === table)
-  if (!target) throw new Error("The table this button adds to was deleted.")
-  const page = await createRow(
-    table,
-    assign(values, target.columns, {}, today())
-  )
-  const relation = configs
+  const relation = cachedDatabases()
     .find((d) => d.id === database)
     ?.columns.find((c) => c.id === link)?.relation
-  if (!page || relation?.table !== table) return page
-  if (relation.column) setValue(table, page.id, relation.column, [row])
-  else {
-    const linked = idList(cachedValues(database, row)?.[link!])
-    setValue(database, row, link!, [...linked, page.id])
+  if (relation?.table !== added.table) return
+  if (relation.column) {
+    setValue(added.table, added.page.id, relation.column, [row])
+  } else {
+    const linked = idList(cachedValues(database, row)?.[link])
+    setValue(database, row, link, [...linked, added.page.id])
   }
-  return page
 }
 
 /** Nyalakan sub-baris: pasangan relasi induk dan bagiannya. */
@@ -698,45 +825,14 @@ function addHiddenPair(
   })
 }
 
-/** Ganti kolom `id`, juga di hitungan tabel lain yang membacanya. */
+/** Ganti kolom `id`, juga di rumus dan tombol mana pun yang memakainya. */
 export function swapColumn(database: string, id: string, column: Column) {
   updateDatabase(database, replaceColumn(id, column))
+  const retarget = retargetColumn(database, id, column.id)
   for (const other of cachedDatabases()) {
-    for (const { id: user, rollup, action, formula } of other.columns) {
-      if (formula?.includes(`{${database}/${id}}`)) {
-        updateDatabase(
-          other.id,
-          changeColumn(user, (current) => ({
-            formula: current.formula?.replaceAll(
-              `{${database}/${id}}`,
-              `{${database}/${column.id}}`
-            ),
-          }))
-        )
-      }
-      if (
-        action?.kind === "add" &&
-        action.table === database &&
-        action.values.some((value) => value.column === id)
-      ) {
-        const values = action.values.map((value) =>
-          value.column === id ? { ...value, column: column.id } : value
-        )
-        updateDatabase(
-          other.id,
-          changeColumn(user, () => ({ action: { ...action, values } }))
-        )
-      }
-      const relation = other.columns.find((c) => c.id === rollup?.relation)
-      if (rollup?.column !== id || relation?.relation?.table !== database) {
-        continue
-      }
-      updateDatabase(
-        other.id,
-        changeColumn(user, (current) => ({
-          rollup: { ...current.rollup!, column: column.id },
-        }))
-      )
+    const config = toConfig(other)
+    if (JSON.stringify(retarget(config)) !== JSON.stringify(config)) {
+      updateDatabase(other.id, retarget)
     }
   }
 }

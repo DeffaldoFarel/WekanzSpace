@@ -15,21 +15,29 @@ import {
   summarize,
 } from "./summary"
 import {
+  BUTTON_ROW,
+  allFilters,
   getValue,
   isComputed,
+  mapFormulas,
   selectedOptions,
   valueType,
+  type Assignment,
   type Column,
+  type DatabaseConfig,
   type Row,
   type Value,
   type Values,
+  type View,
 } from "./table"
 
 // Relasi, ringkasan, dan rumus membaca kolom dan tabel lain. Di sini semuanya
 // dihitung lebih dulu, sehingga tampilan, filter, dan ekspor cukup membaca
 // kolom dan baris biasa.
 
-export type TableConfig = { id: string; columns: Column[] }
+export type TableConfig = Pick<DatabaseConfig, "columns" | "automations"> & {
+  id: string
+}
 /** Isi tersimpan sebuah baris, bila ada. */
 export type ReadStored = (table: string, row: string) => Values | undefined
 /** Kapan isi itu terakhir disimpan, menurut server. */
@@ -95,14 +103,19 @@ export const reverseColumns = (
       .map((column) => ({ table: config.id, column }))
   )
 
+/** Sebuah baris beserta tabelnya. */
+export type RowPlace = { table: string; page: Page }
+
 /** Penghitung isi sel dan rumus dari isi tersimpan tabel-tabelnya. */
 export type Reader = {
   row: (table: string, page: Page) => Row
+  /** Hasil rumus di sebuah baris. `button` adalah baris yang tombolnya ditekan. */
+  evaluate: (row: RowPlace, formula: Formula, button?: RowPlace) => Value
   /** `read` memberi isi kolom yang disebut rumus tanpa nama tabel. */
   run: (formula: Formula, read: (id: string) => Value) => Value
 }
 
-/** Rumus di tengah tulisan, atau alasan ia tidak bisa dihitung. */
+/** Rumus di luar kolom rumus, atau alasan ia tidak bisa dihitung. */
 export type PageFormula = { formula?: Formula; error?: string; needs: string[] }
 
 export class Tables {
@@ -114,6 +127,7 @@ export class Tables {
   private resolving = new Set<string>()
   private columnCache = new Map<string, Column[]>()
   private needsCache = new Map<string, string[]>()
+  private expressions = new Map<string, PageFormula>()
 
   constructor(configs: TableConfig[], allPages: Page[]) {
     this.allPages = allPages
@@ -322,13 +336,70 @@ export class Tables {
 
   /** Rumus di tengah tulisan, yang membaca `controls` dan tabel mana pun. */
   pageFormula(source: string, controls: Column[]): PageFormula {
+    return this.attempt(this.current(source), (id) => {
+      const control = controls.find((c) => c.id === id)
+      if (control) return control
+      throw new FormulaError("A control it uses has been deleted.")
+    })
+  }
+
+  /**
+   * Rumus di sebuah baris `table`: syarat filter, atau isian. `button` adalah
+   * tabel tombolnya, bila rumusnya berdiri di baris yang diubah tombol.
+   */
+  expression(table: string, source: string, button?: string): PageFormula {
+    const key = `${table}|${button ?? ""}|${source}`
+    let known = this.expressions.get(key)
+    if (!known) {
+      known = this.attempt(source, (id, needs) =>
+        button !== undefined && id.startsWith(BUTTON_ROW)
+          ? this.use(button, id.slice(BUTTON_ROW.length), needs)
+          : this.use(table, id, needs)
+      )
+      this.expressions.set(key, known)
+    }
+    return known
+  }
+
+  /** Tabel yang dibaca rumus di isi awal dan aturan `table`. */
+  inputNeeds(table: string): string[] {
+    const config = this.configs.get(table)
+    const inputs = [
+      ...(config?.columns.flatMap((c) => c.initial ?? []) ?? []),
+      ...(config?.automations?.rules?.flatMap((rule) => rule.then) ?? []),
+    ]
+    return this.assignmentNeeds(table, inputs)
+  }
+
+  assignmentNeeds(
+    table: string,
+    values: Pick<Assignment, "kind" | "value">[],
+    button?: string
+  ): string[] {
+    const needs = values.flatMap(({ kind, value }) =>
+      kind === "formula"
+        ? this.expression(table, String(value), button).needs
+        : []
+    )
+    return [...new Set(needs)]
+  }
+
+  /** Tabel yang dibaca rumus di filter dan warna sebuah tampilan. */
+  viewNeeds(table: string, { filters, colors = [] }: View): string[] {
+    const conditions = [...allFilters(filters), ...colors.map((c) => c.when)]
+    const needs = conditions.flatMap(({ formula }) =>
+      formula === undefined ? [] : this.expression(table, formula).needs
+    )
+    return [...new Set(needs)]
+  }
+
+  private attempt(
+    source: string,
+    own: (id: string, needs: Set<string>) => Column
+  ): PageFormula {
     const needs = new Set<string>()
     try {
-      const formula = this.compile(this.current(source), needs, (id) => {
-        const control = controls.find((c) => c.id === id)
-        if (control) return control
-        throw new FormulaError("A control it uses has been deleted.")
-      })
+      const formula = this.compile(source, needs, (id) => own(id, needs))
       return { formula, needs: [...needs] }
     } catch (error) {
       if (!(error instanceof FormulaError)) throw error
@@ -446,13 +517,17 @@ export class Tables {
           linked(page, table, link).map((row) => cell(target, row, source))
         )
       }
-      return run(this.resolve(table, column).formula!, (id) => {
-        const used = find(table, id)
-        return formulaValue(used, cell(table, page, used))
-      })
+      return evaluate({ table, page }, this.resolve(table, column).formula!)
     }
     const run: Reader["run"] = (formula, read) =>
       formula.run({ today, list, memo, read })
+    const evaluate: Reader["evaluate"] = (row, formula, button) =>
+      run(formula, (id) => {
+        const outside = button && id.startsWith(BUTTON_ROW)
+        const { table, page } = outside ? button : row
+        const used = find(table, outside ? id.slice(BUTTON_ROW.length) : id)
+        return formulaValue(used, cell(table, page, used))
+      })
 
     const row: Reader["row"] = (table, page) => {
       const values = valuesOf(table, page.id)
@@ -471,7 +546,7 @@ export class Tables {
         },
       }
     }
-    return { row, run }
+    return { row, run, evaluate }
   }
 }
 
@@ -502,6 +577,30 @@ export function tryColumn(
   return { tables, column }
 }
 
+/** Rumus dan tombol di salinan tabel membaca dan mengubah salinannya. */
+export function copyFormulas(
+  config: DatabaseConfig,
+  copies: ReadonlyMap<string, string>
+): DatabaseConfig {
+  const copyOf = (table: string) => copies.get(table) ?? table
+  const moved = mapFormulas(config, (formula) => moveFormula(formula, copyOf))
+  return {
+    ...moved,
+    columns: moved.columns.map((column) =>
+      column.steps
+        ? {
+            ...column,
+            steps: column.steps.map((step) =>
+              step.kind === "add" || step.kind === "change"
+                ? { ...step, table: copyOf(step.table) }
+                : step
+            ),
+          }
+        : column
+    ),
+  }
+}
+
 /**
  * Kolom relasi untuk salinan tabel. `copies` berisi ID salinan tiap halaman.
  * Relasi antar tabel yang sama-sama disalin mengarah ke salinannya. Sisi balik
@@ -518,17 +617,6 @@ export function copyRelations(
   )
   return {
     columns: columns.map((column) => {
-      if (column.action?.kind === "add") {
-        const table = copies.get(column.action.table) ?? column.action.table
-        return { ...column, action: { ...column.action, table } }
-      }
-      if (column.formula) {
-        const formula = moveFormula(
-          column.formula,
-          (table) => copies.get(table) ?? table
-        )
-        return { ...column, formula }
-      }
       if (!column.relation) return column
       const table = copies.get(column.relation.table)
       if (table) return { ...column, relation: { ...column.relation, table } }

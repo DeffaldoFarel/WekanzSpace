@@ -11,16 +11,15 @@ import {
   groupableColumns,
   formatValue,
   getValue,
-  isActive,
+  filterTest,
   isChoice,
+  isComplete,
   isStored,
-  matches,
-  operatorsFor,
   selectedOptions,
   valueType,
   type ChartSettings,
-  type ColorRule,
   type Column,
+  type FormulaTest,
   type OptionColor,
   type Row,
   type SelectOption,
@@ -332,29 +331,21 @@ export function tableItems(
 /** Warna per ID kolom; "" untuk seluruh barisnya. */
 export type Tints = Record<string, OptionColor>
 
-/** Syaratnya lengkap, dan masih cocok dengan jenis kolomnya. */
-const isRuleReady = ({ when }: ColorRule, columns: Column[]) => {
-  const column = columns.find((c) => c.id === when.column)
-  return (
-    column !== undefined &&
-    !column.error &&
-    operatorsFor(column).some(([operator]) => operator === when.operator) &&
-    isActive(when, columns)
-  )
-}
-
 /** Pewarna baris menurut aturan sebuah tampilan. */
-export function painter({ colors = [] }: View, columns: Column[]) {
-  const rules = colors
-    .filter((rule) => isRuleReady(rule, columns))
-    .map((rule) => ({
-      ...rule,
-      source: columns.find((c) => c.id === rule.when.column)!,
-    }))
+export function painter(
+  { colors = [] }: View,
+  columns: Column[],
+  formulaTest?: FormulaTest
+) {
+  const rules = colors.flatMap((rule) => {
+    if (!isComplete(rule.when, columns)) return []
+    const test = filterTest(rule.when, columns, formulaTest)
+    return test ? [{ ...rule, test }] : []
+  })
   return (row: Row): Tints | undefined => {
     let tints: Tints | undefined
-    for (const { when, source, color, column = "" } of rules) {
-      if (tints?.[column] || !matches(row, when, source)) continue
+    for (const { test, color, column = "" } of rules) {
+      if (tints?.[column] || !test(row)) continue
       tints = { ...tints, [column]: color }
     }
     return tints

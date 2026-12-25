@@ -8,14 +8,17 @@ import {
   timeOf,
   weekdayOf,
 } from "./calendar"
+import type { Formula } from "./formula"
 import type { Page } from "./page-tree"
 import {
   assignableColumns,
+  formatValue,
   getValue,
-  isActive,
+  isComplete,
   matches,
   newFilter,
   operatorsFor,
+  textReader,
   type Assignment,
   type Column,
   type Repeat,
@@ -27,8 +30,57 @@ import {
 
 // ── Tombol dan aturan ────────────────────────────────────────────────────────
 
-/** Isian dan aturan tidak pernah membaca halaman barisnya. */
-const rowOf = (values: Values): Row => ({ page: {} as Page, values })
+/** Nama baris ikut di `values`, dengan ID kolomnya. */
+const rowOf = (values: Values): Row => ({
+  page: { title: values.title ?? null } as Page,
+  values,
+})
+
+/** Yang bisa diisi langkah tombol: juga nama barisnya, di urutan pertama. */
+export const fillableColumns = (columns: Column[]) => {
+  const assignable = assignableColumns(columns)
+  return columns.filter((c) => c.type === "title" || assignable.includes(c))
+}
+
+/**
+ * Hasil rumus untuk mengisi `column`; undefined bila tidak bisa dihitung.
+ * `values` adalah isi barisnya beserta yang sudah diisi sebelumnya.
+ */
+export type Calculate = (
+  column: Column,
+  formula: string,
+  values: Values
+) => Value | undefined
+
+/** Apakah hasil rumus berjenis `result` bisa mengisi kolom ini? */
+export function acceptsResult({ type }: Column, result: Formula["type"]) {
+  switch (type) {
+    case "number":
+    case "date":
+    case "checkbox":
+      return type === result
+    case "select":
+    case "multi":
+      return result === "text" || result === "number"
+    default:
+      return true
+  }
+}
+
+/** Hasil rumus sebagai isi `column`; pilihan dikenali dari namanya. */
+export function resultValue(
+  column: Column,
+  value: Value,
+  result: Formula["type"]
+): Value | undefined {
+  if (!acceptsResult(column, result)) return undefined
+  if (value === null) return column.type === "checkbox" ? false : null
+  if (column.type === result) return value
+  const text = formatValue({ id: "", name: "", type: result }, value)
+  if (column.type !== "select" && column.type !== "multi") return text
+  // Nama yang tidak dikenal tidak boleh mengosongkan selnya.
+  return textReader(column, true).read(text).value ?? undefined
+}
 
 /** Isian awal yang masuk akal untuk kolom ini. */
 export function newAssignment(column: Column): Assignment {
@@ -58,14 +110,21 @@ export function assign(
   assignments: Assignment[],
   columns: Column[],
   values: Values,
-  today: string
+  today: string,
+  calculate?: Calculate
 ): Values {
   const result: Values = {}
-  const assignable = assignableColumns(columns)
+  const fillable = fillableColumns(columns)
   for (const { column: id, kind, value } of assignments) {
-    const column = assignable.find((c) => c.id === id)
+    const column = fillable.find((c) => c.id === id)
     if (!column) continue
-    if (kind === "today") {
+    if (kind === "formula") {
+      const found = calculate?.(column, String(value), {
+        ...values,
+        ...result,
+      })
+      if (found !== undefined) result[id] = found
+    } else if (kind === "today") {
       if (column.type !== "date") continue
       result[id] = shiftDay(today, Number(value) || 0)
     } else if (kind === "add") {
@@ -89,26 +148,36 @@ export function assign(
   return result
 }
 
-/** Isi awal baris baru menurut pengaturan tiap kolomnya. */
-export const initialValues = (columns: Column[], today: string): Values =>
-  assign(
-    columns.flatMap(({ id, initial }) =>
-      initial ? [{ column: id, ...initial }] : []
-    ),
+/**
+ * Isi baris baru: `given` ditambah isi awal kolom yang tidak disebut di sana.
+ * Rumus dihitung terakhir, supaya bisa membaca isi awal kolom lainnya.
+ */
+export function initialValues(
+  columns: Column[],
+  today: string,
+  given: Values = {},
+  calculate?: Calculate
+): Values {
+  const initials = columns.flatMap(({ id, initial }): Assignment[] =>
+    initial && !(id in given) ? [{ column: id, ...initial }] : []
+  )
+  const isFormula = ({ kind }: Assignment) => kind === "formula"
+  const plain = assign(
+    initials.filter((a) => !isFormula(a)),
     columns,
-    {},
+    given,
     today
   )
+  const known = { ...plain, ...given }
+  return {
+    ...known,
+    ...assign(initials.filter(isFormula), columns, known, today, calculate),
+  }
+}
 
 /** Syaratnya lengkap, dan masih cocok dengan jenis kolomnya. */
-export function isRuleActive({ when }: Rule, columns: Column[]): boolean {
-  const column = assignableColumns(columns).find((c) => c.id === when.column)
-  return (
-    column !== undefined &&
-    operatorsFor(column).some(([operator]) => operator === when.operator) &&
-    isActive(when, columns)
-  )
-}
+export const isRuleActive = ({ when }: Rule, columns: Column[]): boolean =>
+  isComplete(when, assignableColumns(columns))
 
 export const newRule = (id: string, column: Column): Rule => ({
   id,
@@ -126,7 +195,8 @@ export function applyRules(
   columns: Column[],
   before: Values,
   patch: Values,
-  today: string
+  today: string,
+  calculate?: Calculate
 ): Values {
   let result = patch
   let waiting = rules.filter((rule) => isRuleActive(rule, columns))
@@ -142,7 +212,10 @@ export function applyRules(
     })
     if (!rule) return result
     waiting = waiting.filter((other) => other !== rule)
-    result = { ...result, ...assign(rule.then, columns, after, today) }
+    result = {
+      ...result,
+      ...assign(rule.then, columns, after, today, calculate),
+    }
   }
 }
 

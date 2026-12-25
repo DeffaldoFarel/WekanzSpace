@@ -59,10 +59,8 @@ export type Column = {
   rollup?: { relation: string; column: string; calculation: Calculation }
   /** Kolom lain ditulis sebagai {ID}, supaya bisa berganti nama. */
   formula?: string
-  /** Yang diisi di barisnya saat tombol ditekan. */
-  button?: Assignment[]
-  /** Pengganti `button` bila tombolnya tidak mengisi kolom barisnya. */
-  action?: ButtonAction
+  /** Yang dilakukan tombol, berurutan. */
+  steps?: Step[]
   /** Hanya untuk kolom tanggal. */
   reminder?: Reminder
   /** Awalan nomor otomatis, dan nomor untuk baris berikutnya. */
@@ -87,27 +85,48 @@ export type Assignment = {
   column: string
   /**
    * "set" mengisi `value`, "today" mengisi tanggal hari ini ditambah `value`
-   * hari, dan "add" menambahkan `value` ke angka yang sudah ada.
+   * hari, "add" menambahkan `value` ke angka yang sudah ada, dan "formula"
+   * mengisi hasil rumus di `value`.
    */
-  kind: "set" | "today" | "add"
+  kind: "set" | "today" | "add" | "formula"
   value: Value
 }
 
-/** Saat isi sebuah baris mulai memenuhi `when`, kolom lainnya ikut diisi. */
-/** Yang dilakukan tombol selain mengisi kolom di barisnya. */
-export type ButtonAction =
+/**
+ * Awalan kolom milik baris yang tombolnya ditekan, di rumus yang berdiri di
+ * baris lain: "{button:ID}".
+ */
+export const BUTTON_ROW = "button:"
+
+/** Satu langkah tombol. */
+export type Step =
+  /** Isi kolom di baris tombolnya. */
+  | { kind: "fill"; values: Assignment[] }
   | {
       kind: "add"
       table: string
+      /** Rumusnya membaca baris tombolnya. */
       values: Assignment[]
       /** Relasi di tabel tombolnya yang menghubungkan kedua barisnya. */
       link?: string
+    }
+  /**
+   * Ubah semua baris `table` yang memenuhi syaratnya. Rumusnya membaca baris
+   * yang diubah, dan baris tombolnya lewat BUTTON_ROW.
+   */
+  | {
+      kind: "change"
+      table: string
+      filters: FilterItem[]
+      match?: FilterGroup["match"]
+      values: Assignment[]
     }
   | { kind: "duplicate" }
   | { kind: "delete" }
   /** Tautan di kolom `column`, atau alamat yang selalu sama. */
   | { kind: "open"; column?: string; url?: string }
 
+/** Saat isi sebuah baris mulai memenuhi `when`, kolom lainnya ikut diisi. */
 export type Rule = { id: string; when: Filter; then: Assignment[] }
 
 /** Baris baru dari template menurut jadwal. */
@@ -157,6 +176,8 @@ export type Filter = {
   column: string
   operator: Operator
   value: Value
+  /** Baris cocok bila hasil rumus ini benar; yang lainnya lalu diabaikan. */
+  formula?: string
 }
 /** Beberapa syarat yang dinilai bersama. Boleh berisi kelompok lain. */
 export type FilterGroup = {
@@ -308,7 +329,7 @@ export const editableColumns = (columns: Column[]) =>
       c.type !== "file"
   )
 
-/** Kolom biasa yang bisa diisi oleh tombol dan memicu aturan. */
+/** Kolom biasa yang bisa diisi oleh aturan dan memicunya. */
 export const assignableColumns = (columns: Column[]) =>
   columns.filter(
     (c) =>
@@ -317,6 +338,19 @@ export const assignableColumns = (columns: Column[]) =>
       c.type !== "relation" &&
       c.type !== "file"
   )
+
+/** Tombol dari sebelum ia bisa menjalankan beberapa langkah. */
+type OldButton = { button?: Assignment[]; action?: Step }
+
+export function upgradeColumn(column: Column & OldButton): Column {
+  const { button, action, ...rest } = column
+  if (!button && !action) return column
+  if (rest.steps) return rest
+  return {
+    ...rest,
+    steps: [action ?? { kind: "fill", values: button! }],
+  }
+}
 
 export const TITLE_COLUMN = "title"
 export const newId = () => crypto.randomUUID().slice(0, 8)
@@ -611,16 +645,37 @@ export function newFilter(column: Column): Filter {
   }
 }
 
+export const formulaFilter = (formula: string): Filter => ({
+  id: newId(),
+  column: "",
+  operator: "is",
+  value: true,
+  formula,
+})
+
 /** Filter yang belum lengkap atau kolomnya sudah dihapus tidak menyaring. */
 export const isActive = (filter: Filter, columns: Column[]) =>
-  columns.some((c) => c.id === filter.column) &&
-  (!needsValue(filter.operator) ||
-    (filter.value !== null && filter.value !== ""))
+  filter.formula !== undefined ||
+  (columns.some((c) => c.id === filter.column) &&
+    (!needsValue(filter.operator) ||
+      (filter.value !== null && filter.value !== "")))
+
+/** Syaratnya lengkap, dan masih cocok dengan jenis kolomnya. */
+export function isComplete(filter: Filter, columns: Column[]): boolean {
+  if (filter.formula !== undefined) return true
+  const column = columns.find((c) => c.id === filter.column)
+  return (
+    column !== undefined &&
+    !column.error &&
+    operatorsFor(column).some(([operator]) => operator === filter.operator) &&
+    isActive(filter, columns)
+  )
+}
 
 export const isFilterGroup = (item: FilterItem): item is FilterGroup =>
   "filters" in item
 
-const allFilters = (items: FilterItem[]): Filter[] =>
+export const allFilters = (items: FilterItem[]): Filter[] =>
   items.flatMap((item) =>
     isFilterGroup(item) ? allFilters(item.filters) : [item]
   )
@@ -674,17 +729,25 @@ const rootFilter = ({ filters, match = "all" }: View): FilterGroup => ({
   filters,
 })
 
+export type RowTest = (row: Row) => boolean
+/** Penguji baris dari rumus syarat; null bila rumusnya tidak bisa dihitung. */
+export type FormulaTest = (formula: string) => RowTest | null
+
 /** Penguji baris, atau null bila tidak ada syarat yang berlaku. */
-function filterTest(
+export function filterTest(
   item: FilterItem,
-  columns: Column[]
-): ((row: Row) => boolean) | null {
+  columns: Column[],
+  formulaTest?: FormulaTest
+): RowTest | null {
   if (!isFilterGroup(item)) {
+    if (item.formula !== undefined) return formulaTest?.(item.formula) ?? null
     if (!isActive(item, columns)) return null
     const column = columns.find((c) => c.id === item.column)!
     return (row) => matches(row, item, column)
   }
-  const tests = item.filters.flatMap((f) => filterTest(f, columns) ?? [])
+  const tests = item.filters.flatMap(
+    (f) => filterTest(f, columns, formulaTest) ?? []
+  )
   if (tests.length === 0) return null
   return item.match === "any"
     ? (row) => tests.some((test) => test(row))
@@ -773,9 +836,10 @@ export function applyView(
   rows: Row[],
   view: View,
   columns: Column[],
-  keep: ReadonlySet<string> = new Set()
+  keep: ReadonlySet<string> = new Set(),
+  formulaTest?: FormulaTest
 ): Row[] {
-  const passes = filterTest(rootFilter(view), columns)
+  const passes = filterTest(rootFilter(view), columns, formulaTest)
   return rows
     .filter((row) => keep.has(row.page.id) || !passes || passes(row))
     .sort((a, b) => {
@@ -821,7 +885,7 @@ export function valuesFromFilters(view: View, columns: Column[]): Values {
         ? item.filters.some(fill)
         : item.filters.map(fill).includes(true)
     }
-    if (!isActive(item, columns)) return false
+    if (item.formula !== undefined || !isActive(item, columns)) return false
     const column = columns.find((c) => c.id === item.column)!
     if (!isStored(column)) return false
     if (valueType(column) === "multi" && item.operator === "contains") {
@@ -1091,16 +1155,23 @@ function moveAutomation(
     item.column !== id ? [item] : next ? [{ ...item, column: next }] : []
   return {
     columns: columns.map((column) => {
-      const { button, reminder } = column
-      if (button?.some((a) => a.column === id)) {
-        return { ...column, button: button.flatMap(move) }
-      }
-      const { action } = column
-      if (action?.kind === "open" && action.column === id) {
-        return { ...column, action: { ...action, column: next } }
-      }
-      if (action?.kind === "add" && action.link === id) {
-        return { ...column, action: { ...action, link: next } }
+      const { steps, reminder } = column
+      if (steps) {
+        return {
+          ...column,
+          steps: steps.map((step): Step => {
+            if (step.kind === "fill") {
+              return { ...step, values: step.values.flatMap(move) }
+            }
+            if (step.kind === "open" && step.column === id) {
+              return { ...step, column: next }
+            }
+            if (step.kind === "add" && step.link === id) {
+              return { ...step, link: next }
+            }
+            return step
+          }),
+        }
       }
       if (reminder?.unless?.column === id) {
         const [unless] = move(reminder.unless)
@@ -1123,10 +1194,135 @@ function moveAutomation(
   }
 }
 
+type ChangeStep = Extract<Step, { kind: "change" }>
+
+/**
+ * Ubah semua rumus di sebuah tabel. `step` diisi untuk rumus yang berdiri di
+ * baris yang diubah tombol, bukan di baris tabel ini.
+ */
+export function mapFormulas(
+  config: DatabaseConfig,
+  change: (formula: string, step?: ChangeStep) => string
+): DatabaseConfig {
+  const value = <T extends Pick<Assignment, "kind" | "value">>(
+    item: T,
+    step?: ChangeStep
+  ): T =>
+    item.kind === "formula"
+      ? { ...item, value: change(String(item.value), step) }
+      : item
+  const filter = (item: Filter, step?: ChangeStep): Filter =>
+    item.formula === undefined
+      ? item
+      : { ...item, formula: change(item.formula, step) }
+  const filters = (items: FilterItem[], step?: ChangeStep): FilterItem[] =>
+    items.map((item) =>
+      isFilterGroup(item)
+        ? { ...item, filters: filters(item.filters, step) }
+        : filter(item, step)
+    )
+  const { automations } = config
+  return {
+    ...config,
+    columns: config.columns.map((column) => {
+      const { formula, initial, steps } = column
+      if (!formula && !initial && !steps) return column
+      return {
+        ...column,
+        ...(formula && { formula: change(formula) }),
+        ...(initial && { initial: value(initial) }),
+        ...(steps && {
+          steps: steps.map((step): Step => {
+            if (step.kind === "fill" || step.kind === "add") {
+              return { ...step, values: step.values.map((v) => value(v)) }
+            }
+            if (step.kind !== "change") return step
+            return {
+              ...step,
+              filters: filters(step.filters, step),
+              values: step.values.map((v) => value(v, step)),
+            }
+          }),
+        }),
+      }
+    }),
+    views: config.views.map((view) => ({
+      ...view,
+      filters: filters(view.filters),
+      ...(view.colors && {
+        colors: view.colors.map((rule) => ({
+          ...rule,
+          when: filter(rule.when),
+        })),
+      }),
+    })),
+    ...(automations?.rules && {
+      automations: {
+        ...automations,
+        rules: automations.rules.map((rule) => ({
+          ...rule,
+          then: rule.then.map((v) => value(v)),
+        })),
+      },
+    }),
+  }
+}
+
+/**
+ * Yang membaca atau mengisi kolom `id` di `table` dari tabel ini memakai
+ * penggantinya, `next`.
+ */
+export const retargetColumn =
+  (table: string, id: string, next: string): Change =>
+  (config) => {
+    const moved = mapFormulas(config, (formula, step) => {
+      const outside = formula.replaceAll(
+        `{${table}/${id}}`,
+        `{${table}/${next}}`
+      )
+      return step?.table === table
+        ? outside.replaceAll(`{${id}}`, `{${next}}`)
+        : outside
+    })
+    // Syaratnya sengaja tidak ikut: nilainya belum tentu cocok dengan jenis
+    // yang baru, dan tombolnya tidak boleh mengubah baris yang salah.
+    return {
+      ...moved,
+      columns: moved.columns.map((column) => {
+        const { rollup, steps } = column
+        if (steps) {
+          return {
+            ...column,
+            steps: steps.map((step): Step =>
+              (step.kind === "add" || step.kind === "change") &&
+              step.table === table
+                ? {
+                    ...step,
+                    values: step.values.map((v) =>
+                      v.column === id ? { ...v, column: next } : v
+                    ),
+                  }
+                : step
+            ),
+          }
+        }
+        if (rollup?.column !== id) return column
+        const relation = config.columns.find((c) => c.id === rollup.relation)
+        return relation?.relation?.table === table
+          ? { ...column, rollup: { ...rollup, column: next } }
+          : column
+      }),
+    }
+  }
+
 /** Ganti kolom `id` di tempatnya; yang memakainya di tabel ini ikut berpindah. */
 export const replaceColumn =
   (id: string, column: Column): Change =>
-  (config) => {
+  (current) => {
+    const config = mapFormulas(current, (formula, step) => {
+      const prefix = step ? BUTTON_ROW : ""
+      return formula.replaceAll(`{${prefix}${id}}`, `{${prefix}${column.id}}`)
+    })
     const moved = moveAutomation(config, id, column.id)
     return {
       ...moved,
@@ -1136,12 +1332,7 @@ export const replaceColumn =
             ? // Penggantiannya diurungkan.
               column
             : { ...column, was: [...(c.was ?? []), id] }
-          : c.formula
-            ? {
-                ...c,
-                formula: c.formula.replaceAll(`{${id}}`, `{${column.id}}`),
-              }
-            : c
+          : c
       ),
       views: config.views.map((view) => ({
         ...moveView(view, id, column.id),

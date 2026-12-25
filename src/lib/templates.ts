@@ -7,6 +7,7 @@ import {
   cachedDatabases,
   createRow,
   fetchRowValues,
+  loadInputs,
   setValues,
   updateDatabase,
 } from "./databases"
@@ -179,6 +180,7 @@ export async function createRowFromTemplate(
   defaults: Values,
   options?: { now?: Date; id?: string }
 ): Promise<string> {
+  await loadInputs(database)
   const id = await createFromPage(database, template, options)
   const filled = (await fetchRowValues(database))[id]?.value ?? {}
   const missing = Object.entries(defaults).filter(

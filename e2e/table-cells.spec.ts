@@ -135,7 +135,12 @@ test("blok sel dipilih, disalin, dikosongkan, dan diurungkan", async ({
   await page.keyboard.press("Delete")
   await expect(page.getByText("Cleared 3 cells.")).toBeVisible()
   await expect(cell(page, "Harga", "Gula")).toHaveText("")
-  await page.getByRole("button", { name: "Undo" }).click()
+  // Notifikasi sebelumnya bisa masih terlihat.
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Cleared 3 cells." })
+    .getByRole("button", { name: "Undo" })
+    .click()
   await expect(cell(page, "Harga", "Gula")).toHaveText("20")
 
   // Mengetik langsung mengganti isinya.

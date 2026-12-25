@@ -30,6 +30,7 @@ import {
   changeView,
   dataColumns,
   editFilters,
+  formulaFilter,
   hideColumn,
   isChoice,
   isFilterGroup,
@@ -50,16 +51,32 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { optionColors } from "./cell-class"
+import {
+  FormulaDialog,
+  FormulaField,
+  type FormulaPlace,
+} from "./formula-dialog"
 
 type Props = { databaseId: string; view: View; columns: Column[] }
+
+/** Pilihan di daftar kolom untuk syarat yang ditulis sendiri. */
+const FORMULA = "formula"
+
+const conditionPlace = (table: string): FormulaPlace => ({
+  table,
+  hint: "Rows match when the formula is true, such as [Price] * [Quantity] > 100 or [Due] < today() + 7.",
+})
 
 const ColumnSelect = ({
   columns,
   value,
+  onFormula,
   onChange,
 }: {
   columns: Column[]
   value: string
+  /** Menambahkan pilihan untuk menulis rumus. */
+  onFormula?: () => void
   onChange: (column: Column) => void
 }) => (
   <NativeSelect
@@ -67,15 +84,20 @@ const ColumnSelect = ({
     aria-label="Columns"
     className="w-32 shrink-0"
     value={value}
-    onChange={(event) =>
-      onChange(columns.find((c) => c.id === event.target.value)!)
-    }
+    onChange={(event) => {
+      const { value } = event.target
+      if (value === FORMULA) onFormula?.()
+      else onChange(columns.find((c) => c.id === value)!)
+    }}
   >
     {columns.map((column) => (
       <NativeSelectOption key={column.id} value={column.id}>
         {column.name || "Untitled"}
       </NativeSelectOption>
     ))}
+    {onFormula && (
+      <NativeSelectOption value={FORMULA}>Formula…</NativeSelectOption>
+    )}
   </NativeSelect>
 )
 
@@ -134,6 +156,7 @@ export function FilterControl({ databaseId, view, columns }: Props) {
           </p>
         )}
         <FilterList
+          place={conditionPlace(databaseId)}
           columns={columns}
           filters={view.filters}
           match={view.match ?? "all"}
@@ -161,7 +184,9 @@ export function FilterControl({ databaseId, view, columns }: Props) {
 const MAX_DEPTH = 3
 
 /** Syarat satu kelompok, beserta kelompok-kelompok di dalamnya. */
-function FilterList({
+export function FilterList({
+  label = "Show rows that match",
+  place,
   columns,
   filters,
   match,
@@ -170,6 +195,10 @@ function FilterList({
   onMatch,
   onChange,
 }: {
+  /** Untuk tingkat teratas: yang terjadi pada baris yang cocok. */
+  label?: string
+  /** Tempat rumus syaratnya berdiri. */
+  place: FormulaPlace
   columns: Column[]
   filters: FilterItem[]
   match: FilterGroup["match"]
@@ -190,7 +219,7 @@ function FilterList({
     <>
       {(filters.length > 1 || group !== null) && (
         <label className="flex items-center gap-2 text-muted-foreground">
-          {group === null ? "Show rows that match" : "Match"}
+          {group === null ? label : "Match"}
           <NativeSelect
             size="sm"
             aria-label={group === null ? "Filter matching" : "Group matching"}
@@ -221,6 +250,7 @@ function FilterList({
               className="flex flex-col gap-2.5 border bg-muted/30 p-2"
             >
               <FilterList
+                place={place}
                 columns={columns}
                 filters={item.filters}
                 match={item.match}
@@ -240,22 +270,24 @@ function FilterList({
           )
         }
         const column = columns.find((c) => c.id === item.column)
-        if (!column) return null
+        if (!column && item.formula === undefined) return null
+        const name = column?.name ?? "Formula"
         return (
           <div
             key={item.id}
             role="group"
-            aria-label={`${column.name} filter`}
+            aria-label={`${name} filter`}
             className="flex items-center gap-1.5"
           >
             <Condition
+              place={place}
               columns={columns}
               column={column}
               filter={item}
               onChange={replace}
             />
             <RemoveButton
-              label={`Remove ${column.name} filter`}
+              label={`Remove ${name} filter`}
               onClick={() => remove(item.id)}
             />
           </div>
@@ -290,25 +322,65 @@ function FilterList({
   )
 }
 
-/** Satu syarat: kolom, perbandingan, dan nilainya. */
+/** Satu syarat: kolom, perbandingan, dan nilainya, atau sebuah rumus. */
 function Condition({
+  place,
   columns,
   column,
   filter,
   onChange,
 }: {
+  place: FormulaPlace
   columns: Column[]
+  /** Kosong untuk rumus. */
+  column?: Column
+  filter: Filter
+  onChange: (filter: Filter) => void
+}) {
+  const [writing, setWriting] = useState(false)
+  const save = (formula: string) =>
+    onChange({ ...formulaFilter(formula), id: filter.id })
+  return (
+    <>
+      <ColumnSelect
+        columns={columns}
+        value={column?.id ?? FORMULA}
+        onFormula={() => setWriting(true)}
+        onChange={(next) => onChange({ ...newFilter(next), id: filter.id })}
+      />
+      <FormulaDialog
+        open={writing}
+        place={place}
+        expected="condition"
+        onClose={() => setWriting(false)}
+        onSave={save}
+      />
+      {column ? (
+        <ColumnCondition column={column} filter={filter} onChange={onChange} />
+      ) : (
+        <FormulaField
+          label="Formula condition"
+          place={place}
+          expected="condition"
+          source={filter.formula ?? ""}
+          onChange={save}
+        />
+      )}
+    </>
+  )
+}
+
+function ColumnCondition({
+  column,
+  filter,
+  onChange,
+}: {
   column: Column
   filter: Filter
   onChange: (filter: Filter) => void
 }) {
   return (
     <>
-      <ColumnSelect
-        columns={columns}
-        value={column.id}
-        onChange={(next) => onChange({ ...newFilter(next), id: filter.id })}
-      />
       <NativeSelect
         size="sm"
         aria-label="Condition"
@@ -364,7 +436,7 @@ export function ColorControl({ databaseId, view, columns }: Props) {
         </p>
         {colors.map((rule, index) => {
           const column = data.find((c) => c.id === rule.when.column)
-          if (!column) return null
+          if (!column && rule.when.formula === undefined) return null
           return (
             <section
               key={rule.id}
@@ -373,6 +445,7 @@ export function ColorControl({ databaseId, view, columns }: Props) {
             >
               <div className="flex items-center gap-1.5">
                 <Condition
+                  place={conditionPlace(databaseId)}
                   columns={data}
                   column={column}
                   filter={rule.when}

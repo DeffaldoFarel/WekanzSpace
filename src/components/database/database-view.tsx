@@ -100,14 +100,15 @@ export function DatabaseView({
   heading,
 }: DatabaseViewProps) {
   const { views } = database
+  const view = views.find((v) => v.id === viewId) ?? views[0]
   const {
     columns,
     pages: rowPages,
     readRow,
+    formulaTest,
     error,
     retry,
-  } = useTable(database.id)
-  const view = views.find((v) => v.id === viewId) ?? views[0]
+  } = useTable(database.id, view)
   const column = viewColumn(view, columns)
   const isForm = view.type === "form"
   const openRow = useOpenRow()
@@ -136,12 +137,12 @@ export function DatabaseView({
   const shown = useMemo(
     () =>
       searchRows(
-        applyView(rows, view, columns, fresh.ids),
+        applyView(rows, view, columns, fresh.ids, formulaTest),
         query,
         columns,
         fresh.ids
       ),
-    [rows, view, columns, fresh, query]
+    [rows, view, columns, fresh, query, formulaTest]
   )
 
   const visible = useMemo(
@@ -149,7 +150,10 @@ export function DatabaseView({
     [columns, view.hidden]
   )
 
-  const paint = useMemo(() => painter(view, columns), [view, columns])
+  const paint = useMemo(
+    () => painter(view, columns, formulaTest),
+    [view, columns, formulaTest]
+  )
   useNumbering(database.id, readRow && rows)
 
   const onNamed = useCallback(() => setNaming(null), [])

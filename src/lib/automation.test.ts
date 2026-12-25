@@ -185,7 +185,7 @@ test("menghapus dan mengganti kolom ikut merapikan otomatisasinya", () => {
         id: "tombol",
         name: "Beres",
         type: "button",
-        button: [set("s", "x"), set("c", true)],
+        steps: [{ kind: "fill", values: [set("s", "x"), set("c", true)] }],
       },
       {
         id: "tgl",
@@ -214,7 +214,9 @@ test("menghapus dan mengganti kolom ikut merapikan otomatisasinya", () => {
     },
   }
   const removed = removeColumn("s")(config)
-  expect(removed.columns.at(-2)!.button).toEqual([set("c", true)])
+  expect(removed.columns.at(-2)!.steps).toEqual([
+    { kind: "fill", values: [set("c", true)] },
+  ])
   expect(removed.columns.at(-1)!.reminder).toEqual({ days: 1 })
   expect(removed.automations!.rules).toMatchObject([
     { id: "2", then: [set("n", 1)] },
@@ -224,7 +226,9 @@ test("menghapus dan mengganti kolom ikut merapikan otomatisasinya", () => {
   const next: Column = { ...columns[1], id: "baru" }
   const replaced = replaceColumn("s", next)(config)
   expect(replaced.automations!.rules![0].when.column).toBe("baru")
-  expect(replaced.columns.at(-2)!.button![0].column).toBe("baru")
+  expect(replaced.columns.at(-2)!.steps).toMatchObject([
+    { values: [{ column: "baru" }, { column: "c" }] },
+  ])
   expect(replaced.columns[1]).toEqual({ ...next, was: ["s"] })
   // Mengurungkannya mengembalikan semuanya.
   expect(replaceColumn("baru", columns[1])(replaced)).toEqual(config)

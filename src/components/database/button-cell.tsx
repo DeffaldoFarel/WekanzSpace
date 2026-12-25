@@ -2,23 +2,20 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/baseforge"
-import { duplicatePage } from "@/lib/copy-pages"
-import {
-  addRowFrom,
-  cachedValues,
-  pressButton,
-  useTables,
-} from "@/lib/databases"
+import { isStepReady, pressButton } from "@/lib/buttons"
 import type { Page } from "@/lib/page-tree"
 import { useOpenRow } from "@/lib/row-panel"
-import { linkTarget, type Column } from "@/lib/table"
-import { trashRow } from "./cards"
+import type { Column } from "@/lib/table"
+
+const report = (error: unknown) => {
+  toast.error(errorMessage(error))
+}
 
 /** Tombol di sebuah baris; tulisannya nama kolomnya. */
 export function ButtonCell({
   databaseId,
   row,
-  column,
+  column: { name, steps = [] },
   rowName,
 }: {
   databaseId: string
@@ -26,41 +23,29 @@ export function ButtonCell({
   column: Column
   rowName: string
 }) {
-  const { action } = column
   const [busy, setBusy] = useState(false)
-  const tables = useTables()
   const openRow = useOpenRow()
 
   const run = async () => {
-    if (!action) return pressButton(databaseId, row.id, column)
-    switch (action.kind) {
-      case "add": {
-        const page = await addRowFrom(databaseId, row.id, action)
-        if (!page) return
-        toast(`Row added to “${tables.title(action.table)}”.`, {
-          action: { label: "Open", onClick: () => void openRow(page.id) },
-        })
-        return
-      }
-      case "duplicate":
-        await duplicatePage(row.id)
-        toast(`“${rowName}” was duplicated.`)
-        return
-      case "delete":
-        return trashRow(row)
-      case "open": {
-        const text = action.column
-          ? cachedValues(databaseId, row.id)?.[action.column]
-          : action.url
-        const url = typeof text === "string" ? linkTarget(text) : undefined
-        if (url) window.open(url, "_blank", "noopener")
-        else toast.error("There’s no link to open in this row.")
-      }
+    const { message, added, undo, error } = await pressButton(
+      { table: databaseId, page: row },
+      steps
+    )
+    if (message) {
+      toast(message, {
+        // Beberapa baris sekaligus butuh waktu untuk diperiksa.
+        duration: undo && !added ? 10_000 : undefined,
+        action: added
+          ? { label: "Open", onClick: () => void openRow(added) }
+          : undo && {
+              label: "Undo",
+              onClick: () => void undo().catch(report),
+            },
+      })
     }
+    if (error) report(error)
   }
-  const ready = action
-    ? action.kind !== "open" || Boolean(action.column || action.url)
-    : Boolean(column.button?.length)
+  const ready = steps.length > 0 && steps.every(isStepReady)
   return (
     <div className="flex h-9 items-center px-2">
       <Button
@@ -68,18 +53,19 @@ export function ButtonCell({
         variant="outline"
         size="xs"
         disabled={!ready}
-        aria-label={`${column.name}, ${rowName}`}
+        aria-label={`${name}, ${rowName}`}
+        aria-busy={busy}
         title={ready ? undefined : "This button isn’t set up yet"}
         className="max-w-full"
         onClick={() => {
           if (busy) return
           setBusy(true)
           run()
-            .catch((error: unknown) => toast.error(errorMessage(error)))
+            .catch(report)
             .finally(() => setBusy(false))
         }}
       >
-        <span className="truncate">{column.name || "Button"}</span>
+        <span className="truncate">{name || "Button"}</span>
       </Button>
     </div>
   )

@@ -69,7 +69,10 @@ export function FormView({
       return
     }
     // Yang sengaja dikosongkan tidak terisi lagi oleh isi awal kolomnya.
-    const cleared = questions.filter((c) => c.initial && !(c.id in values))
+    // Yang dari rumus baru dihitung saat barisnya dibuat, jadi tidak terlihat.
+    const cleared = questions.filter(
+      (c) => c.initial && c.initial.kind !== "formula" && !(c.id in values)
+    )
     // Isi sisi balik relasi disimpan di tabel seberang, setelah barisnya ada.
     const reverse = questions.filter((c) => c.relation?.column)
     const own = Object.fromEntries([

@@ -181,6 +181,10 @@ export function InitialValue({
       {initial && (
         <div className="flex flex-wrap items-center gap-1.5 text-foreground">
           <AssignmentValue
+            place={{
+              table: databaseId,
+              hint: "Calculated once, when a row is created, such as today() + 7. It can be changed afterwards.",
+            }}
             column={column}
             assignment={initial}
             additive={false}
