@@ -1,13 +1,8 @@
 import { useId, useRef, useState } from "react"
-import { CircleCheckIcon, ClipboardListIcon } from "lucide-react"
+import { CircleCheckIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
 import { initialValues } from "@/lib/automation"
 import { today } from "@/lib/calendar"
@@ -222,7 +217,7 @@ export function FormView({
 }
 
 /** Keterangan formulir, serta pertanyaan mana yang tampil dan wajib diisi. */
-export function FormControl({
+export function FormPanel({
   databaseId,
   view,
   columns,
@@ -239,88 +234,73 @@ export function FormControl({
       changeForm(view.id, () => ({ description }))
     )
   return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Form questions"
-            title="Form questions"
-          />
-        }
-      >
-        <ClipboardListIcon />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 gap-2 p-2">
-        <Textarea
-          aria-label="Form description"
-          placeholder="Add a description…"
-          maxLength={2000}
-          value={draft ?? form.description ?? ""}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            describe(event.target.value)
-          }}
-          onBlur={() => setDraft(null)}
-          className="min-h-14"
-        />
-        <table className="w-full">
-          <thead className="text-muted-foreground">
-            <tr>
-              <th className="px-1 text-left font-normal">Question</th>
-              <th className="w-14 font-normal">Show</th>
-              <th className="w-16 font-normal">Required</th>
-            </tr>
-          </thead>
-          <tbody>
-            {formColumns({ ...view, hidden: [] }, columns).map((column) => {
-              const name = column.name || "Untitled"
-              const shown =
-                column.type === "title" || !hidden.includes(column.id)
-              return (
-                <tr key={column.id} className="h-7 hover:bg-muted">
-                  <td className="max-w-0 truncate px-1">{name}</td>
-                  <td>
-                    <Checkbox
-                      aria-label={`Show ${name}`}
-                      className="mx-auto"
-                      checked={shown}
-                      // Tiap baris harus bisa diberi nama.
-                      disabled={column.type === "title"}
-                      onCheckedChange={(show) =>
-                        updateDatabase(
-                          databaseId,
-                          hideColumn(view.id, column.id, !show)
-                        )
-                      }
-                    />
-                  </td>
-                  <td>
-                    <Checkbox
-                      aria-label={`Require ${name}`}
-                      className="mx-auto"
-                      checked={shown && form.required?.includes(column.id)}
-                      disabled={!shown}
-                      onCheckedChange={(require) =>
-                        updateDatabase(
-                          databaseId,
-                          changeForm(view.id, ({ required = [] }) => ({
-                            required: [
-                              ...required.filter((r) => r !== column.id),
-                              ...(require ? [column.id] : []),
-                            ],
-                          }))
-                        )
-                      }
-                    />
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </PopoverContent>
-    </Popover>
+    <>
+      <Textarea
+        aria-label="Form description"
+        placeholder="Add a description…"
+        maxLength={2000}
+        value={draft ?? form.description ?? ""}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          describe(event.target.value)
+        }}
+        onBlur={() => setDraft(null)}
+        className="min-h-14"
+      />
+      <table className="w-full">
+        <thead className="text-muted-foreground">
+          <tr>
+            <th className="px-1 text-left font-normal">Question</th>
+            <th className="w-14 font-normal">Show</th>
+            <th className="w-16 font-normal">Required</th>
+          </tr>
+        </thead>
+        <tbody>
+          {formColumns({ ...view, hidden: [] }, columns).map((column) => {
+            const name = column.name || "Untitled"
+            const shown = column.type === "title" || !hidden.includes(column.id)
+            return (
+              <tr key={column.id} className="h-7 hover:bg-muted">
+                <td className="max-w-0 truncate px-1">{name}</td>
+                <td>
+                  <Checkbox
+                    aria-label={`Show ${name}`}
+                    className="mx-auto"
+                    checked={shown}
+                    // Tiap baris harus bisa diberi nama.
+                    disabled={column.type === "title"}
+                    onCheckedChange={(show) =>
+                      updateDatabase(
+                        databaseId,
+                        hideColumn(view.id, column.id, !show)
+                      )
+                    }
+                  />
+                </td>
+                <td>
+                  <Checkbox
+                    aria-label={`Require ${name}`}
+                    className="mx-auto"
+                    checked={shown && form.required?.includes(column.id)}
+                    disabled={!shown}
+                    onCheckedChange={(require) =>
+                      updateDatabase(
+                        databaseId,
+                        changeForm(view.id, ({ required = [] }) => ({
+                          required: [
+                            ...required.filter((r) => r !== column.id),
+                            ...(require ? [column.id] : []),
+                          ],
+                        }))
+                      )
+                    }
+                  />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </>
   )
 }

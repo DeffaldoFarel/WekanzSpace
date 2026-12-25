@@ -9,6 +9,7 @@ import {
   fill,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -18,7 +19,7 @@ const setStatus = async (page: Page, row: string, status: string) => {
   await page.getByRole("option", { name: status }).click()
 }
 const groupBy = async (page: Page, column: string) => {
-  await page.getByRole("button", { name: /^Table layout/ }).click()
+  await openOption(page, "Group and sub-items")
   await page.getByRole("combobox", { name: "Group by" }).selectOption(column)
   await page.keyboard.press("Escape")
 }
@@ -108,7 +109,7 @@ test("warna otomatis untuk baris dan sel", async ({ page }) => {
     cell(page, column, row).evaluate((el) =>
       getComputedStyle(el.closest("td")!).getPropertyValue("--tint")
     )
-  await page.getByRole("button", { name: "Conditional colors" }).click()
+  await openOption(page, "Conditional colors")
   await page.getByRole("button", { name: "Add color" }).click()
   const first = page.getByRole("region", { name: "Color rule 1" })
   await first.getByRole("combobox", { name: "Columns" }).selectOption("Sisa")
@@ -143,7 +144,7 @@ test("filter di dalam kelompok", async ({ page }) => {
     await setStatus(page, name, status)
   }
   // Status = Done dan (Nilai = 1 atau Nilai = 3)
-  await page.getByRole("button", { name: "Filter" }).click()
+  await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
   const status = page.getByRole("group", { name: "Name filter" }).first()
   await status.getByLabel("Columns").selectOption("Status")

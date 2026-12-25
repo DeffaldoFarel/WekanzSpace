@@ -36,6 +36,7 @@ import {
   loadLimit,
   placeColumn,
   sameValue,
+  showsPart,
   type Column,
   type ColumnType,
   type Row,
@@ -323,6 +324,8 @@ export function TableView({
     return { drop, moved }
   }
   let shownRows = 0
+  const growable = showsPart(view, "newColumn")
+  const addable = selectable && showsPart(view, "newRow")
 
   return (
     <RowOrderArea
@@ -356,10 +359,19 @@ export function TableView({
           <table
             ref={table}
             style={{
-              width: totalWidth(columns) + 48 + (selectable ? GUTTER : 0),
+              width:
+                totalWidth(columns) +
+                (selectable ? GUTTER : 0) +
+                (growable ? 48 : 0),
             }}
             className={cn(
               "min-w-full table-fixed border-separate border-spacing-0 text-left",
+              // Garisnya tembus pandang, supaya ukuran selnya tidak berubah.
+              !showsPart(view, "rowLines") &&
+                "[&>tbody>tr>td]:border-b-transparent",
+              // Batas kolom yang dibekukan tetap terlihat.
+              !showsPart(view, "columnLines") &&
+                "[&_:is(td,th):not(.pin-edge)]:border-r-transparent",
               cells.many && "select-none"
             )}
           >
@@ -404,7 +416,7 @@ export function TableView({
                       id={column.id}
                       style={pin(index).style}
                       className={cn(
-                        "relative border-r border-b p-0",
+                        "relative h-px border-r border-b p-0",
                         pin(index).className
                       )}
                     >
@@ -431,12 +443,14 @@ export function TableView({
                       />
                     </ColumnHead>
                   ))}
-                  <th className="min-w-12 border-b p-0">
-                    <AddColumnButton
-                      databaseId={databaseId}
-                      columns={allColumns}
-                      onAdded={setOpenColumn}
-                    />
+                  <th className="border-b p-0 align-top">
+                    {growable && (
+                      <AddColumnButton
+                        databaseId={databaseId}
+                        columns={allColumns}
+                        onAdded={setOpenColumn}
+                      />
+                    )}
                   </th>
                 </tr>
               </ColumnOrderArea>
@@ -452,7 +466,7 @@ export function TableView({
               {loaded.map((item) => {
                 if ("group" in item) {
                   const { group, open } = item
-                  const values = selectable && groupValues(group, today())
+                  const values = addable && groupValues(group, today())
                   return (
                     <GroupRow
                       key={groupKey(group)}
@@ -485,6 +499,7 @@ export function TableView({
                     page={row.page}
                     values={row.values}
                     lines={view.lines ?? 1}
+                    openButton={view.openButton ?? false}
                     frozen={frozen}
                     selectable={selectable}
                     selected={marked.has(row.page.id)}
@@ -501,7 +516,7 @@ export function TableView({
                   />
                 )
               })}
-              {selectable && (
+              {addable && (
                 <tr>
                   <td style={gutter.style} className={gutter.className} />
                   <td colSpan={columns.length + 1} className="border-b p-0">
@@ -743,6 +758,7 @@ function sameRow(a: RowProps, b: RowProps) {
     a.columns === b.columns &&
     a.page === b.page &&
     a.lines === b.lines &&
+    a.openButton === b.openButton &&
     a.frozen === b.frozen &&
     a.selectable === b.selectable &&
     a.selected === b.selected &&
@@ -767,6 +783,8 @@ type RowProps = RowPick & {
   page: Page
   values: Values
   lines: number
+  /** Tombol bukanya selalu terlihat. */
+  openButton: boolean
   frozen: number
   selectable: boolean
   selected: boolean
@@ -784,12 +802,17 @@ type RowProps = RowPick & {
   onAddPart?: (parent: string) => void
 }
 
+/** Tombol di ujung nama barisnya, yang muncul saat disorot. */
+const rowAction =
+  "bg-background opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 dark:bg-background pointer-coarse:opacity-100"
+
 const TableRow = memo(function TableRow({
   databaseId,
   columns,
   page,
   values,
   lines,
+  openButton,
   frozen,
   selectable,
   selected,
@@ -874,6 +897,7 @@ const TableRow = memo(function TableRow({
               <div
                 className={cn(
                   "relative flex",
+                  openButton && "pr-7",
                   lines === 1 ? "items-center" : "h-full items-start"
                 )}
                 style={{ paddingLeft: depth * 20 || undefined }}
@@ -921,14 +945,14 @@ const TableRow = memo(function TableRow({
                   rowName={name}
                   onChange={(next) => renamePage(page.id, String(next ?? ""))}
                 />
-                <div className="absolute top-0 right-1 flex h-9 items-center gap-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
+                <div className="absolute top-0 right-1 flex h-9 items-center gap-1">
                   {onAddPart && (
                     <Button
                       variant="outline"
                       size="icon-xs"
                       aria-label={`Add sub-item to ${name}`}
                       title="Add sub-item"
-                      className="bg-background dark:bg-background"
+                      className={rowAction}
                       onClick={() => onAddPart(page.id)}
                     >
                       <PlusIcon />
@@ -940,7 +964,8 @@ const TableRow = memo(function TableRow({
                     title="Open in side peek"
                     className={cn(
                       buttonVariants({ variant: "outline", size: "icon-xs" }),
-                      "bg-background dark:bg-background"
+                      rowAction,
+                      openButton && "order-last opacity-100"
                     )}
                   >
                     <PanelRightOpenIcon />
@@ -950,7 +975,7 @@ const TableRow = memo(function TableRow({
                     size="icon-xs"
                     aria-label={`Delete ${name}`}
                     title="Move to Trash"
-                    className="bg-background dark:bg-background"
+                    className={rowAction}
                     onClick={() => void trashRow(page)}
                   >
                     <Trash2Icon />

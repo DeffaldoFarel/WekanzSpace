@@ -326,7 +326,26 @@ export type View = {
   lines?: number
   /** Banyaknya baris tabel yang dimuat sekaligus; lihat LOAD_LIMITS. */
   limit?: number
+  /** Seperti `lines`, untuk nama kolomnya. */
+  nameLines?: number
+  /** Bagian yang disembunyikan supaya tampilannya lebih bersih. */
+  without?: ViewPart[]
+  /** Tombol untuk membuka baris tidak menunggu barisnya disorot. */
+  openButton?: boolean
 }
+
+/** Bagian tampilan yang bisa disembunyikan. "new" ada di atas tabelnya. */
+export type ViewPart =
+  | "title"
+  | "search"
+  | "new"
+  | "newRow"
+  | "newColumn"
+  | "rowLines"
+  | "columnLines"
+
+export const showsPart = ({ without }: Pick<View, "without">, part: ViewPart) =>
+  !without?.includes(part)
 
 /** Pilihan banyaknya baris tabel yang dimuat sekaligus. */
 export const LOAD_LIMITS = [10, 25, 50, 100]
@@ -1162,6 +1181,13 @@ export const insertColumn =
   }
 
 /** Sembunyikan atau tampilkan sebuah kolom di satu tampilan. */
+export const showPart = (viewId: string, part: ViewPart, show: boolean) =>
+  changeView(viewId, ({ without = [] }) => {
+    const next = without.filter((p) => p !== part)
+    if (!show) next.push(part)
+    return { without: next.length > 0 ? next : undefined }
+  })
+
 export const hideColumn = (viewId: string, id: string, hide: boolean) =>
   changeView(viewId, ({ hidden = [] }) => ({
     hidden: [...hidden.filter((h) => h !== id), ...(hide ? [id] : [])],

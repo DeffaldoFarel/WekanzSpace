@@ -9,6 +9,7 @@ import {
   fill,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
@@ -135,7 +136,7 @@ test("tinggi baris menampilkan tulisan yang panjang", async ({ page }) => {
   const height = async () =>
     (await page.locator("tbody tr[data-row]").boundingBox())!.height
   const short = await height()
-  await page.getByRole("button", { name: "Table layout" }).click()
+  await openOption(page, "Display")
   const choice = page.getByRole("combobox", { name: "Row height" })
   await choice.selectOption({ label: "Medium" })
   await expect.poll(height).toBeGreaterThan(short)
@@ -171,7 +172,7 @@ test("batas baris berlaku per tampilan dan tidak menyembunyikan baris baru", asy
   await expect(rows).toHaveCount(27)
 
   const limit = async (label: string) => {
-    await page.getByRole("button", { name: "Table layout" }).click()
+    await openOption(page, "Display")
     await page
       .getByRole("combobox", { name: "Load limit" })
       .selectOption({ label })

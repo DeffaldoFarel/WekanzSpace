@@ -13,6 +13,7 @@ import {
   titleBox,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const setStatus = async (page: Page, row: string, name: string) => {
@@ -28,7 +29,8 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await addRow(page, "Cat")
 
   // Aturan: saat Status menjadi Selesai, isi tanggalnya.
-  await page.getByRole("button", { name: "Automations" }).click()
+  await openOption(page, "Automations")
+  await expect(page.getByRole("dialog", { name: "Options" })).toHaveCount(0)
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Add automation" }).click()
   const rule = dialog.getByRole("region", { name: "Automation 1" })
@@ -124,18 +126,19 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await expectSaved(page)
 
   // Menghapus kolomnya ikut merapikan aturannya.
-  await expect(page.getByRole("button", { name: "Automations" })).toContainText(
-    "1"
-  )
+  const menu = page.getByRole("button", { name: "Options", exact: true })
+  const automations = page.getByRole("button", { name: "Automations" })
+  await menu.click()
+  await expect(automations).toHaveText("Automations1")
+  await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Selesai pada column" }).click()
   await page.getByRole("button", { name: "Delete column" }).click()
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete column" })
     .click()
-  await expect(
-    page.getByRole("button", { name: "Automations" })
-  ).not.toContainText("(1)")
+  await menu.click()
+  await expect(automations).toHaveText("Automations")
 })
 
 test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {

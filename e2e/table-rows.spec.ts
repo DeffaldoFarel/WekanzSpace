@@ -15,6 +15,7 @@ import {
   panel,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -27,16 +28,18 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
   await createTable(page, "Proyek")
   await addColumn(page, "Number", "Jam")
   for (const name of ["Rumah", "Kantor"]) await addRow(page, name)
-  await page.getByRole("button", { name: /^Table layout/ }).click()
+  await openOption(page, "Group and sub-items")
   await page.getByRole("combobox", { name: "Sub-items" }).selectOption("new")
   await expect(
     page.getByRole("combobox", { name: "Sub-items" })
   ).not.toHaveValue("")
   await page.keyboard.press("Escape")
   // Kolom relasinya ada, tetapi tidak memenuhi tabel.
+  await page.getByRole("button", { name: "Options", exact: true }).click()
   await expect(
-    page.getByRole("button", { name: "Hidden columns (2)" })
+    page.getByRole("button", { name: "Columns 2 hidden" })
   ).toBeVisible()
+  await page.keyboard.press("Escape")
 
   const addPart = async (parent: string, name: string) => {
     await cell(page, "Name", parent).hover()

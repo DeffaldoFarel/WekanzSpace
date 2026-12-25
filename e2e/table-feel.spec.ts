@@ -15,6 +15,7 @@ import {
   titleBox,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -48,9 +49,9 @@ test("tabel langsung jadi di halaman, dan namanya diketik di judulnya", async ({
   await expect(block.getByRole("group", { name: "Display" })).toHaveCount(0)
   await addRow(page, "Beras")
   await expect(rowNames(page)).toHaveText(["Beras"])
-  const filter = block.getByRole("button", { name: "Filter" })
+  const options = block.getByRole("button", { name: "Options" })
   const opacity = () =>
-    filter.evaluate((el) => getComputedStyle(el.parentElement!).opacity)
+    options.evaluate((el) => getComputedStyle(el.parentElement!).opacity)
   await titleBox(page).click()
   await titleBox(page).hover()
   await expect.poll(opacity).toBe("0")
@@ -276,7 +277,7 @@ test("menu kolom: sisipkan, duplikat, sembunyikan, dan bekukan", async ({
   await expect(details.getByText("Date")).toBeVisible()
   await page.keyboard.press("Escape")
   await page.reload()
-  await page.getByRole("button", { name: "Hidden columns (2)" }).click()
+  await openOption(page, "Columns 2 hidden")
   await page.getByRole("checkbox", { name: "Date" }).click()
   await page.keyboard.press("Escape")
   await expect(headers(page)).toHaveText([...shown, "Date"])

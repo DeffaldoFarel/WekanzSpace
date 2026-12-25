@@ -13,6 +13,7 @@ import {
   titleBox,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 async function openDialog(page: Page, type: "Relasi" | "Ringkasan" | "Rumus") {
@@ -206,7 +207,7 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
   await page.getByRole("button", { name: "Undo" }).click()
   await expect(cell(page, "Bayar", "Telur")).toHaveText("40,000")
 
-  await page.getByRole("button", { name: "Filter" }).click()
+  await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
   await page
     .getByLabel("Columns", { exact: true })

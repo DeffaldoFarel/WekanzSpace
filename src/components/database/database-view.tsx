@@ -23,9 +23,8 @@ import {
   activeFilters,
   applyView,
   colorColumn,
-  dataColumns,
   searchRows,
-  showsColumns,
+  showsPart,
   valuesFromFilters,
   viewColumn,
   visibleColumns,
@@ -37,22 +36,14 @@ import { cn, plural } from "@/lib/utils"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
 import { ChartView } from "./chart-view"
-import { FormControl, FormView } from "./form-view"
-import { PivotView } from "./pivot-view"
+import { FormView } from "./form-view"
 import { ListView } from "./list-view"
+import { OptionsMenu } from "./options-menu"
+import { PivotView } from "./pivot-view"
 import { RowTemplates } from "./row-templates"
-import { RulesControl } from "./rules-dialog"
 import { TableView } from "./table-view"
 import { TimelineView } from "./timeline-view"
-import {
-  ColorControl,
-  ColumnsControl,
-  DependencyControl,
-  FilterControl,
-  LayoutControl,
-  SearchControl,
-  SortControl,
-} from "./view-controls"
+import { SearchControl } from "./view-controls"
 import { SingleView, ViewTabs, addMissingColumn } from "./view-tabs"
 import { viewTypes } from "./view-types"
 
@@ -211,19 +202,22 @@ export function DatabaseView({
   const tabs = { database, active: view, onSelect: onSelectView }
   const single = heading !== undefined && views.length === 1
   // Selama tidak ada yang diatur, ikonnya baru muncul saat tabelnya disorot.
-  const quiet =
-    heading !== undefined &&
-    !filtered &&
-    !sorted &&
-    !view.filters.length &&
-    !view.hidden?.length &&
-    !view.colors?.length
+  const quiet = heading !== undefined && !filtered && !sorted
+  const titled = heading !== undefined && showsPart(view, "title")
+  // Pencarian yang sedang berjalan harus tetap bisa dihapus.
+  const searching = !isForm && (showsPart(view, "search") || query !== "")
+  const creating = !isForm && showsPart(view, "new")
 
   return (
     <div inert={!editable} className={cn("group/table", className)}>
       {!bare && (
-        <div className="flex flex-wrap items-center gap-1 border-b pb-1.5">
-          {heading !== undefined && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-1 border-b pb-1.5",
+            single && !titled && "border-b-transparent"
+          )}
+        >
+          {titled && (
             <div
               className={single ? "min-w-20 flex-1" : "w-full min-w-0 pb-0.5"}
             >
@@ -242,56 +236,17 @@ export function DatabaseView({
                   )}
                 >
                   {single && <SingleView {...tabs} />}
-                  {isForm ? (
-                    <FormControl
-                      databaseId={database.id}
-                      view={view}
-                      columns={ordered}
-                    />
-                  ) : (
-                    <>
-                      <SearchControl query={query} onChange={setQuery} />
-                      <FilterControl
-                        databaseId={database.id}
-                        view={view}
-                        columns={dataColumns(columns)}
-                      />
-                      <SortControl
-                        databaseId={database.id}
-                        view={view}
-                        columns={dataColumns(columns)}
-                      />
-                    </>
+                  {searching && (
+                    <SearchControl query={query} onChange={setQuery} />
                   )}
-                  {showsColumns(view) && (
-                    <ColumnsControl
-                      databaseId={database.id}
-                      view={view}
-                      columns={ordered}
-                    />
-                  )}
-                  {showsColumns(view) && (
-                    <ColorControl
-                      databaseId={database.id}
-                      view={view}
-                      columns={columns}
-                    />
-                  )}
-                  {view.type === "table" && (
-                    <LayoutControl
-                      databaseId={database.id}
-                      view={view}
-                      columns={columns}
-                    />
-                  )}
-                  {view.type === "timeline" && column && (
-                    <DependencyControl
-                      databaseId={database.id}
-                      view={view}
-                      columns={columns}
-                    />
-                  )}
-                  <RulesControl database={database} />
+                  <OptionsMenu
+                    key={view.id}
+                    database={database}
+                    view={view}
+                    columns={columns}
+                    ordered={ordered}
+                    embedded={heading !== undefined}
+                  />
                   {heading !== undefined && (
                     <Link
                       to="/p/$pageId"
@@ -312,7 +267,7 @@ export function DatabaseView({
                     </Link>
                   )}
                 </div>
-                {!isForm && (
+                {creating && (
                   <div className="flex">
                     <Button
                       size="sm"
@@ -385,7 +340,9 @@ export function DatabaseView({
           rows={shown}
           sorted={sorted}
           paint={paint}
-          onAdd={bare ? undefined : () => void addRow()}
+          onAdd={
+            bare || !showsPart(view, "newRow") ? undefined : () => void addRow()
+          }
         />
       ) : isForm ? (
         <FormView

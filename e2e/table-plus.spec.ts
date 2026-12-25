@@ -16,6 +16,7 @@ import {
   titleBox,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -191,7 +192,7 @@ test("filter salah satu syarat, dan menelusuri isi sel", async ({ page }) => {
   await page.keyboard.press("Escape")
   await expect(rowNames(page)).toHaveCount(3)
 
-  await page.getByRole("button", { name: "Filter" }).click()
+  await openOption(page, "Filter")
   for (const value of ["kopi", "teh"]) {
     await page.getByRole("button", { name: "Add filter" }).click()
     await page.getByLabel("Value").last().fill(value)

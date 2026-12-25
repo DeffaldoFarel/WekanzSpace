@@ -25,7 +25,7 @@ export const pinned = (left: number, last: boolean): Pin => ({
     // Tidak tembus pandang, karena sel lain lewat di bawahnya.
     "sticky z-5 bg-background",
     cellLayers,
-    last && "border-r-ring/60"
+    last && "pin-edge border-r-ring/60"
   ),
 })
 

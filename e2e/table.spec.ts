@@ -14,6 +14,7 @@ import {
   titleBox,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -74,7 +75,7 @@ test("filter, urutan, dan baris baru yang mengikuti filter", async ({
   await page.getByRole("button", { name: "Sort ascending" }).click()
   await expect(rowNames(page)).toHaveText(["Dua", "Satu", "Tiga"])
 
-  await page.getByRole("button", { name: "Filter" }).click()
+  await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
   await page.getByLabel("Columns", { exact: true }).selectOption("Status")
   await page.getByLabel("Value").selectOption("Done")

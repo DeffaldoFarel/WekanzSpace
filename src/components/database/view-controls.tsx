@@ -1,31 +1,15 @@
 import { useState } from "react"
-import {
-  ArrowUpDownIcon,
-  EyeIcon,
-  EyeOffIcon,
-  ListFilterIcon,
-  PaintBucketIcon,
-  PlusIcon,
-  Rows3Icon,
-  SearchIcon,
-  WorkflowIcon,
-  XIcon,
-} from "lucide-react"
+import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+import { Switch } from "@/components/ui/switch"
 import { addDependencies, addNesting, updateDatabase } from "@/lib/databases"
 import { dependencyColumn } from "@/lib/dependencies"
 import { INTERVALS, groupColumns, groupings, nestColumns } from "@/lib/groups"
 import {
   OPTION_COLORS,
-  activeFilters,
   addFilter,
   changeView,
   dataColumns,
@@ -40,6 +24,8 @@ import {
   newFilter,
   newId,
   operatorsFor,
+  showPart,
+  showsPart,
   valueType,
   type ColorRule,
   type Column,
@@ -50,6 +36,7 @@ import {
   type OptionColor,
   type Sort,
   type View,
+  type ViewPart,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { optionColors } from "./cell-class"
@@ -115,70 +102,35 @@ const RemoveButton = (props: { label: string; onClick: () => void }) => (
   </Button>
 )
 
-/** Tombol toolbar: ikon saja, dengan jumlahnya bila sedang dipakai. */
-const ToolbarTrigger = ({
-  label,
-  count,
-  children,
-}: {
-  label: string
-  count: number
-  children: React.ReactNode
-}) => (
-  <PopoverTrigger
-    render={
-      <Button
-        variant={count > 0 ? "secondary" : "ghost"}
-        size={count > 0 ? "sm" : "icon-sm"}
-        aria-label={count > 0 ? `${label} (${count})` : label}
-        title={label}
-        className={count > 0 ? "px-2" : undefined}
-      />
-    }
-  >
-    {children}
-    {count > 0 && count}
-  </PopoverTrigger>
-)
-
-export function FilterControl({ databaseId, view, columns }: Props) {
-  const active = activeFilters(view, columns).length
+export function FilterPanel({ databaseId, view, columns }: Props) {
   return (
-    <Popover>
-      <ToolbarTrigger label="Filter" count={active}>
-        <ListFilterIcon />
-      </ToolbarTrigger>
-      <PopoverContent
-        align="end"
-        className="max-h-(--available-height) w-[27rem] max-w-[95vw] overflow-y-auto"
-      >
-        {view.filters.length === 0 && (
-          <p className="text-muted-foreground">
-            Show only rows that match the conditions.
-          </p>
-        )}
-        <FilterList
-          place={conditionPlace(databaseId)}
-          columns={columns}
-          filters={view.filters}
-          match={view.match ?? "all"}
-          onMatch={(match) =>
-            updateDatabase(
-              databaseId,
-              changeView(view.id, () => ({ match }))
-            )
-          }
-          onChange={(change) =>
-            updateDatabase(
-              databaseId,
-              changeView(view.id, ({ filters }) => ({
-                filters: change(filters),
-              }))
-            )
-          }
-        />
-      </PopoverContent>
-    </Popover>
+    <>
+      {view.filters.length === 0 && (
+        <p className="text-muted-foreground">
+          Show only rows that match the conditions.
+        </p>
+      )}
+      <FilterList
+        place={conditionPlace(databaseId)}
+        columns={columns}
+        filters={view.filters}
+        match={view.match ?? "all"}
+        onMatch={(match) =>
+          updateDatabase(
+            databaseId,
+            changeView(view.id, () => ({ match }))
+          )
+        }
+        onChange={(change) =>
+          updateDatabase(
+            databaseId,
+            changeView(view.id, ({ filters }) => ({
+              filters: change(filters),
+            }))
+          )
+        }
+      />
+    </>
   )
 }
 
@@ -412,7 +364,7 @@ function ColumnCondition({
 const colorName = (color: string) => color[0].toUpperCase() + color.slice(1)
 
 /** Aturan yang mewarnai baris atau satu selnya. */
-export function ColorControl({ databaseId, view, columns }: Props) {
+export function ColorPanel({ databaseId, view, columns }: Props) {
   const { colors = [] } = view
   const data = dataColumns(columns)
   const update = (change: (rules: ColorRule[]) => ColorRule[]) =>
@@ -423,107 +375,97 @@ export function ColorControl({ databaseId, view, columns }: Props) {
   const patch = (id: string, change: Partial<ColorRule>) =>
     update((rules) => rules.map((r) => (r.id === id ? { ...r, ...change } : r)))
   return (
-    <Popover>
-      <ToolbarTrigger label="Conditional colors" count={colors.length}>
-        <PaintBucketIcon />
-      </ToolbarTrigger>
-      <PopoverContent
-        align="end"
-        className="max-h-(--available-height) w-[27rem] max-w-[95vw] overflow-y-auto"
-      >
-        <p className="text-muted-foreground">
-          {colors.length === 0
-            ? "Color rows or cells that match a condition."
-            : "When several match, the first one wins."}
-        </p>
-        {colors.map((rule, index) => {
-          const column = data.find((c) => c.id === rule.when.column)
-          if (!column && rule.when.formula === undefined) return null
-          return (
-            <section
-              key={rule.id}
-              aria-label={`Color rule ${index + 1}`}
-              className="flex flex-col gap-1.5 border p-2"
-            >
-              <div className="flex items-center gap-1.5">
-                <Condition
-                  place={conditionPlace(databaseId)}
-                  columns={data}
-                  column={column}
-                  filter={rule.when}
-                  onChange={(when) => patch(rule.id, { when })}
-                />
-                <RemoveButton
-                  label={`Remove color rule ${index + 1}`}
-                  onClick={() =>
-                    update((rules) => rules.filter((r) => r.id !== rule.id))
-                  }
-                />
-              </div>
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <span
-                  aria-hidden
-                  className={cn("size-5 shrink-0", optionColors[rule.color])}
-                />
-                <NativeSelect
-                  size="sm"
-                  aria-label="Color"
-                  className="w-26 text-foreground"
-                  value={rule.color}
-                  onChange={(event) =>
-                    patch(rule.id, { color: event.target.value as OptionColor })
-                  }
-                >
-                  {OPTION_COLORS.map((color) => (
-                    <NativeSelectOption key={color} value={color}>
-                      {colorName(color)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                on
-                <NativeSelect
-                  size="sm"
-                  aria-label="Apply to"
-                  className="w-36 text-foreground"
-                  value={rule.column ?? ""}
-                  onChange={(event) =>
-                    patch(rule.id, { column: event.target.value || undefined })
-                  }
-                >
-                  <NativeSelectOption value="">
-                    the whole row
+    <>
+      <p className="text-muted-foreground">
+        {colors.length === 0
+          ? "Color rows or cells that match a condition."
+          : "When several match, the first one wins."}
+      </p>
+      {colors.map((rule, index) => {
+        const column = data.find((c) => c.id === rule.when.column)
+        if (!column && rule.when.formula === undefined) return null
+        return (
+          <section
+            key={rule.id}
+            aria-label={`Color rule ${index + 1}`}
+            className="flex flex-col gap-1.5 border p-2"
+          >
+            <div className="flex items-center gap-1.5">
+              <Condition
+                place={conditionPlace(databaseId)}
+                columns={data}
+                column={column}
+                filter={rule.when}
+                onChange={(when) => patch(rule.id, { when })}
+              />
+              <RemoveButton
+                label={`Remove color rule ${index + 1}`}
+                onClick={() =>
+                  update((rules) => rules.filter((r) => r.id !== rule.id))
+                }
+              />
+            </div>
+            <div className="flex items-center gap-1.5 text-muted-foreground">
+              <span
+                aria-hidden
+                className={cn("size-5 shrink-0", optionColors[rule.color])}
+              />
+              <NativeSelect
+                size="sm"
+                aria-label="Color"
+                className="w-26 text-foreground"
+                value={rule.color}
+                onChange={(event) =>
+                  patch(rule.id, { color: event.target.value as OptionColor })
+                }
+              >
+                {OPTION_COLORS.map((color) => (
+                  <NativeSelectOption key={color} value={color}>
+                    {colorName(color)}
                   </NativeSelectOption>
-                  {data.map((c) => (
-                    <NativeSelectOption key={c.id} value={c.id}>
-                      {c.name || "Untitled"}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-            </section>
+                ))}
+              </NativeSelect>
+              on
+              <NativeSelect
+                size="sm"
+                aria-label="Apply to"
+                className="w-36 text-foreground"
+                value={rule.column ?? ""}
+                onChange={(event) =>
+                  patch(rule.id, { column: event.target.value || undefined })
+                }
+              >
+                <NativeSelectOption value="">the whole row</NativeSelectOption>
+                {data.map((c) => (
+                  <NativeSelectOption key={c.id} value={c.id}>
+                    {c.name || "Untitled"}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          </section>
+        )
+      })}
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        onClick={() => {
+          const first = data.find((c) => c.type === "select") ?? data[0]
+          const when = newFilter(first)
+          const rule: ColorRule = {
+            id: when.id,
+            when,
+            color: OPTION_COLORS[(colors.length % 7) + 1],
+          }
+          update((rules) =>
+            rules.some((r) => r.id === rule.id) ? rules : [...rules, rule]
           )
-        })}
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-fit"
-          onClick={() => {
-            const first = data.find((c) => c.type === "select") ?? data[0]
-            const when = newFilter(first)
-            const rule: ColorRule = {
-              id: when.id,
-              when,
-              color: OPTION_COLORS[(colors.length % 7) + 1],
-            }
-            update((rules) =>
-              rules.some((r) => r.id === rule.id) ? rules : [...rules, rule]
-            )
-          }}
-        >
-          <PlusIcon /> Add color
-        </Button>
-      </PopoverContent>
-    </Popover>
+        }}
+      >
+        <PlusIcon /> Add color
+      </Button>
+    </>
   )
 }
 
@@ -591,7 +533,7 @@ export function FilterValue({
   )
 }
 
-export function SortControl({ databaseId, view, columns }: Props) {
+export function SortPanel({ databaseId, view, columns }: Props) {
   const update = (change: (sorts: Sort[]) => Sort[]) =>
     updateDatabase(
       databaseId,
@@ -601,78 +543,73 @@ export function SortControl({ databaseId, view, columns }: Props) {
     (c) => !view.sorts.some((s) => s.column === c.id)
   )
   return (
-    <Popover>
-      <ToolbarTrigger label="Sort" count={view.sorts.length}>
-        <ArrowUpDownIcon />
-      </ToolbarTrigger>
-      <PopoverContent align="end" className="w-80 max-w-[95vw]">
-        {view.sorts.length === 0 && (
-          <p className="text-muted-foreground">
-            Without a sort, you can drag rows to reorder them.
-          </p>
-        )}
-        {view.sorts.map((sort) => {
-          const column = columns.find((c) => c.id === sort.column)
-          if (!column) return null
-          return (
-            <div key={sort.column} className="flex items-center gap-1.5">
-              <ColumnSelect
-                columns={columns.filter(
-                  (c) => c === column || unused.includes(c)
-                )}
-                value={column.id}
-                onChange={(next) =>
-                  update((sorts) =>
-                    sorts.map((s) =>
-                      s.column === column.id ? { ...s, column: next.id } : s
-                    )
+    <>
+      {view.sorts.length === 0 && (
+        <p className="text-muted-foreground">
+          Without a sort, you can drag rows to reorder them.
+        </p>
+      )}
+      {view.sorts.map((sort) => {
+        const column = columns.find((c) => c.id === sort.column)
+        if (!column) return null
+        return (
+          <div key={sort.column} className="flex items-center gap-1.5">
+            <ColumnSelect
+              columns={columns.filter(
+                (c) => c === column || unused.includes(c)
+              )}
+              value={column.id}
+              onChange={(next) =>
+                update((sorts) =>
+                  sorts.map((s) =>
+                    s.column === column.id ? { ...s, column: next.id } : s
                   )
-                }
-              />
-              <NativeSelect
-                size="sm"
-                aria-label="Direction"
-                value={sort.direction}
-                onChange={(event) => {
-                  const direction = event.target.value as Sort["direction"]
-                  update((sorts) =>
-                    sorts.map((s) =>
-                      s.column === column.id ? { ...s, direction } : s
-                    )
+                )
+              }
+            />
+            <NativeSelect
+              size="sm"
+              aria-label="Direction"
+              value={sort.direction}
+              onChange={(event) => {
+                const direction = event.target.value as Sort["direction"]
+                update((sorts) =>
+                  sorts.map((s) =>
+                    s.column === column.id ? { ...s, direction } : s
                   )
-                }}
-              >
-                <NativeSelectOption value="asc">Ascending</NativeSelectOption>
-                <NativeSelectOption value="desc">Descending</NativeSelectOption>
-              </NativeSelect>
-              <RemoveButton
-                label={`Remove ${column.name} sort`}
-                onClick={() =>
-                  update((sorts) => sorts.filter((s) => s.column !== column.id))
-                }
-              />
-            </div>
-          )
-        })}
-        {unused.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-fit"
-            onClick={() => {
-              const column = unused[0].id
-              update((sorts) =>
-                sorts.some((s) => s.column === column)
-                  ? sorts
-                  : [...sorts, { column, direction: "asc" }]
-              )
-            }}
-          >
-            <PlusIcon /> Add sort
-          </Button>
-        )}
-      </PopoverContent>
-    </Popover>
+                )
+              }}
+            >
+              <NativeSelectOption value="asc">Ascending</NativeSelectOption>
+              <NativeSelectOption value="desc">Descending</NativeSelectOption>
+            </NativeSelect>
+            <RemoveButton
+              label={`Remove ${column.name} sort`}
+              onClick={() =>
+                update((sorts) => sorts.filter((s) => s.column !== column.id))
+              }
+            />
+          </div>
+        )
+      })}
+      {unused.length > 0 && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => {
+            const column = unused[0].id
+            update((sorts) =>
+              sorts.some((s) => s.column === column)
+                ? sorts
+                : [...sorts, { column, direction: "asc" }]
+            )
+          }}
+        >
+          <PlusIcon /> Add sort
+        </Button>
+      )}
+    </>
   )
 }
 
@@ -683,8 +620,124 @@ const ROW_HEIGHTS: [lines: number, label: string][] = [
   [0, "Fit content"],
 ]
 
-/** Susunan baris di tampilan tabel. */
-export function LayoutControl({ databaseId, view, columns }: Props) {
+/** Tulisan nama kolom paling banyak; 0 berarti semuanya. */
+const HEADER_HEIGHTS: [lines: number, label: string][] = [
+  [1, "One line"],
+  [2, "Two lines"],
+  [0, "Whole name"],
+]
+
+const Heading = ({ children }: { children: React.ReactNode }) => (
+  <h3 className="mt-1 font-medium">{children}</h3>
+)
+
+const Toggle = ({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) => (
+  <label className="flex h-7 cursor-pointer items-center justify-between gap-2 text-muted-foreground">
+    {label}
+    <Switch
+      aria-label={label}
+      checked={checked}
+      onCheckedChange={(on) => onChange(on)}
+    />
+  </label>
+)
+
+/** Wujud tampilannya: ukuran, garis, dan tombol yang ditampilkan. */
+export function DisplayPanel({
+  databaseId,
+  view,
+  columns,
+  embedded,
+}: Props & {
+  /** Tabelnya ada di tengah tulisan, jadi judulnya bisa disembunyikan. */
+  embedded: boolean
+}) {
+  const update = (patch: Partial<View>) =>
+    updateDatabase(
+      databaseId,
+      changeView(view.id, () => patch)
+    )
+  const part = (id: ViewPart, label: string) => (
+    <Toggle
+      label={label}
+      checked={showsPart(view, id)}
+      onChange={(show) =>
+        updateDatabase(databaseId, showPart(view.id, id, show))
+      }
+    />
+  )
+  const { type } = view
+  const isTable = type === "table"
+  const shown = columns.filter((c) => !view.hidden?.includes(c.id))
+  return (
+    <>
+      {isTable && (
+        <>
+          <LayoutChoice
+            label="Row height"
+            value={String(view.lines ?? 1)}
+            options={ROW_HEIGHTS.map(([n, label]) => [String(n), label])}
+            onChange={(value) => update({ lines: Number(value) })}
+          />
+          <LayoutChoice
+            label="Load limit"
+            value={String(loadLimit(view))}
+            options={LOAD_LIMITS.map((n) => [String(n), `${n} rows`])}
+            onChange={(value) => update({ limit: Number(value) })}
+          />
+          <LayoutChoice
+            label="Freeze up to"
+            value={shown.find((c) => c.id === view.frozen)?.id ?? ""}
+            options={[
+              ["", "Nothing"],
+              ...shown.map((c): [string, string] => [
+                c.id,
+                c.name || "Untitled",
+              ]),
+            ]}
+            onChange={(value) => update({ frozen: value || undefined })}
+          />
+          {part("rowLines", "Lines between rows")}
+          {part("columnLines", "Lines between columns")}
+          <Toggle
+            label="Keep the open button visible"
+            checked={view.openButton ?? false}
+            onChange={(on) => update({ openButton: on || undefined })}
+          />
+        </>
+      )}
+      {(isTable || type === "list" || type === "gallery") &&
+        part("newRow", "“New row” below the rows")}
+      {isTable && (
+        <>
+          <Heading>Column names</Heading>
+          <LayoutChoice
+            label="Name height"
+            value={String(view.nameLines ?? 1)}
+            options={HEADER_HEIGHTS.map(([n, label]) => [String(n), label])}
+            onChange={(value) => update({ nameLines: Number(value) })}
+          />
+          {part("newColumn", "Button to add a column")}
+        </>
+      )}
+      <Heading>Toolbar</Heading>
+      {embedded && part("title", "Table title")}
+      {type !== "form" && part("search", "Search")}
+      {type !== "form" && part("new", "“New” button")}
+    </>
+  )
+}
+
+/** Kelompok dan induk baris di tampilan tabel. */
+export function GroupPanel({ databaseId, view, columns }: Props) {
   const [group, subgroup] = groupings(view, columns)
   const parents = nestColumns(columns, databaseId)
   const nested = parents.find((c) => c.id === view.nest)
@@ -694,95 +747,75 @@ export function LayoutControl({ databaseId, view, columns }: Props) {
       changeView(view.id, () => patch)
     )
   return (
-    <Popover>
-      <ToolbarTrigger
-        label="Table layout"
-        count={(group ? 1 : 0) + (subgroup ? 1 : 0) + (nested ? 1 : 0)}
-      >
-        <Rows3Icon />
-      </ToolbarTrigger>
-      <PopoverContent align="end" className="w-72 gap-2 p-2.5">
+    <>
+      <LayoutChoice
+        label="Group by"
+        value={group?.column.id ?? ""}
+        options={[
+          ["", "No grouping"],
+          ...groupColumns(columns).map((c): [string, string] => [
+            c.id,
+            c.name || "Untitled",
+          ]),
+        ]}
+        onChange={(column) =>
+          update({ column, subgroup: undefined, collapsed: [] })
+        }
+      />
+      {group && valueType(group.column) === "date" && (
         <LayoutChoice
-          label="Row height"
-          value={String(view.lines ?? 1)}
-          options={ROW_HEIGHTS.map(([lines, label]) => [String(lines), label])}
-          onChange={(value) => update({ lines: Number(value) })}
-        />
-        <LayoutChoice
-          label="Load limit"
-          value={String(loadLimit(view))}
-          options={LOAD_LIMITS.map((n) => [String(n), `${n} rows`])}
-          onChange={(value) => update({ limit: Number(value) })}
-        />
-        <LayoutChoice
-          label="Group by"
-          value={group?.column.id ?? ""}
-          options={[
-            ["", "No grouping"],
-            ...groupColumns(columns).map((c): [string, string] => [
-              c.id,
-              c.name || "Untitled",
-            ]),
-          ]}
-          onChange={(column) =>
-            update({ column, subgroup: undefined, collapsed: [] })
+          label="Dates by"
+          value={group.interval}
+          options={Object.entries(INTERVALS)}
+          onChange={(value) =>
+            update({ interval: value as View["interval"], collapsed: [] })
           }
         />
-        {group && valueType(group.column) === "date" && (
-          <LayoutChoice
-            label="Dates by"
-            value={group.interval}
-            options={Object.entries(INTERVALS)}
-            onChange={(value) =>
-              update({ interval: value as View["interval"], collapsed: [] })
-            }
-          />
-        )}
-        {group && (
-          <LayoutChoice
-            label="Then by"
-            value={subgroup?.column.id ?? ""}
-            options={[
-              ["", "Nothing"],
-              ...groupColumns(columns)
-                .filter((c) => c !== group.column || valueType(c) === "date")
-                .map((c): [string, string] => [c.id, c.name || "Untitled"]),
-            ]}
-            onChange={(column) =>
-              update({
-                subgroup: column ? { column } : undefined,
-                collapsed: [],
-              })
-            }
-          />
-        )}
-        {subgroup && valueType(subgroup.column) === "date" && (
-          <LayoutChoice
-            label="Then dates by"
-            value={subgroup.interval}
-            options={Object.entries(INTERVALS)}
-            onChange={(value) =>
-              update({
-                subgroup: {
-                  column: subgroup.column.id,
-                  interval: value as View["interval"],
-                },
-                collapsed: [],
-              })
-            }
-          />
-        )}
+      )}
+      {group && (
         <LayoutChoice
-          label="Sub-items"
-          value={nested?.id ?? ""}
-          options={[["", "Off"], ...relationChoices(parents)]}
-          onChange={(value) => {
-            if (value === "new") addNesting(databaseId, view.id)
-            else update({ nest: value || undefined })
-          }}
+          label="Then by"
+          value={subgroup?.column.id ?? ""}
+          options={[
+            ["", "Nothing"],
+            ...groupColumns(columns)
+              .filter((c) => c !== group.column || valueType(c) === "date")
+              .map((c): [string, string] => [c.id, c.name || "Untitled"]),
+          ]}
+          onChange={(column) =>
+            update({
+              subgroup: column ? { column } : undefined,
+              collapsed: [],
+            })
+          }
         />
-      </PopoverContent>
-    </Popover>
+      )}
+      {subgroup && valueType(subgroup.column) === "date" && (
+        <LayoutChoice
+          label="Then dates by"
+          value={subgroup.interval}
+          options={Object.entries(INTERVALS)}
+          onChange={(value) =>
+            update({
+              subgroup: {
+                column: subgroup.column.id,
+                interval: value as View["interval"],
+              },
+              collapsed: [],
+            })
+          }
+        />
+      )}
+      <LayoutChoice
+        label="Sub-items"
+        value={nested?.id ?? ""}
+        options={[["", "Off"], ...relationChoices(parents)]}
+        onChange={(value) => {
+          if (value === "new") addNesting(databaseId, view.id)
+          else update({ nest: value || undefined })
+        }}
+      />
+    </>
   )
 }
 
@@ -793,7 +826,7 @@ const relationChoices = (columns: Column[]): [string, string][] => [
 ]
 
 /** Baris mana yang menunggu baris lain di linimasa. */
-export function DependencyControl({ databaseId, view, columns }: Props) {
+export function DependencyPanel({ databaseId, view, columns }: Props) {
   const { dependency } = view
   const chosen = dependencyColumn(view, columns)
   const update = (next: View["dependency"]) =>
@@ -802,44 +835,39 @@ export function DependencyControl({ databaseId, view, columns }: Props) {
       changeView(view.id, () => ({ dependency: next }))
     )
   return (
-    <Popover>
-      <ToolbarTrigger label="Dependencies" count={chosen ? 1 : 0}>
-        <WorkflowIcon />
-      </ToolbarTrigger>
-      <PopoverContent align="end" className="w-72 gap-2 p-2.5">
-        <LayoutChoice
-          label="Dependencies"
-          value={chosen?.id ?? ""}
-          options={[
-            ["", "Off"],
-            ...relationChoices(nestColumns(columns, databaseId)),
-          ]}
-          onChange={(value) => {
-            if (value === "new") addDependencies(databaseId, view.id)
-            else update(value ? { ...dependency, column: value } : undefined)
-          }}
-        />
-        {chosen && (
-          <>
-            <LayoutChoice
-              label="When rows overlap"
-              value={dependency!.shift ? "shift" : ""}
-              options={[
-                ["", "Only mark them"],
-                ["shift", "Move the later rows"],
-              ]}
-              onChange={(value) =>
-                update({ column: chosen.id, shift: value !== "" || undefined })
-              }
-            />
-            <p className="text-muted-foreground">
-              Drag the dot at the end of a bar to the row that has to wait for
-              it. Click a line to remove it.
-            </p>
-          </>
-        )}
-      </PopoverContent>
-    </Popover>
+    <>
+      <LayoutChoice
+        label="Dependencies"
+        value={chosen?.id ?? ""}
+        options={[
+          ["", "Off"],
+          ...relationChoices(nestColumns(columns, databaseId)),
+        ]}
+        onChange={(value) => {
+          if (value === "new") addDependencies(databaseId, view.id)
+          else update(value ? { ...dependency, column: value } : undefined)
+        }}
+      />
+      {chosen && (
+        <>
+          <LayoutChoice
+            label="When rows overlap"
+            value={dependency!.shift ? "shift" : ""}
+            options={[
+              ["", "Only mark them"],
+              ["shift", "Move the later rows"],
+            ]}
+            onChange={(value) =>
+              update({ column: chosen.id, shift: value !== "" || undefined })
+            }
+          />
+          <p className="text-muted-foreground">
+            Drag the dot at the end of a bar to the row that has to wait for it.
+            Click a line to remove it.
+          </p>
+        </>
+      )}
+    </>
   )
 }
 
@@ -873,60 +901,52 @@ const LayoutChoice = ({
 )
 
 /** Memilih kolom yang tampil. Yang disembunyikan hanya di tampilan ini. */
-export function ColumnsControl({ databaseId, view, columns }: Props) {
+export function ColumnsPanel({ databaseId, view, columns }: Props) {
   const { hidden = [] } = view
   const others = columns.filter((c) => c.type !== "title")
   return (
-    <Popover>
-      <ToolbarTrigger
-        label={hidden.length > 0 ? "Hidden columns" : "Visible columns"}
-        count={hidden.length}
-      >
-        {hidden.length > 0 ? <EyeOffIcon /> : <EyeIcon />}
-      </ToolbarTrigger>
-      <PopoverContent align="end" className="w-60 gap-1 p-2">
-        <p className="px-1 pb-1 text-muted-foreground">
-          Columns shown in “{view.name}”
-        </p>
-        <div className="max-h-72 overflow-y-auto">
-          {others.map((column) => {
-            const shown = !hidden.includes(column.id)
-            return (
-              <label
-                key={column.id}
-                className="flex h-7 items-center gap-2 px-1 hover:bg-muted"
-              >
-                <Checkbox
-                  checked={shown}
-                  onCheckedChange={(show) =>
-                    updateDatabase(
-                      databaseId,
-                      hideColumn(view.id, column.id, !show)
-                    )
-                  }
-                />
-                <span className="truncate">{column.name || "Untitled"}</span>
-              </label>
+    <>
+      <p className="px-1 pb-1 text-muted-foreground">
+        Columns shown in “{view.name}”
+      </p>
+      <div className="max-h-72 overflow-y-auto">
+        {others.map((column) => {
+          const shown = !hidden.includes(column.id)
+          return (
+            <label
+              key={column.id}
+              className="flex h-7 items-center gap-2 px-1 hover:bg-muted"
+            >
+              <Checkbox
+                checked={shown}
+                onCheckedChange={(show) =>
+                  updateDatabase(
+                    databaseId,
+                    hideColumn(view.id, column.id, !show)
+                  )
+                }
+              />
+              <span className="truncate">{column.name || "Untitled"}</span>
+            </label>
+          )
+        })}
+      </div>
+      {hidden.length > 0 && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-1 w-fit"
+          onClick={() =>
+            updateDatabase(
+              databaseId,
+              changeView(view.id, () => ({ hidden: [] }))
             )
-          })}
-        </div>
-        {hidden.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-1 w-fit"
-            onClick={() =>
-              updateDatabase(
-                databaseId,
-                changeView(view.id, () => ({ hidden: [] }))
-              )
-            }
-          >
-            Show all
-          </Button>
-        )}
-      </PopoverContent>
-    </Popover>
+          }
+        >
+          Show all
+        </Button>
+      )}
+    </>
   )
 }
 

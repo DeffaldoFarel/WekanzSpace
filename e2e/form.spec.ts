@@ -6,6 +6,7 @@ import {
   signIn,
   test,
   titleBox,
+  openOption,
 } from "./helpers"
 
 async function formPage(page: Page) {
@@ -27,7 +28,7 @@ test("formulir: atur pertanyaan, isi, lalu barisnya ada di tabel", async ({
   page,
 }) => {
   const form = await formPage(page)
-  await page.getByRole("button", { name: "Form questions" }).click()
+  await openOption(page, "Form questions")
   await page.getByLabel("Form description").fill("Isi sebelum Jumat.")
   await page.getByRole("checkbox", { name: "Require Name" }).click()
   await page.getByRole("checkbox", { name: "Require Status" }).click()

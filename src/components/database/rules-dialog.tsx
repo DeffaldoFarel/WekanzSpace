@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { PlusIcon, Trash2Icon, ZapIcon } from "lucide-react"
+import { PlusIcon, Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,32 +23,24 @@ import {
 import { AssignmentList } from "./assignment-list"
 import { FilterValue } from "./view-controls"
 
-/** Tombol petir di atas tabel: aturan yang mengisi kolom secara otomatis. */
-export function RulesControl({ database }: { database: Database }) {
-  const [open, setOpen] = useState(false)
-  const count = database.automations?.rules?.length ?? 0
-  return (
-    <>
-      <Button
-        variant={count > 0 ? "secondary" : "ghost"}
-        size={count > 0 ? "sm" : "icon-sm"}
-        className={count > 0 ? "px-2" : undefined}
-        aria-label="Automations"
-        title="Automations"
-        onClick={() => setOpen(true)}
-      >
-        <ZapIcon /> {count > 0 && count}
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-xl">
-          {open && (
-            <RulesForm database={database} onClose={() => setOpen(false)} />
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
-  )
-}
+/** Aturan yang mengisi kolom secara otomatis. */
+export const RulesDialog = ({
+  database,
+  open,
+  onOpenChange,
+}: {
+  database: Database
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-xl">
+      {open && (
+        <RulesForm database={database} onClose={() => onOpenChange(false)} />
+      )}
+    </DialogContent>
+  </Dialog>
+)
 
 function RulesForm({
   database,

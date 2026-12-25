@@ -11,6 +11,7 @@ import {
   insertTable,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -60,7 +61,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   }
 
   // Warna dengan rumus.
-  await page.getByRole("button", { name: "Conditional colors" }).click()
+  await openOption(page, "Conditional colors")
   await page.getByRole("button", { name: "Add color" }).click()
   const rule = page.getByRole("region", { name: "Color rule 1" })
   await rule.getByLabel("Columns").selectOption({ label: "Formula…" })
@@ -78,7 +79,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
 
   // Filter: rumus yang bukan benar atau salah ditolak, dan batal tidak
   // mengubah apa pun.
-  await page.getByRole("button", { name: "Filter", exact: true }).click()
+  await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
   await page
     .getByLabel("Columns", { exact: true })
@@ -125,7 +126,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete column" })
     .click()
-  await page.getByRole("button", { name: "Conditional colors" }).click()
+  await openOption(page, "Conditional colors")
   await expect(
     page.getByRole("button", { name: "Formula condition" })
   ).toHaveAttribute("title", /deleted/)

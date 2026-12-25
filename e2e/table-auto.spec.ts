@@ -11,6 +11,7 @@ import {
   openRow,
   signIn,
   test,
+  openOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -82,7 +83,7 @@ test("baris dikelompokkan dua tingkat", async ({ page }) => {
     await cell(page, "Status", name).click()
     await page.getByRole("option", { name: status }).click()
   }
-  await page.getByRole("button", { name: /^Table layout/ }).click()
+  await openOption(page, "Group and sub-items")
   await page.getByRole("combobox", { name: "Group by" }).selectOption("Status")
   await page.getByRole("combobox", { name: "Then by" }).selectOption("Kota")
   await page.keyboard.press("Escape")
@@ -121,7 +122,7 @@ test("tugas di linimasa menunggu tugas lain", async ({ page }) => {
   await page.getByRole("button", { name: "Add view" }).click()
   await page.getByRole("menuitem", { name: "Timeline" }).click()
   await page.getByRole("button", { name: "Month", exact: true }).click()
-  await page.getByRole("button", { name: /^Dependencies/ }).click()
+  await openOption(page, "Dependencies")
   await page
     .getByRole("combobox", { name: "Dependencies" })
     .selectOption({ label: "On" })

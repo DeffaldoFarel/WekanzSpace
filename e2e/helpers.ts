@@ -186,6 +186,15 @@ export async function fill(
   await input.press("Enter")
 }
 
+/** Membuka salah satu pengaturan di menu Options tabelnya. */
+export async function openOption(page: Page, name: string) {
+  await page.getByRole("button", { name: "Options", exact: true }).click()
+  await page
+    .getByRole("dialog", { name: "Options" })
+    .getByRole("button", { name })
+    .click()
+}
+
 export async function addRow(page: Page, name: string) {
   await page.getByRole("button", { name: "New row" }).click()
   // Namanya langsung siap diketik.
