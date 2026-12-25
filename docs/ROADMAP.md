@@ -116,7 +116,7 @@ Tampilan linimasa dengan ketergantungan antar tugas, grafik batang, garis, lingk
 1. Merangkum dan memperbaiki tulisan di editor.
 2. Bertanya ke catatan sendiri, dengan tautan ke halaman sumbernya.
 3. Mengisi kolom tabel otomatis.
-4. API dan server MCP, supaya asisten AI lain bisa membaca dan menulis dengan izin.
+4. API dan server MCP, supaya asisten AI lain bisa membaca dan menulis dengan izin. Tahapannya ada di [MCP.md](MCP.md), dan bisa dikerjakan lebih dulu karena tidak butuh kunci API berbayar.
 
 Butuh dari pemilik: kunci API penyedia AI, dan pemakaiannya berbayar.
 
