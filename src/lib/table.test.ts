@@ -207,6 +207,13 @@ describe("susunan kolom", () => {
       "status",
     ])
     expect(ids(placeColumn("harga", null)(config)).at(-1)).toBe("harga")
+    // Batas kolom beku tidak terbawa oleh kolom yang dipindah.
+    const frozen = { ...config, views: [{ ...view(), frozen: "tgl" }] }
+    const limit = (change: ReturnType<typeof placeColumn>) =>
+      change(frozen).views[0].frozen
+    expect(limit(placeColumn("tgl", null))).toBe("harga")
+    expect(limit(placeColumn("tgl", "harga"))).toBe("harga")
+    expect(limit(placeColumn("status", "harga"))).toBe("tgl")
   })
 
   test("menambah kolom atau pilihan dua kali tidak menggandakan", () => {

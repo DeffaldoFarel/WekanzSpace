@@ -31,6 +31,7 @@ import {
   changeView,
   getValue,
   isStored,
+  placeColumn,
   sameValue,
   type Column,
   type ColumnType,
@@ -43,6 +44,7 @@ import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
 import { tintColors } from "./cell-class"
 import { Cell, InputCell } from "./cells"
+import { ColumnHead, ColumnOrderArea } from "./column-drag"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { AddRowButton, trashRow } from "./cards"
 import { OptionTag } from "./option-tag"
@@ -355,68 +357,75 @@ export function TableView({
               <col />
             </colgroup>
             <thead>
-              <tr className="group/head">
-                {selectable && (
-                  <th
-                    style={gutter.style}
-                    className={cn("p-0", gutter.className)}
-                  >
-                    <SelectBox
-                      label="Select all rows"
-                      checked={
-                        rows.length > 0 && selected.length === rows.length
-                      }
-                      shown={selected.length > 0}
-                      className="group-hover/head:opacity-100"
-                      onChange={(on) =>
-                        setMarked(
-                          on ? new Set(rows.map((r) => r.page.id)) : NONE
-                        )
-                      }
-                    />
-                  </th>
-                )}
-                {columns.map((column, index) => (
-                  <th
-                    key={column.id}
-                    scope="col"
-                    style={pin(index).style}
-                    className={cn(
-                      "relative border-r border-b p-0",
-                      pin(index).className
-                    )}
-                  >
-                    <ColumnHeader
+              <ColumnOrderArea
+                columns={columns}
+                onPlace={(id, before) =>
+                  updateDatabase(databaseId, placeColumn(id, before))
+                }
+              >
+                <tr className="group/head">
+                  {selectable && (
+                    <th
+                      style={gutter.style}
+                      className={cn("p-0", gutter.className)}
+                    >
+                      <SelectBox
+                        label="Select all rows"
+                        checked={
+                          rows.length > 0 && selected.length === rows.length
+                        }
+                        shown={selected.length > 0}
+                        className="group-hover/head:opacity-100"
+                        onChange={(on) =>
+                          setMarked(
+                            on ? new Set(rows.map((r) => r.page.id)) : NONE
+                          )
+                        }
+                      />
+                    </th>
+                  )}
+                  {columns.map((column, index) => (
+                    <ColumnHead
+                      key={column.id}
+                      id={column.id}
+                      style={pin(index).style}
+                      className={cn(
+                        "relative border-r border-b p-0",
+                        pin(index).className
+                      )}
+                    >
+                      <ColumnHeader
+                        databaseId={databaseId}
+                        view={view}
+                        column={column}
+                        columns={columns}
+                        allColumns={allColumns}
+                        onInserted={setOpenColumn}
+                        open={openColumn === column.id}
+                        onOpenChange={(open) =>
+                          setOpenColumn(open ? column.id : null)
+                        }
+                      />
+                      <ResizeHandle
+                        index={index + (selectable ? 1 : 0)}
+                        onResize={(width) =>
+                          updateDatabase(
+                            databaseId,
+                            changeColumn(column.id, () => ({ width }))
+                          )
+                        }
+                      />
+                    </ColumnHead>
+                  ))}
+                  <th className="min-w-12 border-b p-0">
+                    <AddColumnButton
                       databaseId={databaseId}
-                      view={view}
-                      column={column}
-                      columns={columns}
-                      allColumns={allColumns}
-                      onInserted={setOpenColumn}
-                      open={openColumn === column.id}
-                      onOpenChange={(open) =>
-                        setOpenColumn(open ? column.id : null)
-                      }
-                    />
-                    <ResizeHandle
-                      index={index + (selectable ? 1 : 0)}
-                      onResize={(width) =>
-                        updateDatabase(
-                          databaseId,
-                          changeColumn(column.id, () => ({ width }))
-                        )
-                      }
+                      columns={allColumns}
+                      onAdded={setOpenColumn}
                     />
                   </th>
-                ))}
-                <th className="min-w-12 border-b p-0">
-                  <AddColumnButton
-                    databaseId={databaseId}
-                    columns={allColumns}
-                    onAdded={setOpenColumn}
-                  />
-                </th>
-              </tr>
+                </tr>
+              </ColumnOrderArea>
             </thead>
             <tbody
               ref={body}

@@ -1167,7 +1167,13 @@ export const placeColumn =
     const columns = config.columns.filter((c) => c.id !== id)
     const index = columns.findIndex((c) => c.id === before)
     columns.splice(index < 0 ? columns.length : index, 0, column)
-    return { ...config, columns }
+    // Batas kolom beku yang dipindah digantikan kolom di kirinya, supaya
+    // kolom lain tidak ikut membeku atau terlepas.
+    const left = config.columns[config.columns.indexOf(column) - 1]?.id
+    const views = config.views.map((view) =>
+      view.frozen === id ? { ...view, frozen: left } : view
+    )
+    return { ...config, columns, views }
   }
 
 /** Hitungan bawah kolom `id` dipindah ke kolom `next`, atau dibuang. */

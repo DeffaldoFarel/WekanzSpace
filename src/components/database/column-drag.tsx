@@ -1,0 +1,169 @@
+import { createContext, useContext, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import {
+  DndContext,
+  DragOverlay,
+  useDraggable,
+  type CollisionDetection,
+  type DragMoveEvent,
+} from "@dnd-kit/core"
+import { useDragSensors } from "@/lib/drag"
+import type { Column } from "@/lib/table"
+import { cn } from "@/lib/utils"
+import { ColumnIcon } from "./column-icon"
+
+/** Kolom yang ditarik akan berada di sebelah kiri `before`; null: paling kanan. */
+type Target = { before: string | null }
+type Side = "left" | "right"
+
+const ColumnOrderContext = createContext<{
+  dragged: string | null
+  /** Garis tempat jatuhnya, di tepi salah satu kolom. */
+  line: { id: string; side: Side } | null
+}>({ dragged: null, line: null })
+
+/** Kolom pertama selalu nama barisnya, dan tetap di tempatnya. */
+export function ColumnOrderArea({
+  columns,
+  onPlace,
+  children,
+}: {
+  /** Hanya yang tampil. */
+  columns: Column[]
+  onPlace: (id: string, before: string | null) => void
+  children: React.ReactElement
+}) {
+  const sensors = useDragSensors()
+  const [id, setId] = useState<string | null>(null)
+  const [target, setTarget] = useState<Target | null>(null)
+  const heads = useRef<HTMLElement[]>([])
+  const dragged = columns.find((c) => c.id === id)
+
+  // Diukur langsung: kolom beku diam saat tabelnya digulir, dan menutupi
+  // kolom lain. Yang beku ada di depan, jadi ditemukan lebih dulu.
+  const detect: CollisionDetection = ({ pointerCoordinates }) => {
+    if (!pointerCoordinates) return []
+    const { x } = pointerCoordinates
+    let nearest: { index: number; distance: number; after: boolean } | null =
+      null
+    for (const [index, head] of heads.current.entries()) {
+      const { left, right } = head.getBoundingClientRect()
+      const distance = Math.max(left - x, x - right, 0)
+      if (nearest && nearest.distance <= distance) continue
+      nearest = { index, distance, after: x > (left + right) / 2 }
+    }
+    if (!nearest) return []
+    const at = Math.max(1, nearest.index + (nearest.after ? 1 : 0))
+    return [{ id: "column", data: { before: columns[at]?.id ?? null } }]
+  }
+  const targetOf = ({ active, collisions }: DragMoveEvent): Target | null => {
+    const before = collisions?.[0]?.data?.before as string | null | undefined
+    if (before === undefined) return null
+    const from = columns.findIndex((c) => c.id === active.id)
+    const next = columns[from + 1]?.id ?? null
+    // Di kedua sisinya sendiri berarti tidak berpindah.
+    return before === active.id || before === next ? null : { before }
+  }
+  const reset = () => {
+    setId(null)
+    setTarget(null)
+  }
+
+  const last = columns.at(-1)
+  const line = !target
+    ? null
+    : target.before
+      ? { id: target.before, side: "left" as const }
+      : last
+        ? { id: last.id, side: "right" as const }
+        : null
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={detect}
+      // Hanya ke samping: judul kolom biasanya dekat tepi atas layar.
+      autoScroll={{ threshold: { x: 0.1, y: 0 }, acceleration: 3 }}
+      // Bawaannya menaruh teks bantuannya di sini, di dalam tabel.
+      accessibility={{ container: document.body }}
+      onDragStart={({ active, activatorEvent }) => {
+        const row = (activatorEvent.target as Element).closest("tr")
+        heads.current = [
+          ...(row?.querySelectorAll<HTMLElement>("[data-column]") ?? []),
+        ]
+        setId(String(active.id))
+      }}
+      onDragMove={(event) => {
+        const next = targetOf(event)
+        setTarget((now) => (now?.before === next?.before ? now : next))
+      }}
+      onDragCancel={reset}
+      onDragEnd={(event) => {
+        const dropped = targetOf(event)
+        if (dropped) onPlace(String(event.active.id), dropped.before)
+        reset()
+      }}
+    >
+      <ColumnOrderContext value={{ dragged: id, line }}>
+        {children}
+      </ColumnOrderContext>
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {dragged && (
+            <div className="flex w-fit max-w-64 items-center gap-1.5 border bg-popover px-2 py-1 text-xs shadow-md">
+              <ColumnIcon {...dragged} />
+              <span className="truncate">{dragged.name || "Untitled"}</span>
+            </div>
+          )}
+        </DragOverlay>,
+        document.body
+      )}
+    </DndContext>
+  )
+}
+
+/** Judul kolom yang bisa ditarik, di dalam ColumnOrderArea. */
+export function useColumnDrag({ id, type }: Column) {
+  const { dragged } = useContext(ColumnOrderContext)
+  const { setNodeRef, listeners } = useDraggable({
+    id,
+    disabled: type === "title",
+  })
+  return { setDragRef: setNodeRef, listeners, isDragging: dragged === id }
+}
+
+/** Sel judul sebuah kolom, dengan garis tempat jatuhnya setinggi tabel. */
+export function ColumnHead({
+  id,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"th"> & { id: string }) {
+  const { line } = useContext(ColumnOrderContext)
+  const side = line?.id === id ? line.side : null
+  return (
+    <th
+      {...props}
+      data-column
+      scope="col"
+      className={cn(className, side && "z-20")}
+    >
+      {children}
+      {side && (
+        <div
+          ref={(element) => {
+            const table = element?.closest("table")
+            if (element && table) {
+              element.style.height = `${table.offsetHeight}px`
+            }
+          }}
+          data-drop-line
+          className={cn(
+            "pointer-events-none absolute top-0 z-10 w-0.5 bg-ring",
+            side === "left" ? "-left-px" : "-right-px"
+          )}
+        />
+      )}
+    </th>
+  )
+}

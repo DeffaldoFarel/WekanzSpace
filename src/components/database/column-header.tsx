@@ -89,6 +89,7 @@ import {
   formatStyles,
   newFormat,
 } from "./column-settings"
+import { useColumnDrag } from "./column-drag"
 import { ColumnIcon } from "./column-icon"
 import { columnTypes } from "./column-types"
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
@@ -213,6 +214,7 @@ export function ColumnHeader({
   const [risky, setRisky] = useState<Conversion | null>(null)
   const [settings, setSettings] = useState<ConfiguredType | null>(null)
   const tables = useTables()
+  const { setDragRef, listeners, isDragging } = useColumnDrag(column)
   const index = columns.indexOf(column)
   const isTitle = column.type === "title"
   const update = (change: Parameters<typeof updateDatabase>[1]) =>
@@ -291,8 +293,13 @@ export function ColumnHeader({
     <>
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
+          ref={setDragRef}
+          {...listeners}
           aria-label={`${column.name} column`}
-          className="flex h-8 w-full items-center gap-1.5 px-2 text-xs font-normal text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+          className={cn(
+            "flex h-8 w-full items-center gap-1.5 px-2 text-xs font-normal text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+            isDragging && "bg-muted opacity-50"
+          )}
         >
           <ColumnIcon {...column} />
           <span className="truncate">{column.name || "Untitled"}</span>

@@ -170,6 +170,37 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await page.getByRole("button", { name: "Move left" }).click()
   await expect(headers).toHaveText(["Name", "Date", "Status"])
 
+  // Judul kolom juga bisa ditarik; nama baris selalu yang pertama.
+  const drag = async (column: string, to: string, part: number) => {
+    const middle = async (name: string) =>
+      (await page
+        .getByRole("button", { name: `${name} column` })
+        .boundingBox())!
+    const from = await middle(column)
+    const target = await middle(to)
+    await page.mouse.move(from.x + from.width / 2, from.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(target.x + target.width * part, target.y + 10, {
+      steps: 8,
+    })
+  }
+  await drag("Status", "Name", 0.2)
+  await expect(page.locator("[data-drop-line]")).toBeVisible()
+  await page.mouse.up()
+  await expect(headers).toHaveText(["Name", "Status", "Date"])
+  // Menarik tidak membuka menunya, dan Escape membatalkannya.
+  await expect(page.getByLabel("Column name")).toHaveCount(0)
+  await drag("Status", "Date", 0.8)
+  await page.keyboard.press("Escape")
+  await page.mouse.up()
+  await expect(headers).toHaveText(["Name", "Status", "Date"])
+  await drag("Name", "Date", 0.8)
+  await page.mouse.up()
+  await expect(headers).toHaveText(["Name", "Status", "Date"])
+  await drag("Status", "Date", 0.8)
+  await page.mouse.up()
+  await expect(headers).toHaveText(["Name", "Date", "Status"])
+
   const handle = page.locator("th").nth(1).locator("div[aria-hidden]")
   const box = (await handle.boundingBox())!
   await page.mouse.move(box.x + 4, box.y + 10)
