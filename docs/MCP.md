@@ -218,7 +218,9 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 - Sekitar 30 permintaan yang salah ditolak, dan susunannya tidak berubah.
 - Agen yang dibatasi tidak bisa membuat, mengubah, atau menghubungkan tabel di luar batasnya.
 
-Pengujiannya memakai data contoh. Yang belum dicoba: model Claude membangun sendiri dari permintaan biasa.
+- Dari permintaan "buatkan halaman servis motor", Claude membuat sendiri tabel, tombol, pengingat, grafik, dan halamannya di akun uji.
+
+Yang masih kurang: agen belum bisa mengatur lebar halaman, jadi tabel lebar terpotong sampai pengguna melebarkannya di aplikasi.
 
 ### 6. Pelengkap (ukuran: kecil, bila dibutuhkan)
 
