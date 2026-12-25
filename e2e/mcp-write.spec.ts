@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test"
-import { connect } from "../src/lib/baseforge"
+import { bf, connect } from "../src/lib/baseforge"
 import { today } from "../src/lib/calendar"
 import {
   createDatabase,
@@ -430,6 +430,28 @@ test("halaman dibuat, diubah sebagian, dipindahkan, dan dibuang", async ({
   await expect(titleBox(page)).toHaveValue("Rencana")
   await expect(favorites).toHaveCount(0)
   expect(await ask("list_pages")).toContain(`\n  - page: Rencana (${plan})`)
+  // Lebar halaman; huruf yang dipilih pengguna setelahnya tetap.
+  const article = page.locator("article").first()
+  const narrow = (await article.boundingBox())!.width
+  const widened = await ask("update_page", { page: plan, width: "full" })
+  expect(widened).toContain("full width")
+  await expect
+    .poll(async () => (await article.boundingBox())!.width)
+    .toBeGreaterThan(narrow)
+  expect(await ask("read_page", { page: plan })).toContain("· full width")
+  await updatePage(plan, { layout: { width: "full", font: "serif" } })
+  await ask("undo", { change: undoId(widened) })
+  await expect
+    .poll(async () => (await article.boundingBox())!.width)
+    .toBe(narrow)
+  const { layout } = await bf.collection("pages").getOne(plan)
+  expect(layout).toEqual({ font: "serif" })
+  const wide = await ask("create_page", { title: "Lebar", width: "wide" })
+  expect(await ask("read_page", { page: "Lebar" })).toContain("· wide width")
+  await ask("undo", { change: undoId(wide) })
+  expect(
+    await refused("update_page", { page: bills, width: "full" })
+  ).toContain("is a table")
   expect(
     await refused("update_page", { page: "Harian", parent: plan })
   ).toContain("inside itself")
@@ -556,6 +578,7 @@ test("yang dikunci, kunci baca, dan akun lain tidak bisa diubah", async ({
   for (const [name, input] of [
     ["edit_page", { page: home, append: "x" }],
     ["update_page", { page: home, title: "x" }],
+    ["update_page", { page: home, width: "full" }],
   ] as const) {
     expect(await refused(name, input), name).toContain("is locked")
   }

@@ -110,7 +110,7 @@ Menjalankan langkah 1 lagi akan mengganti kuncinya dan mencabut yang lama. Kunci
 | --- | --- |
 | `create_page` | Halaman baru dari Markdown atau template |
 | `edit_page` | Menambah tulisan, atau mengganti bagian tertentu saja |
-| `update_page` | Judul, ikon, tempat, favorit |
+| `update_page` | Judul, ikon, tempat, lebar, favorit |
 | `add_rows` | Menambah baris; isi awal dan aturan tabel ikut berjalan |
 | `update_rows` | Mengubah baris yang disebut satu per satu |
 | `press_button` | Menekan tombol seperti **Pay** atau **Done** |
@@ -219,8 +219,6 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 - Agen yang dibatasi tidak bisa membuat, mengubah, atau menghubungkan tabel di luar batasnya.
 
 - Dari permintaan "buatkan halaman servis motor", Claude membuat sendiri tabel, tombol, pengingat, grafik, dan halamannya di akun uji.
-
-Yang masih kurang: agen belum bisa mengatur lebar halaman, jadi tabel lebar terpotong sampai pengguna melebarkannya di aplikasi.
 
 ### 6. Pelengkap (ukuran: kecil, bila dibutuhkan)
 

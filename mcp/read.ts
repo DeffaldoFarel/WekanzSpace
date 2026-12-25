@@ -18,6 +18,7 @@ import { fetchFavorites } from "../src/lib/favorites"
 import { FUNCTIONS, type Formula } from "../src/lib/formula"
 import { blocksToMarkdown } from "../src/lib/markdown-page"
 import { controlsIn, formulaText, readFormat } from "../src/lib/page-formulas"
+import { layoutOf } from "../src/lib/page-layout"
 import {
   buildTree,
   isInTrash,
@@ -212,6 +213,7 @@ export async function readPage({
   const space = await Workspace.open()
   const page = space.page(reference)
   const path = space.path(page)
+  const { width } = layoutOf(page)
   const head = lines(
     `# ${iconOf(page)}${page.synced ? "Synced block" : titleOf(page)}`,
     [
@@ -220,6 +222,7 @@ export async function readPage({
       `edited ${formatRange(thisMinute(new Date(page.updated)))}`,
       page.locked && "locked",
       page.template && "template",
+      width && `${width} width`,
     ]
       .filter(Boolean)
       .join(" · ")

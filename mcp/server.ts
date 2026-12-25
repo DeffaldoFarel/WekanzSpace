@@ -21,6 +21,7 @@ import {
   editPage,
   restorePages,
   trashPages,
+  WIDTHS,
 } from "./write-pages"
 import { addRows, pressNamed, updateRows } from "./write-rows"
 import {
@@ -298,6 +299,12 @@ export function createServer(account: Account) {
     listReminders
   )
 
+  const width = z
+    .enum(WIDTHS)
+    .optional()
+    .describe(
+      "How wide the page is. The default suits text and cuts off wide tables; use full for a page that shows tables, charts, or several columns"
+    )
   write(
     "create_page",
     "Create a page",
@@ -314,6 +321,7 @@ export function createServer(account: Account) {
         .optional()
         .describe("ID or name of a page template, instead of markdown"),
       icon: z.string().optional().describe("One emoji"),
+      width,
     },
     createNewPage
   )
@@ -333,7 +341,7 @@ export function createServer(account: Account) {
   write(
     "update_page",
     "Update a page",
-    "Change the title, icon, or place of a page or table, or whether it is a favorite. For a row's cells, use update_rows.",
+    "Change the title, icon, place, or width of a page, or whether it is a favorite. Tables have no width of their own. For a row's cells, use update_rows.",
     true,
     {
       page,
@@ -347,6 +355,7 @@ export function createServer(account: Account) {
         .string()
         .optional()
         .describe("Page to place it right after, in the same parent"),
+      width,
       favorite: z.boolean().optional(),
     },
     changePage

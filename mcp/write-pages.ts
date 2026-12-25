@@ -14,6 +14,7 @@ import { FormulaError, toStored } from "../src/lib/formula"
 import { recordVersion, type SavedContent } from "../src/lib/history"
 import { applyMarkdown } from "../src/lib/markdown-merge"
 import { controlsIn } from "../src/lib/page-formulas"
+import { layoutOf, type PageLayout } from "../src/lib/page-layout"
 import {
   ancestors,
   isInTrash,
@@ -43,6 +44,15 @@ import { ToolError, Workspace } from "./workspace"
 // Alat yang mengubah halaman dan isinya.
 
 const MAX_TITLE = 500
+
+export const WIDTHS = ["default", "wide", "full"] as const
+type Width = (typeof WIDTHS)[number]
+
+/** Tampilan yang sama dengan lebar lain; undefined berarti bawaan. */
+const withWidth = (page: Partial<Page>, width: PageLayout["width"]) => ({
+  layout: { ...layoutOf(page), width },
+})
+const readWidth = (width: Width) => (width === "default" ? undefined : width)
 
 const newest = (id: string) => cachedPages().find((page) => page.id === id)
 
@@ -213,12 +223,14 @@ export async function createNewPage(
     parent: wantedParent,
     template: wantedTemplate,
     icon,
+    width,
   }: {
     title?: string
     markdown?: string
     parent?: string
     template?: string
     icon?: string
+    width?: Width
   },
   change: Change
 ): Promise<string> {
@@ -239,7 +251,11 @@ export async function createNewPage(
   }
   if (parent?.synced) throw new ToolError("Choose a page, not a synced block.")
   const name = title?.trim().slice(0, MAX_TITLE)
-  const look = icon === undefined ? {} : { icon: readIcon(icon) }
+  const look = {
+    ...(icon !== undefined && { icon: readIcon(icon) }),
+    // Halaman dari template mempertahankan huruf templatenya.
+    ...(width && !wantedTemplate && withWidth({}, readWidth(width))),
+  }
   // Yang salah ditulis ketahuan sebelum halamannya dibuat.
   const blocks = markdown?.trim() ? fromMarkdown(space, [], markdown) : null
   const template = wantedTemplate
@@ -261,7 +277,11 @@ export async function createNewPage(
   change.undoWith(() => trashPage(created))
   if (template) {
     await fetchPages()
-    const patch = { ...(name && { title: name }), ...look }
+    const patch = {
+      ...(name && { title: name }),
+      ...look,
+      ...(width && withWidth(newest(id) ?? {}, readWidth(width))),
+    }
     if (Object.keys(patch).length > 0) await updatePage(id, patch)
   }
   const page = newest(id)!
@@ -338,6 +358,7 @@ export async function changePage(
     icon,
     parent: wantedParent,
     after: wantedSibling,
+    width,
     favorite,
   }: {
     page: string
@@ -345,6 +366,7 @@ export async function changePage(
     icon?: string
     parent?: string
     after?: string
+    width?: Width
     favorite?: boolean
   },
   change: Change
@@ -355,7 +377,12 @@ export async function changePage(
   const patch: Partial<Page> = {}
   const report: string[] = []
 
-  if (title !== undefined || icon !== undefined) {
+  if (width && space.isTable(page.id)) {
+    throw new ToolError(
+      `“${titleOf(page)}” is a table, which always uses the full width. Set the width of the page that shows it.`
+    )
+  }
+  if (title !== undefined || icon !== undefined || width) {
     refuseLocked(space, page)
     if (space.isTable(page.id) && space.config(page.id).automations?.lock) {
       throw new ToolError(
@@ -394,6 +421,21 @@ export async function changePage(
       return updatePage(page.id, back)
     })
   }
+  if (width) {
+    const wanted = readWidth(width)
+    const { width: before } = layoutOf(page)
+    if (before !== wanted) {
+      if (!(await updatePage(page.id, withWidth(page, wanted)))) return ""
+      change.undoWith(() => {
+        const now = newest(page.id)
+        // Huruf dan tampilan lain yang diubah setelahnya dibiarkan.
+        if (now && layoutOf(now).width === wanted) {
+          return updatePage(page.id, withWidth(now, before))
+        }
+      })
+    }
+    report.push(`${width} width`)
+  }
   if (favorite !== undefined) {
     const before = (await fetchFavorites()).includes(page.id)
     if (before !== favorite) {
@@ -403,7 +445,9 @@ export async function changePage(
     report.push(favorite ? "in Favorites" : "not in Favorites")
   }
   if (report.length === 0) {
-    throw new ToolError("Say what to change: title, icon, place, or favorite.")
+    throw new ToolError(
+      "Say what to change: title, icon, place, width, or favorite."
+    )
   }
   return `“${titleOf(page)}” (${page.id}): ${report.join(", ")}.`
 }
