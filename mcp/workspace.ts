@@ -1,5 +1,6 @@
 import { today } from "../src/lib/calendar"
 import {
+  loadRowNames,
   cachedDatabases,
   cachedValues,
   cachedVersion,
@@ -16,6 +17,7 @@ import {
   toStored,
 } from "../src/lib/formula"
 import {
+  nameOf,
   ancestors,
   findPages,
   isInTrash,
@@ -40,6 +42,10 @@ export type Spot = { table?: string; button?: string }
 /** Agen kadang menyertakan tanda "=" seperti yang dibacanya. */
 export const bare = (source: string) => source.trim().replace(/^=(?!=)\s*/, "")
 
+/** Nama barisnya bisa dari kolom lain; judul aslinya tetap dikenali. */
+const called = (page: Page, wanted: string) =>
+  [page.shown, page.title].some((name) => same((name ?? "").trim(), wanted))
+
 /** Isi akun saat satu alat dipanggil. */
 export class Workspace {
   /** Tanpa tempat isi synced block. */
@@ -53,7 +59,10 @@ export class Workspace {
   /** Selalu dari server, karena aplikasinya bisa sedang dipakai. */
   static async open() {
     await Promise.all([fetchAllPages(), fetchDatabases()])
-    return new Workspace(allCachedPages(), cachedPages(), cachedDatabases())
+    await loadRowNames()
+    const synced = allCachedPages().filter((page) => page.synced)
+    const pages = cachedPages()
+    return new Workspace([...synced, ...pages], pages, cachedDatabases())
   }
 
   private constructor(all: Page[], pages: Page[], databases: Database[]) {
@@ -74,7 +83,7 @@ export class Workspace {
 
   title = (id: string) => {
     const page = this.byId.get(id)
-    return page && (page.title || "Untitled")
+    return page && nameOf(page)
   }
 
   /** "Finance / Tagihan", atau kosong di tingkat teratas. */
@@ -82,7 +91,7 @@ export class Workspace {
     return ancestors(this.pages, page.id)
       .slice(1)
       .reverse()
-      .map((parent) => parent.title || "Untitled")
+      .map(nameOf)
       .join(" / ")
   }
 
@@ -102,9 +111,7 @@ export class Workspace {
       throw new ToolError(`“${this.title(id)}” (${id}) is not a ${what}.`)
     }
     const named = among.filter(
-      (page) =>
-        same((page.title ?? "").trim(), wanted) &&
-        !isInTrash(this.pages, page.id)
+      (page) => called(page, wanted) && !isInTrash(this.pages, page.id)
     )
     if (named.length === 1) return named[0]
     const list = (pages: Page[]) =>
@@ -155,7 +162,7 @@ export class Workspace {
       throw new ToolError(`“${this.title(id)}” is not in the Trash.`)
     }
     const named = this.pages.filter(
-      (page) => page.trashedAt && same((page.title ?? "").trim(), wanted)
+      (page) => page.trashedAt && called(page, wanted)
     )
     if (named.length === 1) return named[0]
     throw new ToolError(
@@ -168,7 +175,7 @@ export class Workspace {
   /** "Listrik (ID) in Finance / Tagihan". */
   place(page: Page): string {
     const path = this.path(page)
-    return `${page.title || "Untitled"} (${page.id})${path && ` in ${path}`}`
+    return `${nameOf(page)} (${page.id})${path && ` in ${path}`}`
   }
 
   // ── Rumus ──────────────────────────────────────────────────────────────────

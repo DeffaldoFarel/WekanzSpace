@@ -7,6 +7,7 @@ import type { Page } from "@/lib/page-tree"
 import type { Painter } from "@/lib/groups"
 import { isImage } from "@/lib/file-ref"
 import {
+  cardColumns,
   getValue,
   type CardSettings,
   type Column,
@@ -165,7 +166,7 @@ const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
           <PageIcon page={row.page} />
           <span className="truncate">{rowName(row)}</span>
         </span>
-        <CardValues row={row} columns={shownColumns(columns)} inline />
+        <CardValues row={row} columns={cardColumns(columns)} inline />
       </RowLink>
     </li>
   )
@@ -241,7 +242,7 @@ const Tile = memo(function Tile({
           </span>
           <CardValues
             row={row}
-            columns={shownColumns(columns)}
+            columns={cardColumns(columns)}
             compact={cards.compact}
             wrap={cards.wrap}
           />
@@ -269,6 +270,3 @@ const coverOf = (row: Row, files: Column[], source: string) =>
   files
     .flatMap((column) => (getValue(row, column) ?? []) as string[])
     .find(isImage)
-
-const shownColumns = (columns: Column[]) =>
-  columns.filter((c) => c.type !== "title")

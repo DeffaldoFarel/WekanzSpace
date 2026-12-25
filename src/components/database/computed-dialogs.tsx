@@ -27,6 +27,7 @@ import { Actions, Field, Heading } from "./dialog-parts"
 import { FormDialog, useUnsaved } from "./form-dialog"
 import { FormulaEditor } from "./formula-editor"
 import { useFormulaDraft } from "./use-formula-draft"
+import { nameOf } from "@/lib/page-tree"
 
 /** Jenis kolom yang harus diatur dulu sebelum ada gunanya. */
 export type ConfiguredType = "relation" | "rollup" | "formula" | "button"
@@ -287,7 +288,7 @@ function FormulaForm(props: Props) {
       first
     )
     const value = row.values[tried!.column.id]
-    return ` For “${first.title || "Untitled"}”: ${formatValue(tried!.column, value) || "empty"}`
+    return ` For “${nameOf(first)}”: ${formatValue(tried!.column, value) || "empty"}`
   }, [tried, stored, databaseId])
 
   const submit = () => {

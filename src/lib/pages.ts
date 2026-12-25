@@ -1,9 +1,10 @@
+import { useSyncExternalStore } from "react"
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
 import { bf, showError, onUserChange, saveVersioned } from "./baseforge"
 import { onBeforeOpen } from "./documents"
 import { edit, finish, pendingValue } from "./edits"
-import { isInTrash, lastPosition, type Page } from "./page-tree"
+import { isInTrash, lastPosition, withNames, type Page } from "./page-tree"
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,11 +58,39 @@ const withTypedTitle = (page: Page): Page => ({
 })
 
 const visible = (pages: Page[]) => pages.filter((page) => !page.synced)
+
+// Nama baris dari kolom lain ditempelkan di sini, supaya sama di semua tempat.
+let names: ReadonlyMap<string, string> = new Map()
+let named = visible
+const nameListeners = new Set<() => void>()
+/** Pasang nama baris dari `rowNames`. */
+export function showRowNames(next: ReadonlyMap<string, string>) {
+  const same =
+    next.size === names.size &&
+    [...next].every(([id, name]) => names.get(id) === name)
+  if (same) return
+  names = next
+  named = (pages) => withNames(visible(pages), next)
+  nameListeners.forEach((listener) => listener())
+}
+onUserChange(() => showRowNames(new Map()))
+const onNames = (listener: () => void) => {
+  nameListeners.add(listener)
+  return () => void nameListeners.delete(listener)
+}
 const hidden = (pages: Page[]) => pages.filter((page) => page.synced)
 
-export const usePages = () => useQuery({ ...pagesQuery(), select: visible })
-export const fetchPages = async () => visible(await fetchAllPages())
-export const cachedPages = () => visible(allCachedPages())
+export const usePages = () =>
+  useQuery({
+    ...pagesQuery(),
+    select: useSyncExternalStore(onNames, () => named),
+  })
+export const fetchPages = async () => named(await fetchAllPages())
+export const cachedPages = () => named(allCachedPages())
+/** Tanpa nama dari kolom lain, untuk menghitung nama itu sendiri. */
+export const usePlainPages = () =>
+  useQuery({ ...pagesQuery(), select: visible })
+export const cachedPlainPages = () => visible(allCachedPages())
 
 /** Tempat isi synced block, yang tidak ikut di daftar-daftar di atas. */
 export const useSyncedPages = () =>

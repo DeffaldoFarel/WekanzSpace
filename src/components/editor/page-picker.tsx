@@ -7,7 +7,7 @@ import {
   CommandList,
 } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { findPages, type Page } from "@/lib/page-tree"
+import { nameOf, findPages, type Page } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 
 type Props = {
@@ -57,7 +57,7 @@ function Choices({ label, placeholder, allowed, onSelect }: Props) {
           >
             <PageIcon page={page} />
             <span className="min-w-0">
-              <span className="block truncate">{page.title || "Untitled"}</span>
+              <span className="block truncate">{nameOf(page)}</span>
               {path && (
                 <span className="block truncate text-muted-foreground">
                   {path}

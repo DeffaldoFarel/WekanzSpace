@@ -37,7 +37,7 @@ import {
 import { DatabasePage } from "@/components/database/database-view"
 import { RowProperties } from "@/components/database/row-properties"
 import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
-import { useDatabases } from "@/lib/databases"
+import { setCell, useDatabases, useTable } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
 import { useEditStatus } from "@/lib/edits"
 import { useSyncedStatus } from "@/lib/synced"
@@ -50,7 +50,7 @@ import {
   updatePage,
   usePages,
 } from "@/lib/pages"
-import { ancestors, isInTrash, type Page } from "@/lib/page-tree"
+import { ancestors, isInTrash, nameOf, type Page } from "@/lib/page-tree"
 import {
   CurrentPageContext,
   useCloseRow,
@@ -58,10 +58,13 @@ import {
   usePeek,
   useSwitchRow,
 } from "@/lib/row-panel"
+import { getValue, headingColumn, type Column } from "@/lib/table"
 import { cn } from "@/lib/utils"
 
 const PageEditor = lazy(() => import("@/components/page-editor"))
 const LAST_PAGE_KEY = "ws-last-page"
+const TITLE_CLASS =
+  "mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
 const WIDTHS = { wide: "max-w-6xl", full: "" }
 
 export function PageRoute() {
@@ -222,6 +225,8 @@ function PageView({
   const database = databases.find((d) => d.id === page.id)
   const table = databases.find((d) => d.id === page.parent)
   // Baris ikut kunci tabelnya; tombol di kolomnya tetap bisa ditekan.
+  /** Kolom yang isinya tampil sebagai judul baris ini. */
+  const heading = table && headingColumn(page, table)
   const rowLocked = table?.automations?.lock === "rows"
   const open = !trashed && !page.locked
   const editable = open && !rowLocked
@@ -256,16 +261,18 @@ function PageView({
     if (titleStatus === "saved") setTitle(page.title ?? "")
   }
 
+  const name = heading ? nameOf(page) : title || "Untitled"
+
   useEffect(() => {
     if (!isPanel) localStorage.setItem(LAST_PAGE_KEY, page.id)
   }, [page.id, isPanel])
   useEffect(() => {
     if (isPanel) return
-    document.title = `${title || "Untitled"} · WekanzSpace`
+    document.title = `${name} · WekanzSpace`
     return () => {
       document.title = "WekanzSpace"
     }
-  }, [title, isPanel])
+  }, [name, isPanel])
 
   const path = ancestors(pages, page.id).slice(1).reverse()
 
@@ -316,15 +323,13 @@ function PageView({
                   className="flex min-w-0 items-center gap-1 hover:text-foreground"
                 >
                   <PageEmoji page={parent} />
-                  <span className="truncate">{parent.title || "Untitled"}</span>
+                  <span className="truncate">{nameOf(parent)}</span>
                 </Link>
                 <span>/</span>
               </span>
             ))}
             <PageEmoji page={page} />
-            <span className="truncate text-foreground">
-              {title || "Untitled"}
-            </span>
+            <span className="truncate text-foreground">{name}</span>
             {page.template && (
               <span className="shrink-0 bg-muted px-1.5 py-0.5">Template</span>
             )}
@@ -444,31 +449,41 @@ function PageView({
         >
           <div className={cn("group/head", !page.cover && "pt-3 sm:pt-8")}>
             <PageLook page={page} editable={headEditable} />
-            <textarea
-              aria-label="Page title"
-              placeholder="Untitled"
-              rows={1}
-              maxLength={500}
-              readOnly={!headEditable}
-              autoFocus={!page.title && headEditable}
-              value={title}
-              onChange={(event) => {
-                const value = event.target.value.replace(/\n/g, " ")
-                setTitle(value)
-                setSeenTitle(value)
-                typeTitle(page.id, value)
-                titleSaver.change(value)
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.nativeEvent.isComposing)
-                  return
-                event.preventDefault()
-                editor.current?.focus()
-              }}
-              // Selnya di tabel sebelah bisa segera diubah, jadi jangan menunggu.
-              onBlur={() => void titleSaver.flush()}
-              className="mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
-            />
+            {heading && table ? (
+              <RowHeading
+                databaseId={table.id}
+                page={page}
+                column={heading}
+                editable={headEditable}
+                onDone={() => editor.current?.focus()}
+              />
+            ) : (
+              <textarea
+                aria-label="Page title"
+                placeholder="Untitled"
+                rows={1}
+                maxLength={500}
+                readOnly={!headEditable}
+                autoFocus={!page.title && headEditable}
+                value={title}
+                onChange={(event) => {
+                  const value = event.target.value.replace(/\n/g, " ")
+                  setTitle(value)
+                  setSeenTitle(value)
+                  typeTitle(page.id, value)
+                  titleSaver.change(value)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing)
+                    return
+                  event.preventDefault()
+                  editor.current?.focus()
+                }}
+                // Selnya di tabel sebelah bisa segera diubah, jadi jangan menunggu.
+                onBlur={() => void titleSaver.flush()}
+                className={TITLE_CLASS}
+              />
+            )}
           </div>
           {table && (
             <RowProperties database={table} page={page} editable={open} />
@@ -496,6 +511,63 @@ function PageView({
         </article>
       </div>
     </CurrentPageContext>
+  )
+}
+
+/**
+ * Judul baris yang diambil dari kolom lain. Tulisan biasa diubah di sini;
+ * kolom jenis lain diubah di antara kolom-kolomnya.
+ */
+function RowHeading({
+  databaseId,
+  page,
+  column,
+  editable,
+  onDone,
+}: {
+  databaseId: string
+  page: Page
+  column: Column
+  editable: boolean
+  onDone: () => void
+}) {
+  const { readRow } = useTable(databaseId)
+  const [draft, setDraft] = useState<string | null>(null)
+  if (!readRow) return null
+  const typed = column.type === "text"
+  const value = typed
+    ? String(getValue(readRow(page), column) ?? "")
+    : (page.shown ?? "")
+  return (
+    <textarea
+      aria-label="Page title"
+      placeholder={column.name || "Untitled"}
+      rows={1}
+      maxLength={5000}
+      readOnly={!typed || !editable}
+      title={typed ? undefined : `From the “${column.name}” column`}
+      autoFocus={typed && editable && !value}
+      value={draft ?? value}
+      onChange={(event) => setDraft(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        // Escape menutup panelnya; yang diketik tetap disimpan.
+        if (event.key === "Escape") event.currentTarget.blur()
+        if (event.key !== "Enter") return
+        event.preventDefault()
+        event.currentTarget.blur()
+        onDone()
+      }}
+      onBlur={() => {
+        if (draft === null) return
+        setDraft(null)
+        const next = draft.trim() || null
+        if (next !== (value || null)) {
+          setCell(databaseId, page.id, column, next)
+        }
+      }}
+      className={TITLE_CLASS}
+    />
   )
 }
 

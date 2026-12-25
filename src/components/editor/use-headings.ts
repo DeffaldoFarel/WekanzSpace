@@ -3,6 +3,7 @@ import { useEditorChange } from "@blocknote/react"
 import { PAGE_LINK, TAB } from "@/lib/blocks"
 import { findHeadings, type Heading } from "@/lib/headings"
 import { usePages } from "@/lib/pages"
+import { nameOf } from "@/lib/page-tree"
 
 type Editor = Parameters<typeof useEditorChange>[1] & object
 
@@ -21,7 +22,7 @@ export function useHeadings(editor: Editor) {
     parts
       .map((part) =>
         part.type === PAGE_LINK
-          ? pages.find((p) => p.id === part.pageId)?.title || "Untitled"
+          ? nameOf(pages.find((p) => p.id === part.pageId) ?? { title: "" })
           : part.text
       )
       .join("")

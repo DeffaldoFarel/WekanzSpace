@@ -25,6 +25,7 @@ import {
 } from "@/lib/row-panel"
 import { createRowFromTemplate } from "@/lib/templates"
 import {
+  namedValues,
   loadLimit,
   activeFilters,
   applyView,
@@ -237,8 +238,13 @@ export function DatabaseView({
       setAdding(false)
     }
   }
-  const addCard = async (extra: Values, title: string) => {
-    const page = await createRow(database.id, { ...defaults, ...extra }, title)
+  const addCard = async (extra: Values, name: string) => {
+    const { title, values } = namedValues(columns, name)
+    const page = await createRow(
+      database.id,
+      { ...defaults, ...extra, ...values },
+      title
+    )
     if (page) keepShown(page.id)
     return page !== null
   }

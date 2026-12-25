@@ -36,7 +36,7 @@ import { copyLink } from "@/lib/copy-link"
 import { useDatabaseIds } from "@/lib/databases"
 import type { Blocks } from "@/lib/documents"
 import { moveTables, sendBlocks } from "@/lib/move-blocks"
-import type { Page } from "@/lib/page-tree"
+import { nameOf, type Page } from "@/lib/page-tree"
 import { useCurrentPage, useOpenedRow } from "@/lib/row-panel"
 import { isInside } from "./columns"
 import {
@@ -257,7 +257,7 @@ function MoveDialog({
   const send = async (target: Page) => {
     onClose()
     const id = toast.loading("Moving…")
-    const title = target.title || "Untitled"
+    const title = nameOf(target)
     try {
       const moved = blocks.flatMap((block) => editor.getBlock(block) ?? [])
       // Dihapus dari sini hanya setelah tersimpan di sana.

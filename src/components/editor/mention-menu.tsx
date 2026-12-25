@@ -7,7 +7,7 @@ import { BellIcon, CalendarIcon, FilePlusIcon } from "lucide-react"
 import { PageIcon } from "@/components/page-icon"
 import { DATE, PAGE_LINK } from "@/lib/blocks"
 import { formatRange, thisMinute } from "@/lib/calendar"
-import { findPages, type Page } from "@/lib/page-tree"
+import { nameOf, findPages, type Page } from "@/lib/page-tree"
 import { createPage, usePages } from "@/lib/pages"
 import { suggestDates, type DateSuggestion } from "@/lib/text-dates"
 import { cn } from "@/lib/utils"
@@ -33,7 +33,7 @@ function findMatches(pages: Page[], query: string, current: string): Match[] {
       kind: "page",
       key: page.id,
       group: "Link to page",
-      title: page.title || "Untitled",
+      title: nameOf(page),
       note: path,
       page,
     })

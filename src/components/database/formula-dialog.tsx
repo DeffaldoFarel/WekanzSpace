@@ -28,6 +28,7 @@ import { Actions, Heading } from "./dialog-parts"
 import { FormDialog, useUnsaved } from "./form-dialog"
 import { FormulaEditor } from "./formula-editor"
 import { useFormulaDraft } from "./use-formula-draft"
+import { nameOf } from "@/lib/page-tree"
 
 /** Tempat sebuah rumus berdiri, untuk penulisnya. */
 export type FormulaPlace = FormulaSpot & {
@@ -149,7 +150,7 @@ function preview(
   return `${where}: ${text || "empty"}`
 }
 
-const title = (page: { title: string | null }) => page.title || "Untitled"
+const title = nameOf
 
 export function FormulaDialog({
   open,

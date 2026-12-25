@@ -27,7 +27,7 @@ import {
 } from "./databases"
 import type { Formula } from "./formula"
 import { cachedPages, renamePage, restorePage, trashPage } from "./pages"
-import { isInTrash, type Page } from "./page-tree"
+import { nameOf, isInTrash, type Page } from "./page-tree"
 import {
   TITLE_COLUMN,
   allFilters,
@@ -93,7 +93,7 @@ const latest = ({ table, page }: RowPlace): RowPlace => ({
 type StepOf<K extends Step["kind"]> = Extract<Step, { kind: K }>
 
 const currentTables = () => getTables(cachedDatabases(), cachedPages())
-const titleOf = (page: Page) => page.title || "Untitled"
+const titleOf = nameOf
 
 /** Kolom sebuah tabel yang masih ada; `what` untuk pesannya. */
 function columnsOf(table: string, what: string) {

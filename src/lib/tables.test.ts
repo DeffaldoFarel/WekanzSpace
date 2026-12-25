@@ -1,22 +1,30 @@
 import { expect, test } from "vitest"
 import { formulaText } from "./page-formulas"
-import type { Page } from "./page-tree"
+import { nameOf, withNames, type Page } from "./page-tree"
 import { footerText } from "./summary"
 import {
   applyView,
   convertColumn,
   formatValue,
   numberRows,
+  namedValues,
   removeColumn,
   replaceColumn,
   searchRows,
+  setDisplayColumn,
   valuesFromFilters,
   type Column,
   type Row,
   type Values,
   type View,
 } from "./table"
-import { Tables, copyFormulas, copyRelations, type TableConfig } from "./tables"
+import {
+  Tables,
+  copyFormulas,
+  copyRelations,
+  rowNames,
+  type TableConfig,
+} from "./tables"
 
 const page = (id: string, parent: string | null, more: Partial<Page> = {}) =>
   ({
@@ -549,5 +557,91 @@ test("nomor diberikan menurut urutan dibuat dan tidak pernah dipakai ulang", () 
       ["d", 11],
     ],
     next: 12,
+  })
+})
+
+test("nama baris diambil dari kolom yang dipilih, juga di relasi dan rumus", () => {
+  const show = (config: TableConfig, id: string) =>
+    setDisplayColumn(id)({ ...config, views: [] }).columns
+  const kode: Column = { id: "k", name: "Kode", type: "text" }
+  const named = {
+    ...proyek,
+    columns: show({ ...proyek, columns: [title, kode] }, "k"),
+  }
+  // Nama tugasnya disusun dari nama proyeknya, yang juga bukan judulnya.
+  const label: Column = {
+    id: "l",
+    name: "Label",
+    type: "formula",
+    formula: 'join({p}, ", ") + " / " + {title}',
+  }
+  const tasks = {
+    ...tugas,
+    columns: show({ ...tugas, columns: [...tugas.columns, label] }, "l"),
+  }
+  const stored: Record<string, Values> = {
+    Rumah: { k: " R-1\n baru " },
+    t1: { p: ["Rumah"] },
+    t2: { p: ["Toko"] },
+  }
+  const names = rowNames([named, tasks], pages, (_, row) => stored[row], "")
+  expect(names.get("Rumah")).toBe("R-1 baru")
+  // Yang kosong tetap memakai judulnya.
+  expect(names.has("Toko")).toBe(false)
+  expect(names.get("t1")).toBe("R-1 baru / t1")
+  expect(names.get("t2")).toBe("Toko / t2")
+
+  const shown = withNames(pages, names)
+  expect(shown.map(nameOf)).toContain("R-1 baru")
+  const options = new Tables([named, tasks], shown).columns("tugas")[1].options
+  expect(options?.map((o) => o.name)).toEqual(["R-1 baru", "Toko"])
+})
+
+test("dua tabel yang saling menamai tidak berputar tanpa henti", () => {
+  const link = (id: string, table: string): Column => ({
+    id,
+    name: id,
+    type: "relation",
+    relation: { table },
+    display: true,
+  })
+  const list = [
+    page("a", null),
+    page("b", null),
+    page("a1", "a"),
+    page("b1", "b"),
+  ]
+  const names = rowNames(
+    [
+      { id: "a", columns: [title, link("x", "b")] },
+      { id: "b", columns: [title, link("y", "a")] },
+    ],
+    list,
+    (_, row): Values => (row === "a1" ? { x: ["b1"] } : { y: ["a1"] }),
+    ""
+  )
+  expect(names.size).toBe(2)
+})
+
+test("hanya satu kolom yang menamai baris, dan menghapusnya mengembalikan judul", () => {
+  const kode: Column = { id: "k", name: "Kode", type: "text" }
+  const harga: Column = { id: "h", name: "Harga", type: "number" }
+  const config = { columns: [title, kode, harga], views: [] }
+  const flags = (c: { columns: Column[] }) =>
+    c.columns.filter((column) => column.display).map(({ id }) => id)
+  const first = setDisplayColumn("k")(config)
+  expect(flags(first)).toEqual(["k"])
+  expect(flags(setDisplayColumn("h")(first))).toEqual(["h"])
+  expect(setDisplayColumn("title")(first)).toEqual(config)
+  expect(flags(removeColumn("k")(first))).toEqual([])
+
+  // Nama baris baru masuk ke kolom itu bila bisa diketik di sana.
+  expect(namedValues(first.columns, "A")).toEqual({
+    title: "",
+    values: { k: "A" },
+  })
+  expect(namedValues(setDisplayColumn("h")(config).columns, "A")).toEqual({
+    title: "A",
+    values: {},
   })
 })

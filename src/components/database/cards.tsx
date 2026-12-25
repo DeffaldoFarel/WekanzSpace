@@ -3,7 +3,7 @@ import { PlusIcon, SquareCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { restorePage, trashPage } from "@/lib/pages"
-import type { Page } from "@/lib/page-tree"
+import { nameOf, type Page } from "@/lib/page-tree"
 import {
   formatValue,
   getValue,
@@ -68,7 +68,7 @@ export const AddRowButton = ({
   </button>
 )
 
-export const rowName = (row: Row) => row.page.title || "Untitled"
+export const rowName = (row: Row) => nameOf(row.page)
 
 /** Nama baris yang ditampilkan, dengan ikonnya bila ada. */
 export const RowTitle = ({ row }: { row: Row }) => (
@@ -97,7 +97,13 @@ export function CardValues({
   const text = wrap ? "wrap-anywhere" : "truncate"
   const filled = columns
     .map((column) => ({ column, value: getValue(row, column) }))
-    .filter(({ value }) => value !== null && value !== false)
+    .filter(
+      ({ column, value }) =>
+        value !== null &&
+        value !== false &&
+        // Tanpa nama dari kolom lain, judulnya sudah tertulis di atasnya.
+        (column.type !== "title" || row.page.shown)
+    )
   if (filled.length === 0) return null
   return (
     <dl

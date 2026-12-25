@@ -14,7 +14,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { createRow, useDatabases, useTables } from "@/lib/databases"
-import { formatValue, selectedOptions } from "@/lib/table"
+import { formatValue, namedValues, selectedOptions } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { cellClass, readOnlyClass, tagLines } from "./cell-class"
 import type { CellProps } from "./cells"
@@ -53,8 +53,8 @@ export function RelationCell({
   }
 
   const target = column.relation!.table
-  const creatable =
-    databases?.find((d) => d.id === target)?.automations?.lock !== "rows"
+  const database = databases?.find((d) => d.id === target)
+  const creatable = database?.automations?.lock !== "rows"
   const selected = selectedOptions(column, value)
   const ids = selected.map((option) => option.id)
   const name = search.trim()
@@ -70,7 +70,8 @@ export function RelationCell({
   }
   const create = async () => {
     setCreating(true)
-    const page = await createRow(target, {}, name)
+    const { title, values } = namedValues(database?.columns ?? [], name)
+    const page = await createRow(target, values, title)
     setCreating(false)
     if (page) link(page.id)
   }

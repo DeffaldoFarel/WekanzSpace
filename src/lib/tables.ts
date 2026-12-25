@@ -9,7 +9,13 @@ import {
   type Formula,
   type FormulaType,
 } from "./formula"
-import { byPosition, isInTrash, type Page } from "./page-tree"
+import {
+  byPosition,
+  isInTrash,
+  nameOf,
+  withNames,
+  type Page,
+} from "./page-tree"
 import {
   calculationsFor,
   resultOf,
@@ -19,6 +25,7 @@ import {
 import {
   BUTTON_ROW,
   allFilters,
+  displayColumn,
   formatValue,
   getValue,
   hasFormulaLook,
@@ -162,7 +169,8 @@ export class Tables {
   }
 
   title(id: string): string {
-    return this.pages.get(id)?.title || "Untitled"
+    const page = this.pages.get(id)
+    return page ? nameOf(page) : "Untitled"
   }
 
   /** Tabel yang masih bisa dihubungkan. */
@@ -279,7 +287,7 @@ export class Tables {
       }
       const options = this.rowPages(target).map((page) => ({
         id: page.id,
-        name: page.title || "Untitled",
+        name: nameOf(page),
         color: "gray" as const,
       }))
       return { column: { ...column, options }, needs }
@@ -642,6 +650,57 @@ export class Tables {
     }
     return { row, run, evaluate }
   }
+}
+
+/** Tabel yang barisnya dinamai kolom selain judulnya. */
+export const namedByColumn = <T extends TableConfig>(configs: T[]): T[] =>
+  configs.filter(({ columns }) => {
+    const display = displayColumn(columns)
+    return display !== undefined && display.type !== "title"
+  })
+
+/** Nama yang memakai nama baris lain dihitung sampai sedalam ini. */
+const NAME_DEPTH = 3
+const MAX_NAME = 200
+
+/**
+ * Nama baris dari kolom yang dipilih, menurut ID-nya. Yang kosong atau tidak
+ * bisa dihitung tidak ada di sini, jadi tetap memakai judulnya.
+ */
+export function rowNames(
+  configs: TableConfig[],
+  pages: Page[],
+  ...read: Parameters<Tables["reader"]>
+): Map<string, string> {
+  const named = namedByColumn(configs)
+  let names = new Map<string, string>()
+  if (named.length === 0) return names
+  // Relasi ke tabel ini membuat namanya bisa dipakai di nama baris lain. Yang
+  // saling menamai berhenti di kedalaman ini.
+  const ids = new Set(named.map(({ id }) => id))
+  const chained = configs.some(({ columns }) =>
+    columns.some(({ relation }) => relation && ids.has(relation.table))
+  )
+  for (let depth = chained ? NAME_DEPTH : 1; depth > 0; depth--) {
+    const tables = new Tables(configs, withNames(pages, names))
+    const { row } = tables.reader(...read)
+    const next = new Map<string, string>()
+    const columns = new Map(
+      named.map(({ id }) => [id, displayColumn(tables.columns(id))!])
+    )
+    for (const page of pages) {
+      const column = page.parent && columns.get(page.parent)
+      if (!column || column.error || page.template) continue
+      const value = getValue(row(page.parent!, page), column)
+      const name =
+        value === null
+          ? ""
+          : formatValue(column, value).replace(/\s+/g, " ").trim()
+      if (name) next.set(page.id, name.slice(0, MAX_NAME))
+    }
+    names = next
+  }
+  return names
 }
 
 /** Hasil rumus sebagai tulisan. */

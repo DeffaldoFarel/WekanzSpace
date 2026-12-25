@@ -21,6 +21,7 @@ import { blocksToMarkdown } from "../src/lib/markdown-page"
 import { controlsIn, formulaText, readFormat } from "../src/lib/page-formulas"
 import { layoutOf } from "../src/lib/page-layout"
 import {
+  nameOf,
   buildTree,
   isInTrash,
   type Page,
@@ -34,6 +35,7 @@ import {
 } from "../src/lib/reminders"
 import { footerText } from "../src/lib/summary"
 import {
+  displayColumn,
   applyView,
   columnOrder,
   dataColumns,
@@ -60,7 +62,7 @@ import { ToolError, Workspace } from "./workspace"
 const MAX_TEXT = 40_000
 const MAX_CELL = 500
 
-export const titleOf = (page: Page) => page.title || "Untitled"
+export const titleOf = nameOf
 const iconOf = ({ icon }: Page) => (icon ? `${icon} ` : "")
 export const lines = (...parts: (string | false | undefined | string[])[]) =>
   parts
@@ -307,10 +309,12 @@ async function rowProperties(space: Workspace, page: Page): Promise<string[]> {
     space.tables.columns(table),
     columnOrder(space.config(table).views)
   )
+  // Nama barisnya sudah disebut, kecuali bila diambil dari kolom lain.
+  const named = displayColumn(columns)?.type === "title"
   return [
     `Row of the table “${space.title(table)}” (${table}):`,
     ...dataColumns(columns)
-      .filter((column) => column.type !== "title")
+      .filter((column) => !named || column.type !== "title")
       .map((column) => {
         const value = getValue(row, column)
         const list = Array.isArray(value) ? value : []

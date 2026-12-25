@@ -28,6 +28,7 @@ import {
 } from "@/lib/reminders"
 import { dismissTextReminder } from "@/lib/text-reminders"
 import { cn, plural } from "@/lib/utils"
+import { nameOf } from "@/lib/page-tree"
 
 type Item = ReminderItem & {
   /** Blok yang dituju di halamannya. */
@@ -35,7 +36,7 @@ type Item = ReminderItem & {
   dismiss: () => void
 }
 
-const titleOf = ({ page }: Item) => page.title || "Untitled"
+const titleOf = ({ page }: Item) => nameOf(page)
 
 /** Semua pengingat yang waktunya sudah tiba, yang paling lama lebih dulu. */
 export function useReminders(): Item[] {

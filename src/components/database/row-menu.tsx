@@ -30,6 +30,7 @@ import type { Row } from "@/lib/table"
 import { plural } from "@/lib/utils"
 import { trashRow } from "./cards"
 import { useTableLock } from "./table-lock"
+import { nameOf } from "@/lib/page-tree"
 
 /** Yang bisa dilakukan atas sel yang diklik, atau seluruh blok pilihannya. */
 export type CellActions = {
@@ -98,7 +99,7 @@ export function RowMenu({
         sideOffset={"x" in anchor ? 0 : undefined}
         finalFocus={() => (inserted.current ? false : focusBack)}
         className="w-52"
-        aria-label={`Actions for ${page.title || "Untitled"}`}
+        aria-label={`Actions for ${nameOf(page)}`}
       >
         {children && (
           <>

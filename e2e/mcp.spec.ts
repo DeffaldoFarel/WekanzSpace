@@ -12,7 +12,7 @@ import {
 import { saveContent, saveEverything, type Blocks } from "../src/lib/documents"
 import { applyMarkdown } from "../src/lib/markdown-merge"
 import { createPage, fetchPages, updatePage } from "../src/lib/pages"
-import type { View } from "../src/lib/table"
+import { setDisplayColumn, type View } from "../src/lib/table"
 import { agent, closeAgents, column, type Key } from "./agent"
 import { cell, editor, makeKey, openPage, register, test } from "./helpers"
 
@@ -258,6 +258,23 @@ test("jawabannya sama dengan yang tampil di layar", async ({ page }) => {
     await refused("calculate", { formula: "sum([Tagihan.Harga])" })
   ).toMatch(/Formula error/)
   expect(await refused("read_table", { table: home })).toContain("not a table")
+})
+
+test("nama baris dari kolom lain dipakai di jawabannya", async ({ page }) => {
+  const email = await register(page)
+  const { shops, power, pln } = await fillAccount(await makeKey(email, "write"))
+  updateDatabase(shops, setDisplayColumn("city"))
+  await saveEverything()
+  const { ask } = await agent(await makeKey(email, "read"))
+
+  expect(await ask("read_table", { table: shops })).toContain(
+    "names the rows everywhere"
+  )
+  expect(await ask("read_page", { page: power })).toContain(`Bandung (${pln})`)
+  // Barisnya ditemukan dengan nama itu maupun judul aslinya.
+  const shop = await ask("read_page", { page: "bandung" })
+  expect(shop).toContain("- [Name]: PLN")
+  expect(await ask("read_page", { page: "PLN" })).toBe(shop)
 })
 
 test("akun lain tidak terbaca, dan yang di sampah tidak ikut", async ({

@@ -20,11 +20,13 @@ import {
   type Database,
 } from "@/lib/databases"
 import { keepOpened } from "@/lib/grid"
-import type { Page } from "@/lib/page-tree"
+import { nameOf, type Page } from "@/lib/page-tree"
+import { renamePage } from "@/lib/pages"
 import {
   addOption,
   changeColumn,
   getValue,
+  headingColumn,
   onPage,
   placeInRows,
   rowColumns,
@@ -76,10 +78,22 @@ export function RowProperties({
   const { columns: ordered, tucked } = rowColumns(table.columns, database, row)
   // Isi sisi balik ada di baris lain, jadi tidak bisa menjadi pola, dan tombol
   // baru berguna di baris yang dibuat dari template.
-  const columns = ordered.filter(
+  const usual = ordered.filter(
     (column) =>
       !(page.template && (column.relation?.column || column.type === "button"))
   )
+  // Yang diketik di judul halamannya tidak perlu diulang di sini.
+  const display = headingColumn(page, database)
+  const title = table.columns.find((c) => c.type === "title")
+  const columns =
+    display && title
+      ? [
+          title,
+          ...usual.filter(
+            (c) => c.id !== display.id || display.type !== "text"
+          ),
+        ]
+      : usual
   if (columns.length === 0 && lock) return null
   const main = columns.filter((column) => !tucked.includes(column.id))
   const extra = columns.length - main.length
@@ -121,17 +135,19 @@ export function RowProperties({
                       row={page}
                       column={column}
                       value={row.values[column.id]}
-                      rowName={page.title || "Untitled"}
+                      rowName={nameOf(page)}
                     />
                   ) : (
                     <Cell
                       lines={0}
                       column={column}
                       value={getValue(row, column)}
-                      rowName={page.title || "Untitled"}
+                      rowName={nameOf(page)}
                       rowId={page.id}
                       onChange={(next) =>
-                        setCell(database.id, page.id, column, next)
+                        column.type === "title"
+                          ? renamePage(page.id, String(next ?? ""))
+                          : setCell(database.id, page.id, column, next)
                       }
                       onCreateOption={(option) =>
                         updateDatabase(
@@ -240,7 +256,8 @@ function ColumnName({
       moves={
         <>
           <MenuItem
-            disabled={index <= 0}
+            // Nama barisnya selalu pertama.
+            disabled={index <= 0 || columns[index - 1].type === "title"}
             onClick={() => place(columns[index - 1].id)}
           >
             <ArrowUpIcon /> Move up
@@ -253,34 +270,36 @@ function ColumnName({
           </MenuItem>
         </>
       }
-      look={() => (
-        <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
-          <span className="flex shrink-0 items-center gap-1.5">
-            <EyeIcon className="size-3.5" /> On page
-          </span>
-          <NativeSelect
-            size="sm"
-            aria-label="On page"
-            className="w-34 text-foreground"
-            value={onPage(column, database.views)}
-            onChange={(event) => {
-              const next = event.target.value as OnPage
-              // Kolomnya bisa langsung terlipat, beserta menunya.
-              onOpenChange(false)
-              updateDatabase(
-                database.id,
-                changeColumn(column.id, () => ({ onPage: next }))
-              )
-            }}
-          >
-            {ON_PAGE.map(([value, label]) => (
-              <NativeSelectOption key={value} value={value}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
-      )}
+      look={() =>
+        column.type !== "title" && (
+          <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
+            <span className="flex shrink-0 items-center gap-1.5">
+              <EyeIcon className="size-3.5" /> On page
+            </span>
+            <NativeSelect
+              size="sm"
+              aria-label="On page"
+              className="w-34 text-foreground"
+              value={onPage(column, database.views)}
+              onChange={(event) => {
+                const next = event.target.value as OnPage
+                // Kolomnya bisa langsung terlipat, beserta menunya.
+                onOpenChange(false)
+                updateDatabase(
+                  database.id,
+                  changeColumn(column.id, () => ({ onPage: next }))
+                )
+              }}
+            >
+              {ON_PAGE.map(([value, label]) => (
+                <NativeSelectOption key={value} value={value}>
+                  {label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+        )
+      }
     />
   )
 }

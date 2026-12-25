@@ -7,6 +7,7 @@ import {
   ArrowUpIcon,
   BetweenVerticalEndIcon,
   BetweenVerticalStartIcon,
+  BookmarkIcon,
   ChevronDownIcon,
   EyeOffIcon,
   LayersIcon,
@@ -30,6 +31,7 @@ import {
   allFilters,
   changeView,
   dataColumns,
+  displayColumn,
   hideColumn,
   insertColumn,
   newFilter,
@@ -321,7 +323,14 @@ export function ColumnHeader({
               isDragging && "bg-muted opacity-50"
             )}
           >
-            <ColumnIcon {...column} />
+            {column.id === displayColumn(allColumns)?.id ? (
+              <BookmarkIcon
+                aria-label="Display column"
+                className="size-3.5 shrink-0"
+              />
+            ) : (
+              <ColumnIcon {...column} />
+            )}
             <span className={nameClass(view.nameLines)}>
               {column.name || "Untitled"}
             </span>

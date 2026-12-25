@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { PageIcon } from "@/components/page-icon"
 import { useFavorites } from "@/lib/favorites"
-import { isInTrash, type Page } from "@/lib/page-tree"
+import { nameOf, isInTrash, type Page } from "@/lib/page-tree"
 
 /** Halaman favorit di atas daftar halaman. Tidak tampil bila tidak ada. */
 export function Favorites({ pages }: { pages: Page[] }) {
@@ -23,7 +23,7 @@ export function Favorites({ pages }: { pages: Page[] }) {
               activeProps={{ className: "active-page" }}
             >
               <PageIcon page={page} />
-              <span className="truncate">{page.title || "Untitled"}</span>
+              <span className="truncate">{nameOf(page)}</span>
             </Link>
           </li>
         ))}

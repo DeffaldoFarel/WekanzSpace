@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useLayoutEffect, useMemo } from "react"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { ClientResponseError, type BatchRequest } from "@wekanz/baseforge"
 import { generateNKeysBetween } from "fractional-indexing"
@@ -18,6 +18,7 @@ import { saveEverything } from "./documents"
 import { edit, pendingValue } from "./edits"
 import {
   cachedPages,
+  cachedPlainPages,
   createPage,
   deletePage,
   fetchAllPages,
@@ -25,8 +26,10 @@ import {
   queryClient,
   refreshPages,
   renamePage,
+  showRowNames,
   startPage,
   usePages,
+  usePlainPages,
 } from "./pages"
 import { lastPosition, lastSibling, type Page } from "./page-tree"
 import {
@@ -54,7 +57,9 @@ import {
 } from "./table"
 import {
   Tables,
+  namedByColumn,
   reverseColumns,
+  rowNames,
   scopeOf,
   type ButtonPlace,
   type Reader,
@@ -324,6 +329,46 @@ export function getTables(databases: Database[], pages: Page[]): Tables {
 
 export const useTables = () =>
   getTables(useDatabases().data ?? NONE, usePages().data ?? NO_PAGES)
+
+/** Tabel yang harus dimuat untuk menamai barisnya. */
+const nameNeeds = (databases: Database[], pages: Page[]): string[] => {
+  const named = namedByColumn(databases)
+  if (named.length === 0) return []
+  const tables = getTables(databases, pages)
+  return [...new Set(named.flatMap(({ id }) => tables.needs(id)))]
+}
+
+/** Jaga nama baris yang diambil dari kolom lain. Cukup sekali di aplikasi. */
+export function useRowNames() {
+  const databases = useDatabases().data ?? NONE
+  const pages = usePlainPages().data ?? NO_PAGES
+  const needs = useMemo(() => nameNeeds(databases, pages), [databases, pages])
+  const { data } = useStoredRows(needs)
+  const day = useToday()
+  const names = useMemo(() => {
+    if (!data || data.length !== needs.length) return undefined
+    const byTable = new Map(needs.map((table, i) => [table, data[i]]))
+    return rowNames(
+      databases,
+      pages,
+      (table, row) => byTable.get(table)?.[row]?.value,
+      day,
+      (table, row) => byTable.get(table)?.[row]?.version
+    )
+  }, [databases, pages, needs, data, day])
+  useLayoutEffect(() => {
+    if (names) showRowNames(names)
+  }, [names])
+}
+
+/** Seperti `useRowNames`, di luar aplikasinya. */
+export async function loadRowNames() {
+  const databases = cachedDatabases()
+  const pages = cachedPlainPages()
+  const needs = nameNeeds(databases, pages)
+  await loadTables(needs)
+  showRowNames(rowNames(databases, pages, cachedValues, today(), cachedVersion))
+}
 
 /** Penghitung untuk `needs`; undefined sampai isinya dimuat. */
 export function useReader(tables: Tables, needs: string[]) {
@@ -849,6 +894,7 @@ export async function duplicateColumn(database: string, id: string) {
   }
   // Satu tanggal tidak perlu diingatkan dua kali.
   delete copy.reminder
+  delete copy.display
   await inBatches(
     Object.entries(rows).flatMap(([row, { value }]) =>
       value[id] === undefined || value[id] === null

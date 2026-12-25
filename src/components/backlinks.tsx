@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { PageIcon } from "@/components/page-icon"
 import { useBacklinks } from "@/lib/backlinks"
-import { isInTrash, type Page } from "@/lib/page-tree"
+import { nameOf, isInTrash, type Page } from "@/lib/page-tree"
 
 /** Halaman lain yang menautkan ke sini. Tidak tampil bila tidak ada. */
 export function Backlinks({
@@ -33,7 +33,7 @@ export function Backlinks({
               className="-mx-2 flex h-7 items-center gap-1.5 px-2 text-xs hover:bg-muted"
             >
               <PageIcon page={page} />
-              <span className="truncate">{page.title || "Untitled"}</span>
+              <span className="truncate">{nameOf(page)}</span>
             </Link>
           </li>
         ))}

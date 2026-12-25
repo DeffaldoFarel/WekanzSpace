@@ -33,7 +33,7 @@ import {
 import { errorMessage } from "@/lib/baseforge"
 import { useDatabaseIds } from "@/lib/databases"
 import { usePages } from "@/lib/pages"
-import { buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
+import { nameOf, buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
 import { plural } from "@/lib/utils"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -334,7 +334,7 @@ function Choice({
       />
       <label htmlFor={id} className="min-w-0 flex-1 truncate">
         {page.icon && `${page.icon} `}
-        {page.title || "Untitled"}
+        {nameOf(page)}
       </label>
     </div>
   )

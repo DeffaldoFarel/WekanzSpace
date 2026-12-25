@@ -28,7 +28,7 @@ import {
 } from "@/lib/groups"
 import { moveInGrid } from "@/lib/grid"
 import { renamePage } from "@/lib/pages"
-import { resolveDrop, type Page } from "@/lib/page-tree"
+import { nameOf, resolveDrop, type Page } from "@/lib/page-tree"
 import { RowListContext, useOpenedRow, useRowList } from "@/lib/row-panel"
 import {
   addOption,
@@ -951,7 +951,7 @@ const TableRow = memo(function TableRow({
   onFold,
   onAddPart,
 }: RowProps) {
-  const name = page.title || "Untitled"
+  const name = nameOf(page)
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
   return (
     <tr

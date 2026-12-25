@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { movePage, renamePage } from "@/lib/pages"
 import {
+  nameOf,
   ancestors,
   buildTree,
   outsideTree,
@@ -166,7 +167,7 @@ export function PageTree({
         {dragged && (
           <div className="flex h-7 w-fit max-w-56 items-center gap-1.5 bg-popover px-2 text-xs shadow-md ring-1 ring-foreground/10">
             <PageIcon page={dragged} />
-            <span className="truncate">{dragged.title || "Untitled"}</span>
+            <span className="truncate">{nameOf(dragged)}</span>
           </div>
         )}
       </DragOverlay>
@@ -239,7 +240,7 @@ function TreeItem({
   const open = expanded.has(node.id)
   const active = activeId === node.id
   const zone = drop?.id === node.id ? drop.zone : null
-  const title = node.title || "Untitled"
+  const title = nameOf(node)
   const isTable = databases.has(node.id)
   const [renaming, setRenaming] = useState(false)
   const rename = () => !node.locked && setRenaming(true)

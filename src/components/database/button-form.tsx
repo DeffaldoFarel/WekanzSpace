@@ -14,7 +14,7 @@ import {
   type Control,
 } from "@/lib/controls"
 import { useDatabaseIds, useTables } from "@/lib/databases"
-import { buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
+import { nameOf, buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import {
   OPTION_COLORS,
@@ -654,7 +654,7 @@ function TemplateSelect({
         ))}
         {templates.map((page) => (
           <NativeSelectOption key={page.id} value={page.id}>
-            {page.title || "Untitled"}
+            {nameOf(page)}
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -1075,7 +1075,7 @@ function PageStep({ home, step, onChange }: StepProps<"page">) {
           <NativeSelectOption value={here}>Under this page</NativeSelectOption>
           {step.parent !== here && parent && (
             <NativeSelectOption value={parent.id}>
-              Under {parent.title || "Untitled"}
+              Under {nameOf(parent)}
             </NativeSelectOption>
           )}
           <NativeSelectOption value="">At the top level</NativeSelectOption>
@@ -1138,7 +1138,7 @@ function CopyPageStep({ home, step, onChange }: StepProps<"copyPage">) {
           {choices.map(({ page, depth }) => (
             <NativeSelectOption key={page.id} value={page.id}>
               {"\u00a0\u00a0".repeat(depth)}
-              {page.title || "Untitled"}
+              {nameOf(page)}
             </NativeSelectOption>
           ))}
         </NativeSelect>

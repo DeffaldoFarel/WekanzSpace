@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
+  addView,
   cell,
   createTable,
   expectSaved,
@@ -313,4 +314,85 @@ test("menghapus relasi ikut menghapus pasangannya, salinan tetap terhubung", asy
   await expect(
     page.getByText("A column it uses has been deleted.")
   ).toBeVisible()
+})
+
+test("kolom lain dijadikan nama barisnya di mana-mana", async ({ page }) => {
+  await projects(page)
+  await openPage(page, "Proyek")
+  await addColumn(page, "Text", "Kode")
+  await fill(page, "Kode", "Rumah", "R-1")
+  const header = (name: string) =>
+    page.getByRole("button", { name: `${name} column` })
+  await expect(header("Name").getByLabel("Display column")).toBeVisible()
+  await openColumnMenu(page, "Kode", "Set as display column")
+  await expect(header("Kode").getByLabel("Display column")).toBeVisible()
+  await expect(header("Name").getByLabel("Display column")).toHaveCount(0)
+
+  // Judulnya sendiri tidak berubah; yang kolomnya kosong tetap memakainya.
+  await expect(cell(page, "Name", "R-1")).toHaveText("Rumah")
+  await expect(cell(page, "Name", "Toko")).toHaveText("Toko")
+  // Kolom yang sedang dipakai tidak menawarkannya lagi.
+  await header("Kode").click({ button: "right" })
+  const item = page.getByRole("button", { name: "Set as display column" })
+  await expect(page.getByLabel("Column name")).toBeVisible()
+  await expect(item).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expectSaved(page)
+
+  // Di kartu nama aslinya menyusul di bawahnya, tanpa mengulang yang sama.
+  await addView(page, "Gallery")
+  const cards = page.locator("article li")
+  await expect(cards.filter({ hasText: "R-1" })).toContainText("Rumah")
+  await expect(cards.getByText("Toko", { exact: true })).toHaveCount(1)
+  await page.getByRole("button", { name: "Table", exact: true }).click()
+  await expectSaved(page)
+
+  // Relasi memakai nama itu, dan baris baru dari sana mengisi kolomnya.
+  await openPage(page, "Tugas")
+  await expect(cell(page, "Untuk", "Cat")).toHaveText("R-1")
+  await expect(cell(page, "Untuk", "Papan")).toHaveText("Toko")
+  await cell(page, "Untuk", "Papan").dblclick()
+  await page.getByPlaceholder("Search Proyek…").fill("G-7")
+  await page.getByRole("option", { name: "Create “G-7” in Proyek" }).click()
+  await expect(cell(page, "Untuk", "Papan")).toHaveText("TokoG-7")
+  await page.keyboard.press("Escape")
+  await openPage(page, "Proyek")
+  await expect(cell(page, "Kode", "G-7")).toHaveText("G-7")
+  await expect(cell(page, "Name", "G-7")).toHaveText("")
+
+  // Judul halamannya adalah kolom itu; nama aslinya menjadi kolom biasa.
+  await page.getByRole("link", { name: "Open R-1" }).click()
+  const row = panel(page)
+  await expect(titleBox(row)).toHaveValue("R-1")
+  const columns = row.getByRole("group", { name: "Columns" })
+  await expect(cell(columns, "Name", "R-1")).toHaveText("Rumah")
+  await expect(cell(columns, "Kode", "R-1")).toHaveCount(0)
+  await titleBox(row).fill("R-2")
+  await page.keyboard.press("Escape")
+  await expect(panel(page)).toHaveCount(0)
+  await expect(cell(page, "Kode", "R-2")).toHaveText("R-2")
+  await expectSaved(page)
+
+  // Pencarian mengenali keduanya, juga setelah dimuat ulang.
+  await page.reload()
+  for (const query of ["R-2", "Rumah"]) {
+    await page.keyboard.press("Control+k")
+    const search = page.getByRole("dialog")
+    await search.getByRole("combobox").fill(query)
+    await expect(
+      search.getByRole("option").filter({ hasText: "R-2" })
+    ).toHaveCount(1)
+    await page.keyboard.press("Escape")
+    await expect(search).toHaveCount(0)
+  }
+
+  // Menghapus kolomnya mengembalikan nama aslinya.
+  await openColumnMenu(page, "Kode", "Delete column")
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete column" })
+    .click()
+  await expect(cell(page, "Name", "Rumah")).toHaveText("Rumah")
+  await openPage(page, "Tugas")
+  await expect(cell(page, "Untuk", "Cat")).toHaveText("Rumah")
 })

@@ -2,7 +2,7 @@ import { createReactInlineContentSpec } from "@blocknote/react"
 import { Link } from "@tanstack/react-router"
 import { PageIcon } from "@/components/page-icon"
 import { PAGE_LINK } from "@/lib/blocks"
-import { isInTrash } from "@/lib/page-tree"
+import { nameOf, isInTrash } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import { cn } from "@/lib/utils"
 
@@ -23,7 +23,7 @@ function PageLink({ pageId }: { pageId: string }) {
       )}
     >
       <PageIcon page={page} />
-      <span>{page.title || "Untitled"}</span>
+      <span>{nameOf(page)}</span>
     </Link>
   )
 }

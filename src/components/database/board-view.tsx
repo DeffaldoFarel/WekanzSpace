@@ -22,6 +22,7 @@ import type { Painter } from "@/lib/groups"
 import { movePage } from "@/lib/pages"
 import { resolveDrop, type Page } from "@/lib/page-tree"
 import {
+  cardColumns,
   addOption,
   createOption,
   groupRows,
@@ -100,7 +101,7 @@ export function BoardView({
   const [drop, setDrop] = useState<Drop | null>(null)
   const groups = useMemo(() => groupRows(rows, column), [rows, column])
   const shownColumns = useMemo(
-    () => columns.filter((c) => c.type !== "title" && c.id !== column.id),
+    () => cardColumns(columns).filter((c) => c.id !== column.id),
     [columns, column.id]
   )
   const options = column.options ?? []

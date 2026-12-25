@@ -5,6 +5,8 @@ import type { TextReminder } from "./text-dates"
 export type Page = {
   id: string
   title: string | null
+  /** Nama dari kolom lain di tabelnya. Tidak disimpan, lihat `withNames`. */
+  shown?: string
   parent: string | null
   position: string
   trashedAt: string | null
@@ -24,6 +26,26 @@ export type Page = {
   created: string
   updated: string
 }
+
+/** Nama halaman seperti yang ditampilkan. */
+export const nameOf = (page: Pick<Page, "title" | "shown">) =>
+  page.shown || page.title || "Untitled"
+
+/** Halaman dengan nama barisnya dari `rowNames`. */
+export const withNames = (
+  pages: Page[],
+  names: ReadonlyMap<string, string>
+): Page[] =>
+  names.size === 0
+    ? pages
+    : pages.map((page) => {
+        const shown = names.get(page.id)
+        return shown ? { ...page, shown } : page
+      })
+
+/** Judul aslinya tetap bisa dicari walau yang tampil nama lain. */
+export const nameIncludes = (page: Page, needle: string) =>
+  [page.shown, page.title].some((name) => name?.toLowerCase().includes(needle))
 
 export type PageNode = Page & { children: PageNode[] }
 export type DropZone = "before" | "inside" | "after"
@@ -83,12 +105,12 @@ export function findPages(
 ) {
   const needle = query.trim().toLowerCase()
   const rank = (page: Page) =>
-    (page.title ?? "").toLowerCase().startsWith(needle) ? 0 : 1
+    (page.shown || page.title || "").toLowerCase().startsWith(needle) ? 0 : 1
   return pages
     .filter(
       (page) =>
         !isInTrash(pages, page.id) &&
-        (page.title ?? "").toLowerCase().includes(needle) &&
+        (!needle || nameIncludes(page, needle)) &&
         allowed(page)
     )
     .sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated))
@@ -100,11 +122,7 @@ const trashCache = new WeakMap<Page[], Set<string>>()
 
 /** Letak halaman: nama induk-induknya dari yang teratas. */
 export const pathOf = (pages: Page[], id: string): string =>
-  ancestors(pages, id)
-    .slice(1)
-    .reverse()
-    .map((page) => page.title || "Untitled")
-    .join(" / ")
+  ancestors(pages, id).slice(1).reverse().map(nameOf).join(" / ")
 
 export function isInTrash(pages: Page[], id: string): boolean {
   let trashed = trashCache.get(pages)

@@ -70,6 +70,8 @@ export type Column = {
    * berarti dilipat bila tersembunyi di semua tampilan tabelnya.
    */
   onPage?: OnPage
+  /** Isinya menjadi nama barisnya di mana pun baris itu disebut. */
+  display?: boolean
   /** Awalan nomor otomatis, dan nomor untuk baris berikutnya. */
   prefix?: string
   next?: number
@@ -470,6 +472,39 @@ export function upgradeColumn(column: Column & OldButton): Column {
 }
 
 export const TITLE_COLUMN = "title"
+
+/** Kolom yang isinya menamai barisnya; bila tidak dipilih, judulnya. */
+export const displayColumn = (columns: Column[]): Column | undefined =>
+  columns.find((c) => c.display && c.type !== "button") ??
+  columns.find((c) => c.type === "title")
+
+/** Kolom yang menggantikan judul di halaman sebuah baris, bila ada. */
+export function headingColumn(
+  page: Row["page"],
+  { columns }: Pick<DatabaseConfig, "columns">
+): Column | undefined {
+  // Template belum punya isi yang bisa menamainya.
+  const display = page.template ? undefined : displayColumn(columns)
+  return display?.type === "title" ? undefined : display
+}
+
+/** Kolom di kartu, di bawah nama barisnya. */
+export function cardColumns(columns: Column[]): Column[] {
+  const display = displayColumn(columns)
+  return columns.filter((c) => c !== display)
+}
+
+/** Isi baris baru yang namanya `name`. */
+export function namedValues(
+  columns: Column[],
+  name: string
+): { title: string; values: Values } {
+  const display = displayColumn(columns)
+  // Jenis lain tidak bisa diisi begitu saja dari sebuah nama.
+  return display?.type === "text" && name
+    ? { title: "", values: { [display.id]: name } }
+    : { title: name, values: {} }
+}
 export const newId = () => crypto.randomUUID().slice(0, 8)
 
 export function createOption(
@@ -1680,6 +1715,20 @@ export const replaceColumn =
       })),
     }
   }
+
+/** Hanya satu kolom yang menamai barisnya. */
+export const setDisplayColumn =
+  (id: string): Change =>
+  (config) => ({
+    ...config,
+    columns: config.columns.map((column) => {
+      const { display, ...rest } = column
+      if (column.id === id && column.type !== "title") {
+        return { ...rest, display: true }
+      }
+      return display ? rest : column
+    }),
+  })
 
 export const removeColumn =
   (id: string): Change =>

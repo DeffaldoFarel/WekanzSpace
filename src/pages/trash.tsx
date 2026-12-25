@@ -16,7 +16,7 @@ import { PageIcon } from "@/components/page-icon"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { deletePage, restorePage, usePages } from "@/lib/pages"
-import { ancestors, pathOf, type Page } from "@/lib/page-tree"
+import { nameOf, ancestors, pathOf, type Page } from "@/lib/page-tree"
 import { removeUnusedSynced } from "@/lib/synced"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -32,9 +32,7 @@ export function TrashPage() {
     .filter((p) => p.trashedAt)
     .sort((a, b) => b.trashedAt!.localeCompare(a.trashedAt!))
   const needle = query.trim().toLowerCase()
-  const shown = trashed.filter((p) =>
-    (p.title || "Untitled").toLowerCase().includes(needle)
-  )
+  const shown = trashed.filter((p) => nameOf(p).toLowerCase().includes(needle))
   const descendants = deleting
     ? pages.filter(
         (p) =>
@@ -74,9 +72,7 @@ export function TrashPage() {
                 params={{ pageId: page.id }}
                 className="min-w-0 flex-1 hover:underline"
               >
-                <span className="block truncate">
-                  {page.title || "Untitled"}
-                </span>
+                <span className="block truncate">{nameOf(page)}</span>
                 <span className="block truncate text-xs text-muted-foreground">
                   Deleted {dateFormat.format(new Date(page.trashedAt!))}
                   {page.parent && ` from ${pathOf(pages, page.id)}`}
@@ -111,7 +107,7 @@ export function TrashPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete permanently?</AlertDialogTitle>
             <AlertDialogDescription>
-              “{deleting?.title || "Untitled"}”
+              “{deleting && nameOf(deleting)}”
               {descendants > 0 && ` and its ${plural(descendants, "sub-page")}`}{" "}
               and all files in it will be deleted. This can’t be undone.
             </AlertDialogDescription>

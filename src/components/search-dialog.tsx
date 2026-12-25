@@ -13,7 +13,13 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { errorMessage } from "@/lib/baseforge"
 import { snippet } from "@/lib/block-text"
 import { useContentSearch } from "@/lib/backlinks"
-import { isInTrash, pathOf, type Page } from "@/lib/page-tree"
+import {
+  nameIncludes,
+  nameOf,
+  isInTrash,
+  pathOf,
+  type Page,
+} from "@/lib/page-tree"
 import { shortDate } from "@/lib/short-date"
 
 export function SearchDialog({
@@ -57,9 +63,7 @@ function SearchResults({
   const active = pages.filter((p) => !isInTrash(pages, p.id))
   const needle = input.trim().toLowerCase()
   const byTitle = needle
-    ? active
-        .filter((p) => (p.title ?? "").toLowerCase().includes(needle))
-        .slice(0, 10)
+    ? active.filter((p) => nameIncludes(p, needle)).slice(0, 10)
     : active.toSorted((a, b) => b.updated.localeCompare(a.updated)).slice(0, 8)
   const byContent = (needle ? (content.data ?? []) : []).flatMap((match) => {
     const page = active.find((p) => p.id === match.page)
@@ -80,9 +84,7 @@ function SearchResults({
       <PageIcon page={page} />
       <div className="min-w-0 flex-1">
         <div className="flex gap-2">
-          <span className="max-w-3/4 shrink-0 truncate">
-            {page.title || "Untitled"}
-          </span>
+          <span className="max-w-3/4 shrink-0 truncate">{nameOf(page)}</span>
           {/* Membedakan halaman yang namanya sama. */}
           <span className="truncate text-muted-foreground">
             {pathOf(pages, page.id)}

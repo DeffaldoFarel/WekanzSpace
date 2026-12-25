@@ -51,7 +51,7 @@ import {
   useCurrentUser,
 } from "@/lib/baseforge"
 import { useToday } from "@/lib/clock"
-import { useDatabaseIds, useDatabases } from "@/lib/databases"
+import { useRowNames, useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
 import { keysOf } from "@/lib/keys"
 import { useNewVersion } from "@/lib/version"
@@ -96,6 +96,7 @@ function Workspace() {
   }, [pathname])
 
   useLive()
+  useRowNames()
   useNewVersion()
   const reminders = useReminders()
   const day = useToday()

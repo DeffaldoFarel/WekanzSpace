@@ -201,6 +201,7 @@ export class Describer {
       )
     }
     parts.push(...this.look(column))
+    if (column.display) parts.push("names the rows everywhere they’re shown")
     if (error) parts.push(`broken: ${error}`)
     return `- ${this.name(column.id)}: ${parts.join("; ")}`
   }

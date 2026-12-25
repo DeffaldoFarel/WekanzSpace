@@ -2,6 +2,7 @@ import { Fragment, useState } from "react"
 import { toast } from "sonner"
 import {
   BellIcon,
+  BookmarkIcon,
   CopyIcon,
   HashIcon,
   SettingsIcon,
@@ -42,9 +43,11 @@ import {
   changeColumn,
   changeOption,
   createOption,
+  displayColumn,
   isChoice,
   isComputed,
   removeOption,
+  setDisplayColumn,
   valueType,
   type Column,
   type ColumnType,
@@ -293,7 +296,20 @@ export function ColumnMenu({
         {column.type !== "title" && moves}
       </>
     ),
-    look(show),
+    <>
+      {look(show)}
+      {column.type !== "button" &&
+        column.id !== displayColumn(allColumns)?.id && (
+          <MenuItem
+            onClick={() => {
+              close()
+              update(setDisplayColumn(column.id))
+            }}
+          >
+            <BookmarkIcon /> Set as display column
+          </MenuItem>
+        )}
+    </>,
     column.type !== "title" && (
       <MenuItem
         className="text-destructive"
