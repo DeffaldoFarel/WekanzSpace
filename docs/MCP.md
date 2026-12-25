@@ -189,7 +189,7 @@ Selesai bila: Claude di web, desktop, dan ponsel bisa tersambung dengan akun mas
 
 ### 5. Membangun ✅
 
-Kodenya selesai dan sudah diuji di komputer ini. Server di VPS masih memakai versi tahap 4.
+Sudah diuji di komputer ini, dan terpasang di VPS sejak 25 Desember 2026. Aplikasi yang sudah tersambung sebelum itu perlu memuat ulang daftar alatnya.
 
 | Alat | Kegunaan |
 | --- | --- |
