@@ -558,6 +558,8 @@ type FunctionInfo = {
   /** Isian untuk ditampilkan di bantuan. */
   usage: string
   help: string
+  /** Contoh yang ditampilkan beserta hasilnya. */
+  example: string
   count: [number, number]
   /** Tidak ada bila fungsinya selalu membaca tabel lain. */
   build?: Build
@@ -574,6 +576,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["if", "jika"],
     usage: "condition, if true, if false",
     help: "Pick a result based on a condition",
+    example: 'if(5 > 3, "Yes", "No")',
     count: [2, 3],
     build: ([condition, yes, no = emptyNode]) => {
       expectType(condition, "checkbox", "The if condition")
@@ -588,6 +591,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["ifempty", "jikakosong"],
     usage: "value, fallback",
     help: "Fallback when the value is empty",
+    example: 'ifempty("", "None")',
     count: [2, 2],
     build: ([value, other]) => {
       const [a, b] = unify(value, other)
@@ -604,6 +608,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["empty", "kosong"],
     usage: "value",
     help: "True when not filled in",
+    example: 'empty("")',
     count: [1, 1],
     build: ([value]) => ({
       type: "checkbox",
@@ -614,6 +619,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["round", "bulatkan"],
     usage: "number, decimals",
     help: "Round to a number of decimals",
+    example: "round(3.14159, 2)",
     count: [1, 2],
     build: plain(["number", "number"], "number", round),
   },
@@ -621,6 +627,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["ceil", "bulatatas"],
     usage: "number",
     help: "Round up",
+    example: "ceil(2.1)",
     count: [1, 1],
     build: plain(["number"], "number", Math.ceil),
   },
@@ -628,6 +635,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["floor", "bulatbawah"],
     usage: "number",
     help: "Round down",
+    example: "floor(2.9)",
     count: [1, 1],
     build: plain(["number"], "number", Math.floor),
   },
@@ -635,6 +643,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["abs", "mutlak"],
     usage: "number",
     help: "Remove the minus sign",
+    example: "abs(-5)",
     count: [1, 1],
     build: plain(["number"], "number", Math.abs),
   },
@@ -642,6 +651,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["sum", "total"],
     usage: "number, …",
     help: "Add up; empty values are skipped",
+    example: "sum(10, 20, 30)",
     count: [1, 50],
     build: over(total),
     gather: overRows(total),
@@ -650,6 +660,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["average", "rata"],
     usage: "number, …",
     help: "Average; empty values are skipped",
+    example: "average(10, 20, 30)",
     count: [1, 50],
     build: over(mean),
     gather: overRows(mean),
@@ -658,6 +669,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["min", "terkecil"],
     usage: "number, …",
     help: "Smallest number",
+    example: "min(10, 20, 30)",
     count: [1, 50],
     build: over(least),
     gather: overRows(least),
@@ -666,6 +678,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["max", "terbesar"],
     usage: "number, …",
     help: "Largest number",
+    example: "max(10, 20, 30)",
     count: [1, 50],
     build: over(most),
     gather: overRows(most),
@@ -674,6 +687,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["sumif", "totaljika"],
     usage: "number, condition",
     help: "Add up rows of another table, such as sumif([Orders.Total], [Orders.Customer] = [Name])",
+    example: 'sumif([Orders.Total], [Orders.Status] = "Done")',
     count: [2, 2],
     gather: overMatches(total),
   },
@@ -681,6 +695,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["averageif", "ratajika"],
     usage: "number, condition",
     help: "Average of matching rows in another table",
+    example: 'averageif([Orders.Total], [Orders.Status] = "Done")',
     count: [2, 2],
     gather: overMatches(mean),
   },
@@ -688,6 +703,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["minif", "terkeciljika"],
     usage: "number, condition",
     help: "Smallest of matching rows in another table",
+    example: 'minif([Orders.Total], [Orders.Status] = "Done")',
     count: [2, 2],
     gather: overMatches(least),
   },
@@ -695,6 +711,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["maxif", "terbesarjika"],
     usage: "number, condition",
     help: "Largest of matching rows in another table",
+    example: 'maxif([Orders.Total], [Orders.Status] = "Done")',
     count: [2, 2],
     gather: overMatches(most),
   },
@@ -702,6 +719,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["countif", "banyakjika"],
     usage: "condition",
     help: "Number of matching rows in another table",
+    example: 'countif([Orders.Status] = "Done")',
     count: [1, 1],
     gather: (args, name) => {
       const visit = eachRow(args, name)
@@ -722,6 +740,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["lookup", "cari"],
     usage: "value, condition",
     help: "Value from the first matching row in another table",
+    example: 'lookup([Orders.Total], [Orders.Name] = "Ana")',
     count: [2, 2],
     gather: (args, name) => {
       const visit = eachRow(args, name)
@@ -747,6 +766,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["today", "hariini"],
     usage: "",
     help: "Today’s date",
+    example: "today()",
     count: [0, 0],
     build: () => ({ type: "date", run: ({ today }) => today }),
   },
@@ -754,6 +774,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["date", "tanggal"],
     usage: "text",
     help: 'A date from text, such as "12/24/2026"',
+    example: 'date("12/24/2026")',
     count: [1, 1],
     build: plain(["text"], "date", readRange),
   },
@@ -761,6 +782,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["days", "selisihhari"],
     usage: "from, to",
     help: "Number of days between them",
+    example: 'days(date("12/24/2026"), date("12/31/2026"))',
     count: [2, 2],
     build: daysFrom,
   },
@@ -768,6 +790,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["adddays", "tambahhari"],
     usage: "date, days",
     help: "Shift by a number of days",
+    example: 'adddays(date("12/24/2026"), 7)',
     count: [2, 2],
     build: addDays,
   },
@@ -775,6 +798,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["addmonths", "tambahbulan"],
     usage: "date, months",
     help: "Shift by a number of months",
+    example: 'addmonths(date("12/24/2026"), 1)',
     count: [2, 2],
     build: plain(["date", "number"], "date", (date: string, by: number) =>
       addMonths(date, Math.round(by))
@@ -784,6 +808,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["start", "mulai"],
     usage: "date",
     help: "Start of the range",
+    example: "start([Period])",
     count: [1, 1],
     build: plain(["date"], "date", startOf),
   },
@@ -791,6 +816,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["end", "selesai"],
     usage: "date",
     help: "End of the range",
+    example: "end([Period])",
     count: [1, 1],
     build: plain(["date"], "date", endOf),
   },
@@ -798,6 +824,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["day", "hari"],
     usage: "date",
     help: "Day of the month, 1 to 31",
+    example: 'day(date("12/24/2026"))',
     count: [1, 1],
     build: plain(["date"], "number", (d) => Number(startOf(d).slice(8, 10))),
   },
@@ -805,6 +832,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["month", "bulan"],
     usage: "date",
     help: "Month, 1 to 12",
+    example: 'month(date("12/24/2026"))',
     count: [1, 1],
     build: plain(["date"], "number", (d) => Number(startOf(d).slice(5, 7))),
   },
@@ -812,6 +840,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["year", "tahun"],
     usage: "date",
     help: "Year",
+    example: 'year(date("12/24/2026"))',
     count: [1, 1],
     build: (args, name) => ({
       ...plain(["date"], "number", (d) => Number(startOf(d).slice(0, 4)))(
@@ -825,6 +854,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["weekday", "namahari"],
     usage: "date",
     help: "Sunday to Saturday",
+    example: 'weekday(date("12/24/2026"))',
     count: [1, 1],
     build: plain(["date"], "text", (d) =>
       weekday.format(new Date(`${dayOf(startOf(d))}T00:00:00Z`))
@@ -834,6 +864,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["contains", "berisi"],
     usage: "text or list, search",
     help: "True when it contains that text",
+    example: 'contains("Espresso", "press")',
     count: [2, 2],
     lists: 1,
     build: ([where, what], name) => {
@@ -859,6 +890,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["count", "banyak"],
     usage: "list",
     help: "Number of items in a list, or of filled rows in another table",
+    example: 'count(list("tea", "coffee"))',
     count: [1, 1],
     build: ([list], name) => {
       expectType(list, "list", name)
@@ -889,6 +921,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["text", "teks"],
     usage: "value",
     help: "Convert to text",
+    example: 'text(12) + " cups"',
     count: [1, 1],
     build: ([value]) => asText(value),
   },
@@ -896,6 +929,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["number", "angka"],
     usage: "text",
     help: "Convert to a number; true is 1",
+    example: 'number("12") * 2',
     count: [1, 1],
     build: ([value], name) => {
       if (value.type === "checkbox" || value.type === "number") {
@@ -916,6 +950,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["length", "panjang"],
     usage: "text",
     help: "Number of characters",
+    example: 'length("Coffee")',
     count: [1, 1],
     build: plain(["text"], "number", (text: string) => [...text].length),
   },
@@ -923,6 +958,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["upper", "hurufbesar"],
     usage: "text",
     help: "UPPERCASE",
+    example: 'upper("coffee")',
     count: [1, 1],
     build: plain(["text"], "text", (t: string) => t.toLocaleUpperCase("en")),
   },
@@ -930,6 +966,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["lower", "hurufkecil"],
     usage: "text",
     help: "lowercase",
+    example: 'lower("COFFEE")',
     count: [1, 1],
     build: plain(["text"], "text", lower),
   },
@@ -937,6 +974,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["replace", "ganti"],
     usage: "text, search, replacement",
     help: "Replace part of the text",
+    example: 'replace("Iced tea", "tea", "coffee")',
     count: [3, 3],
     build: ([text, search, next], name) => {
       const [a, b, c] = [text, search, next].map((node) =>
@@ -957,6 +995,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["trim"],
     usage: "text",
     help: "Remove spaces around the text",
+    example: 'trim("  coffee  ")',
     count: [1, 1],
     build: plain(["text"], "text", (t: string) => t.trim()),
   },
@@ -964,6 +1003,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["split"],
     usage: "text, separator",
     help: 'A list from text, such as split([Tags], ",")',
+    example: 'split("tea,coffee", ",")',
     count: [2, 2],
     build: ([text, separator], name) => {
       const [a, b] = [text, separator].map((n) => expectType(n, "text", name))
@@ -982,6 +1022,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["list"],
     usage: "value, …",
     help: "A list of these values",
+    example: 'list("tea", "coffee")',
     count: [1, 50],
     lists: 50,
     build: (args) => {
@@ -1005,6 +1046,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["join"],
     usage: "list, separator",
     help: 'Text from a list, such as join([Orders.Name], " + ")',
+    example: 'join(list("tea", "coffee"), " + ")',
     count: [1, 2],
     lists: 1,
     build: (args, name) =>
@@ -1021,6 +1063,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["first"],
     usage: "list",
     help: "First item",
+    example: "first(list(3, 1, 2))",
     count: [1, 1],
     lists: 1,
     build: overList(oneItem, (items) => items[0] ?? null),
@@ -1029,6 +1072,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["last"],
     usage: "list",
     help: "Last item",
+    example: "last(list(3, 1, 2))",
     count: [1, 1],
     lists: 1,
     build: overList(oneItem, (items) => items.at(-1) ?? null),
@@ -1037,6 +1081,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["at"],
     usage: "list, position",
     help: "Item at a position; 1 is the first, -1 the last",
+    example: "at(list(3, 1, 2), 2)",
     count: [2, 2],
     lists: 1,
     build: overList(
@@ -1049,6 +1094,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["slice"],
     usage: "list or text, from, to",
     help: "Part of a list or text; slice([Name], 1, 3) is the first three letters",
+    example: 'slice("Coffee", 1, 3)',
     count: [2, 3],
     lists: 1,
     build: (args, name) => {
@@ -1077,6 +1123,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["reverse"],
     usage: "list",
     help: "Last item first",
+    example: "reverse(list(1, 2, 3))",
     count: [1, 1],
     lists: 1,
     build: overList(sameList, (items) => items.toReversed()),
@@ -1085,6 +1132,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["unique"],
     usage: "list",
     help: "Each value once",
+    example: "unique(list(1, 1, 2))",
     count: [1, 1],
     lists: 1,
     build: overList(sameList, (items) => [...new Set(items)]),
@@ -1093,6 +1141,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["sort"],
     usage: "list, sort by",
     help: "In order; sort([Orders.Name], [Orders.Total]) sorts by another value",
+    example: "sort(list(3, 1, 2))",
     count: [1, 2],
     items: overItems((list, body) => ({
       ...sameList(list),
@@ -1106,6 +1155,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["map"],
     usage: "list, result",
     help: "Calculate for each item, such as map([Orders.Total], item * 1.1)",
+    example: "map(list(1, 2, 3), item * 10)",
     count: [2, 2],
     items: overItems((_, body) => ({
       ...sameList(body!),
@@ -1116,6 +1166,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["filter"],
     usage: "list, condition",
     help: 'Items that match, such as filter([Orders.Name], [Orders.Status] = "Done")',
+    example: "filter(list(5, 12, 20), item > 10)",
     count: [2, 2],
     items: overTests(sameList, (each) =>
       each.filter(({ result }) => result).map(({ item }) => item)
@@ -1125,6 +1176,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["find"],
     usage: "list, condition",
     help: "First item that matches",
+    example: "find(list(5, 12, 20), item > 10)",
     count: [2, 2],
     items: overTests(
       oneItem,
@@ -1135,6 +1187,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["some"],
     usage: "list, condition",
     help: "True when at least one item matches",
+    example: "some(list(5, 12, 20), item > 10)",
     count: [2, 2],
     items: overTests(
       () => ({ type: "checkbox" }),
@@ -1145,6 +1198,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["every"],
     usage: "list, condition",
     help: "True when all items match",
+    example: "every(list(5, 12, 20), item > 10)",
     count: [2, 2],
     items: overTests(
       () => ({ type: "checkbox" }),
@@ -1155,6 +1209,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["regexmatch"],
     usage: "text, pattern",
     help: 'True when the pattern is found, such as regexmatch([Code], "^[A-Z]{3}-\\d+$")',
+    example: 'regexmatch("AB-12", "^[A-Z]+-\\d+$")',
     count: [2, 2],
     build: withPattern(
       { type: "checkbox" },
@@ -1165,6 +1220,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["regexextract"],
     usage: "text, pattern",
     help: "First match, or the part of it in parentheses. Start with (?i) to ignore case",
+    example: 'regexextract("Order 4512", "\\d+")',
     count: [2, 2],
     build: withPattern({ type: "text" }, (text, pattern) => {
       const [match] = text.matchAll(pattern)
@@ -1175,6 +1231,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["regexextractall"],
     usage: "text, pattern",
     help: "All matches, as a list",
+    example: 'regexextractall("2 teas, 3 cakes", "\\d+")',
     count: [2, 2],
     build: withPattern({ type: "list", item: "text" }, (text, pattern) =>
       [...text.matchAll(pattern)].map(captured).filter(Boolean)
@@ -1184,6 +1241,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     names: ["regexreplace"],
     usage: "text, pattern, replacement",
     help: "Replace every match; $1 is the first part in parentheses",
+    example: 'regexreplace("2026-12-24", "-", "/")',
     count: [3, 3],
     build: withPattern({ type: "text" }, (text, pattern, next) =>
       text.replace(pattern, next)
@@ -1547,25 +1605,42 @@ export type FormulaTable = { id: string; name: string; columns: Column[] }
 
 const REFERENCES =
   /"(?:[^"\\]|\\.)*"|“[^”]*”|\[((?:[^\]\\]|\\.)*)\]|\{([^}]*)\}/gs
+/** Seperti di atas, juga nama tanpa kurung yang bukan pemanggilan fungsi. */
+const NAMES = new RegExp(
+  `${REFERENCES.source}|(?<![\\p{L}\\p{N}_])([\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*)(?![\\p{L}\\p{N}_]|\\s*\\()`,
+  "gsu"
+)
+/** Punya arti sendiri; kolom bernama sama tetap memerlukan kurung. */
+const RESERVED = new Set(
+  "and or not true false empty item index dan atau bukan benar salah kosong".split(
+    " "
+  )
+)
+
+function naming() {
+  const used: { name: string }[] = []
+  return (wanted: string) => {
+    const name = uniqueName(wanted.trim() || "Untitled", used)
+    used.push({ name })
+    return name
+  }
+}
+
+/** Tabel dengan namanya di rumus, juga bila ada yang bernama sama. */
+export function namedTables(tables: FormulaTable[]): FormulaTable[] {
+  const label = naming()
+  return tables.map((table) => ({ ...table, name: label(table.name) }))
+}
 
 /** Nama tiap kolom di rumus. Yang kembar diberi nomor supaya tidak tertukar. */
 export function columnLabels(
   columns: Column[],
   tables: FormulaTable[] = []
 ): Map<string, string> {
-  const naming = () => {
-    const used: { name: string }[] = []
-    return (wanted: string) => {
-      const name = uniqueName(wanted.trim() || "Untitled", used)
-      used.push({ name })
-      return name
-    }
-  }
   const label = naming()
   const labels = new Map(columns.map((c) => [c.id, label(c.name)]))
-  const tableName = naming()
-  for (const table of tables) {
-    const prefix = tableName(table.name)
+  for (const table of namedTables(tables)) {
+    const prefix = table.name
     for (const [id, name] of columnLabels(table.columns)) {
       labels.set(`${table.id}/${id}`, label(`${prefix}.${name}`))
     }
@@ -1594,7 +1669,11 @@ export function toEditable(
 /** Melempar FormulaError bila ada nama kolom yang tidak dikenal. */
 export function toStored(text: string, labels: Map<string, string>): string {
   const ids = new Map([...labels].map(([id, name]) => [lower(name), id]))
-  return text.trim().replace(REFERENCES, (match, name?: string) => {
+  return text.trim().replace(NAMES, (match, name?: string, _id?, bare?) => {
+    if (bare !== undefined && !RESERVED.has(lower(bare))) {
+      const id = ids.get(lower(bare))
+      return id ? `{${id}}` : match
+    }
     if (name === undefined) return match
     const label = name.replace(/\\(.)/gs, "$1").trim()
     const id = ids.get(lower(label))

@@ -5,33 +5,17 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpIcon,
-  CalendarIcon,
   BellIcon,
   BetweenVerticalEndIcon,
   BetweenVerticalStartIcon,
-  ChartPieIcon,
-  CircleChevronDownIcon,
-  ClockIcon,
-  ClockPlusIcon,
   CopyIcon,
-  FingerprintIcon,
   EyeOffIcon,
-  HashIcon,
-  LinkIcon,
-  MousePointerClickIcon,
-  PaperclipIcon,
   PlusIcon,
   SettingsIcon,
-  SigmaIcon,
   SnowflakeIcon,
-  SquareArrowOutUpRightIcon,
-  SquareCheckIcon,
-  TagsIcon,
   Trash2Icon,
   TriangleAlertIcon,
-  TypeIcon,
   XIcon,
-  type LucideIcon,
 } from "lucide-react"
 import {
   AlertDialog,
@@ -105,26 +89,10 @@ import {
   formatStyles,
   newFormat,
 } from "./column-settings"
+import { ColumnIcon } from "./column-icon"
+import { columnTypes } from "./column-types"
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
 
-const columnTypes: Record<ColumnType, { label: string; icon: LucideIcon }> = {
-  title: { label: "Name", icon: TypeIcon },
-  text: { label: "Text", icon: TypeIcon },
-  number: { label: "Number", icon: HashIcon },
-  select: { label: "Select", icon: CircleChevronDownIcon },
-  multi: { label: "Multi-select", icon: TagsIcon },
-  date: { label: "Date", icon: CalendarIcon },
-  checkbox: { label: "Checkbox", icon: SquareCheckIcon },
-  url: { label: "URL", icon: LinkIcon },
-  file: { label: "File", icon: PaperclipIcon },
-  relation: { label: "Relation", icon: SquareArrowOutUpRightIcon },
-  rollup: { label: "Rollup", icon: ChartPieIcon },
-  formula: { label: "Formula", icon: SigmaIcon },
-  button: { label: "Button", icon: MousePointerClickIcon },
-  created: { label: "Created time", icon: ClockPlusIcon },
-  updated: { label: "Last edited time", icon: ClockIcon },
-  serial: { label: "ID", icon: FingerprintIcon },
-}
 const configuredTypes: ConfiguredType[] = [
   "relation",
   "rollup",
@@ -163,17 +131,6 @@ const newColumns: {
       : []),
   ]
 )
-
-export function ColumnIcon({ type, format }: Pick<Column, "type" | "format">) {
-  const Icon =
-    (type === "number" &&
-      format &&
-      format.style !== "average" &&
-      format.style !== "year" &&
-      formatStyles[format.style].icon) ||
-    columnTypes[type].icon
-  return <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-}
 
 export function AddColumnButton({
   databaseId,

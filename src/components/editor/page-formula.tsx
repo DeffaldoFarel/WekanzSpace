@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
+import { createExtension } from "@blocknote/core"
 import { createReactInlineContentSpec } from "@blocknote/react"
 import { FormatSettings } from "@/components/database/column-settings"
 import { FormulaEditor } from "@/components/database/formula-editor"
 import { useFormulaDraft } from "@/components/database/use-formula-draft"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover"
 import { errorMessage } from "@/lib/baseforge"
 import { FORMULA } from "@/lib/blocks"
 import { today } from "@/lib/calendar"
@@ -27,12 +28,14 @@ import type { NumberFormat } from "@/lib/number-format"
 import { formulaText, readFormat } from "@/lib/page-formulas"
 import { cachedPages, usePages } from "@/lib/pages"
 import type { Column } from "@/lib/table"
+import { backToText } from "./back-to-text"
 import { useEditable } from "./use-editable"
 import {
   NEW_FORMULA,
   controlsOf,
   forgetFresh,
   isFresh,
+  openNext,
   useControls,
 } from "./use-controls"
 
@@ -70,17 +73,22 @@ function useResult(
   }
 }
 
-function FormulaDialog({
+/** Menutup editornya saat pengguna menekan di luar; false bila belum bisa. */
+type Leave = { leave: () => boolean }
+
+function FormulaForm({
   source,
   format: given,
   controls,
-  onClose,
+  ref,
+  onCancel,
   onSave,
 }: {
   source: string
   format?: NumberFormat
   controls: Control[]
-  onClose: () => void
+  ref: React.Ref<Leave>
+  onCancel: () => void
   onSave: (source: string, format?: NumberFormat) => void
 }) {
   const [format, setFormat] = useState(given)
@@ -90,21 +98,26 @@ function FormulaDialog({
   const result = useResult(formula ?? "", controls, format)
   const error = draft.error ?? result.error
   const submit = () => {
-    if (!formula || error) return
+    if (!formula || error) return false
     onSave(formula, result.type === "number" ? format : undefined)
+    return true
   }
+  // Yang sudah ditulis tidak hilang karena salah tekan.
+  useImperativeHandle(ref, () => ({
+    leave: () => {
+      if (!draft.text.trim() || (!draft.changed && format === given)) {
+        onCancel()
+        return true
+      }
+      draft.judge()
+      return submit()
+    },
+  }))
   return (
     <>
-      <div className="flex flex-col gap-1 pr-6">
-        <DialogTitle>Formula</DialogTitle>
-        <DialogDescription>
-          Calculate from controls on this page, such as [Quantity] * 2, or from
-          any table, such as sum([Orders.Total]). The result updates by itself.
-        </DialogDescription>
-      </div>
+      <PopoverTitle>Formula</PopoverTitle>
       <FormulaEditor
         draft={draft}
-        columns={columns}
         error={error}
         status={
           result.text === undefined
@@ -118,14 +131,18 @@ function FormulaDialog({
           <FormatSettings format={format} onChange={setFormat} />
         </div>
       )}
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button disabled={!formula || error !== undefined} onClick={submit}>
+        <Button
+          size="sm"
+          disabled={!formula || error !== undefined}
+          onClick={submit}
+        >
           Save
         </Button>
-      </DialogFooter>
+      </div>
     </>
   )
 }
@@ -134,19 +151,22 @@ function FormulaView({
   source,
   format,
   controls,
-  editable,
+  editor,
   onSave,
 }: {
   source: string
   format?: NumberFormat
   controls: Control[]
-  editable: boolean
+  editor: unknown
   onSave: (source: string, format?: NumberFormat) => void
 }) {
-  const [open, setOpen] = useState(
-    () => editable && !source && isFresh(NEW_FORMULA)
-  )
+  const editable = useEditable(editor)
+  const [fresh] = useState(() => editable && !source && isFresh(NEW_FORMULA))
+  const [open, setOpen] = useState(fresh)
   const shownRef = useRef<HTMLSpanElement>(null)
+  const formRef = useRef<Leave>(null)
+  /** Menekan di luar membawa kursornya sendiri. */
+  const pressedOutside = useRef(false)
   useEffect(() => void forgetFresh(NEW_FORMULA), [])
   const { text, error } = useResult(source, controls, format)
   const shown = !source
@@ -169,6 +189,17 @@ function FormulaView({
       </span>
     )
   }
+  const close = (save?: () => void) => {
+    setOpen(false)
+    const back = backToText(editor, shownRef.current!, {
+      isNew: !source,
+      // Yang batal ditulis tidak meninggalkan rumus kosong.
+      remove: !save && fresh && !source,
+      focus: !pressedOutside.current,
+    })
+    save?.()
+    back()
+  }
   return (
     <span contentEditable={false}>
       {/* Bukan <button>: isinya tidak bisa berlanjut ke baris berikutnya. */}
@@ -187,29 +218,35 @@ function FormulaView({
       >
         {shown}
       </span>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          // Kecuali pengguna sudah berpindah selama dialognya memudar.
-          finalFocus={() => {
-            const at = document.activeElement
-            const free =
-              !at || at === document.body || at.closest("[role=dialog]")
-            return free ? shownRef.current : false
-          }}
-          className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto sm:max-w-lg"
+      <Popover
+        open={open}
+        onOpenChange={(_, details) => {
+          if (details.reason === "escape-key") return close()
+          if (details.reason === "outside-press") {
+            pressedOutside.current = true
+            const left = formRef.current?.leave()
+            pressedOutside.current = false
+            if (left) return
+          }
+          details.cancel()
+        }}
+      >
+        <PopoverContent
+          anchor={shownRef}
+          align="start"
+          finalFocus={false}
+          className="max-h-(--available-height) w-[min(32rem,calc(100vw-2rem))] overflow-y-auto"
         >
-          <FormulaDialog
+          <FormulaForm
+            ref={formRef}
             source={source}
             format={format}
             controls={controls}
-            onClose={() => setOpen(false)}
-            onSave={(...next) => {
-              setOpen(false)
-              onSave(...next)
-            }}
+            onCancel={() => close()}
+            onSave={(...next) => close(() => onSave(...next))}
           />
-        </DialogContent>
-      </Dialog>
+        </PopoverContent>
+      </Popover>
     </span>
   )
 }
@@ -224,8 +261,24 @@ function copiedText(editor: unknown, source: string, format: string) {
   return formulaText(compiled, reader, controls, readFormat(format))
 }
 
-/** Rumus di tengah tulisan. Ditekan untuk mengubahnya. */
-export const pageFormula = createReactInlineContentSpec(
+/** Mengetik "===" memulai rumus, seperti di Coda. */
+const typedFormula = createExtension({
+  key: "typed-formula",
+  inputRules: [
+    {
+      find: /===$/,
+      replace: () => {
+        openNext(NEW_FORMULA)
+        return [
+          { type: FORMULA, props: { formula: "", format: "" } },
+          { type: "text", text: " ", styles: {} },
+        ]
+      },
+    },
+  ],
+})
+
+const spec = createReactInlineContentSpec(
   {
     type: FORMULA,
     propSchema: {
@@ -247,7 +300,7 @@ export const pageFormula = createReactInlineContentSpec(
           source={formula}
           format={readFormat(format)}
           controls={useControls(editor)}
-          editable={useEditable(editor)}
+          editor={editor}
           onSave={(source, next) =>
             updateInlineContent({
               type: FORMULA,
@@ -266,3 +319,6 @@ export const pageFormula = createReactInlineContentSpec(
     },
   }
 )
+
+/** Rumus di tengah tulisan. Ditekan untuk mengubahnya. */
+export const pageFormula = { ...spec, extensions: [typedFormula] }

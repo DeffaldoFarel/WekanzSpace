@@ -501,7 +501,7 @@ export function slashItems(
     },
     {
       title: "Formula",
-      subtext: "A result from tables and controls, inside a sentence",
+      subtext: "A result from tables and controls; or type ===",
       aliases: ["formula", "calculate", "sum", "="],
       icon: <SquareFunctionIcon size={18} />,
       onItemClick: () => insertFormula(editor),

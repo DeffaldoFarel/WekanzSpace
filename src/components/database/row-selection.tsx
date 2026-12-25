@@ -22,7 +22,7 @@ import {
 } from "@/lib/table"
 import { trashRows } from "./cards"
 import { Cell } from "./cells"
-import { ColumnIcon } from "./column-header"
+import { ColumnIcon } from "./column-icon"
 
 const TOAST = "ubah-banyak-baris"
 

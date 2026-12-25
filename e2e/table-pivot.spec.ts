@@ -72,11 +72,9 @@ test("pivot dan rumus yang membaca tabel lain", async ({ page }) => {
   const formula = page.getByRole("textbox", { name: "Formula" })
   const status = page.getByRole("dialog").getByRole("status")
   await formula.fill("")
-  await page.getByLabel("From another table").selectOption({ label: "Belanja" })
-  await page
-    .getByRole("group", { name: "Insert column from another table" })
-    .getByRole("button", { name: "Harga" })
-    .click()
+  // Memilih tabelnya menampilkan kolom-kolomnya.
+  await page.getByRole("option", { name: "Belanja", exact: true }).click()
+  await page.getByRole("option", { name: "Belanja.Harga" }).click()
   await expect(formula).toHaveValue("[Belanja.Harga]")
   await expect(status).toContainText("many values")
   await formula.fill("sumif([Belanja.Harga], [Belanja.Pos] = [Name])")

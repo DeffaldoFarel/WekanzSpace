@@ -10,7 +10,7 @@ import type { Page } from "@/lib/page-tree"
 import { addOption, getValue } from "@/lib/table"
 import { ButtonCell } from "./button-cell"
 import { Cell } from "./cells"
-import { ColumnIcon } from "./column-header"
+import { ColumnIcon } from "./column-icon"
 
 /** Kolom tabel di atas isi halaman, saat sebuah baris dibuka sebagai halaman. */
 export function RowProperties({

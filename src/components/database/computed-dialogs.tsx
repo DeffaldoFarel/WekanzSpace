@@ -320,8 +320,6 @@ function FormulaForm(props: Props) {
       </div>
       <FormulaEditor
         draft={draft}
-        columns={columns}
-        databaseId={databaseId}
         self={column?.id}
         error={error}
         status={tried && `Result: ${valueType(tried.column)}.${example}`}

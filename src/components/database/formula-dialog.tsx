@@ -176,8 +176,6 @@ function FormulaForm({ place, expected, source, onClose, onSave }: FormProps) {
       </div>
       <FormulaEditor
         draft={draft}
-        columns={columns}
-        databaseId={place.table}
         error={error}
         status={status}
         onSubmit={submit}

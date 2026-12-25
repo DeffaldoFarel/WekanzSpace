@@ -169,12 +169,12 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
     "There’s no “Jumlh” column."
   )
   await expect(save).toBeDisabled()
-  // Tombol kolom dan fungsi menyisipkan di kursor.
+  // Kolom dan fungsi yang ditekan masuk di kursor.
   await input.fill("")
-  await dialog.getByRole("button", { name: /^round\(/ }).click()
-  await dialog.getByRole("button", { name: "Harga", exact: true }).click()
+  await dialog.getByRole("option", { name: "round()", exact: true }).click()
+  await dialog.getByRole("option", { name: "Harga", exact: true }).click()
   await page.keyboard.type(" * ")
-  await dialog.getByRole("button", { name: "Jumlah", exact: true }).click()
+  await dialog.getByRole("option", { name: "Jumlah", exact: true }).click()
   await expect(input).toHaveValue("round([Harga] * [Jumlah])")
   await expect(dialog.getByRole("status")).toHaveText(
     "Result: number. For “Beras”: 30,001"
