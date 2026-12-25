@@ -9,6 +9,7 @@ import {
   expectSaved,
   fill,
   nameTable,
+  openOption,
   panel,
   sidebar,
   titleBox,
@@ -53,8 +54,7 @@ async function shopping(page: Page) {
   return url
 }
 
-const configure = (page: Page) =>
-  page.getByRole("button", { name: "Edit chart" })
+const configure = (page: Page) => openOption(page, "Chart settings")
 
 test("linimasa: geser, panjangkan, dan pasang tanggal", async ({ page }) => {
   await shopping(page)
@@ -132,7 +132,7 @@ test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
     "Done2",
   ])
 
-  await configure(page).click()
+  await configure(page)
   await page.getByLabel("What to measure").selectOption({ label: "Harga" })
   const total = page.getByRole("region", { name: "Sum Harga by Status" })
   await expect(total.getByRole("listitem")).toHaveText([
@@ -161,7 +161,7 @@ test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
   await expect(page.getByRole("row")).toHaveCount(3)
 
   // Filter tampilan ikut berlaku.
-  await configure(page).click()
+  await configure(page)
   await page.getByRole("button", { name: "Number", exact: true }).click()
   await page.getByLabel("Calculation").selectOption({ label: "Average" })
   await page.keyboard.press("Escape")

@@ -8,6 +8,7 @@ import {
   expectSaved,
   fill,
   insertTable,
+  openOption,
   signIn,
   test,
 } from "./helpers"
@@ -42,7 +43,7 @@ test("pivot dan rumus yang membaca tabel lain", async ({ page }) => {
   await page.getByRole("option", { name: "Done" }).click()
 
   await addView(page, "Pivot table")
-  await page.getByRole("button", { name: "Edit pivot table" }).click()
+  await openOption(page, "Pivot settings")
   const choose = (label: string, option: string) =>
     page.getByLabel(label, { exact: true }).selectOption({ label: option })
   await choose("Rows", "Pos")

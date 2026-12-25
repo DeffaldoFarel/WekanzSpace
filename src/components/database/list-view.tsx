@@ -46,29 +46,31 @@ export function ListView({
   return (
     <>
       <RowOrderArea {...props} tiles={tiles}>
-        <ul
+        <div
           className={cn(
-            tiles
-              ? "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3 py-3"
-              : "-ml-5 py-1 pl-5"
+            tiles &&
+              "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3 py-3"
           )}
         >
-          {rows.slice(0, limit).map((row) => {
-            const item = { row, columns, tint: paint(row)?.[""] }
-            return tiles ? (
-              <Tile key={row.page.id} {...item} pictured={pictured} />
-            ) : (
-              <ListRow key={row.page.id} {...item} />
-            )
-          })}
-        </ul>
+          <ul className={tiles ? "contents" : "-ml-5 py-1 pl-5"}>
+            {rows.slice(0, limit).map((row) => {
+              const item = { row, columns, tint: paint(row)?.[""] }
+              return tiles ? (
+                <Tile key={row.page.id} {...item} pictured={pictured} />
+              ) : (
+                <ListRow key={row.page.id} {...item} />
+              )
+            })}
+          </ul>
+          {tiles && onAdd && (
+            <AddRowButton
+              className="h-full min-h-20 justify-center border"
+              onClick={onAdd}
+            />
+          )}
+        </div>
       </RowOrderArea>
-      {onAdd && (
-        <AddRowButton
-          className={tiles ? "border" : undefined}
-          onClick={onAdd}
-        />
-      )}
+      {!tiles && onAdd && <AddRowButton onClick={onAdd} />}
       {rows.length === 0 && (
         <p className="py-3 text-sm text-muted-foreground">No rows to show.</p>
       )}

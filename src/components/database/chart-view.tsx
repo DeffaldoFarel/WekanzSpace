@@ -59,7 +59,7 @@ export function ChartView({
   view: View
   columns: Column[]
   rows: Row[]
-  /** Di dalam kartu: tombolnya baru muncul saat kartunya disorot. */
+  /** Di dalam kartu, yang tidak punya Options: diatur dari tombolnya sendiri. */
   quiet?: boolean
 }) {
   const chart = useMemo(() => chartOf(view, columns), [view, columns])
@@ -73,14 +73,14 @@ export function ChartView({
     <section aria-label={title} className="py-3">
       <div className="flex min-h-7 items-start gap-1">
         <h3 className="mr-auto min-w-0 py-1 text-sm font-medium">{title}</h3>
-        {!lock.setup && (
+        {quiet && !lock.setup && (
           <Popover>
             <PopoverTrigger
               render={
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className={cn(quiet && cardAction)}
+                  className={cardAction}
                   aria-label="Edit chart"
                   title="Edit chart"
                 />
@@ -89,10 +89,9 @@ export function ChartView({
               <SettingsIcon />
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 gap-2.5 p-2.5">
-              <Settings
+              <ChartPanel
                 databaseId={databaseId}
                 view={view}
-                chart={chart}
                 columns={columns}
               />
             </PopoverContent>
@@ -123,17 +122,16 @@ export function ChartView({
 
 // ── Pengaturan ───────────────────────────────────────────────────────────────
 
-function Settings({
+export function ChartPanel({
   databaseId,
   view,
-  chart,
   columns,
 }: {
   databaseId: string
   view: View
-  chart: Chart
   columns: Column[]
 }) {
+  const chart = chartOf(view, columns)
   const { kind, interval, measure, calculation, group } = chart
   const available = chartColumns(columns)
   const update = (patch: Partial<ChartSettings>, column = view.column) =>

@@ -21,6 +21,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { Cell } from "./cells"
+import { EmptyHint } from "./empty-hint"
 import { LockContext, useTableLock } from "./table-lock"
 
 /** Diketik di kotak isian biasa; bintang dipilih seperti di tabel. */
@@ -184,8 +185,9 @@ export function FormView({
                 <div
                   onClickCapture={keepOpened}
                   className={cn(
+                    "group/value relative",
                     column.type !== "checkbox" &&
-                      "border border-input focus-within:border-ring",
+                      "border border-input focus-within:border-ring dark:bg-input/30",
                     column.type === "checkbox" && "-ml-2",
                     error && "border-destructive"
                   )}
@@ -203,6 +205,13 @@ export function FormView({
                       }
                     />
                   </LockContext>
+                  <EmptyHint column={column} value={answers[column.id] ?? null}>
+                    {column.type === "date"
+                      ? "Pick a date"
+                      : column.type === "file"
+                        ? "Add files"
+                        : "Select…"}
+                  </EmptyHint>
                 </div>
               </>
             )}

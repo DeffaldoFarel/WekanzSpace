@@ -1,8 +1,10 @@
 import { useState } from "react"
 import {
   ArrowUpDownIcon,
+  ChartColumnIcon,
   ClipboardListIcon,
   Columns3Icon,
+  Grid3X3Icon,
   LayersIcon,
   ListFilterIcon,
   LockIcon,
@@ -34,8 +36,10 @@ import {
   type ViewType,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { ChartPanel } from "./chart-view"
 import { FormPanel } from "./form-view"
 import { Choice, MenuBack, MenuItem } from "./menu-parts"
+import { PivotPanel } from "./pivot-view"
 import { RulesDialog } from "./rules-dialog"
 import {
   ColorPanel,
@@ -105,6 +109,16 @@ export function OptionsMenu({
       icon: <TypeIcon />,
       detail: typeName,
       panel: <TypePanel database={database} view={view} />,
+    },
+    chart: view.type === "chart" && {
+      label: "Chart settings",
+      icon: <ChartColumnIcon />,
+      panel: <ChartPanel {...props} />,
+    },
+    pivot: view.type === "pivot" && {
+      label: "Pivot settings",
+      icon: <Grid3X3Icon />,
+      panel: <PivotPanel {...props} />,
     },
     form: isForm && {
       label: "Form questions",

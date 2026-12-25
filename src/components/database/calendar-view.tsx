@@ -6,7 +6,12 @@ import {
   useDraggable,
   useDroppable,
 } from "@dnd-kit/core"
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlusIcon,
+} from "lucide-react"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
@@ -44,6 +49,9 @@ const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", ...utc })
 /** Bulan yang terakhir dilihat, supaya kembali dari halaman baris tidak melompat. */
 const lastMonth = new Map<string, string>()
 
+/** Kalender yang daftar tanpa tanggalnya sedang dilipat. */
+const foldedViews = new Set<string>()
+
 export function CalendarView({
   databaseId,
   viewId,
@@ -64,6 +72,12 @@ export function CalendarView({
   const show = (next: string) => {
     lastMonth.set(viewId, next)
     setMonth(next)
+  }
+  const [folded, setFolded] = useState(() => foldedViews.has(viewId))
+  const fold = (next: boolean) => {
+    if (next) foldedViews.add(viewId)
+    else foldedViews.delete(viewId)
+    setFolded(next)
   }
   const sensors = useDragSensors()
   // Hari tempat baris itu dipegang; kosong bila dari daftar tanpa tanggal.
@@ -96,6 +110,9 @@ export function CalendarView({
     return result
   }, [rows, column, days])
 
+  const undated = byDay.get("") ?? NONE
+  const undatedName = `No ${column.name || "date"}`
+
   return (
     <DndContext
       sensors={sensors}
@@ -110,7 +127,8 @@ export function CalendarView({
       onDragEnd={({ over }) => {
         setDragged(null)
         if (!dragged || !over) return
-        const day = String(over.id).slice("day:".length)
+        const [kind, date] = String(over.id).split(":")
+        const day = kind === "day" ? date : ""
         if (day === dragged.day) return
         const value = getValue(dragged.row, column)
         const next =
@@ -124,6 +142,13 @@ export function CalendarView({
         <h2 aria-live="polite" className="mr-auto text-sm font-medium">
           {monthName.format(new Date(`${month}-01T00:00:00Z`))}
         </h2>
+        <UndatedButton
+          name={undatedName}
+          count={undated.length}
+          open={undated.length > 0 && !folded}
+          dragging={Boolean(dragged?.day)}
+          onToggle={() => fold(!folded)}
+        />
         <Button variant="ghost" size="sm" onClick={() => show(now.slice(0, 7))}>
           Today
         </Button>
@@ -144,6 +169,9 @@ export function CalendarView({
           <ChevronRightIcon />
         </Button>
       </div>
+      {undated.length > 0 && !folded && (
+        <Undated name={undatedName} rows={undated} />
+      )}
       <div className="overflow-x-auto">
         <div className="grid min-w-[35rem] grid-cols-7 border-t border-l">
           {days.slice(0, 7).map((day) => (
@@ -167,7 +195,6 @@ export function CalendarView({
           ))}
         </div>
       </div>
-      <Undated column={column} rows={byDay.get("") ?? NONE} />
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div className="w-fit max-w-48 truncate border bg-popover px-1.5 py-1 text-xs shadow-md">
@@ -260,34 +287,63 @@ function Day({
   )
 }
 
+/** Banyaknya baris tanpa tanggal, dan tempat menjatuhkan untuk melepasnya. */
+function UndatedButton({
+  name,
+  count,
+  open,
+  dragging,
+  onToggle,
+}: {
+  name: string
+  count: number
+  open: boolean
+  /** Baris yang bertanggal sedang ditarik. */
+  dragging: boolean
+  onToggle: () => void
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: "undated:button" })
+  return (
+    <Button
+      ref={setNodeRef}
+      variant="ghost"
+      size="sm"
+      aria-expanded={open}
+      title={count === 0 ? "Drag rows here to clear their date" : undefined}
+      disabled={count === 0 && !dragging}
+      focusableWhenDisabled
+      className={cn(
+        "font-normal text-muted-foreground",
+        dragging && "border border-dashed border-ring text-foreground",
+        isOver && "bg-muted"
+      )}
+      onClick={onToggle}
+    >
+      {name} <span className="tabular-nums">{count}</span>
+      <ChevronDownIcon className={cn(open && "rotate-180")} />
+    </Button>
+  )
+}
+
 /** Tempat mengambil baris untuk dijadwalkan, dan melepas tanggalnya. */
-function Undated({ column, rows }: { column: Column; rows: Row[] }) {
+function Undated({ name, rows }: { name: string; rows: Row[] }) {
   const [limit, setLimit] = useState(PER_LIST)
-  const { setNodeRef, isOver } = useDroppable({ id: "day:" })
-  const name = `No ${column.name || "date"}`
+  const { setNodeRef, isOver } = useDroppable({ id: "undated:list" })
   return (
     <section
       ref={setNodeRef}
       aria-label={name}
       className={cn(
-        "mt-3 bg-muted/40 p-2 text-xs",
+        // Beberapa baris saja; kalendernya tidak terdorong jauh ke bawah.
+        "mb-2 max-h-24 overflow-y-auto bg-muted/40 p-2 text-xs",
         isOver && "ring-1 ring-ring ring-inset"
       )}
     >
-      <h2 className="text-muted-foreground">
-        {name} <span className="tabular-nums">{rows.length}</span>
-      </h2>
-      {rows.length === 0 ? (
-        <p className="pt-1.5 text-muted-foreground">
-          Drag rows here to clear their date.
-        </p>
-      ) : (
-        <ul className="flex flex-wrap gap-1 pt-1.5">
-          {rows.slice(0, limit).map((row) => (
-            <Entry key={row.page.id} row={row} day="" time="" />
-          ))}
-        </ul>
-      )}
+      <ul className="flex flex-wrap gap-1">
+        {rows.slice(0, limit).map((row) => (
+          <Entry key={row.page.id} row={row} day="" time="" />
+        ))}
+      </ul>
       {rows.length > limit && (
         <Button
           variant="outline"

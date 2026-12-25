@@ -248,7 +248,9 @@ function Group({
       ref={setNodeRef}
       aria-label={name}
       className={cn(
-        "flex w-68 shrink-0 flex-col bg-muted/40 p-2",
+        "flex shrink-0 flex-col bg-muted/40 p-2",
+        // Yang tanpa kelompok jarang dipakai, tetapi tetap bisa dijatuhi kartu.
+        option || rows.length > 0 ? "w-68" : "w-36",
         drop && "ring-1 ring-ring ring-inset"
       )}
     >

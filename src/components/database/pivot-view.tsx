@@ -9,13 +9,7 @@ import {
 import { chartCalculations, chartColumns } from "@/lib/chart"
 import { updateDatabase } from "@/lib/databases"
 import { INTERVALS, type Bucket } from "@/lib/groups"
-import {
-  pivotData,
-  pivotOf,
-  pivotSettings,
-  type Axis,
-  type Pivot,
-} from "@/lib/pivot"
+import { pivotData, pivotOf, pivotSettings, type Axis } from "@/lib/pivot"
 import {
   changeView,
   valueType,
@@ -25,7 +19,7 @@ import {
   type View,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { optionColors } from "./cell-class"
+import { cardAction, optionColors } from "./cell-class"
 import { Choice } from "./chart-view"
 import { useTableLock } from "./table-lock"
 
@@ -34,11 +28,14 @@ export function PivotView({
   view,
   columns,
   rows,
+  quiet = false,
 }: {
   databaseId: string
   view: View
   columns: Column[]
   rows: Row[]
+  /** Di dalam kartu, yang tidak punya Options: diatur dari tombolnya sendiri. */
+  quiet?: boolean
 }) {
   const pivot = useMemo(() => pivotOf(view, columns), [view, columns])
   const data = useMemo(
@@ -52,13 +49,14 @@ export function PivotView({
     <section aria-label={title} className="py-3">
       <div className="flex min-h-7 items-start gap-1">
         <h3 className="mr-auto min-w-0 py-1 text-sm font-medium">{title}</h3>
-        {!lock.setup && (
+        {quiet && !lock.setup && (
           <Popover>
             <PopoverTrigger
               render={
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  className={cardAction}
                   aria-label="Edit pivot table"
                   title="Edit pivot table"
                 />
@@ -67,10 +65,9 @@ export function PivotView({
               <SettingsIcon />
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 gap-2.5 p-2.5">
-              <Settings
+              <PivotPanel
                 databaseId={databaseId}
                 view={view}
-                pivot={pivot}
                 columns={columns}
               />
             </PopoverContent>
@@ -174,17 +171,16 @@ const Label = ({ bucket, axis }: { bucket: Bucket; axis: Axis }) => (
   </span>
 )
 
-function Settings({
+export function PivotPanel({
   databaseId,
   view,
-  pivot,
   columns,
 }: {
   databaseId: string
   view: View
-  pivot: Pivot
   columns: Column[]
 }) {
+  const pivot = pivotOf(view, columns)
   const { down, across, measure, calculation } = pivot
   const available = chartColumns(columns)
   const update = (patch: Partial<PivotSettings>, column = view.column) =>

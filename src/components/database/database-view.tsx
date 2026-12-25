@@ -429,6 +429,7 @@ export function DatabaseView({
               view={view}
               columns={columns}
               rows={shown}
+              quiet={bare}
             />
           ) : !column ? (
             <div className="flex flex-col items-start gap-3 py-6 text-sm">

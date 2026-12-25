@@ -51,13 +51,18 @@ test("baris dijadwalkan, digeser, dan dilepas tanggalnya", async ({ page }) => {
     day(page, `${month}-18`)
   )
   await expect(day(page, `${month}-18`).getByRole("link")).toHaveText(["Rapat"])
-  await drag(page, page.getByRole("link", { name: "Ide" }), undated(page))
+  // Tanpa isi, daftarnya tidak memakan tempat; tombolnya menerima jatuhan.
+  await expect(undated(page)).toHaveCount(0)
+  const button = page.getByRole("button", { name: /^No Date/ })
+  await drag(page, page.getByRole("link", { name: "Ide" }), button)
   await expect(undated(page).getByRole("link")).toHaveText(["Ide"])
 
   await expectSaved(page)
   await page.reload()
   await expect(day(page, `${month}-18`).getByRole("link")).toHaveText(["Rapat"])
   await expect(undated(page).getByRole("link")).toHaveText(["Ide"])
+  await button.click()
+  await expect(undated(page)).toHaveCount(0)
   await page.getByRole("button", { name: "Table", exact: true }).click()
   await expect(cell(page, "Date", "Rapat")).toHaveText(/^[A-Z][a-z]{2} 18, /)
   await expect(cell(page, "Date", "Ide")).toHaveText("")
@@ -137,7 +142,7 @@ test("rentang tampil di setiap harinya dan digeser utuh", async ({ page }) => {
   await expectSaved(page)
   await page.reload()
   await expect(on("19")).toHaveText(["Liburan"])
-  await drag(page, on("19"), undated(page))
+  await drag(page, on("19"), page.getByRole("button", { name: /^No Date/ }))
   await expect(undated(page).getByRole("link")).toHaveText(["Liburan"])
 })
 

@@ -30,7 +30,6 @@ import {
   rowColumns,
   type Column,
   type OnPage,
-  type Row,
 } from "@/lib/table"
 import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
@@ -39,6 +38,7 @@ import { ColumnOrderArea, StackedColumn, useColumnDrag } from "./column-drag"
 import { AddColumnButton } from "./column-header"
 import { ColumnIcon } from "./column-icon"
 import { ColumnMenu } from "./column-menu"
+import { EmptyHint } from "./empty-hint"
 import { MenuItem } from "./menu-parts"
 import { LockContext, useTableLock } from "./table-lock"
 
@@ -47,14 +47,6 @@ const ON_PAGE: [OnPage, string][] = [
   ["filled", "Hide when empty"],
   ["hidden", "Always hide"],
 ]
-
-/** Tidak ada yang terlihat di kolomnya; kotak centang dan bintang selalu ada. */
-function isBlank(row: Row, column: Column) {
-  if (column.type === "button" || column.type === "checkbox") return false
-  if (column.format?.style === "rating" || column.error) return false
-  const value = getValue(row, column)
-  return value === null || value === "" || (Array.isArray(value) && !value[0])
-}
 
 /** Kolom tabel di atas isi halaman, saat sebuah baris dibuka sebagai halaman. */
 export function RowProperties({
@@ -149,15 +141,9 @@ export function RowProperties({
                       }
                     />
                   )}
-                  {isBlank(row, column) && (
-                    // Hilang begitu selnya berubah menjadi kotak isian.
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-sm text-muted-foreground group-has-[input:not([type=file]),textarea]/value:hidden"
-                    >
-                      Empty
-                    </span>
-                  )}
+                  <EmptyHint column={column} value={getValue(row, column)}>
+                    Empty
+                  </EmptyHint>
                 </div>
               </StackedColumn>
             ))}
