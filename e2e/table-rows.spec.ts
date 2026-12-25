@@ -215,6 +215,32 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
     })
   })
 
+  // Langkah kedua gagal; isian langkah pertamanya masih bisa diurungkan.
+  await addRow(page, "Kosong")
+  await addButton("Tandai", async () => {
+    const dialog = page.getByRole("dialog")
+    await dialog.getByRole("button", { name: "Fill a column" }).click()
+    await dialog.getByLabel("Column to fill").selectOption({ label: "Status" })
+    await dialog
+      .getByLabel("Value", { exact: true })
+      .selectOption({ label: "Done" })
+    await dialog.getByRole("button", { name: "Add another action" }).click()
+    await dialog.getByLabel("Then").selectOption("open")
+    await dialog.getByLabel(/^Link/).selectOption({ label: "From “Situs”" })
+  })
+  await cell(page, "Tandai", "Kosong").click()
+  await expect(cell(page, "Status", "Kosong")).toHaveText("Done")
+  await expect(page.getByText("There’s no link to open")).toBeVisible()
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "“Kosong” updated." })
+    .getByRole("button", { name: "Undo" })
+    .click()
+  await expect(cell(page, "Status", "Kosong")).not.toHaveText("Done")
+  await cell(page, "Name", "Kosong").hover()
+  await page.getByRole("button", { name: "Delete Kosong" }).click()
+  await expect(rowNames(page)).toHaveText(["Dapur"])
+
   await cell(page, "Tambah", "Dapur").click()
   await expect(cell(page, "Tugas", "Dapur")).toHaveText("Untitled")
   await page
@@ -256,6 +282,8 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
     .getByRole("listitem")
     .filter({ hasText: "to Trash" })
     .getByRole("button", { name: "Undo" })
+    // Yang terbaru paling depan.
+    .first()
     .click()
   await expect(rowNames(page)).toHaveText(["Dapur", "Dapur (copy)"])
 

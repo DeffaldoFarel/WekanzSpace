@@ -234,7 +234,15 @@ const addDays = plain(["date", "number"], "date", (date: string, by: number) =>
 // ── Membaca tabel lain ───────────────────────────────────────────────────────
 
 /** Isian fungsi beserta kolom yang dibacanya, di barisnya dan di tabel lain. */
-type Argument = { node: Node; own: string[]; foreign: string[] }
+type Argument = {
+  node: Node
+  own: string[]
+  foreign: string[]
+  /** Kolom yang di dalamnya dikumpulkan utuh, tetapi bisa dibaca per baris. */
+  whole: string[]
+  /** Hasilnya berbeda di tiap baris tabel lain yang sedang dibaca. */
+  perRow?: boolean
+}
 
 /**
  * Hitung sekali untuk tiap isi kolom `args` di barisnya sendiri. Tanpa ini,
@@ -242,13 +250,19 @@ type Argument = { node: Node; own: string[]; foreign: string[] }
  */
 function remember(args: Argument[], run: Node["run"]): Node["run"] {
   const own = [...new Set(args.flatMap((arg) => arg.own))]
+  const perRow = args.some((arg) => arg.perRow)
   const node = {}
   return (context) => {
     if (!context.memo) return run(context)
     let results = context.memo.get(node)
     if (!results) context.memo.set(node, (results = new Map()))
-    const { item, index } = context
-    const key = JSON.stringify([own.map(context.read), item, index])
+    const { item, index, at } = context
+    const key = JSON.stringify([
+      own.map(context.read),
+      item,
+      index,
+      perRow && at,
+    ])
     let result = results.get(key)
     if (result === undefined) {
       result = run(context)
@@ -258,13 +272,15 @@ function remember(args: Argument[], run: Node["run"]): Node["run"] {
   }
 }
 
+const tableOf = (reference: string) => reference.split("/")[0]
+
 /** Jalankan `visit` di tiap baris tabel yang dibaca, sampai ia menolak. */
 function eachRow(args: Argument[], name: string) {
   const references = args.flatMap((arg) => arg.foreign)
   if (references.length === 0) {
     fail(`${name} needs a column from another table, such as [Orders.Total].`)
   }
-  if (new Set(references.map((r) => r.split("/")[0])).size > 1) {
+  if (new Set(references.map(tableOf)).size > 1) {
     fail(`${name} can only read one other table at a time.`)
   }
   return (context: Context, visit: (row: Context) => boolean | void) => {
@@ -373,7 +389,7 @@ const overList =
     ...params: FormulaType[]
   ): Build =>
   ([first, ...rest], name) => {
-    const list = asList({ node: first, own: [], foreign: [] }, name)
+    const list = asList({ node: first, own: [], foreign: [], whole: [] }, name)
     const others = rest.map((node, i) => expectType(node, params[i], name))
     return {
       ...kind(list),
@@ -569,6 +585,11 @@ type FunctionInfo = {
   lists?: number
   /** Isian keduanya dihitung untuk tiap isi daftar di isian pertama. */
   items?: Gather
+  /**
+   * Jenis isian yang sudah lengkap di satu baris. Di dalam fungsi yang membaca
+   * tabel lain baris demi baris, yang dibaca hanya isi baris itu.
+   */
+  single?: FormulaType[]
 }
 
 export const FUNCTIONS: FunctionInfo[] = [
@@ -654,6 +675,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "sum(10, 20, 30)",
     count: [1, 50],
     build: over(total),
+    single: ["list"],
     gather: overRows(total),
   },
   {
@@ -663,6 +685,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "average(10, 20, 30)",
     count: [1, 50],
     build: over(mean),
+    single: ["list"],
     gather: overRows(mean),
   },
   {
@@ -672,6 +695,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "min(10, 20, 30)",
     count: [1, 50],
     build: over(least),
+    single: ["list"],
     gather: overRows(least),
   },
   {
@@ -681,6 +705,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "max(10, 20, 30)",
     count: [1, 50],
     build: over(most),
+    single: ["list"],
     gather: overRows(most),
   },
   {
@@ -867,6 +892,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: 'contains("Espresso", "press")',
     count: [2, 2],
     lists: 1,
+    single: ["list", "text"],
     build: ([where, what], name) => {
       // Angkanya ditulis seperti isi daftarnya, supaya bisa disamakan.
       const text =
@@ -892,6 +918,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: "Number of items in a list, or of filled rows in another table",
     example: 'count(list("tea", "coffee"))',
     count: [1, 1],
+    single: ["list"],
     build: ([list], name) => {
       expectType(list, "list", name)
       return {
@@ -1025,6 +1052,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: 'list("tea", "coffee")',
     count: [1, 50],
     lists: 50,
+    single: ["list"],
     build: (args) => {
       const types = new Set(args.map(itemOf).filter((type) => type !== "empty"))
       const [only = "empty"] = types
@@ -1049,6 +1077,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: 'join(list("tea", "coffee"), " + ")',
     count: [1, 2],
     lists: 1,
+    single: ["list"],
     build: (args, name) =>
       overList(
         () => ({ type: "text" }),
@@ -1066,6 +1095,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "first(list(3, 1, 2))",
     count: [1, 1],
     lists: 1,
+    single: ["list"],
     build: overList(oneItem, (items) => items[0] ?? null),
   },
   {
@@ -1075,6 +1105,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "last(list(3, 1, 2))",
     count: [1, 1],
     lists: 1,
+    single: ["list"],
     build: overList(oneItem, (items) => items.at(-1) ?? null),
   },
   {
@@ -1084,6 +1115,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "at(list(3, 1, 2), 2)",
     count: [2, 2],
     lists: 1,
+    single: ["list"],
     build: overList(
       oneItem,
       (items, [n]) => items[positionOf(Number(n), items.length)] ?? null,
@@ -1097,6 +1129,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: 'slice("Coffee", 1, 3)',
     count: [2, 3],
     lists: 1,
+    single: ["list"],
     build: (args, name) => {
       if (args[0].type !== "text") {
         return overList(
@@ -1126,6 +1159,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "reverse(list(1, 2, 3))",
     count: [1, 1],
     lists: 1,
+    single: ["list"],
     build: overList(sameList, (items) => items.toReversed()),
   },
   {
@@ -1135,6 +1169,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     example: "unique(list(1, 1, 2))",
     count: [1, 1],
     lists: 1,
+    single: ["list"],
     build: overList(sameList, (items) => [...new Set(items)]),
   },
   {
@@ -1143,6 +1178,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: "In order; sort([Orders.Name], [Orders.Total]) sorts by another value",
     example: "sort(list(3, 1, 2))",
     count: [1, 2],
+    single: ["list"],
     items: overItems((list, body) => ({
       ...sameList(list),
       calculate: (each) =>
@@ -1157,6 +1193,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: "Calculate for each item, such as map([Orders.Total], item * 1.1)",
     example: "map(list(1, 2, 3), item * 10)",
     count: [2, 2],
+    single: ["list"],
     items: overItems((_, body) => ({
       ...sameList(body!),
       calculate: (each) => each.flatMap(({ result }) => present(result)),
@@ -1168,6 +1205,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: 'Items that match, such as filter([Orders.Name], [Orders.Status] = "Done")',
     example: "filter(list(5, 12, 20), item > 10)",
     count: [2, 2],
+    single: ["list"],
     items: overTests(sameList, (each) =>
       each.filter(({ result }) => result).map(({ item }) => item)
     ),
@@ -1178,6 +1216,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: "First item that matches",
     example: "find(list(5, 12, 20), item > 10)",
     count: [2, 2],
+    single: ["list"],
     items: overTests(
       oneItem,
       (each) => each.find(({ result }) => result)?.item ?? null
@@ -1189,6 +1228,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: "True when at least one item matches",
     example: "some(list(5, 12, 20), item > 10)",
     count: [2, 2],
+    single: ["list"],
     items: overTests(
       () => ({ type: "checkbox" }),
       (each) => each.some(({ result }) => result === true)
@@ -1200,6 +1240,7 @@ export const FUNCTIONS: FunctionInfo[] = [
     help: "True when all items match",
     example: "every(list(5, 12, 20), item > 10)",
     count: [2, 2],
+    single: ["list"],
     items: overTests(
       () => ({ type: "checkbox" }),
       (each) => each.every(({ result }) => result === true)
@@ -1313,6 +1354,9 @@ export function compile(
   /** Kolom yang dibaca oleh bagian yang sedang diurai. */
   let own: string[] = []
   let foreign: string[] = []
+  let whole: string[] = []
+  /** Tabel lain yang barisnya sedang dibaca satu per satu oleh fungsi di luar. */
+  let rows: string | null = null
   /** Jenis `item` di tiap fungsi daftar yang sedang diurai. */
   const items: ReturnType<typeof oneItem>[] = []
   const peek = () => tokens[index]
@@ -1526,46 +1570,106 @@ export function compile(
     }
     const info = byName.get(name)
     if (!info) return fail(`There’s no ${name}(…) function.`)
-    const args: Argument[] = []
-    if (!take("symbol", ")")) {
-      do {
-        args.push(argument())
-        if (!info.items || args.length > 1) continue
-        const [{ node, foreign }] = args
-        items.push(oneItem(foreign.length > 0 ? node : asList(args[0], name)))
-      } while (take("symbol", ",", ";"))
-      if (info.items) items.pop()
-      close()
+    const start = index
+    let args = argumentsOf(info, name)
+    /** Fungsinya selalu membaca semua isiannya di baris yang sama. */
+    const joint = info.gather && !info.build
+    if (joint) {
+      // Tabelnya baru diketahui setelah semua isiannya diurai.
+      const [table] = args.flatMap((a) => [...a.foreign, ...a.whole])
+      if (table && args.some((a) => readsWhole(a, tableOf(table)))) {
+        index = start
+        args = argumentsOf(info, name, tableOf(table))
+      }
     }
     const [least, most] = info.count
     if (args.length < least || args.length > most) {
       return fail(`Use ${name} as ${name}(${info.usage}).`)
     }
     own.push(...args.flatMap((arg) => arg.own))
-    if (info.items) return info.items(args, name)
+    if (joint) return info.gather!(args, name)
+    const perRow = args.map((arg) => isPerRow(info, arg))
+    for (const [i, arg] of args.entries()) {
+      if (!perRow[i] && info.single?.includes(arg.node.type)) {
+        whole.push(...arg.foreign)
+      }
+      whole.push(...arg.whole)
+    }
+    if (info.items) {
+      if (!perRow[0]) return info.items(args, name)
+      foreign.push(...args.flatMap((arg) => arg.foreign))
+      return info.items(
+        args.map((arg) => ({ ...arg, foreign: [], perRow: true })),
+        name
+      )
+    }
     if (info.lists) {
       for (const [i, arg] of args.entries()) {
-        if (i >= info.lists || arg.foreign.length === 0) continue
-        args[i] = { node: asList(arg, name), own: arg.own, foreign: [] }
+        if (i >= info.lists || arg.foreign.length === 0 || perRow[i]) continue
+        args[i] = { ...arg, node: asList(arg, name), foreign: [] }
       }
     }
     const reading = args.flatMap((arg) => arg.foreign)
-    if (info.gather && (reading.length > 0 || !info.build)) {
-      return info.gather(args, name)
-    }
+    // Yang sebagian per baris tetap dikumpulkan, seperti kolom biasa.
+    const complete = args.every((a, i) => perRow[i] || a.foreign.length === 0)
+    if (info.gather && !complete) return info.gather(args, name)
     foreign.push(...reading)
     return info.build!(
       args.map((arg) => arg.node),
       name
     )
   }
-  const argument = (): Argument => {
-    const outside = { own, foreign }
-    own = []
-    foreign = []
-    const inside = { node: either(), own, foreign }
-    ;({ own, foreign } = outside)
-    return inside
+  const readsWhole = (arg: Argument, table: string) =>
+    arg.whole.some((reference) => tableOf(reference) === table)
+  const isPerRow = ({ single }: FunctionInfo, { node, foreign }: Argument) =>
+    rows !== null &&
+    foreign.length > 0 &&
+    foreign.every((reference) => tableOf(reference) === rows) &&
+    Boolean(single?.includes(node.type))
+
+  /** Isian fungsi. `table` adalah tabel yang dibacanya baris demi baris. */
+  const argumentsOf = (
+    info: FunctionInfo,
+    name: string,
+    table: string | null = null
+  ): Argument[] => {
+    const args: Argument[] = []
+    if (take("symbol", ")")) return args
+    do {
+      if (info.items && args.length === 1) {
+        const [first] = args
+        const list = first.foreign.length > 0 ? first.node : asList(first, name)
+        items.push(oneItem(list))
+        const visits = first.foreign.length > 0 && !isPerRow(info, first)
+        args.push(argument(visits ? tableOf(first.foreign[0]) : rows))
+        items.pop()
+      } else if (info.gather && !info.build) args.push(argument(table))
+      else {
+        const { lists = info.gather || info.items ? 50 : 0 } = info
+        args.push(argument(rows, args.length < lists))
+      }
+    } while (take("symbol", ",", ";"))
+    close()
+    return args
+  }
+  const argument = (within: string | null, collects = false): Argument => {
+    const start = index
+    const parse = (table: string | null): Argument => {
+      const outside = { own, foreign, whole, rows }
+      own = []
+      foreign = []
+      whole = []
+      rows = table
+      const inside = { node: either(), own, foreign, whole }
+      ;({ own, foreign, whole, rows } = outside)
+      return inside
+    }
+    const found = parse(within)
+    // Yang dikumpulkan dari tabel lain juga dibaca baris demi baris.
+    const [first] = collects ? found.foreign : []
+    if (!first || !readsWhole(found, tableOf(first))) return found
+    index = start
+    return parse(tableOf(first))
   }
 
   if (peek().kind === "end") fail("The formula is empty.")

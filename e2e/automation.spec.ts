@@ -70,6 +70,24 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await expect(cell(page, "Selesai pada", "Cat")).not.toHaveText("")
   await page.getByRole("button", { name: "Beres, Cat" }).click()
   await expect(cell(page, "Kali", "Cat")).toHaveText("2")
+  // Tiap tekanan diurungkan satu per satu, juga yang diisi aturannya.
+  const updated = page
+    .getByRole("listitem")
+    .filter({ hasText: "“Cat” updated." })
+  await expect(updated).toHaveCount(2)
+  await updated.first().getByRole("button", { name: "Undo" }).click()
+  await expect(cell(page, "Kali", "Cat")).toHaveText("1")
+  await expect(cell(page, "Status", "Cat")).toHaveText("Done")
+  await expect(updated).toHaveCount(1)
+  await updated.getByRole("button", { name: "Undo" }).click()
+  await expect(cell(page, "Kali", "Cat")).toHaveText("")
+  await expect(cell(page, "Status", "Cat")).not.toHaveText("Done")
+  await expect(cell(page, "Selesai pada", "Cat")).toHaveText("")
+  await expect(updated).toHaveCount(0)
+  for (const count of ["1", "2"]) {
+    await page.getByRole("button", { name: "Beres, Cat" }).click()
+    await expect(cell(page, "Kali", "Cat")).toHaveText(count)
+  }
   await addRow(page, "Atap")
   await setStatus(page, "Atap", "In progress")
   await expect(cell(page, "Selesai pada", "Atap")).toHaveText("")

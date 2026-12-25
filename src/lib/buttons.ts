@@ -285,8 +285,13 @@ export async function pressButton(row: RowPlace, steps: Step[]) {
     error = caught
   }
   const undos = results.flatMap(({ undo }) => undo ?? []).reverse()
+  const messages = results.flatMap(({ message }) => message ?? [])
+  // Yang hanya mengisi barisnya sendiri juga harus bisa diurungkan.
+  if (messages.length === 0 && undos.length > 0) {
+    messages.push(`“${row.page.title || "Untitled"}” updated.`)
+  }
   return {
-    message: results.flatMap(({ message }) => message ?? []).join(" "),
+    message: messages.join(" "),
     /** Hanya bila tombolnya memang cuma menambah satu baris. */
     added: steps.length === 1 ? results[0]?.added : undefined,
     undo:

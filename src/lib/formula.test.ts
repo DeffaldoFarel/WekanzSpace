@@ -202,6 +202,8 @@ describe("tabel lain", () => {
     "o/pembeli": ["text", ["Ani", "Budi", "Ani", "ani"]],
     "o/tgl": ["date", ["2026-01-05", "2026-02-01", null, "2026-03-01"]],
     "p/stok": ["number", [7]],
+    "p/nama": ["text", ["Ani, sang pembeli"]],
+    "o/label": ["list", [["promo", "baru"], [], ["promo"], null]],
   }
   const own: Record<string, [FormulaType, Value]> = {
     ...cells,
@@ -262,6 +264,51 @@ describe("tabel lain", () => {
         "map(unique({o/pembeli}), sumif({o/total}, {o/pembeli} = item))"
       )
     ).toBe("125, 50, 125")
+  })
+
+  test("daftar dan teks di tiap baris dibaca per baris", () => {
+    // Sebagian tulisan cukup, seperti di kolom barisnya sendiri.
+    expect(calculate('countif(contains({o/pembeli}, "an"))')).toBe(3)
+    expect(calculate('countif(contains({o/label}, "promo"))')).toBe(2)
+    expect(
+      calculate('countif(contains({o/label}, "promo") and {o/total} > 50)')
+    ).toBe(1)
+    expect(calculate('countif(not contains({o/label}, "promo"))')).toBe(2)
+    expect(calculate('sumif({o/total}, contains({o/label}, "baru"))')).toBe(100)
+    expect(
+      calculate('lookup({o/pembeli}, not contains({o/label}, "promo"))')
+    ).toBe("Budi")
+    expect(calculate('filter({o/total}, contains({o/label}, "baru"))')).toBe(
+      "100"
+    )
+    expect(
+      calculate('sum(if(contains({o/label}, "promo"), {o/total}, 0))')
+    ).toBe(100)
+    expect(calculate("countif(count({o/label}) > 1)")).toBe(1)
+    expect(calculate('countif(first({o/label}) = "promo")')).toBe(2)
+    expect(calculate('countif(some({o/label}, item = "promo"))')).toBe(2)
+    expect(calculate('countif(join({o/label}, "+") = "promo+baru")')).toBe(1)
+    expect(calculate("countif(sum(map({o/label}, length(item))) > 5)")).toBe(1)
+    expect(
+      calculate(
+        'sumif({o/total}, if(count(filter({o/label}, item = "promo")) > 0, contains({o/pembeli}, "ni"), 1 > 2))'
+      )
+    ).toBe(100)
+  })
+
+  test("di luar itu, kolom tabel lain tetap daftar isinya", () => {
+    expect(calculate('contains({o/pembeli}, "Ani")')).toBe(true)
+    expect(calculate('contains({o/pembeli}, "An")')).toBe(false)
+    expect(calculate("count({o/label})")).toBe(2)
+    expect(calculate("join({o/label})")).toBe("promo, baru, promo")
+    expect(calculate('if(contains({o/label}, "baru"), 1, 2)')).toBe(1)
+    // Tabel yang bukan sedang dibaca tetap utuh.
+    expect(calculate("countif(contains({o/pembeli}, {p/nama}))")).toBe(0)
+    expect(
+      calculate('countif({p/stok} > 1 and contains({o/pembeli}, "Budi"))')
+    ).toBe(1)
+    expect(calculate("countif({o/total} = max({o/total}))")).toBe(1)
+    expect(calculate("countif({o/pembeli} = first({o/pembeli}))")).toBe(3)
   })
 
   test("kesalahan dijelaskan sebelum disimpan", () => {
