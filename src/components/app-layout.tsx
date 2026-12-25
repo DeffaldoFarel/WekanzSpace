@@ -1,4 +1,4 @@
-import { plural } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
@@ -28,6 +28,7 @@ import { toast } from "sonner"
 import { Favorites } from "@/components/favorites"
 import { PageTree } from "@/components/page-tree"
 import { Reminders, useReminders } from "@/components/reminders"
+import { useSidebarPeek } from "@/components/sidebar-peek"
 import { SidebarResizer, useSidebarWidth } from "@/components/sidebar-width"
 import { SearchDialog } from "@/components/search-dialog"
 import { ShortcutsDialog } from "@/components/shortcuts-dialog"
@@ -77,6 +78,7 @@ function Workspace() {
   const navigate = useNavigate()
   const { pageId } = useParams({ strict: false })
   const [sidebar, setSidebar] = useState(() => !narrow())
+  const peek = useSidebarPeek(!sidebar)
   const [width, setWidth] = useSidebarWidth()
   const [searching, setSearching] = useState(false)
   const [shortcuts, setShortcuts] = useState(false)
@@ -125,6 +127,11 @@ function Workspace() {
         setShortcuts(true)
         return
       }
+      if (event.key === "\\") {
+        event.preventDefault()
+        setSidebar((open) => !open)
+        return
+      }
       if (event.key.toLowerCase() !== "k") return
       // Di editor, Ctrl+K pada teks yang dipilih berarti "buat tautan". Isian
       // tautannya langsung mendapat fokus, jadi teksnya tidak lagi terpilih.
@@ -157,30 +164,47 @@ function Workspace() {
 
   return (
     <div className="flex h-svh">
-      {sidebar && (
+      {!sidebar && (
+        <div
+          data-peek
+          className="fixed inset-y-0 left-0 z-40 w-2 pointer-coarse:hidden"
+        />
+      )}
+      {(sidebar || peek) && (
         <>
-          <button
-            type="button"
-            aria-label="Close sidebar"
-            className="fixed inset-0 z-30 bg-black/20 md:hidden"
-            onClick={() => setSidebar(false)}
-          />
+          {sidebar && (
+            <button
+              type="button"
+              aria-label="Close sidebar"
+              className="fixed inset-0 z-30 bg-black/20 md:hidden"
+              onClick={() => setSidebar(false)}
+            />
+          )}
           <aside
+            data-peek={peek || undefined}
             style={{ "--width": `${width}px` } as React.CSSProperties}
-            className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:relative md:w-(--width)"
+            className={cn(
+              "fixed left-0 z-40 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:w-(--width)",
+              peek
+                ? // Baris atas halaman, dengan tombol pembukanya, tetap terlihat.
+                  "top-11 bottom-11 animate-in border-y shadow-2xl duration-150 fade-in-0 slide-in-from-left-8 motion-reduce:animate-none"
+                : "inset-y-0 md:relative"
+            )}
           >
             <SidebarResizer width={width} onResize={setWidth} />
             <div className="flex items-center gap-1 p-2">
               <AccountMenu onShortcuts={() => setShortcuts(true)} />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Collapse sidebar"
-                title="Collapse sidebar"
-                onClick={() => setSidebar(false)}
-              >
-                <PanelLeftIcon />
-              </Button>
+              {sidebar && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Collapse sidebar"
+                  title={`Collapse sidebar (${keysOf("Mod+\\").join(" ")})`}
+                  onClick={() => setSidebar(false)}
+                >
+                  <PanelLeftIcon />
+                </Button>
+              )}
             </div>
             <div className="px-2 pb-2">
               <SidebarButton onClick={() => setSearching(true)}>
@@ -245,7 +269,8 @@ function Workspace() {
             variant="ghost"
             size="icon-sm"
             aria-label="Open sidebar"
-            title="Open sidebar"
+            title={`Keep sidebar open (${keysOf("Mod+\\").join(" ")})`}
+            data-peek
             className="absolute top-2 left-2 z-40 pointer-coarse:top-1"
             onClick={() => setSidebar(true)}
           >

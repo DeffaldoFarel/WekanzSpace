@@ -174,3 +174,49 @@ test("di ponsel, baris dipilih dari menunya", async ({ browser, page }) => {
   ).toBeLessThanOrEqual(viewport.width)
   await context.close()
 })
+
+test("sidebar yang ditutup melayang saat kursor di tepi kiri", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createPage(page, "Catatan", "isi")
+  const pages = page.getByRole("navigation", { name: "Pages" })
+  const text = page.locator(".bn-editor").first()
+  const away = () => page.mouse.move(900, 500, { steps: 3 })
+  await page.getByRole("button", { name: "Collapse sidebar" }).click()
+  await expect(pages).toHaveCount(0)
+  const before = (await text.boundingBox())!
+
+  await page.mouse.move(2, 400, { steps: 3 })
+  await expect(pages).toBeVisible()
+  // Melayang di atas halaman, yang tidak ikut bergeser.
+  expect(await text.boundingBox()).toEqual(before)
+  await page.mouse.move(120, 400, { steps: 3 })
+  await page.waitForTimeout(500)
+  await expect(pages).toBeVisible()
+  await away()
+  await expect(pages).toHaveCount(0)
+
+  // Tetap terbuka selama menunya dipakai.
+  await page.getByRole("button", { name: "Open sidebar" }).hover()
+  await expect(pages).toBeVisible()
+  await page.getByRole("button", { name: "Account menu" }).click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await away()
+  await page.waitForTimeout(500)
+  await expect(pages).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await page.mouse.move(800, 450, { steps: 3 })
+  await expect(pages).toHaveCount(0)
+
+  // Diklik, atau lewat papan ketik, sidebarnya menetap.
+  await page.getByRole("button", { name: "Open sidebar" }).click()
+  await away()
+  await page.waitForTimeout(500)
+  await expect(pages).toBeVisible()
+  await page.keyboard.press("Control+\\")
+  await expect(pages).toHaveCount(0)
+  await page.keyboard.press("Control+\\")
+  await expect(pages).toBeVisible()
+})

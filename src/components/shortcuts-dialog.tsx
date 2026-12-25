@@ -13,6 +13,7 @@ const GROUPS: { title: string; items: [what: string, shortcuts: string][] }[] =
       title: "General",
       items: [
         ["Search pages", "Mod+K"],
+        ["Open or close the sidebar", "Mod+\\"],
         ["Show this list", "Mod+/"],
         ["Close the side panel or a menu", "Esc"],
       ],
