@@ -2,9 +2,8 @@ import { useEffect, useMemo } from "react"
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { ClientResponseError, type BatchRequest } from "@wekanz/baseforge"
 import { generateNKeysBetween } from "fractional-indexing"
-import { toast } from "sonner"
 import type { Stored } from "./auto-saver"
-import { bf, errorMessage, inTransactions, saveVersioned } from "./baseforge"
+import { bf, showError, inTransactions, saveVersioned } from "./baseforge"
 import type { CellEdit } from "./cell-blocks"
 import {
   applyRules,
@@ -141,7 +140,7 @@ export async function createDatabase(
     setDatabases((list) => [...list, toDatabase(record)])
     return page
   } catch (error) {
-    toast.error(errorMessage(error))
+    showError(error)
     await deletePage(page.id)
     return null
   }

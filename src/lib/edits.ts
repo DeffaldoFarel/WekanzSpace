@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { ClientResponseError } from "@wekanz/baseforge"
-import { toast } from "sonner"
 import type { SaveStatus, Stored } from "./auto-saver"
-import { errorMessage, onUserChange } from "./baseforge"
+import { showError, onUserChange } from "./baseforge"
 import { trackSaver } from "./documents"
 import { EditQueue, type Edit } from "./edit-queue"
 
@@ -17,11 +16,13 @@ const queues = new Map<string, EditQueue<unknown>>()
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
 
-onUserChange(() => {
+/** Lupakan yang belum tersimpan, tanpa mencobanya lagi. */
+export function discardEdits() {
   queues.forEach((queue) => queue.dispose())
   queues.clear()
   notify()
-})
+}
+onUserChange(discardEdits)
 
 function isTemporary(error: unknown) {
   if (!(error instanceof ClientResponseError)) return false
@@ -38,7 +39,7 @@ export function edit<T>(key: string, target: () => Target<T>, change: Edit<T>) {
       new EditQueue<T>({
         ...target(),
         isTemporary,
-        onRejected: (error) => toast.error(errorMessage(error)),
+        onRejected: (error) => showError(error),
       })
     )
     queue = created

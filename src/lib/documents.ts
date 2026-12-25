@@ -1,9 +1,11 @@
 import type { Block, PartialBlock } from "@blocknote/core"
 import { ClientResponseError } from "@wekanz/baseforge"
-import { AutoSaver, type Stored } from "./auto-saver"
+import { AutoSaver } from "./auto-saver"
 import { bf, fetchPrivateFile, onUserChange, saveVersioned } from "./baseforge"
 import { blocksToText } from "./block-text"
 import { FILE_SCHEME, isBlank } from "./blocks"
+import { inBrowser } from "./device"
+import { findOrphanedDraft, removeDraft, writeDraft } from "./drafts"
 import { recordIfDue, recordVersion, type SavedContent } from "./history"
 
 export type Blocks = PartialBlock[] | Block[]
@@ -50,72 +52,27 @@ export async function saveEverything() {
 }
 
 // ── Cadangan di perangkat ────────────────────────────────────────────────────
-// Ditulis saat server tidak bisa dihubungi, supaya menutup tab tidak
-// menghilangkan tulisan. Dipulihkan saat halamannya dibuka lagi.
 
-// Tiap tab punya cadangan sendiri. Kuncinya dipegang selama tab hidup, sehingga
-// tab lain tidak mengambil tulisan yang masih dikerjakan di sini.
-
-const TAB_ID = crypto.randomUUID()
-const tabLock = (tab: string) => `ws-tab:${tab}`
-void navigator.locks.request(tabLock(TAB_ID), () => new Promise(() => {}))
-
-const draftPrefix = (user: string, page: string) => `ws-draft:${user}:${page}:`
-const draftKey = (user: string, page: string) =>
-  draftPrefix(user, page) + TAB_ID
-
-function writeDraft(user: string, page: string, saver: AutoSaver<Blocks>) {
+function keepDraft(user: string, page: string, saver: AutoSaver<Blocks>) {
   if (!saver.draft) return
-  const draft: Stored<Blocks> = { value: saver.draft, version: saver.version }
-  try {
-    localStorage.setItem(draftKey(user, page), JSON.stringify(draft))
-  } catch {
-    // Penyimpanan penuh: peringatan saat menutup tab tetap melindungi.
-  }
+  writeDraft(user, page, { value: saver.draft, version: saver.version })
 }
-
-/** Cadangan yang ditinggalkan tab yang sudah tertutup atau dimuat ulang. */
-async function findOrphanedDraft(user: string, page: string) {
-  const prefix = draftPrefix(user, page)
-  const keys = Object.keys(localStorage).filter((k) => k.startsWith(prefix))
-  for (const key of keys) {
-    const closed = await navigator.locks.request(
-      tabLock(key.slice(prefix.length)),
-      { ifAvailable: true },
-      (lock) => lock !== null
-    )
-    if (!closed) continue
-    try {
-      const draft = JSON.parse(localStorage.getItem(key)!) as Stored<Blocks>
-      if (draft) return { key, ...draft }
-    } catch {
-      localStorage.removeItem(key)
-    }
-  }
-  return null
-}
-
-/** Buang semua cadangan milik `user` di perangkat ini. */
-export function clearDrafts(user: string) {
-  Object.keys(localStorage)
-    .filter((key) => key.startsWith(`ws-draft:${user}:`))
-    .forEach((key) => localStorage.removeItem(key))
-}
-
 const writeAllDrafts = (user: string) =>
-  documents.forEach((saver, page) => writeDraft(user, page, saver))
+  documents.forEach((saver, page) => keepDraft(user, page, saver))
 
-window.addEventListener("beforeunload", (event) => {
-  if (!hasUnsaved()) return
-  writeAllDrafts(userId())
-  void flushAll()
-  event.preventDefault()
-})
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "hidden" || !hasUnsaved()) return
-  writeAllDrafts(userId())
-  void flushAll()
-})
+if (inBrowser) {
+  window.addEventListener("beforeunload", (event) => {
+    if (!hasUnsaved()) return
+    writeAllDrafts(userId())
+    void flushAll()
+    event.preventDefault()
+  })
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden" || !hasUnsaved()) return
+    writeAllDrafts(userId())
+    void flushAll()
+  })
+}
 
 // Simpanan milik pengguna sebelumnya tidak boleh dikirim dengan akun lain.
 onUserChange((previousId) => {
@@ -253,14 +210,14 @@ async function open(page: string): Promise<OpenedDocument> {
   documents.set(page, saver)
   saver.subscribe(() => {
     if (saver.status === "saved") {
-      localStorage.removeItem(draftKey(user, page))
+      removeDraft(user, page)
     } else if (saver.status === "error" || saver.status === "conflict") {
-      writeDraft(user, page, saver)
+      keepDraft(user, page, saver)
     }
   })
   if (!restore) return { saver, blocks: stored.value }
   saver.change(draft.value)
-  writeDraft(user, page, saver)
+  keepDraft(user, page, saver)
   localStorage.removeItem(draft.key)
   return { saver, blocks: draft.value }
 }
@@ -300,7 +257,7 @@ function closeDocument(page: string, saver: AutoSaver<Blocks>) {
 /** Buang perubahan lokal; pembukaan berikutnya memuat versi server. */
 export function discardDocument(page: string, saver: AutoSaver<Blocks>) {
   closeDocument(page, saver)
-  localStorage.removeItem(draftKey(userId(), page))
+  removeDraft(userId(), page)
 }
 
 /** Timpa versi terbaru di server, setelah mencatatnya di riwayat. */

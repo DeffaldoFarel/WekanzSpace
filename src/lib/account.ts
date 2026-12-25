@@ -1,6 +1,6 @@
 import { ClientResponseError } from "@wekanz/baseforge"
 import { bf, inTransactions } from "./baseforge"
-import { clearDrafts } from "./documents"
+import { clearDrafts } from "./drafts"
 import { fetchAllPages } from "./pages"
 
 /**

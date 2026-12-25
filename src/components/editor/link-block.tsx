@@ -422,6 +422,7 @@ export const bookmarkBlock = createReactBlockSpec(
       const editable = useEditable(editor)
       const { loaded, ...props } = block.props
       const { id } = block
+      const given = props.title
       // Isi yang ditempel dari luar bisa membawa alamat apa saja.
       const url = linkOf(props.url) ?? ""
       const { data, isFetching } = useQuery({
@@ -430,7 +431,11 @@ export const bookmarkBlock = createReactBlockSpec(
       })
       useEffect(() => {
         if (loaded || data === undefined || !editable) return
-        const { title, description, image, icon } = data ?? NO_PREVIEW
+        // Judul yang sudah ada tidak hilang hanya karena situsnya tidak terbaca.
+        const { title, description, image, icon } = data ?? {
+          ...NO_PREVIEW,
+          title: given,
+        }
         editor.transact((transaction) => {
           // Mengurungkan tidak berhenti di kartu yang belum terisi.
           transaction.setMeta("addToHistory", false)
@@ -439,7 +444,7 @@ export const bookmarkBlock = createReactBlockSpec(
             props: { title, description, image, icon, loaded: true },
           })
         })
-      }, [data, loaded, editable, editor, id])
+      }, [data, loaded, editable, editor, id, given])
 
       return (
         <div {...island} className={frameClass}>

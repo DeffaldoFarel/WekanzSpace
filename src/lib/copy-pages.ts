@@ -1,6 +1,5 @@
 import type { BatchRequest } from "@wekanz/baseforge"
-import { toast } from "sonner"
-import { bf, errorMessage, inTransactions } from "./baseforge"
+import { bf, showError, inTransactions } from "./baseforge"
 import { PAGE_LINK, fileRefs, isBlank, rewriteBlocks } from "./blocks"
 import { copyFile, copyFileRefs } from "./copy-files"
 import { isCoverFile } from "./covers"
@@ -84,7 +83,7 @@ export async function createCopy(source: Page, blocks: Blocks) {
     void queryClient.invalidateQueries({ queryKey: ["pages"] })
     return page
   } catch (error) {
-    toast.error(errorMessage(error))
+    showError(error)
     void deletePage(page.id)
     return null
   }

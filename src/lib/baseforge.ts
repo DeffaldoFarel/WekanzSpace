@@ -7,6 +7,7 @@ import {
   type BatchRequest,
 } from "@wekanz/baseforge"
 import { ConflictError } from "./auto-saver"
+import { device } from "./device"
 
 /** Menjalankan simpanan ber-versi; versi usang menjadi ConflictError. */
 export async function saveVersioned<T>(save: () => Promise<T>): Promise<T> {
@@ -27,10 +28,21 @@ export async function saveVersioned<T>(save: () => Promise<T>): Promise<T> {
 const store = new LocalStorageAuthStore("wekanzspace_auth")
 
 export const bf = new BaseForge({
-  baseUrl: import.meta.env.VITE_BASEFORGE_URL,
-  projectId: import.meta.env.VITE_BASEFORGE_PROJECT,
+  baseUrl: import.meta.env?.VITE_BASEFORGE_URL,
+  projectId: import.meta.env?.VITE_BASEFORGE_PROJECT,
   authStore: store,
 })
+
+/** Masuk sebagai pemilik sebuah kunci API pribadi, di luar browser. */
+export function connect(server: {
+  baseUrl: string
+  projectId: string
+  key: string
+}): Promise<AuthUser> {
+  bf.baseUrl = server.baseUrl
+  bf.setProject(server.projectId)
+  return bf.auth.useApiKey(server.key)
+}
 
 export async function signOut() {
   // Bila server tak terjangkau, SDK tetap menghapus sesi di perangkat ini.
@@ -120,3 +132,6 @@ export function errorMessage(error: unknown): string {
       error.message.replace(/^requests\[\d+\]: /, "")
     : "Something went wrong."
 }
+
+export const showError = (error: unknown) =>
+  device.showError(errorMessage(error))

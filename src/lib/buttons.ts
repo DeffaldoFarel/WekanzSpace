@@ -9,6 +9,7 @@ import {
   type Control,
 } from "./controls"
 import { isStepReady, type PageButton } from "./button-steps"
+import { device } from "./device"
 import { duplicatePage } from "./copy-pages"
 import {
   cachedDatabases,
@@ -407,7 +408,7 @@ async function openLink(place: Place, step: StepOf<"open">) {
         : "There’s no link to open."
     )
   }
-  window.open(url, "_blank", "noopener")
+  device.openLink(url)
   return {}
 }
 
@@ -418,7 +419,7 @@ async function copy(place: Place, { content }: StepOf<"copy">) {
     text = read(text, "the copied text")
   }
   if (!text) throw new Error("There’s nothing to copy.")
-  await navigator.clipboard.writeText(text)
+  await device.copyText(text)
   return { message: "Copied to clipboard." }
 }
 

@@ -1,7 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
-import { toast } from "sonner"
-import { bf, errorMessage } from "./baseforge"
+import { bf, showError } from "./baseforge"
 import { queryClient } from "./pages"
 
 const favorites = () => bf.collection("favorites")
@@ -42,7 +41,7 @@ export async function setFavorite(page: string, favorite: boolean) {
       error instanceof ClientResponseError &&
       (favorite ? error.code === "DOCUMENT_ID_TAKEN" : error.status === 404)
     if (done) return
-    toast.error(errorMessage(error))
+    showError(error)
     void queryClient.invalidateQueries({ queryKey })
   }
 }

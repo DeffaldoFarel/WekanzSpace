@@ -1,7 +1,6 @@
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
-import { toast } from "sonner"
-import { bf, errorMessage, onUserChange, saveVersioned } from "./baseforge"
+import { bf, showError, onUserChange, saveVersioned } from "./baseforge"
 import { onBeforeOpen } from "./documents"
 import { edit, finish, pendingValue } from "./edits"
 import { isInTrash, lastPosition, type Page } from "./page-tree"
@@ -101,7 +100,7 @@ export async function updatePage(id: string, patch: Partial<Page>) {
     patchCachedPage(id, { ...patch, updated })
     return true
   } catch (error) {
-    toast.error(errorMessage(error))
+    showError(error)
     void refreshPages()
     return false
   }
@@ -217,7 +216,7 @@ export async function createPage(
     setPages((pages) => [...pages.filter((p) => p.id !== page.id), page])
     return page
   } catch (error) {
-    toast.error(errorMessage(error))
+    showError(error)
     return null
   }
 }
@@ -248,7 +247,7 @@ export async function deletePage(id: string) {
     await collection().delete(id)
     setPages((pages) => pages.filter((p) => p.id !== id))
   } catch (error) {
-    toast.error(errorMessage(error))
+    showError(error)
   }
   // Sub-halamannya ikut terhapus di server.
   await refreshPages()

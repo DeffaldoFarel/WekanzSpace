@@ -17,10 +17,10 @@ Agen bekerja pada data yang sama dengan aplikasinya, dan jawabannya sama dengan 
 | Bagian | Keadaan |
 | --- | --- |
 | Tabel, rumus, ringkasan, pivot, grafik, dan pembaca blok | ✅ Sudah dicoba: termuat di Node tanpa browser, jadi bisa dipakai ulang apa adanya |
-| Simpan data, isi halaman, dan tombol (`databases.ts`, `documents.ts`, `buttons.ts`) | 🟡 Masih terikat ke browser, perlu dipisah |
-| Isi halaman ke Markdown dan sebaliknya | 🟡 Butuh DOM. Ada `@blocknote/server-util` (MPL-2.0), tetapi blok buatan sendiri perlu diajarkan |
+| Simpan data, isi halaman, dan tombol (`databases.ts`, `documents.ts`, `buttons.ts`) | ✅ Berjalan di Node dengan kunci API pribadi, dan diuji di `e2e/headless.spec.ts` |
+| Isi halaman ke Markdown dan sebaliknya | ✅ Pengubah buatan sendiri tanpa DOM: `markdown-text.ts`, `markdown-page.ts`, dan `markdown-merge.ts` |
 | Server MCP dashboard lama | ✅ Halaman login, izin, cabut akses, pembatas laju, dan antrean tulis bisa dicontoh |
-| Kunci API BaseForge | 🟡 Melewati semua aturan akses, dan dibatasi 300 permintaan per menit |
+| Kunci API BaseForge | 🟡 Kunci pribadi sudah dibuat dan diuji di komputer ini, belum dipasang di VPS |
 
 ## Keputusan rancangan
 
@@ -33,19 +33,43 @@ Agen bekerja pada data yang sama dengan aplikasinya, dan jawabannya sama dengan 
 7. **Kunci dihormati.** Halaman dan tabel yang dikunci tidak bisa diubah agen, sama seperti di aplikasi.
 8. **Isi halaman adalah data, bukan perintah.** Ini ditegaskan di petunjuk server, supaya tulisan di sebuah halaman tidak bisa menyuruh agen.
 9. **Tanpa sesi.** Versi MCP 2026-07-28 menghapus sesi, dan rancangan tanpa sesi juga cocok dengan versi sebelumnya.
+10. **Satu proses per pengguna.** Kode aplikasi menyimpan data satu akun di memori, jadi tiap pengguna mendapat prosesnya sendiri. Data antarakun tidak bisa tercampur, dan "hari ini" mengikuti zona waktu pemiliknya.
 
 ## Tahapan
 
 Tiap tahap bisa langsung dipakai begitu selesai.
 
-### 1. Fondasi (ukuran: sedang)
+### 1. Fondasi ✅
 
 - Memisahkan bagian simpan data dari browser, tanpa mengubah perilaku aplikasi.
 - Mengubah isi halaman ke Markdown dan sebaliknya, termasuk blok buatan sendiri: tabel, tab, sorotan, rumus, tombol, dan kolom.
 - Menambah kunci API atas nama pengguna di BaseForge, beserta ujiannya.
-- Memilih pustaka: `@modelcontextprotocol/server` 2.x atau `sdk` 1.x yang dipakai dashboard lama, setelah keduanya dicoba dengan Claude.
+- Memilih pustaka: **`@modelcontextprotocol/server` 2.x**.
 
 Selesai bila: semua ujian aplikasi tetap lolos, dan halaman yang diubah ke Markdown lalu dikembalikan tidak kehilangan apa pun.
+
+**Kenapa pustaka 2.x.** Dua server kecil dengan alat yang sama dibuat dengan kedua pustaka, lalu disambungkan dari Claude Code 2.1.351.
+
+| | `sdk` 1.32 | `server` 2.6 |
+| --- | --- | --- |
+| Protokol yang dipakai Claude Code | 2025-11-25, setelah versi baru ditolak | 2026-07-28 |
+| Permintaan sampai daftar alat terbaca | 5 | 2 |
+| Klien resmi versi lama dan baru | ✅ | ✅ |
+
+Yang belum dicoba: model Claude memanggil alatnya sendiri, karena `claude` di komputer ini belum login. Pemanggilannya sudah diuji dengan klien resmi, dan akan dicoba langsung di tahap 2.
+
+**Bentuk Markdown-nya.** Tiap baris adalah satu blok, isi di dalam blok menjorok satu tab, dan warna ditulis di ujung baris. Markdown biasa buatan agen juga diterima.
+
+```markdown
+## Rencana {color="blue"}
+<callout icon="💡">
+	Bayar sebelum <date value="2026-12-31"/>
+</callout>
+<database table="…" title="Tagihan"/>
+<button label="Bayar" id="…"/>
+```
+
+Isi tombol dan halaman ringkasan tidak ditulis di sini, dan dikenali lagi dari ID-nya. Blok yang tidak diubah agen dipakai apa adanya, jadi ID-nya tetap.
 
 ### 2. Membaca, di komputer sendiri (ukuran: sedang)
 
@@ -114,7 +138,7 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 
 ## Yang dibutuhkan dari pemilik
 
-- **Tahap 1:** izin mengubah BaseForge, lalu memasang versi barunya di VPS.
+- **Tahap 2:** memasang versi baru BaseForge di VPS, karena kunci pribadi belum ada di sana.
 - **Tahap 4:** satu alamat baru yang mengarah ke VPS, dan izin memasang server MCP di sana.
 - **Tahap 4:** kata sandi akun yang kuat, karena akunnya jadi bisa dibuka dari luar lewat agen.
 
