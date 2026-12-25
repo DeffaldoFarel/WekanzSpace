@@ -1,0 +1,130 @@
+import { expect, type Page } from "@playwright/test"
+import {
+  addColumn,
+  addRow,
+  addView,
+  cell,
+  createTable,
+  expectSaved,
+  fill,
+  openOption,
+  panel,
+  signIn,
+  test,
+} from "./helpers"
+
+const rowNames = (page: Page) =>
+  page.locator("tbody td[data-name] button[aria-label^='Name,']")
+const item = (page: Page, name: string) =>
+  page.getByRole("menuitem", { name: new RegExp(`^${name}`) })
+
+test("klik kanan di sel: sisipkan, salin, kosongkan, dan saring", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await signIn(page)
+  await createTable(page, "Belanja")
+  await addColumn(page, "Text", "Toko")
+  for (const [name, shop] of [
+    ["Beras", "Pasar"],
+    ["Gula", "Warung"],
+    ["Teh", "Pasar"],
+  ]) {
+    await addRow(page, name)
+    await fill(page, "Toko", name, shop)
+  }
+  const menu = async (column: string, row: string, name: string) => {
+    await expect(page.getByRole("menu")).toHaveCount(0)
+    await cell(page, column, row).click({ button: "right" })
+    await item(page, name).click()
+  }
+
+  // Baris barunya tepat di sebelahnya, dan namanya langsung diketik.
+  await menu("Name", "Gula", "Insert above")
+  await page.keyboard.type("Garam")
+  await page.keyboard.press("Enter")
+  await expect(rowNames(page)).toHaveText(["Beras", "Garam", "Gula", "Teh"])
+  await menu("Toko", "Gula", "Insert below")
+  await page.keyboard.type("Kopi")
+  await page.keyboard.press("Enter")
+  const order = ["Beras", "Garam", "Gula", "Kopi", "Teh"]
+  await expect(rowNames(page)).toHaveText(order)
+
+  await menu("Toko", "Gula", "Copy cell")
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("Warung")
+  await menu("Toko", "Gula", "Clear cell")
+  await expect(cell(page, "Toko", "Gula")).toHaveText("")
+  // Sel yang sudah kosong tidak punya isi untuk dihapus.
+  await cell(page, "Toko", "Gula").click({ button: "right" })
+  await expect(item(page, "Copy cell")).toBeVisible()
+  await expect(item(page, "Clear cell")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  // Di dalam blok pilihan, menunya berlaku untuk seluruh bloknya.
+  await cell(page, "Toko", "Beras").click()
+  await page.keyboard.press("Shift+ArrowDown")
+  await page.keyboard.press("Shift+ArrowDown")
+  await cell(page, "Toko", "Garam").click({ button: "right" })
+  await expect(item(page, "Copy 3 cells")).toBeVisible()
+  await expect(item(page, "Filter by this value")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  await menu("Toko", "Teh", "Filter by this value")
+  await expect(rowNames(page)).toHaveText(["Beras", "Teh"])
+  await expectSaved(page)
+  await page.reload()
+  await expect(rowNames(page)).toHaveText(["Beras", "Teh"])
+  await page.getByRole("button", { name: /^Filter/ }).click()
+  await page.getByRole("button", { name: "Remove Toko filter" }).click()
+  await page.keyboard.press("Escape")
+  await expect(rowNames(page)).toHaveText(order)
+
+  // Tabel yang diurutkan menentukan sendiri letak barisnya.
+  await page.getByRole("button", { name: "Name column" }).click()
+  await page.getByRole("button", { name: "Sort ascending" }).click()
+  await cell(page, "Name", "Teh").click({ button: "right" })
+  await expect(item(page, "Duplicate")).toBeVisible()
+  await expect(item(page, "Insert above")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  // Menu yang sama ada di tampilan lain.
+  await addView(page, "Board")
+  await page.getByRole("link", { name: /^Teh/ }).click({ button: "right" })
+  await item(page, "In progress").click()
+  await expect(
+    page.getByRole("region", { name: "In progress" }).getByRole("link")
+  ).toHaveText([/^Teh/])
+  await addView(page, "Gallery")
+  await page.getByRole("link", { name: /^Teh/ }).click({ button: "right" })
+  await item(page, "Open in side peek").click()
+  await expect(panel(page)).toBeVisible()
+})
+
+test("menu baris ikut kelompoknya, dan tertutup di tabel yang dikunci", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Tugas")
+  await addRow(page, "Satu")
+  await cell(page, "Status", "Satu").dblclick()
+  await page.getByRole("option", { name: "Done" }).click()
+  await openOption(page, "Group and sub-items")
+  await page.getByRole("combobox", { name: "Group by" }).selectOption("Status")
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Move Satu" }).click()
+  await item(page, "Insert below").click()
+  await page.keyboard.type("Dua")
+  await page.keyboard.press("Enter")
+  await expect(cell(page, "Status", "Dua")).toHaveText("Done")
+
+  await openOption(page, "Lock table")
+  await page.getByRole("button", { name: /^Everything/ }).click()
+  await page.keyboard.press("Escape")
+  // Selnya ditandai mati, jadi Playwright tidak mau menunggunya.
+  await cell(page, "Name", "Satu").click({ button: "right", force: true })
+  await expect(page.getByRole("menu")).toHaveCount(0)
+})

@@ -166,11 +166,15 @@ export function DatabaseView({
       ...current,
       ids: new Set([...current.ids, ...ids]),
     }))
-  const addRow = async (template?: Page, values: Values = {}) => {
+  const addRow = async (
+    template?: Page,
+    values: Values = {},
+    position?: string
+  ) => {
     if (adding) return
     if (!template && view.type === "table") {
       // Ketikan pertama tidak boleh hilang karena menunggu server.
-      const id = startRow(database.id, { ...defaults, ...values })
+      const id = startRow(database.id, { ...defaults, ...values }, position)
       keepShown(id)
       return setNaming(id)
     }
@@ -338,7 +342,9 @@ export function DatabaseView({
             naming={naming}
             onNamed={onNamed}
             adding={adding}
-            onAdd={(values) => void addRow(undefined, values)}
+            onAdd={(values, position) =>
+              void addRow(undefined, values, position)
+            }
             onCreate={async (added) => {
               const ids = await createRows(
                 database.id,

@@ -708,8 +708,13 @@ export async function createRow(database: string, values: Values, title = "") {
 }
 
 /** Baris kosong yang langsung bisa diisi, tanpa menunggu server. */
-export function startRow(database: string, values: Values): string {
-  const id = startPage(database)
+export function startRow(
+  database: string,
+  values: Values,
+  /** Kosong berarti di paling bawah. */
+  position?: string
+): string {
+  const id = startPage(database, position)
   const all = withInitial(database, values, newRow(database, id))
   if (Object.keys(all).length > 0) setValues(database, id, all)
   return id

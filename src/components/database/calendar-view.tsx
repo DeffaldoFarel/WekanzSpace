@@ -25,6 +25,7 @@ import { gentleScroll, useDragSensors } from "@/lib/drag"
 import { getValue, type Column, type Row, type Values } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { QuickAdd, RowTitle, rowName } from "./cards"
+import { useRowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 const PER_DAY = 4
@@ -314,14 +315,17 @@ const Entry = memo(function Entry({
     id: `${row.page.id}@${day}`,
     disabled: useTableLock().rows,
   })
+  const { onContextMenu, menu } = useRowMenu(row)
   const name = rowName(row)
   return (
     <li
-      ref={setNodeRef}
-      {...listeners}
+      onContextMenu={onContextMenu}
       className={cn("max-w-full min-w-0", isDragging && "opacity-40")}
     >
+      {menu}
       <RowLink
+        ref={setNodeRef}
+        {...listeners}
         id={row.page.id}
         title={name}
         className="block truncate border bg-background px-1.5 py-0.5 text-xs outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring"

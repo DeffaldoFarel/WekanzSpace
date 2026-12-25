@@ -9,12 +9,14 @@ import {
   convertColumn,
   defaultDatabase,
   formatValue,
+  getValue,
   groupRows,
   hideColumn,
   insertColumn,
   linkTarget,
   lockTable,
   missingColumn,
+  narrowView,
   newView,
   plainValue,
   placeColumn,
@@ -25,6 +27,7 @@ import {
   retypeView,
   searchRows,
   sharedValue,
+  valueFilters,
   valuesFromFilters,
   viewColumn,
   visibleColumns,
@@ -122,6 +125,27 @@ describe("filter", () => {
     ])
     expect(names(both)).toEqual(["teh 10"])
     expect(names(both, new Set(["Kopi"]))).toEqual(["Kopi", "teh 10"])
+  })
+
+  test("menyaring menurut isi sebuah sel, tanpa melonggarkan syarat lain", () => {
+    const like = (title: string, id: string, from = view()) => {
+      const column = columns.find((c) => c.id === id)!
+      const source = rows.find((r) => r.page.id === title)!
+      const filters = valueFilters(column, getValue(source, column))
+      return names({ ...from, ...narrowView(from, filters) })
+    }
+    expect(like("Kopi", "status")).toEqual(["Kopi"])
+    expect(like("Teh 9", "status")).toEqual(["Teh 9"])
+    expect(like("Kopi", "tgl")).toEqual(["Kopi"])
+    expect(like("teh 10", "lunas")).toEqual(["teh 10", "Teh 9"])
+    const any = {
+      ...view([
+        { column: "harga", operator: "is", value: 5000 },
+        { column: "title", operator: "contains", value: "kopi" },
+      ]),
+      match: "any" as const,
+    }
+    expect(like("Kopi", "lunas", any)).toEqual(["Kopi"])
   })
 
   test("baris baru mewarisi nilai filter", () => {

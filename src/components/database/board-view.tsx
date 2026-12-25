@@ -8,17 +8,13 @@ import {
   type CollisionDetection,
   type DragMoveEvent,
 } from "@dnd-kit/core"
-import { EllipsisIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { EllipsisIcon, PlusIcon } from "lucide-react"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { setValue, updateDatabase } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
@@ -37,8 +33,9 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { tintColors } from "./cell-class"
-import { CardValues, QuickAdd, RowTitle, rowName, trashRow } from "./cards"
+import { CardValues, QuickAdd, RowTitle, rowName } from "./cards"
 import { OptionTag } from "./option-tag"
+import { useRowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
@@ -332,9 +329,33 @@ const Card = memo(function Card({
   const current = column.options?.find((o) => o.id === row.values[column.id])
   const moveTo = (option: string | null) =>
     setValue(databaseId, row.page.id, column.id, option)
+  const { onContextMenu, menu, button } = useRowMenu(row, {
+    children: (
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Move to</DropdownMenuLabel>
+        {(column.options ?? [])
+          .filter((option) => option !== current)
+          .map((option) => (
+            <DropdownMenuItem key={option.id} onClick={() => moveTo(option.id)}>
+              <OptionTag option={option} />
+            </DropdownMenuItem>
+          ))}
+        {current && (
+          <DropdownMenuItem onClick={() => moveTo(null)}>
+            No {column.name || "group"}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuGroup>
+    ),
+  })
   return (
     // Jaraknya bagian dari kartu, supaya tidak ada celah saat menjatuhkan.
-    <li ref={setDropRef} className="group/card relative pt-2">
+    <li
+      ref={setDropRef}
+      onContextMenu={onContextMenu}
+      className="group/card relative pt-2"
+    >
+      {menu}
       {line && <DropLine />}
       <div
         ref={setNodeRef}
@@ -355,47 +376,15 @@ const Card = memo(function Card({
           <CardValues row={row} columns={shownColumns} />
         </RowLink>
         {!locked && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`${name} menu`}
-                  className="absolute top-1.5 right-1.5 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
-                />
-              }
-            >
-              <EllipsisIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Move to</DropdownMenuLabel>
-                {(column.options ?? [])
-                  .filter((option) => option !== current)
-                  .map((option) => (
-                    <DropdownMenuItem
-                      key={option.id}
-                      onClick={() => moveTo(option.id)}
-                    >
-                      <OptionTag option={option} />
-                    </DropdownMenuItem>
-                  ))}
-                {current && (
-                  <DropdownMenuItem onClick={() => moveTo(null)}>
-                    No {column.name || "group"}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => void trashRow(row.page)}
-              >
-                <Trash2Icon /> Move to Trash
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`${name} menu`}
+            className="absolute top-1.5 right-1.5 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+            {...button}
+          >
+            <EllipsisIcon />
+          </Button>
         )}
       </div>
     </li>

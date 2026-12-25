@@ -742,6 +742,33 @@ export function newFilter(column: Column): Filter {
   }
 }
 
+/** Syarat supaya yang tampil hanya baris yang isi kolomnya sama. */
+export function valueFilters(column: Column, value: Value): Filter[] {
+  const type = valueType(column)
+  const make = (operator: Operator, value: Filter["value"] = null): Filter => ({
+    ...newFilter(column),
+    operator,
+    value,
+  })
+  if (type === "checkbox") return [make("is", value === true)]
+  if (value === null) return [make("empty")]
+  if (type === "file") return [make("notEmpty")]
+  if (Array.isArray(value)) return value.map((one) => make("contains", one))
+  if (type === "date") {
+    return [make("is", dayOf(parseRange(value)!.start))]
+  }
+  return [make("is", value)]
+}
+
+/** Persempit sebuah tampilan; syaratnya yang sudah ada tetap berlaku. */
+export const narrowView = (
+  { filters, match = "all" }: View,
+  added: Filter[]
+): Pick<View, "filters" | "match"> =>
+  match === "any" && filters.length > 1
+    ? { match: "all", filters: [{ id: newId(), match, filters }, ...added] }
+    : { match: "all", filters: [...filters, ...added] }
+
 export const formulaFilter = (formula: string): Filter => ({
   id: newId(),
   column: "",

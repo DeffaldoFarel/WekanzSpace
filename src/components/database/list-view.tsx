@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from "react"
+import { memo, useState } from "react"
 import { EllipsisIcon } from "lucide-react"
 import { PageIcon } from "@/components/page-icon"
 import { CoverImage } from "@/components/page-look"
@@ -18,7 +18,7 @@ import {
   useRowDrag,
   useRowDrop,
 } from "./row-drag"
-import { RowMenu } from "./row-menu"
+import { useRowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
@@ -86,43 +86,19 @@ export function ListView({
   )
 }
 
-/** Menu kartu galeri, yang tidak punya pegangan. */
-function TileMenu({ row }: { row: Row }) {
-  const [open, setOpen] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  if (useTableLock().rows) return null
-  return (
-    <>
-      <Button
-        ref={button}
-        variant="outline"
-        size="icon-xs"
-        aria-label={`Actions for ${rowName(row)}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Row actions"
-        className="absolute top-1.5 right-1.5 bg-background opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 dark:bg-background pointer-coarse:opacity-100"
-        onClick={() => setOpen(true)}
-      >
-        <EllipsisIcon />
-      </Button>
-      {open && (
-        <RowMenu row={row} anchor={button} onClose={() => setOpen(false)} />
-      )}
-    </>
-  )
-}
-
 type ItemProps = { row: Row; columns: Column[]; tint?: OptionColor }
 
 const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
+  const { onContextMenu, menu } = useRowMenu(row)
   const { setDropRef, side, isDragging } = useRowDrop(row.page.id)
   return (
     <li
       ref={setDropRef}
+      onContextMenu={onContextMenu}
       data-tinted={tint}
       className={cn("group/row relative", isDragging && "opacity-40")}
     >
+      {menu}
       <RowDropLine side={side} />
       <RowGrip row={row} className="absolute inset-y-0 -left-5" />
       <RowLink
@@ -153,14 +129,18 @@ const Tile = memo(function Tile({
 }) {
   const { setDropRef, side, isDragging } = useRowDrop(row.page.id)
   const { setDragRef, listeners } = useRowDrag(row.page.id)
+  const { onContextMenu, menu, button } = useRowMenu(row)
+  const locked = useTableLock().rows
   const { icon } = row.page
   const cover = coverOf(row, columns)
   return (
     <li
       ref={setDropRef}
+      onContextMenu={onContextMenu}
       data-tinted={tint}
       className={cn("group/row relative", isDragging && "opacity-40")}
     >
+      {menu}
       {side && (
         <div
           className={cn(
@@ -190,7 +170,18 @@ const Tile = memo(function Tile({
           <CardValues row={row} columns={shownColumns(columns)} />
         </span>
       </RowLink>
-      <TileMenu row={row} />
+      {!locked && (
+        <Button
+          variant="outline"
+          size="icon-xs"
+          aria-label={`Actions for ${rowName(row)}`}
+          title="Row actions"
+          className="absolute top-1.5 right-1.5 bg-background opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 dark:bg-background pointer-coarse:opacity-100"
+          {...button}
+        >
+          <EllipsisIcon />
+        </Button>
+      )}
     </li>
   )
 })

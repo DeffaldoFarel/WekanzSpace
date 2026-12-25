@@ -45,6 +45,7 @@ import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
 import { QuickAdd, RowTitle, rowName } from "./cards"
 import { optionColors } from "./cell-class"
+import { useRowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
@@ -423,6 +424,7 @@ const TimelineRow = memo(
   function TimelineRow(props: RowProps) {
     const { databaseId, row, column, start, end, now, onShow } = props
     const locked = useTableLock().rows
+    const { onContextMenu, menu } = useRowMenu(row)
     const name = rowName(row)
     const stored = getValue(row, column)
     const value =
@@ -436,11 +438,13 @@ const TimelineRow = memo(
     return (
       <li
         data-timeline-row={row.page.id}
+        onContextMenu={onContextMenu}
         className={cn(
           "flex h-9 border-b text-sm hover:bg-muted/40",
           props.target && "bg-muted"
         )}
       >
+        {menu}
         <div className={nameClass}>
           <RowLink
             id={row.page.id}

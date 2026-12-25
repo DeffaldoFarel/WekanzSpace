@@ -20,7 +20,7 @@ import {
 } from "@/lib/groups"
 import { moveInGrid } from "@/lib/grid"
 import { renamePage } from "@/lib/pages"
-import type { Page } from "@/lib/page-tree"
+import { resolveDrop, type Page } from "@/lib/page-tree"
 import { useOpenedRow } from "@/lib/row-panel"
 import {
   addOption,
@@ -29,9 +29,11 @@ import {
   getValue,
   isStored,
   loadLimit,
+  narrowView,
   placeColumn,
   sameValue,
   showsPart,
+  valueFilters,
   valueType,
   type Column,
   type ColumnType,
@@ -51,7 +53,8 @@ import { OptionTag } from "./option-tag"
 import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
-import { useCellRange, type RowPick } from "./use-cell-range"
+import { RowMenu, isTouch, pointOf, type Point } from "./row-menu"
+import { isTyping, spotOf, useCellRange, type RowPick } from "./use-cell-range"
 import { useTableLock } from "./table-lock"
 import {
   RowDropLine,
@@ -147,7 +150,7 @@ export function TableView({
   onNamed: () => void
   /** Baris sebelumnya masih dibuat. */
   adding: boolean
-  onAdd: (values?: Values) => void
+  onAdd: (values?: Values, position?: string) => void
   /** Banyak baris sekaligus, misalnya dari tempelan. */
   onCreate: (rows: { title: string; values: Values }[]) => Promise<string[]>
 }) {
@@ -236,7 +239,71 @@ export function TableView({
     onNamed()
   }, [naming, onNamed, loaded])
 
+  /** Baris baru ikut induk dan kelompok baris di sebelahnya. */
+  const insertRow = (id: string, after: boolean) => {
+    const near = rows.find((row) => row.page.id === id)
+    const spot = resolveDrop(pages, "", id, after ? "after" : "before")
+    if (!near || !spot) return
+    const parent = nesting.parentOf(id)
+    onAdd(
+      {
+        ...groupValuesOf(near),
+        ...(nest && parent && { [nest]: [parent] }),
+      },
+      spot.position
+    )
+  }
+  const [menu, setMenu] = useState<{
+    row: Row
+    column?: Column
+    point: Point
+    from: HTMLElement | null
+  } | null>(null)
+  const openMenu = (event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target as Element
+    // Isi sel yang sedang terbuka ada di luar tabel, tetapi sampai ke sini.
+    if (!event.currentTarget.contains(target) || lock.rows) return
+    if (event.defaultPrevented || isTouch(event)) return
+    // Kotak isian dan tautan punya menu browsernya sendiri.
+    if (isTyping(target) || target.closest("a")) return
+    const id = target.closest<HTMLElement>("tr[data-row]")?.dataset.row
+    const row = loadedRows.find((r) => r.page.id === id)
+    if (!row) return
+    event.preventDefault()
+    const spot = spotOf(target)
+    setMenu({
+      row,
+      column: columns.find((c) => c.id === spot?.column),
+      point: pointOf(event),
+      from:
+        target.closest("td")?.querySelector<HTMLElement>("[data-cell]") ?? null,
+    })
+  }
+  const filterBy = ({ row, column }: { row: Row; column: Column }) =>
+    updateDatabase(
+      databaseId,
+      changeView(view.id, (current) =>
+        narrowView(current, valueFilters(column, getValue(row, column)))
+      )
+    )
+  const cellActions = () => {
+    if (!menu?.column || menu.column.type === "button") return
+    const { row, column } = menu
+    const actions = cells.actionsAt({ row: row.page.id, column: column.id })
+    if (!actions || actions.count > 1 || lock.setup || column.error) {
+      return actions
+    }
+    return { ...actions, filter: () => filterBy({ row, column }) }
+  }
+
   const last = visible.at(-1)
+  /** Isi kolom kelompoknya, supaya baris baru masuk ke kelompok yang sama. */
+  const groupValuesOf = (row: Row): Values =>
+    Object.fromEntries(
+      groupedBy
+        .filter(isStored)
+        .map((column) => [column.id, getValue(row, column)])
+    )
   const cells = useCellRange({
     databaseId,
     body,
@@ -252,11 +319,7 @@ export function TableView({
                 ? added.map((row) => ({
                     ...row,
                     values: {
-                      ...Object.fromEntries(
-                        groupedBy
-                          .filter(isStored)
-                          .map((column) => [column.id, getValue(last, column)])
-                      ),
+                      ...groupValuesOf(last),
                       ...row.values,
                     },
                   }))
@@ -346,6 +409,7 @@ export function TableView({
       rows={visible}
       sorted={view.sorts.length > 0 || lock.rows}
       onPlace={onPlace}
+      onInsert={selectable ? insertRow : undefined}
     >
       <div
         onKeyDown={(event) => {
@@ -473,6 +537,7 @@ export function TableView({
             <tbody
               ref={body}
               {...cells.handlers}
+              onContextMenu={openMenu}
               onKeyDown={(event) => {
                 cells.onKeyDown(event)
                 moveInGrid(event)
@@ -567,6 +632,23 @@ export function TableView({
             />
           </table>
         </div>
+        {menu && (
+          <RowMenu
+            row={menu.row}
+            anchor={menu.point}
+            focusBack={menu.from}
+            onClose={() => setMenu(null)}
+            onSelect={
+              selectable ? () => select(menu.row.page.id, true) : undefined
+            }
+            onInsert={
+              selectable && view.sorts.length === 0
+                ? (after) => insertRow(menu.row.page.id, after)
+                : undefined
+            }
+            cell={cellActions()}
+          />
+        )}
         {selected.length > 0 && (
           <RowSelection
             databaseId={databaseId}

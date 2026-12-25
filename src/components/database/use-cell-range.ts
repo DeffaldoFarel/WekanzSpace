@@ -27,6 +27,7 @@ import {
 import { keepOpened } from "@/lib/grid"
 import { plural } from "@/lib/utils"
 import { inTurns } from "./cards"
+import type { CellActions } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 type Spot = { row: string; column: string }
@@ -49,17 +50,31 @@ const MAX_ROWS = 5000
 /** Di atas ini penyimpanannya terasa, jadi diberi tanda. */
 const SLOW = 40
 
-const isTyping = (element: Element | null) =>
+export const isTyping = (element: Element | null) =>
   element !== null && element.matches("input[type=text]")
 const same = (a: Spot | null, b: Spot | null) =>
   a?.row === b?.row && a?.column === b?.column
 
-function spotOf(element: Element | null | undefined): Spot | null {
+export function spotOf(element: Element | null | undefined): Spot | null {
   const td = element?.closest<HTMLElement>("td[data-column]")
   const row = td?.closest<HTMLElement>("tr[data-row]")
   return td && row
     ? { row: row.dataset.row!, column: td.dataset.column! }
     : null
+}
+
+async function writeGrid(grid: Grid) {
+  const part = (type: string, text: string) => new Blob([text], { type })
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/plain": part("text/plain", gridText(grid)),
+        "text/html": part("text/html", gridHtml(grid)),
+      }),
+    ])
+  } catch {
+    toast.error("Your browser didn’t allow copying. Use Ctrl+C instead.")
+  }
 }
 
 const span = (a: number, b: number): Span => ({
@@ -139,6 +154,14 @@ export function useCellRange({
       pickTo: colored ? box.columns.to : -1,
       handle: fillable && index === box.rows.to ? box.columns.to : -1,
     }
+  }
+
+  /** Selnya termasuk blok yang sedang dipilih. */
+  const inside = (spot: Spot | null) => {
+    if (!spot || !box) return false
+    const [y, x] = [rowIndex(spot.row), columnIndex(spot.column)]
+    const within = (at: number, { from, to }: Span) => from <= at && at <= to
+    return within(y, box.rows) && within(x, box.columns)
   }
 
   const cellAt = ({ row, column }: Spot) =>
@@ -449,7 +472,26 @@ export function useCellRange({
   }
   /** Fokusnya tetap di sel awal selama bloknya diperluas. */
   const onMouseDown = (event: React.MouseEvent) => {
-    if (extending.current) event.preventDefault()
+    // Klik kanan di dalam blok membuka menu untuk seluruh bloknya.
+    const kept =
+      event.button === 2 && many && inside(spotOf(event.target as Element))
+    if (extending.current || kept) event.preventDefault()
+  }
+
+  /** Pilihan di menu klik kanan sebuah sel. */
+  const actionsAt = (spot: Spot): CellActions | undefined => {
+    const area =
+      many && inside(spot) ? box : boxOf({ anchor: spot, head: spot })
+    if (!area) return
+    const picked = [pick(rows, area.rows), pick(columns, area.columns)] as const
+    return {
+      count: picked[0].length * picked[1].length,
+      copy: () => void writeGrid(copyCells(...picked)),
+      clear:
+        locked || clearCells(...picked).length === 0
+          ? undefined
+          : () => clear(area, "Cleared"),
+    }
   }
 
   /**
@@ -539,6 +581,7 @@ export function useCellRange({
 
   return {
     pickOf,
+    actionsAt,
     /** Lebih dari satu sel terpilih, jadi tulisannya tidak ikut tersorot. */
     many: many || fillTo !== null,
     handlers: { onPointerDown, onMouseDown, onClickCapture, onFocus },

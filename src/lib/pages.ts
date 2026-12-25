@@ -182,19 +182,22 @@ export function renamePage(id: string, title: string) {
  * Halaman kosong yang langsung tampil dan bisa diisi, sementara pembuatannya di
  * server menyusul dan dicoba lagi bila koneksinya terputus.
  */
-export function startPage(parent: string): string {
+export function startPage(
+  parent: string,
+  position = lastPosition(cachedPages(), parent)
+): string {
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
   const page: Page = {
     id,
     title: "",
     parent,
-    position: lastPosition(cachedPages(), parent),
+    position,
     trashedAt: null,
     created: now,
     updated: now,
   }
-  const { title, position } = page
+  const { title } = page
   edit<Page | null>(
     newKey(id),
     () => ({

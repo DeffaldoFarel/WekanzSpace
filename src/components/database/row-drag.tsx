@@ -21,13 +21,15 @@ import { resolveDrop, type Page } from "@/lib/page-tree"
 import type { Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { RowTitle, rowName } from "./cards"
-import { RowMenu } from "./row-menu"
+import { useRowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
 export type Drop = { id: string; after: boolean }
 type RowOrder = {
   /** Null bila urutannya ditentukan oleh "Urutkan". */
   move: ((id: string, by: -1 | 1) => void) | null
+  /** Baris baru di atas atau di bawahnya. */
+  insert?: (id: string, after: boolean) => void
   dragged: string | null
   drop: Drop | null
 }
@@ -75,6 +77,7 @@ export function RowOrderArea({
   sorted,
   tiles = false,
   onPlace,
+  onInsert,
   children,
 }: {
   pages: Page[]
@@ -88,6 +91,7 @@ export function RowOrderArea({
    * kelompok sehingga urutannya tetap harus disimpan.
    */
   onPlace?: (id: string, drop: Drop) => { drop: Drop; moved: boolean } | null
+  onInsert?: RowOrder["insert"]
   children: React.ReactNode
 }) {
   const sensors = useDragSensors()
@@ -146,6 +150,7 @@ export function RowOrderArea({
         value={{
           drop,
           dragged: dragged?.page.id ?? null,
+          insert: sorted ? undefined : onInsert,
           move: sorted
             ? null
             : (id, by) => {
@@ -213,8 +218,12 @@ export function RowGrip({
   className?: string
 }) {
   const { setDragRef, listeners, move } = useRowDrag(row.page.id)
+  const { insert } = useContext(RowOrderContext)
   const button = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
+  const { menu, button: opener } = useRowMenu(row, {
+    onSelect,
+    onInsert: insert && ((after) => insert(row.page.id, after)),
+  })
   const locked = useTableLock().rows
   const { position } = row.page
   const refocus = useRef(false)
@@ -235,10 +244,8 @@ export function RowGrip({
         type="button"
         {...listeners}
         aria-label={`${move ? "Move" : "Actions for"} ${rowName(row)}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        {...opener}
         title={move ? "Drag to move, click for actions" : "Row actions"}
-        onClick={() => setOpen(true)}
         onKeyDown={(event) => {
           if (!move) return
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
@@ -254,14 +261,7 @@ export function RowGrip({
       >
         <GripVerticalIcon className="size-3.5" />
       </button>
-      {open && (
-        <RowMenu
-          row={row}
-          anchor={button}
-          onClose={() => setOpen(false)}
-          onSelect={onSelect}
-        />
-      )}
+      {menu}
     </>
   )
 }
