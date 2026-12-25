@@ -116,7 +116,7 @@ export function PageLook({ page, editable }: Props) {
                 <button
                   type="button"
                   aria-label={`Change icon ${page.icon}`}
-                  title="Change icon"
+                  data-tip="Change icon"
                   className="p-1 outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring"
                 />
               }

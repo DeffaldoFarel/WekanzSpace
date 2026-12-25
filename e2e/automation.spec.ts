@@ -225,6 +225,14 @@ test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {
   await expect(bell).toHaveText("Reminders2")
   await page.keyboard.press("Escape")
   await expect(page.getByLabel("Remind")).toHaveCount(0)
+  await bell.click()
+  const links = (group: string) =>
+    page.getByRole("region", { name: group }).getByRole("link")
+  await expect(links("Overdue")).toHaveText([/^Listrik/])
+  await expect(links("Upcoming")).toHaveText([/^Air/])
+  await expect(links("Today")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(links("Overdue")).toHaveCount(0)
 
   // Yang selesai tidak lagi diingatkan; yang sudah dilihat juga tidak.
   await setStatus(page, "Listrik", "Done")

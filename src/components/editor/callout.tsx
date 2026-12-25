@@ -34,7 +34,7 @@ export const callout = createReactBlockSpec(
                   <button
                     type="button"
                     aria-label={`Change callout icon ${icon}`}
-                    title="Change icon"
+                    data-tip="Change icon"
                     className="outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 }

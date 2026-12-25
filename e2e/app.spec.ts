@@ -330,6 +330,10 @@ test("riwayat: isi yang terhapus bisa dilihat dan dipulihkan", async ({
   const dialog = page.getByRole("dialog")
   await history.click()
   await expect(dialog).toContainText("No earlier versions")
+  // Selama kosong, dialognya tidak setinggi layar.
+  await expect
+    .poll(async () => (await dialog.boundingBox())!.height)
+    .toBeLessThan(250)
   await page.keyboard.press("Escape")
 
   const recorded = () =>

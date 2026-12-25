@@ -5,6 +5,7 @@ import { RouterProvider } from "@tanstack/react-router"
 
 import "./index.css"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Tips } from "@/components/tips"
 import { Toaster } from "@/components/ui/sonner"
 import { queryClient } from "@/lib/pages"
 import { router } from "@/router"
@@ -15,6 +16,7 @@ createRoot(document.getElementById("root")!).render(
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
         <Toaster />
+        <Tips />
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>

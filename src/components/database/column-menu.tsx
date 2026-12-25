@@ -562,7 +562,7 @@ function Options({
             <button
               type="button"
               aria-label={`Change color of ${option.name}`}
-              title="Change color"
+              data-tip="Change color"
               className={cn("size-6 shrink-0", optionColors[option.color])}
               onClick={() => {
                 const next =

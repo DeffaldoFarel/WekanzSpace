@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router"
 import {
   ChevronsUpDownIcon,
+  KeyboardIcon,
   LayoutTemplateIcon,
   LogOutIcon,
   MailCheckIcon,
@@ -29,6 +30,7 @@ import { PageTree } from "@/components/page-tree"
 import { Reminders, useReminders } from "@/components/reminders"
 import { SidebarResizer, useSidebarWidth } from "@/components/sidebar-width"
 import { SearchDialog } from "@/components/search-dialog"
+import { ShortcutsDialog } from "@/components/shortcuts-dialog"
 import { TemplateDialog } from "@/components/template-dialog"
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
@@ -50,6 +52,7 @@ import {
 import { useToday } from "@/lib/clock"
 import { useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
+import { keysOf } from "@/lib/keys"
 import { useNewVersion } from "@/lib/version"
 import { useLive } from "@/lib/live"
 import { createPage, trashPage, usePages } from "@/lib/pages"
@@ -64,7 +67,6 @@ export function AppLayout() {
 }
 
 const narrow = () => window.matchMedia("(max-width: 767px)").matches
-const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 function Workspace() {
   const pages = usePages()
@@ -77,6 +79,7 @@ function Workspace() {
   const [sidebar, setSidebar] = useState(() => !narrow())
   const [width, setWidth] = useSidebarWidth()
   const [searching, setSearching] = useState(false)
+  const [shortcuts, setShortcuts] = useState(false)
   const [template, setTemplate] = useState<{ parent: string | null } | null>(
     null
   )
@@ -116,12 +119,22 @@ function Workspace() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k")
+      if (!(event.ctrlKey || event.metaKey)) return
+      if (event.key === "/") {
+        event.preventDefault()
+        setShortcuts(true)
         return
-      // Di editor, Ctrl+K pada teks yang dipilih berarti "buat tautan".
+      }
+      if (event.key.toLowerCase() !== "k") return
+      // Di editor, Ctrl+K pada teks yang dipilih berarti "buat tautan". Isian
+      // tautannya langsung mendapat fokus, jadi teksnya tidak lagi terpilih.
       const inEditor =
         event.target instanceof HTMLElement && event.target.isContentEditable
-      if (inEditor && !window.getSelection()?.isCollapsed) return
+      if (
+        inEditor &&
+        (event.defaultPrevented || !window.getSelection()?.isCollapsed)
+      )
+        return
       event.preventDefault()
       setSearching(true)
     }
@@ -158,7 +171,7 @@ function Workspace() {
           >
             <SidebarResizer width={width} onResize={setWidth} />
             <div className="flex items-center gap-1 p-2">
-              <AccountMenu />
+              <AccountMenu onShortcuts={() => setShortcuts(true)} />
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -173,7 +186,7 @@ function Workspace() {
               <SidebarButton onClick={() => setSearching(true)}>
                 <SearchIcon /> Search
                 <kbd className="ml-auto font-sans text-muted-foreground pointer-coarse:hidden">
-                  {isMac ? "⌘K" : "Ctrl K"}
+                  {keysOf("Mod+K").join(" ")}
                 </kbd>
               </SidebarButton>
               <SidebarButton onClick={() => void create(null)}>
@@ -275,6 +288,7 @@ function Workspace() {
         open={searching}
         onOpenChange={setSearching}
       />
+      <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
     </div>
   )
 }
@@ -287,7 +301,7 @@ const SidebarButton = (props: React.ComponentProps<"button">) => (
   />
 )
 
-function AccountMenu() {
+function AccountMenu({ onShortcuts }: { onShortcuts: () => void }) {
   const user = useCurrentUser()
   const navigate = useNavigate()
   const { theme, setTheme } = useTheme()
@@ -335,6 +349,12 @@ function AccountMenu() {
         )}
         <DropdownMenuItem onClick={() => void navigate({ to: "/settings" })}>
           <SettingsIcon /> Settings
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onShortcuts}>
+          <KeyboardIcon /> Keyboard shortcuts
+          <kbd className="ml-auto font-sans text-muted-foreground pointer-coarse:hidden">
+            {keysOf("Mod+/").join(" ")}
+          </kbd>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {themes.map(({ value, label, icon: Icon }) => (

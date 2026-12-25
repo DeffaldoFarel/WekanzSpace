@@ -1044,7 +1044,7 @@ const TableRow = memo(function TableRow({
                     type="button"
                     aria-label={`Sub-items of ${name}`}
                     aria-expanded={branch === "open"}
-                    title={branch === "open" ? "Collapse" : "Expand"}
+                    data-tip={branch === "open" ? "Collapse" : "Expand"}
                     onClick={() => onFold(rowKey(page.id), branch === "open")}
                     className={cn(
                       "ml-1 flex h-9 w-5 shrink-0 items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring",
@@ -1091,7 +1091,7 @@ const TableRow = memo(function TableRow({
                   <RowLink
                     id={page.id}
                     aria-label={`Open ${name}`}
-                    title="Open in side peek"
+                    data-tip="Open in side peek"
                     className={cn(
                       buttonVariants({ variant: "outline", size: "icon-xs" }),
                       rowAction,

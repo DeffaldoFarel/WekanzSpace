@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/popover"
 import { hasCome } from "@/lib/automation"
 import { useSyncedHosts } from "@/lib/backlinks"
-import { formatRange } from "@/lib/calendar"
+import { dayOf, formatRange, today } from "@/lib/calendar"
 import { useMinute } from "@/lib/clock"
 import {
   dismissReminder,
@@ -117,6 +117,19 @@ export function useReminders(): Item[] {
   return items ?? []
 }
 
+/** Menurut tanggalnya, bukan kapan mulai diingatkan. */
+function grouped(items: Item[]): [title: string, items: Item[]][] {
+  const day = today()
+  const groupOf = ({ late, value }: Item) =>
+    late ? "Overdue" : dayOf(value) > day ? "Upcoming" : "Today"
+  return ["Overdue", "Today", "Upcoming"]
+    .map((title): [string, Item[]] => [
+      title,
+      items.filter((item) => groupOf(item) === title),
+    ])
+    .filter(([, list]) => list.length > 0)
+}
+
 /** Tombol lonceng di sidebar beserta daftarnya. */
 export function Reminders({
   items,
@@ -144,47 +157,59 @@ export function Reminders({
           </p>
         ) : (
           <>
-            <ul className="max-h-80 overflow-y-auto">
-              {items.map((item) => (
-                <li key={item.key} className="flex items-center gap-1">
-                  <Link
-                    to="/p/$pageId"
-                    params={{ pageId: item.page.id }}
-                    hash={item.block}
-                    onClick={() => setOpen(false)}
-                    className="flex min-w-0 flex-1 items-start gap-2 p-1.5 outline-none hover:bg-muted focus-visible:bg-muted"
-                  >
-                    <PageIcon page={item.page} />
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">
-                        {titleOf(item)}
-                      </span>
-                      <span
-                        className={cn(
-                          "block truncate",
-                          item.late
-                            ? "text-destructive"
-                            : "text-muted-foreground"
-                        )}
-                      >
-                        {item.late && "Overdue · "}
-                        {formatRange(item.value)}
-                        {item.note && ` · ${item.note}`}
-                      </span>
-                    </span>
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Stop reminding about ${titleOf(item)}`}
-                    title="Stop reminding"
-                    onClick={item.dismiss}
-                  >
-                    <CheckIcon />
-                  </Button>
-                </li>
+            <div className="max-h-96 overflow-y-auto">
+              {grouped(items).map(([title, list]) => (
+                <section
+                  key={title}
+                  aria-label={title}
+                  className="not-first:mt-2"
+                >
+                  <h3 className="sticky top-0 z-10 flex gap-1.5 bg-popover px-1.5 py-1 text-muted-foreground">
+                    {title} <span className="tabular-nums">{list.length}</span>
+                  </h3>
+                  <ul>
+                    {list.map((item) => (
+                      <li key={item.key} className="flex items-center gap-1">
+                        <Link
+                          to="/p/$pageId"
+                          params={{ pageId: item.page.id }}
+                          hash={item.block}
+                          onClick={() => setOpen(false)}
+                          className="flex min-w-0 flex-1 items-start gap-2 p-1.5 outline-none hover:bg-muted focus-visible:bg-muted"
+                        >
+                          <PageIcon page={item.page} />
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">
+                              {titleOf(item)}
+                            </span>
+                            <span
+                              className={cn(
+                                "block truncate",
+                                item.late
+                                  ? "text-destructive"
+                                  : "text-muted-foreground"
+                              )}
+                            >
+                              {formatRange(item.value)}
+                              {item.note && ` · ${item.note}`}
+                            </span>
+                          </span>
+                        </Link>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Stop reminding about ${titleOf(item)}`}
+                          title="Stop reminding"
+                          onClick={item.dismiss}
+                        >
+                          <CheckIcon />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
             {items.length > 1 && (
               <Button
                 variant="outline"

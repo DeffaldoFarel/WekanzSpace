@@ -245,7 +245,7 @@ export function RowGrip({
         {...listeners}
         aria-label={`${move ? "Move" : "Actions for"} ${rowName(row)}`}
         {...opener}
-        title={move ? "Drag to move, click for actions" : "Row actions"}
+        data-tip={move ? "Drag to move, click for actions" : "Row actions"}
         onKeyDown={(event) => {
           if (!move) return
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return

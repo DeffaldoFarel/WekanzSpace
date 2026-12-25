@@ -289,7 +289,7 @@ function LinkCell(props: CellProps) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Open link ${props.value}`}
-          title="Open link"
+          data-tip="Open link"
           className={cn(
             buttonVariants({ variant: "outline", size: "icon-xs" }),
             "absolute top-1.5 right-1 bg-background opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 dark:bg-background pointer-coarse:opacity-100"

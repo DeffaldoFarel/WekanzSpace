@@ -42,11 +42,22 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  title,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  // Yang hanya berupa ikon memakai keterangan dari `Tips`, bukan milik browser.
+  const named = props["aria-label"]
+  const tip = size?.startsWith("icon") && title
   return (
     <ButtonPrimitive
       data-slot="button"
+      {...(tip
+        ? {
+            "data-tip": title,
+            "aria-label": title,
+            "aria-description": named && named !== title ? title : undefined,
+          }
+        : { title })}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

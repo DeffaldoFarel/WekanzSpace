@@ -49,7 +49,7 @@ export function VersionHistory({
 }: Props & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[85svh] flex-col gap-0 p-0 sm:max-w-4xl">
+      <DialogContent className="flex h-[85svh] flex-col gap-0 p-0 has-data-short:h-auto sm:max-w-4xl sm:has-data-short:max-w-md">
         <div className="border-b p-4 pr-12">
           <DialogTitle>Page history</DialogTitle>
           <DialogDescription>
@@ -85,7 +85,10 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
   const error = versions.error ?? content.error
   if (error) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm">
+      <div
+        data-short
+        className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm"
+      >
         <p>Couldn’t load the history. {errorMessage(error)}</p>
         <Button
           variant="outline"
@@ -108,7 +111,7 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
   }
   if (!versions.data || !selected) {
     return (
-      <p className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+      <p data-short className="p-6 text-center text-sm text-muted-foreground">
         No earlier versions of this page yet.
       </p>
     )
