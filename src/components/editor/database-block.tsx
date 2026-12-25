@@ -5,6 +5,7 @@ import {
   DatabaseView,
   type DatabaseViewProps,
 } from "@/components/database/database-view"
+import { useTableLock } from "@/components/database/table-lock"
 import { viewTypes } from "@/components/database/view-types"
 import { LiveInput } from "@/components/live-input"
 import { PageIcon } from "@/components/page-icon"
@@ -47,6 +48,7 @@ export const Note = ({ children }: { children: React.ReactNode }) => (
 /** Nama tabel, langsung bisa diketik. Tabel baru menunggu namanya di sini. */
 function TableTitle({ page }: { page: Page }) {
   const input = useRef<HTMLInputElement>(null)
+  const lock = useTableLock()
   useEffect(() => {
     if (takeUnnamed(page.id)) input.current?.focus()
   }, [page.id])
@@ -58,6 +60,7 @@ function TableTitle({ page }: { page: Page }) {
         aria-label="Table name"
         placeholder="Untitled table"
         maxLength={500}
+        readOnly={lock.setup}
         value={page.title ?? ""}
         onType={(title) => renamePage(page.id, title)}
         onKeyDown={(event) => {
@@ -103,10 +106,14 @@ function Embedded({
   )
 }
 
-/** Tampilan berjenis `type`; dibuat bila tabelnya belum punya. */
+/**
+ * Tampilan berjenis `type`; dibuat bila tabelnya belum punya. Tabel yang
+ * dikunci tidak mendapat tampilan baru.
+ */
 function viewOfType(database: Database, type: ViewType): string {
   const existing = database.views.find((v) => v.type === type)
   if (existing) return existing.id
+  if (database.automations?.lock) return database.views[0].id
   const view = newView(type, database)
   const column = missingColumn(view, database.columns)
   if (column) updateDatabase(database.id, addColumn(column))

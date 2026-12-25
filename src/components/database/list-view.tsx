@@ -18,6 +18,7 @@ import {
   useRowDrag,
   useRowDrop,
 } from "./row-drag"
+import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
 
@@ -82,21 +83,24 @@ export function ListView({
   )
 }
 
-const TrashButton = ({ row, className }: { row: Row; className: string }) => (
-  <Button
-    variant="outline"
-    size="icon-xs"
-    aria-label={`Delete ${rowName(row)}`}
-    title="Move to Trash"
-    className={cn(
-      "absolute bg-background opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 dark:bg-background pointer-coarse:opacity-100",
-      className
-    )}
-    onClick={() => void trashRow(row.page)}
-  >
-    <Trash2Icon />
-  </Button>
-)
+function TrashButton({ row, className }: { row: Row; className: string }) {
+  if (useTableLock().rows) return null
+  return (
+    <Button
+      variant="outline"
+      size="icon-xs"
+      aria-label={`Delete ${rowName(row)}`}
+      title="Move to Trash"
+      className={cn(
+        "absolute bg-background opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 dark:bg-background pointer-coarse:opacity-100",
+        className
+      )}
+      onClick={() => void trashRow(row.page)}
+    >
+      <Trash2Icon />
+    </Button>
+  )
+}
 
 type ItemProps = { row: Row; columns: Column[]; tint?: OptionColor }
 

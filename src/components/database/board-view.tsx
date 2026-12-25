@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils"
 import { tintColors } from "./cell-class"
 import { CardValues, QuickAdd, RowTitle, rowName, trashRow } from "./cards"
 import { OptionTag } from "./option-tag"
+import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
 const NONE: Row[] = []
@@ -97,6 +98,7 @@ export function BoardView({
   onAdd: (values: Values, title: string) => Promise<boolean>
 }) {
   const sensors = useDragSensors()
+  const lock = useTableLock()
   const [dragged, setDragged] = useState<Row | null>(null)
   const [drop, setDrop] = useState<Drop | null>(null)
   const groups = useMemo(() => groupRows(rows, column), [rows, column])
@@ -186,21 +188,23 @@ export function BoardView({
             onAdd={(title) => onAdd({ [column.id]: option?.id ?? null }, title)}
           />
         ))}
-        <div className="w-44 shrink-0">
-          <QuickAdd
-            label="Add group"
-            className="h-8 w-full px-2"
-            onAdd={(name) => {
-              updateDatabase(
-                databaseId,
-                addOption(column.id, createOption(name, options))
-              )
-              return Promise.resolve(true)
-            }}
-          >
-            <PlusIcon className="size-3.5" /> Add group
-          </QuickAdd>
-        </div>
+        {!lock.setup && (
+          <div className="w-44 shrink-0">
+            <QuickAdd
+              label="Add group"
+              className="h-8 w-full px-2"
+              onAdd={(name) => {
+                updateDatabase(
+                  databaseId,
+                  addOption(column.id, createOption(name, options))
+                )
+                return Promise.resolve(true)
+              }}
+            >
+              <PlusIcon className="size-3.5" /> Add group
+            </QuickAdd>
+          </div>
+        )}
       </div>
       <DragOverlay dropAnimation={null}>
         {dragged && (
@@ -318,7 +322,11 @@ const Card = memo(function Card({
   line: boolean
 }) {
   const id = `card:${row.page.id}`
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id })
+  const locked = useTableLock().rows
+  const { setNodeRef, listeners, isDragging } = useDraggable({
+    id,
+    disabled: locked,
+  })
   const { setNodeRef: setDropRef } = useDroppable({ id })
   const name = rowName(row)
   const current = column.options?.find((o) => o.id === row.values[column.id])
@@ -346,47 +354,49 @@ const Card = memo(function Card({
           </span>
           <CardValues row={row} columns={shownColumns} />
         </RowLink>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`${name} menu`}
-                className="absolute top-1.5 right-1.5 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
-              />
-            }
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Move to</DropdownMenuLabel>
-              {(column.options ?? [])
-                .filter((option) => option !== current)
-                .map((option) => (
-                  <DropdownMenuItem
-                    key={option.id}
-                    onClick={() => moveTo(option.id)}
-                  >
-                    <OptionTag option={option} />
-                  </DropdownMenuItem>
-                ))}
-              {current && (
-                <DropdownMenuItem onClick={() => moveTo(null)}>
-                  No {column.name || "group"}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => void trashRow(row.page)}
+        {!locked && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`${name} menu`}
+                  className="absolute top-1.5 right-1.5 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+                />
+              }
             >
-              <Trash2Icon /> Move to Trash
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Move to</DropdownMenuLabel>
+                {(column.options ?? [])
+                  .filter((option) => option !== current)
+                  .map((option) => (
+                    <DropdownMenuItem
+                      key={option.id}
+                      onClick={() => moveTo(option.id)}
+                    >
+                      <OptionTag option={option} />
+                    </DropdownMenuItem>
+                  ))}
+                {current && (
+                  <DropdownMenuItem onClick={() => moveTo(null)}>
+                    No {column.name || "group"}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => void trashRow(row.page)}
+              >
+                <Trash2Icon /> Move to Trash
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </li>
   )

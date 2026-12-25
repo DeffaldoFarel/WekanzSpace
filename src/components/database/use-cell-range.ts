@@ -26,6 +26,7 @@ import {
 } from "@/lib/table"
 import { plural } from "@/lib/utils"
 import { inTurns } from "./cards"
+import { useTableLock } from "./table-lock"
 
 type Spot = { row: string; column: string }
 /** `from` sampai `to`, keduanya termasuk. */
@@ -93,6 +94,8 @@ export function useCellRange({
   /** Kosong bila baris tidak bisa ditambah dari sini. */
   onCreate?: (rows: { title: string; values: Values }[]) => Promise<string[]>
 }) {
+  const lock = useTableLock()
+  const locked = lock.rows
   const [range, setRange] = useState<{ anchor: Spot; head: Spot } | null>(null)
   /** Baris yang sedang ditunjuk pegangan isi. */
   const [fillTo, setFillTo] = useState<number | null>(null)
@@ -116,7 +119,9 @@ export function useCellRange({
     box !== null &&
     (box.rows.from !== box.rows.to || box.columns.from !== box.columns.to)
   const fillable =
-    box !== null && typedColumns(pick(columns, box.columns)).length > 0
+    !locked &&
+    box !== null &&
+    typedColumns(pick(columns, box.columns)).length > 0
   const filled = box && fillTo !== null ? span(box.rows.from, fillTo) : null
   const tinted = box && {
     from: Math.min(box.rows.from, filled?.from ?? box.rows.from),
@@ -152,6 +157,10 @@ export function useCellRange({
     dropped = 0
   ) => {
     if (busy.current) return
+    if (locked) {
+      toast.error("This table is locked, so its rows can’t be changed.")
+      return
+    }
     const count = (edits?.length ?? 0) + added.length
     const skipped = [
       unread > 0 && `${plural(unread, "cell")} didn’t fit the column type.`,
@@ -237,7 +246,12 @@ export function useCellRange({
     }
     const top = area ? area.rows.from : rows.length
     const left = area ? area.columns.from : 0
-    const plan = planPaste(grid, rows.slice(top), columns.slice(left))
+    const plan = planPaste(
+      grid,
+      rows.slice(top),
+      columns.slice(left),
+      lock.setup
+    )
     const dropped = onCreate ? 0 : plan.rows.length
     if (dropped) plan.rows = []
     const pasted = grid.length * Math.min(grid[0].length, columns.length - left)

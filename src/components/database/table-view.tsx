@@ -56,6 +56,7 @@ import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
 import { useCellRange, type RowPick } from "./use-cell-range"
+import { useTableLock } from "./table-lock"
 import {
   RowDropLine,
   RowGrip,
@@ -141,6 +142,7 @@ export function TableView({
   /** Banyak baris sekaligus, misalnya dari tempelan. */
   onCreate: (rows: { title: string; values: Values }[]) => Promise<string[]>
 }) {
+  const lock = useTableLock()
   const size = loadLimit(view)
   // Baris yang baru ditambah tetap tampil walau melewati batasnya.
   const [shown, setShown] = useState({ size, batches: 1, added: NONE })
@@ -256,7 +258,9 @@ export function TableView({
 
   // Yang sudah tidak tampil tidak ikut diubah atau dihapus.
   const selected =
-    marked.size > 0 ? rows.filter((r) => marked.has(r.page.id)) : []
+    selectable && marked.size > 0
+      ? rows.filter((r) => marked.has(r.page.id))
+      : []
   const select = useCallback(
     (id: string, on: boolean) =>
       setMarked((current) => {
@@ -324,14 +328,14 @@ export function TableView({
     return { drop, moved }
   }
   let shownRows = 0
-  const growable = showsPart(view, "newColumn")
+  const growable = !lock.setup && showsPart(view, "newColumn")
   const addable = selectable && showsPart(view, "newRow")
 
   return (
     <RowOrderArea
       pages={pages}
       rows={visible}
-      sorted={view.sorts.length > 0}
+      sorted={view.sorts.length > 0 || lock.rows}
       onPlace={onPlace}
     >
       <div
@@ -432,15 +436,17 @@ export function TableView({
                           setOpenColumn(open ? column.id : null)
                         }
                       />
-                      <ResizeHandle
-                        index={index + (selectable ? 1 : 0)}
-                        onResize={(width) =>
-                          updateDatabase(
-                            databaseId,
-                            changeColumn(column.id, () => ({ width }))
-                          )
-                        }
-                      />
+                      {!lock.setup && (
+                        <ResizeHandle
+                          index={index + (selectable ? 1 : 0)}
+                          onResize={(width) =>
+                            updateDatabase(
+                              databaseId,
+                              changeColumn(column.id, () => ({ width }))
+                            )
+                          }
+                        />
+                      )}
                     </ColumnHead>
                   ))}
                   <th className="border-b p-0 align-top">
@@ -484,7 +490,9 @@ export function TableView({
                         )
                       }
                       onFold={() => fold(groupKey(group), open)}
-                      onAdd={values ? () => onAdd(values) : undefined}
+                      onAdd={
+                        values && !lock.rows ? () => onAdd(values) : undefined
+                      }
                     />
                   )
                 }
@@ -831,6 +839,7 @@ const TableRow = memo(function TableRow({
 }: RowProps) {
   const name = page.title || "Untitled"
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
+  const lock = useTableLock()
   return (
     <tr
       ref={setDropRef}
@@ -970,16 +979,18 @@ const TableRow = memo(function TableRow({
                   >
                     <PanelRightOpenIcon />
                   </RowLink>
-                  <Button
-                    variant="outline"
-                    size="icon-xs"
-                    aria-label={`Delete ${name}`}
-                    title="Move to Trash"
-                    className={rowAction}
-                    onClick={() => void trashRow(page)}
-                  >
-                    <Trash2Icon />
-                  </Button>
+                  {!lock.rows && (
+                    <Button
+                      variant="outline"
+                      size="icon-xs"
+                      aria-label={`Delete ${name}`}
+                      title="Move to Trash"
+                      className={rowAction}
+                      onClick={() => void trashRow(page)}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  )}
                 </div>
               </div>
             ) : column.type === "button" ? (

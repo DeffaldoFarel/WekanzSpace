@@ -102,6 +102,11 @@ test("tempelan dibaca menurut jenis kolomnya", () => {
   ])
   expect(unread).toBe(2)
   expect(added).toEqual([{ title: "Teh", values: { h: 5 }, links: [] }])
+  // Kolomnya dikunci: pilihan yang belum ada tidak dibuat.
+  const fixed = planPaste(grid, rows, columns, true)
+  expect(fixed.options).toEqual([])
+  expect(fixed.edits.some((e) => e.column.id === "s")).toBe(false)
+  expect(fixed.unread).toBe(4)
   // Melewati kolom terakhir.
   expect(planPaste([["x", "y"]], rows, columns.slice(6)).edits).toEqual([])
 })

@@ -237,9 +237,13 @@ function AddCard({
   const available = tables.available()
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState("")
-  const [choice, setChoice] = useState(`${NEW}bar`)
+  const [picked, setChoice] = useState(`${NEW}bar`)
   const table = available.includes(chosen) ? chosen : (available[0] ?? "")
   const database = databases.find((d) => d.id === table)
+  // Tabel yang dikunci tidak mendapat tampilan baru.
+  const locked = database?.automations?.lock !== undefined
+  const choice =
+    locked && picked.startsWith(NEW) ? database.views[0].id : picked
 
   const add = () => {
     if (!database) return
@@ -310,11 +314,12 @@ function AddCard({
                 value={choice}
                 onChange={(event) => setChoice(event.target.value)}
               >
-                {Object.entries(NEW_CHARTS).map(([kind, label]) => (
-                  <NativeSelectOption key={kind} value={NEW + kind}>
-                    New {label.toLowerCase()}
-                  </NativeSelectOption>
-                ))}
+                {!locked &&
+                  Object.entries(NEW_CHARTS).map(([kind, label]) => (
+                    <NativeSelectOption key={kind} value={NEW + kind}>
+                      New {label.toLowerCase()}
+                    </NativeSelectOption>
+                  ))}
                 {database?.views.map((view) => (
                   <NativeSelectOption key={view.id} value={view.id}>
                     View “{view.name || viewTypes[view.type].label}”

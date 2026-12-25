@@ -35,6 +35,7 @@ import {
 } from "@/lib/table"
 import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
+import { useTableLock } from "./table-lock"
 
 const kinds: Record<
   ChartSettings["kind"],
@@ -58,6 +59,7 @@ export function ChartView({
   rows: Row[]
 }) {
   const chart = useMemo(() => chartOf(view, columns), [view, columns])
+  const lock = useTableLock()
   const { points, notes } = useMemo(() => chartData(rows, chart), [rows, chart])
   const { kind, title } = chart
   // Waktu berjalan ke kanan; nama yang panjang lebih terbaca di samping batang.
@@ -67,28 +69,30 @@ export function ChartView({
     <section aria-label={title} className="py-3">
       <div className="flex min-h-7 items-start gap-1">
         <h3 className="mr-auto min-w-0 py-1 text-sm font-medium">{title}</h3>
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Edit chart"
-                title="Edit chart"
+        {!lock.setup && (
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Edit chart"
+                  title="Edit chart"
+                />
+              }
+            >
+              <SettingsIcon />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 gap-2.5 p-2.5">
+              <Settings
+                databaseId={databaseId}
+                view={view}
+                chart={chart}
+                columns={columns}
               />
-            }
-          >
-            <SettingsIcon />
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 gap-2.5 p-2.5">
-            <Settings
-              databaseId={databaseId}
-              view={view}
-              chart={chart}
-              columns={columns}
-            />
-          </PopoverContent>
-        </Popover>
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
       {kind === "number" ? (
         <p className="py-1 text-4xl font-semibold">

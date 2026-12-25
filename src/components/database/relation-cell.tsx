@@ -13,12 +13,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { createRow, useTables } from "@/lib/databases"
+import { createRow, useDatabases, useTables } from "@/lib/databases"
 import { formatValue, selectedOptions } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { cellClass, readOnlyClass, tagLines } from "./cell-class"
 import type { CellProps } from "./cells"
 import { OptionTag } from "./option-tag"
+import { useTableLock } from "./table-lock"
 
 /** Pilihan yang ditampilkan sekaligus; selebihnya ditemukan lewat pencarian. */
 const MAX_SHOWN = 50
@@ -35,6 +36,8 @@ export function RelationCell({
   const [search, setSearch] = useState("")
   const [creating, setCreating] = useState(false)
   const tables = useTables()
+  const databases = useDatabases().data
+  const locked = useTableLock().rows
   const label = `${column.name}, ${rowName}`
   if (column.error) {
     return (
@@ -50,6 +53,8 @@ export function RelationCell({
   }
 
   const target = column.relation!.table
+  const creatable =
+    databases?.find((d) => d.id === target)?.automations?.lock !== "rows"
   const selected = selectedOptions(column, value)
   const ids = selected.map((option) => option.id)
   const name = search.trim()
@@ -80,6 +85,8 @@ export function RelationCell({
     >
       <PopoverTrigger
         data-cell
+        // Baris yang terhubung tetap bisa dibuka dari tabel yang dikunci.
+        disabled={locked && selected.length === 0}
         aria-label={`${label}: ${formatValue(column, value) || "empty"}`}
         className={cn(cellClass, "gap-1", tagLines(lines))}
       >
@@ -95,7 +102,10 @@ export function RelationCell({
         {selected.length > 0 && (
           <ul
             aria-label="Related"
-            className="max-h-40 overflow-y-auto border-b p-1"
+            className={cn(
+              "max-h-40 overflow-y-auto p-1",
+              !locked && "border-b"
+            )}
           >
             {selected.map((option) => (
               <li key={option.id} className="flex items-center gap-1">
@@ -107,63 +117,69 @@ export function RelationCell({
                   <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{option.name}</span>
                 </RowLink>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Unlink ${option.name}`}
-                  title="Unlink"
-                  onClick={() => {
-                    const next = ids.filter((id) => id !== option.id)
-                    onChange(next.length > 0 ? next : null)
-                  }}
-                >
-                  <XIcon />
-                </Button>
+                {!locked && (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Unlink ${option.name}`}
+                    title="Unlink"
+                    onClick={() => {
+                      const next = ids.filter((id) => id !== option.id)
+                      onChange(next.length > 0 ? next : null)
+                    }}
+                  >
+                    <XIcon />
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         )}
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder={`Search ${tables.title(target)}…`}
-            maxLength={500}
-            value={search}
-            onValueChange={setSearch}
-          />
-          <CommandList className="p-1">
-            {others.slice(0, MAX_SHOWN).map((option) => (
-              <CommandItem
-                key={option.id}
-                value={option.id}
-                onSelect={() => link(option.id)}
-              >
-                <span className="truncate">{option.name}</span>
-              </CommandItem>
-            ))}
-            {others.length > MAX_SHOWN && (
-              <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                {others.length - MAX_SHOWN} more. Type a name to find them.
-              </p>
-            )}
-            {name && (
-              <CommandItem
-                value="create"
-                disabled={creating}
-                onSelect={() => void create()}
-              >
-                <PlusIcon />
-                <span className="truncate">
-                  Create “{name}” in {tables.title(target)}
-                </span>
-              </CommandItem>
-            )}
-            {others.length === 0 && !name && (
-              <p className="p-2 text-xs text-muted-foreground">
-                Type a name to create a new row in {tables.title(target)}.
-              </p>
-            )}
-          </CommandList>
-        </Command>
+        {!locked && (
+          <Command shouldFilter={false}>
+            <CommandInput
+              placeholder={`Search ${tables.title(target)}…`}
+              maxLength={500}
+              value={search}
+              onValueChange={setSearch}
+            />
+            <CommandList className="p-1">
+              {others.slice(0, MAX_SHOWN).map((option) => (
+                <CommandItem
+                  key={option.id}
+                  value={option.id}
+                  onSelect={() => link(option.id)}
+                >
+                  <span className="truncate">{option.name}</span>
+                </CommandItem>
+              ))}
+              {others.length > MAX_SHOWN && (
+                <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                  {others.length - MAX_SHOWN} more. Type a name to find them.
+                </p>
+              )}
+              {name && creatable && (
+                <CommandItem
+                  value="create"
+                  disabled={creating}
+                  onSelect={() => void create()}
+                >
+                  <PlusIcon />
+                  <span className="truncate">
+                    Create “{name}” in {tables.title(target)}
+                  </span>
+                </CommandItem>
+              )}
+              {others.length === 0 && !name && (
+                <p className="p-2 text-xs text-muted-foreground">
+                  {creatable
+                    ? `Type a name to create a new row in ${tables.title(target)}.`
+                    : `${tables.title(target)} is locked, so rows can’t be added.`}
+                </p>
+              )}
+            </CommandList>
+          </Command>
+        )}
       </PopoverContent>
     </Popover>
   )

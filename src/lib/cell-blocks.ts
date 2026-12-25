@@ -116,13 +116,19 @@ const MAX_TEXT = 5000
 /**
  * Yang berubah bila `grid` ditempel mulai dari baris pertama `rows` dan kolom
  * pertama `columns`. Yang melewati kolom terakhir, dan kolom hitungan, dilewati.
+ * `fixed` berarti kolomnya tidak boleh mendapat pilihan baru.
  */
-export function planPaste(grid: Grid, rows: Row[], columns: Column[]): Paste {
+export function planPaste(
+  grid: Grid,
+  rows: Row[],
+  columns: Column[],
+  fixed = false
+): Paste {
   const paste: Paste = { edits: [], rows: [], options: [], unread: 0 }
   const typed = new Set(typedColumns(columns))
   const targets = columns.slice(0, grid[0].length).map((column) => {
     if (!typed.has(column)) return null
-    const reader = textReader(column, column.type === "relation")
+    const reader = textReader(column, fixed || column.type === "relation")
     return { column, reader }
   })
   grid.forEach((line, y) => {

@@ -38,8 +38,15 @@ import { ComputedCell, ProgressBar } from "./computed-cell"
 import { DateCell } from "./date-cell"
 import { FileCell } from "./file-cell"
 import { OptionTag } from "./option-tag"
-import { boxLines, cellClass, tagLines, textLines } from "./cell-class"
+import {
+  boxLines,
+  cellClass,
+  readOnlyClass,
+  tagLines,
+  textLines,
+} from "./cell-class"
 import { RelationCell } from "./relation-cell"
+import { useTableLock } from "./table-lock"
 
 export type CellProps = {
   column: Column
@@ -56,6 +63,7 @@ export type CellProps = {
 
 export function Cell(props: CellProps) {
   const { column, value, rowName, lines = 1, onChange } = props
+  const locked = useTableLock().rows
   if (isComputed(column)) return <ComputedCell {...props} />
   if (column.type === "relation") return <RelationCell {...props} />
   if (column.type === "checkbox") {
@@ -65,15 +73,16 @@ export function Cell(props: CellProps) {
           data-cell
           aria-label={`${column.name}, ${rowName}`}
           checked={value === true}
+          readOnly={locked}
           onCheckedChange={(checked) => onChange(checked)}
         />
       </div>
     )
   }
   if (column.type === "select" || column.type === "multi") {
-    return <SelectCell {...props} />
+    return locked ? <TagsCell {...props} /> : <SelectCell {...props} />
   }
-  if (column.type === "date") {
+  if (column.type === "date" && !locked) {
     return (
       <DateCell
         name={`${column.name}, ${rowName}`}
@@ -93,6 +102,21 @@ export function Cell(props: CellProps) {
   return <InputCell {...props} />
 }
 
+/** Pilihan di tabel yang dikunci: hanya untuk dibaca. */
+const TagsCell = ({ column, value, rowName, lines = 1 }: CellProps) => (
+  <div
+    data-cell
+    tabIndex={-1}
+    role="group"
+    aria-label={`${column.name}, ${rowName}: ${formatValue(column, value) || "empty"}`}
+    className={cn(readOnlyClass, "gap-1", tagLines(lines))}
+  >
+    {selectedOptions(column, value).map((option) => (
+      <OptionTag key={option.id} option={option} />
+    ))}
+  </div>
+)
+
 export function InputCell({
   column,
   value,
@@ -107,6 +131,7 @@ export function InputCell({
   // Enter dan Escape menutup kotak isian, yang juga memicu onBlur.
   const finished = useRef(false)
   const text = formatValue(column, value)
+  const locked = useTableLock().rows
 
   const open = (first: string | null) => {
     finished.current = false
@@ -121,9 +146,10 @@ export function InputCell({
         type="button"
         data-cell
         aria-label={`${column.name}, ${rowName}: ${text || "empty"}`}
-        onClick={() => open(null)}
+        aria-disabled={locked || undefined}
+        onClick={locked ? undefined : () => open(null)}
         onKeyDown={(event) => {
-          if (event.ctrlKey || event.metaKey || event.altKey) return
+          if (locked || event.ctrlKey || event.metaKey || event.altKey) return
           // Spasi menekan tombolnya, sama seperti Enter.
           if (event.key.length !== 1 || event.key === " ") return
           event.preventDefault()
@@ -132,6 +158,7 @@ export function InputCell({
         className={cn(
           cellClass,
           boxLines(lines),
+          locked && "cursor-default",
           column.type === "title" && "font-medium",
           column.type === "number" && "gap-2 tabular-nums",
           column.type === "url" && "underline underline-offset-2"
@@ -205,8 +232,11 @@ export function InputCell({
 function RatingCell({ column, value, rowName, onChange }: CellProps) {
   const max = maxRating(column.format!)
   const stars = typeof value === "number" ? value : 0
-  const rate = (next: number) =>
-    onChange(next === stars || next === 0 ? null : Math.min(next, max))
+  const locked = useTableLock().rows
+  const rate = (next: number) => {
+    if (!locked)
+      onChange(next === stars || next === 0 ? null : Math.min(next, max))
+  }
   return (
     <div
       data-cell
@@ -228,6 +258,7 @@ function RatingCell({ column, value, rowName, onChange }: CellProps) {
           type="button"
           tabIndex={-1}
           aria-label={`Rate ${index + 1}`}
+          disabled={locked}
           onClick={() => rate(index + 1)}
           className={cn(
             "px-px py-1 outline-none",
@@ -282,6 +313,7 @@ function SelectCell({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
   const options = column.options ?? []
+  const lock = useTableLock()
   const multiple = column.type === "multi"
   const selected = selectedOptions(column, value)
   const name = search.trim()
@@ -335,7 +367,9 @@ function SelectCell({
           }
         >
           <CommandInput
-            placeholder="Search or create an option…"
+            placeholder={
+              lock.setup ? "Search options…" : "Search or create an option…"
+            }
             maxLength={100}
             value={search}
             onValueChange={setSearch}
@@ -352,7 +386,7 @@ function SelectCell({
                 {selected.includes(option) && <CheckIcon className="ml-auto" />}
               </CommandItem>
             ))}
-            {name && !exists && (
+            {name && !exists && !lock.setup && (
               <CommandItem
                 forceMount
                 value="create"
@@ -372,7 +406,9 @@ function SelectCell({
             )}
             {options.length === 0 && !name && (
               <p className="p-2 text-xs text-muted-foreground">
-                Type a name to create an option.
+                {lock.setup
+                  ? "No options. This table’s columns are locked."
+                  : "Type a name to create an option."}
               </p>
             )}
           </CommandList>

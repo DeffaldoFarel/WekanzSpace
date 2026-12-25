@@ -21,6 +21,7 @@ import { plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
 import { Cell } from "./cells"
 import { ColumnIcon } from "./column-icon"
+import { LockContext } from "./table-lock"
 
 /** Kolom tabel di atas isi halaman, saat sebuah baris dibuka sebagai halaman. */
 export function RowProperties({
@@ -60,55 +61,59 @@ export function RowProperties({
   const extra = columns.length - main.length
 
   return (
-    <div
-      inert={!editable}
-      role="group"
-      aria-label="Columns"
-      className="mx-5 mb-6 border-b pb-4 sm:mx-14"
-    >
-      {(all ? columns : main).map((column) => (
-        <div key={column.id} className="flex items-center">
-          <div className="flex w-36 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <ColumnIcon {...column} />
-            <span className="truncate">{column.name || "Untitled"}</span>
+    <LockContext value={database.automations?.lock}>
+      <div
+        inert={!editable}
+        role="group"
+        aria-label="Columns"
+        className="mx-5 mb-6 border-b pb-4 sm:mx-14"
+      >
+        {(all ? columns : main).map((column) => (
+          <div key={column.id} className="flex items-center">
+            <div className="flex w-36 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <ColumnIcon {...column} />
+              <span className="truncate">{column.name || "Untitled"}</span>
+            </div>
+            <div className="min-w-0 flex-1 hover:bg-muted/40">
+              {column.type === "button" ? (
+                <ButtonCell
+                  databaseId={database.id}
+                  row={page}
+                  column={column}
+                  value={row.values[column.id]}
+                  rowName={page.title || "Untitled"}
+                />
+              ) : (
+                <Cell
+                  lines={0}
+                  column={column}
+                  value={getValue(row, column)}
+                  rowName={page.title || "Untitled"}
+                  rowId={page.id}
+                  onChange={(next) =>
+                    setCell(database.id, page.id, column, next)
+                  }
+                  onCreateOption={(option) =>
+                    updateDatabase(database.id, addOption(column.id, option))
+                  }
+                />
+              )}
+            </div>
           </div>
-          <div className="min-w-0 flex-1 hover:bg-muted/40">
-            {column.type === "button" ? (
-              <ButtonCell
-                databaseId={database.id}
-                row={page}
-                column={column}
-                value={row.values[column.id]}
-                rowName={page.title || "Untitled"}
-              />
-            ) : (
-              <Cell
-                lines={0}
-                column={column}
-                value={getValue(row, column)}
-                rowName={page.title || "Untitled"}
-                rowId={page.id}
-                onChange={(next) => setCell(database.id, page.id, column, next)}
-                onCreateOption={(option) =>
-                  updateDatabase(database.id, addOption(column.id, option))
-                }
-              />
-            )}
-          </div>
-        </div>
-      ))}
-      {extra > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-expanded={all}
-          className="-ml-1.5 px-1.5 font-normal text-muted-foreground"
-          onClick={() => setAll(!all)}
-        >
-          {all ? <ChevronDownIcon /> : <ChevronRightIcon />}
-          {all ? "Hide" : "Show"} {plural(extra, "hidden column")}
-        </Button>
-      )}
-    </div>
+        ))}
+        {extra > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={all}
+            className="-ml-1.5 px-1.5 font-normal text-muted-foreground"
+            onClick={() => setAll(!all)}
+          >
+            {all ? <ChevronDownIcon /> : <ChevronRightIcon />}
+            {all ? "Hide" : "Show"} {plural(extra, "hidden column")}
+          </Button>
+        )}
+      </div>
+    </LockContext>
   )
 }

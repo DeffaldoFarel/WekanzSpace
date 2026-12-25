@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils"
 import { optionColors } from "./cell-class"
 import { Choice } from "./chart-view"
+import { useTableLock } from "./table-lock"
 
 export function PivotView({
   databaseId,
@@ -45,33 +46,36 @@ export function PivotView({
     [rows, pivot, view.sorts]
   )
   const { across, down, format, title } = pivot
+  const lock = useTableLock()
   const total = "bg-muted/50 font-medium"
   return (
     <section aria-label={title} className="py-3">
       <div className="flex min-h-7 items-start gap-1">
         <h3 className="mr-auto min-w-0 py-1 text-sm font-medium">{title}</h3>
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Edit pivot table"
-                title="Edit pivot table"
+        {!lock.setup && (
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Edit pivot table"
+                  title="Edit pivot table"
+                />
+              }
+            >
+              <SettingsIcon />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 gap-2.5 p-2.5">
+              <Settings
+                databaseId={databaseId}
+                view={view}
+                pivot={pivot}
+                columns={columns}
               />
-            }
-          >
-            <SettingsIcon />
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 gap-2.5 p-2.5">
-            <Settings
-              databaseId={databaseId}
-              view={view}
-              pivot={pivot}
-              columns={columns}
-            />
-          </PopoverContent>
-        </Popover>
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
       {data.rows.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">

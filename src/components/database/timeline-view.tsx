@@ -45,6 +45,7 @@ import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
 import { QuickAdd, RowTitle, rowName } from "./cards"
 import { optionColors } from "./cell-class"
+import { useTableLock } from "./table-lock"
 
 const PAGE_SIZE = 50
 /** Kolom nama tetap terlihat saat waktunya digulir ke samping. */
@@ -115,6 +116,7 @@ export function TimelineView({
   }
   const [limit, setLimit] = useState(PAGE_SIZE)
   const sensors = useDragSensors()
+  const locked = useTableLock().rows
   const track = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{
     id: string
@@ -344,7 +346,7 @@ export function TimelineView({
                     now={now}
                     edge={moving?.edge}
                     days={moving?.days ?? 0}
-                    linkable={dependency !== undefined}
+                    linkable={dependency !== undefined && !locked}
                     target={
                       drag?.target === row.page.id && drag.id !== row.page.id
                     }
@@ -362,7 +364,7 @@ export function TimelineView({
                 start={start}
                 end={end}
                 drag={drag}
-                onRemove={disconnect}
+                onRemove={locked ? undefined : disconnect}
               />
             )}
           </div>
@@ -420,6 +422,7 @@ type RowProps = {
 const TimelineRow = memo(
   function TimelineRow(props: RowProps) {
     const { databaseId, row, column, start, end, now, onShow } = props
+    const locked = useTableLock().rows
     const name = rowName(row)
     const stored = getValue(row, column)
     const value =
@@ -449,32 +452,34 @@ const TimelineRow = memo(
         </div>
         <div className="relative min-w-0 flex-1">
           {!first || !after ? (
-            <button
-              type="button"
-              aria-label={`Set a date for ${name}`}
-              className="group/empty absolute inset-0 px-2 text-left text-xs text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
-              onClick={(event) => {
-                const box = event.currentTarget.getBoundingClientRect()
-                // Lewat papan ketik tidak ada letak yang ditunjuk.
-                const day =
-                  event.detail === 0
-                    ? start <= now && now < end
-                      ? now
-                      : start
-                    : shiftDay(
-                        start,
-                        Math.floor(
-                          ((event.clientX - box.left) / box.width) *
-                            daysBetween(start, end)
+            !locked && (
+              <button
+                type="button"
+                aria-label={`Set a date for ${name}`}
+                className="group/empty absolute inset-0 px-2 text-left text-xs text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+                onClick={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect()
+                  // Lewat papan ketik tidak ada letak yang ditunjuk.
+                  const day =
+                    event.detail === 0
+                      ? start <= now && now < end
+                        ? now
+                        : start
+                      : shiftDay(
+                          start,
+                          Math.floor(
+                            ((event.clientX - box.left) / box.width) *
+                              daysBetween(start, end)
+                          )
                         )
-                      )
-                setValue(databaseId, row.page.id, column.id, day)
-              }}
-            >
-              <span className="opacity-0 group-hover/empty:opacity-100 group-focus-visible/empty:opacity-100 pointer-coarse:opacity-100">
-                Click to set a date
-              </span>
-            </button>
+                  setValue(databaseId, row.page.id, column.id, day)
+                }}
+              >
+                <span className="opacity-0 group-hover/empty:opacity-100 group-focus-visible/empty:opacity-100 pointer-coarse:opacity-100">
+                  Click to set a date
+                </span>
+              </button>
+            )
           ) : after <= start || first >= end ? (
             <Button
               variant="ghost"
@@ -526,7 +531,11 @@ function Bar({
   linkable,
   waits,
 }: RowProps & { value: string; first: string; after: string }) {
-  const { setNodeRef, listeners } = useDraggable({ id: `${row.page.id}@move` })
+  const locked = useTableLock().rows
+  const { setNodeRef, listeners } = useDraggable({
+    id: `${row.page.id}@move`,
+    disabled: locked,
+  })
   const total = daysBetween(start, end)
   const from = first < start ? start : first
   const to = after > end ? end : after
@@ -539,7 +548,8 @@ function Bar({
       {...listeners}
       data-bar={rowName(row)}
       className={cn(
-        "group/bar absolute inset-y-1.5 min-w-2 cursor-grab touch-manipulation",
+        "group/bar absolute inset-y-1.5 min-w-2 touch-manipulation",
+        !locked && "cursor-grab",
         optionColors[option?.color ?? "gray"],
         dragged && "z-10 cursor-grabbing ring-1 ring-ring"
       )}
@@ -563,8 +573,8 @@ function Bar({
           {dragged ? formatRange(value) : <RowTitle row={row} />}
         </span>
       </RowLink>
-      {first >= start && <Handle row={row} edge="start" />}
-      {after <= end && <Handle row={row} edge="end" />}
+      {!locked && first >= start && <Handle row={row} edge="start" />}
+      {!locked && after <= end && <Handle row={row} edge="end" />}
       {linkable && after <= end && <LinkHandle row={row} />}
     </div>
   )
@@ -613,7 +623,8 @@ function Lines({
   start: string
   end: string
   drag: { id: string; edge: Edge; days: number; x: number; y: number } | null
-  onRemove: (source: Row, target: Row) => void
+  /** Kosong bila garisnya hanya untuk dilihat. */
+  onRemove?: (source: Row, target: Row) => void
 }) {
   const [area, width] = useWidth()
   const total = daysBetween(start, end)
@@ -671,16 +682,18 @@ function Lines({
                       d={`M${target.from} ${target.y}l-5 -3.5v7z`}
                       className="fill-current"
                     />
-                    <path
-                      d={path}
-                      strokeWidth={9}
-                      className="[pointer-events:stroke] cursor-pointer fill-none stroke-transparent"
-                      onClick={() => onRemove(source.row, target.row)}
-                    >
-                      <title>
-                        {`“${rowName(target.row)}” waits for “${rowName(source.row)}”. Click to remove.`}
-                      </title>
-                    </path>
+                    {onRemove && (
+                      <path
+                        d={path}
+                        strokeWidth={9}
+                        className="[pointer-events:stroke] cursor-pointer fill-none stroke-transparent"
+                        onClick={() => onRemove(source.row, target.row)}
+                      >
+                        <title>
+                          {`“${rowName(target.row)}” waits for “${rowName(source.row)}”. Click to remove.`}
+                        </title>
+                      </path>
+                    )}
                   </g>
                 )
               })

@@ -146,11 +146,16 @@ function PageView({
 }) {
   const isPanel = onClose !== undefined
   const trashed = isInTrash(pages, page.id)
-  const editable = !trashed && !page.locked
   const layout = layoutOf(page)
   const databases = useDatabases().data ?? []
   const database = databases.find((d) => d.id === page.id)
   const table = databases.find((d) => d.id === page.parent)
+  // Baris ikut kunci tabelnya; tombol di kolomnya tetap bisa ditekan.
+  const rowLocked = table?.automations?.lock === "rows"
+  const open = !trashed && !page.locked
+  const editable = open && !rowLocked
+  /** Judul, ikon, dan sampul. */
+  const headEditable = editable && !database?.automations?.lock
   const editStatus = useEditStatus()
   const syncedStatus = useSyncedStatus()
   const editor = useRef<EditorHandle>(null)
@@ -263,6 +268,14 @@ function PageView({
             <LockIcon /> Locked
           </Button>
         )}
+        {rowLocked && !page.locked && !trashed && (
+          <span
+            title="This row’s table is locked. Unlock it from Options in the table."
+            className="flex items-center gap-1.5 px-2 text-xs"
+          >
+            <LockIcon className="size-3.5" /> Table locked
+          </span>
+        )}
         <SaveIndicator
           statuses={[contentStatus, titleStatus, editStatus, syncedStatus]}
         />
@@ -292,6 +305,7 @@ function PageView({
               <PageActions page={page} />
               <DropdownMenuItem
                 variant="destructive"
+                disabled={rowLocked}
                 onClick={() => void trashPage(page.id)}
               >
                 <Trash2Icon />
@@ -343,7 +357,7 @@ function PageView({
           if (editor.current?.focusBelow(clientY)) event.preventDefault()
         }}
       >
-        <PageCover page={page} editable={editable} />
+        <PageCover page={page} editable={headEditable} />
         <article
           ref={article}
           data-font={database ? undefined : layout.font}
@@ -354,14 +368,14 @@ function PageView({
           )}
         >
           <div className={cn("group/head", !page.cover && "pt-3 sm:pt-8")}>
-            <PageLook page={page} editable={editable} />
+            <PageLook page={page} editable={headEditable} />
             <textarea
               aria-label="Page title"
               placeholder="Untitled"
               rows={1}
               maxLength={500}
-              readOnly={!editable}
-              autoFocus={!page.title && editable}
+              readOnly={!headEditable}
+              autoFocus={!page.title && headEditable}
               value={title}
               onChange={(event) => {
                 const value = event.target.value.replace(/\n/g, " ")
@@ -382,7 +396,7 @@ function PageView({
             />
           </div>
           {table && (
-            <RowProperties database={table} page={page} editable={editable} />
+            <RowProperties database={table} page={page} editable={open} />
           )}
           {database ? (
             <DatabasePage

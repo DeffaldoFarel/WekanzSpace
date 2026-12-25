@@ -25,6 +25,7 @@ import { gentleScroll, useDragSensors } from "@/lib/drag"
 import { getValue, type Column, type Row, type Values } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { QuickAdd, RowTitle, rowName } from "./cards"
+import { useTableLock } from "./table-lock"
 
 const PER_DAY = 4
 const PER_LIST = 50
@@ -311,6 +312,7 @@ const Entry = memo(function Entry({
 }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: `${row.page.id}@${day}`,
+    disabled: useTableLock().rows,
   })
   const name = rowName(row)
   return (

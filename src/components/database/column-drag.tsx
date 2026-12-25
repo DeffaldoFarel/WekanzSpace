@@ -11,6 +11,7 @@ import { useDragSensors } from "@/lib/drag"
 import type { Column } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { ColumnIcon } from "./column-icon"
+import { useTableLock } from "./table-lock"
 
 /** Kolom yang ditarik akan berada di sebelah kiri `before`; null: paling kanan. */
 type Target = { before: string | null }
@@ -125,9 +126,10 @@ export function ColumnOrderArea({
 /** Judul kolom yang bisa ditarik, di dalam ColumnOrderArea. */
 export function useColumnDrag({ id, type }: Column) {
   const { dragged } = useContext(ColumnOrderContext)
+  const lock = useTableLock()
   const { setNodeRef, listeners } = useDraggable({
     id,
-    disabled: type === "title",
+    disabled: type === "title" || lock.setup,
   })
   return { setDragRef: setNodeRef, listeners, isDragging: dragged === id }
 }

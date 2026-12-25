@@ -192,7 +192,14 @@ export type Repeat = {
   /** Hari terakhir yang barisnya sudah dibuat. */
   last: string
 }
-export type Automations = { rules?: Rule[]; repeats?: Repeat[] }
+/** "setup": kolom dan tampilannya. "rows": baris dan isinya juga. */
+export type TableLock = "setup" | "rows"
+export type Automations = {
+  rules?: Rule[]
+  repeats?: Repeat[]
+  /** Ikut disimpan di sini, supaya server lama tidak perlu kolom baru. */
+  lock?: TableLock
+}
 
 export type Reminder = {
   /** Sekian hari sebelum tanggalnya. */
@@ -288,6 +295,8 @@ export type View = {
    * linimasa.
    */
   column?: string
+  /** `column` untuk jenis lain yang pernah dipakai tampilan ini. */
+  columnOf?: Partial<Record<ViewType, string>>
   /** Relasi ke tabel ini sendiri yang menunjuk induk tiap baris. */
   nest?: string
   /** Lebar kelompok tanggal di tabel. */
@@ -1115,31 +1124,56 @@ export function groupRows(rows: Row[], column: Column): Map<Value, Row[]> {
   return groups
 }
 
+const VIEW_NAMES: Record<ViewType, string> = {
+  table: "Table",
+  board: "Board",
+  calendar: "Calendar",
+  timeline: "Timeline",
+  list: "List",
+  gallery: "Gallery",
+  chart: "Chart",
+  pivot: "Pivot table",
+  form: "Form",
+}
+
 export function newView(
   type: ViewType,
   { views }: DatabaseConfig,
   name?: string
 ): View {
-  const names: Record<ViewType, string> = {
-    table: "Table",
-    board: "Board",
-    calendar: "Calendar",
-    timeline: "Timeline",
-    list: "List",
-    gallery: "Gallery",
-    chart: "Chart",
-    pivot: "Pivot table",
-    form: "Form",
-  }
   const order = columnOrder(views)
   return {
     id: newId(),
-    name: uniqueName(name ?? names[type], views),
+    name: uniqueName(name ?? VIEW_NAMES[type], views),
     type,
     filters: [],
     sorts: [],
     // Tabel baru mulai dari urutan yang sudah dikenal.
     ...(type === "table" && order && { order }),
+  }
+}
+
+/**
+ * Tampilan yang sama dengan wujud lain. Kolom utamanya diingat untuk tiap
+ * jenis, karena artinya berbeda: kelompok di tabel, tanggal di kalender.
+ */
+export function retypeView(view: View, type: ViewType, views: View[]): View {
+  if (view.type === type) return view
+  const { name, column, columnOf } = view
+  const others = views.filter((v) => v.id !== view.id)
+  const grouped = (t: ViewType) => t === "table" || t === "board"
+  const known = { ...columnOf, [view.type]: column }
+  return {
+    ...view,
+    type,
+    // Nama yang ditulis sendiri tidak diganti.
+    name:
+      name.replace(/ \d+$/, "") === VIEW_NAMES[view.type]
+        ? uniqueName(VIEW_NAMES[type], others)
+        : name,
+    columnOf: known,
+    column:
+      known[type] ?? (grouped(type) && grouped(view.type) ? column : undefined),
   }
 }
 
@@ -1333,6 +1367,7 @@ function moveAutomation(
     }),
     ...(automations && {
       automations: {
+        ...automations,
         rules: automations.rules?.flatMap((rule) => {
           const [when] = move(rule.when)
           const then = rule.then.flatMap(move)
@@ -1596,6 +1631,10 @@ export const changeRepeats =
       repeats: change(config.automations?.repeats ?? []),
     },
   })
+
+export const lockTable =
+  (lock: TableLock | undefined): Change =>
+  (config) => ({ ...config, automations: { ...config.automations, lock } })
 
 export const addView =
   (view: View): Change =>

@@ -13,6 +13,7 @@ import {
   hideColumn,
   insertColumn,
   linkTarget,
+  lockTable,
   missingColumn,
   newView,
   plainValue,
@@ -21,6 +22,7 @@ import {
   removeColumn,
   removeView,
   replaceColumn,
+  retypeView,
   searchRows,
   sharedValue,
   valuesFromFilters,
@@ -278,6 +280,38 @@ describe("kanban dan kalender", () => {
     expect(missingColumn(board, columns)).toBeUndefined()
     expect(missingColumn(board, [columns[0]])?.type).toBe("select")
     expect(missingColumn(view(), [columns[0]])).toBeUndefined()
+  })
+
+  test("jenis tampilan diganti dan kembali tanpa kehilangan pengaturannya", () => {
+    const own = { ...view(), column: "s", hidden: ["x"], name: "Table 2" }
+    const calendar = retypeView(own, "calendar", [own])
+    // Kolom kelompok bukan kolom tanggal.
+    expect(calendar).toMatchObject({
+      id: own.id,
+      type: "calendar",
+      name: "Calendar",
+      hidden: ["x"],
+    })
+    expect(calendar.column).toBeUndefined()
+    const dated = { ...calendar, column: "d" }
+    const board = retypeView(dated, "board", [dated])
+    expect(board.column).toBeUndefined()
+    expect(retypeView(board, "calendar", [board]).column).toBe("d")
+    expect(retypeView(dated, "table", [dated]).column).toBe("s")
+    // Papan memakai kelompok yang sama, dan nama buatan sendiri tetap.
+    const named = { ...own, name: "Belanja" }
+    expect(retypeView(named, "board", [named])).toMatchObject({
+      name: "Belanja",
+      column: "s",
+    })
+  })
+
+  test("kunci tidak menghapus aturan, dan aturan tidak membuka kunci", () => {
+    const rules = [{ id: "r", when: { column: "s" }, then: [] }] as never
+    const locked = lockTable("setup")({ ...config, automations: { rules } })
+    expect(locked.automations).toEqual({ rules, lock: "setup" })
+    expect(removeColumn("s")(locked).automations?.lock).toBe("setup")
+    expect(lockTable(undefined)(locked).automations?.lock).toBeUndefined()
   })
 
   test("tampilan tidak ganda dan yang terakhir tidak bisa dihapus", () => {

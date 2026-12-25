@@ -20,6 +20,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { Cell } from "./cells"
+import { LockContext, useTableLock } from "./table-lock"
 
 /** Diketik di kotak isian biasa; bintang dipilih seperti di tabel. */
 const isTyped = ({ type, format }: Column) =>
@@ -47,6 +48,7 @@ export function FormView({
   const [checked, setChecked] = useState(false)
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
+  const lock = useTableLock()
   const { description = "", required = [] } = view.form ?? {}
   const questions = formColumns(view, columns)
   const { title, values, errors } = readAnswers(answers, questions, required)
@@ -183,16 +185,19 @@ export function FormView({
                     error && "border-destructive"
                   )}
                 >
-                  <Cell
-                    lines={0}
-                    column={column}
-                    value={answers[column.id] ?? null}
-                    rowName="new response"
-                    onChange={answer}
-                    onCreateOption={(option) =>
-                      updateDatabase(databaseId, addOption(column.id, option))
-                    }
-                  />
+                  {/* Form tetap bisa diisi walau barisnya dikunci. */}
+                  <LockContext value={lock.setup ? "setup" : undefined}>
+                    <Cell
+                      lines={0}
+                      column={column}
+                      value={answers[column.id] ?? null}
+                      rowName="new response"
+                      onChange={answer}
+                      onCreateOption={(option) =>
+                        updateDatabase(databaseId, addOption(column.id, option))
+                      }
+                    />
+                  </LockContext>
                 </div>
               </>
             )}

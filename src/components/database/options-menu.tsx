@@ -1,12 +1,14 @@
 import { useState } from "react"
 import {
   ArrowUpDownIcon,
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClipboardListIcon,
   Columns3Icon,
   LayersIcon,
   ListFilterIcon,
+  LockIcon,
   PaintBucketIcon,
   Rows3Icon,
   SlidersHorizontalIcon,
@@ -19,15 +21,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import type { Database } from "@/lib/databases"
+import { updateDatabase, type Database } from "@/lib/databases"
 import { dependencyColumn } from "@/lib/dependencies"
 import { groupings, nestColumns } from "@/lib/groups"
 import {
   activeFilters,
+  changeView,
   dataColumns,
+  lockTable,
+  retypeView,
   showsColumns,
   type Column,
+  type TableLock,
   type View,
+  type ViewType,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { FormPanel } from "./form-view"
@@ -41,6 +48,7 @@ import {
   GroupPanel,
   SortPanel,
 } from "./view-controls"
+import { viewTypes } from "./view-types"
 
 type Entry = {
   label: string
@@ -90,8 +98,16 @@ export function OptionsMenu({
     (c) => c.id === view.nest
   )
   const automations = database.automations?.rules?.length ?? 0
+  const lock = database.automations?.lock
+  const { label: typeName, icon: TypeIcon } = viewTypes[view.type]
 
   const entries: Record<string, Entry | false> = {
+    type: {
+      label: "View type",
+      icon: <TypeIcon />,
+      detail: typeName,
+      panel: <TypePanel database={database} view={view} />,
+    },
     form: isForm && {
       label: "Form questions",
       icon: <ClipboardListIcon />,
@@ -140,6 +156,11 @@ export function OptionsMenu({
       detail: dependencyColumn(view, columns) ? "On" : "",
       panel: <DependencyPanel {...props} />,
     },
+    lock: {
+      label: "Lock table",
+      icon: <LockIcon />,
+      panel: <LockPanel databaseId={database.id} lock={lock} />,
+    },
   }
   const current = panel !== null && entries[panel]
   const show = (id: string) => {
@@ -157,6 +178,7 @@ export function OptionsMenu({
         className="px-2"
         aria-label={label}
         title={label}
+        disabled={lock !== undefined}
         onClick={() => show(id)}
       >
         {entry.icon} {count}
@@ -180,18 +202,23 @@ export function OptionsMenu({
         <PopoverTrigger
           render={<Button variant="ghost" size="sm" className="px-2" />}
         >
-          <SlidersHorizontalIcon /> Options
+          {lock ? <LockIcon /> : <SlidersHorizontalIcon />} Options
         </PopoverTrigger>
         <PopoverContent
           align="end"
-          aria-label={current ? current.label : "Options"}
+          aria-label={!lock && current ? current.label : "Options"}
           className={cn(
             "max-h-(--available-height) max-w-[95vw] gap-2 overflow-y-auto",
-            current && current.wide ? "w-[27rem]" : "w-76",
-            !current && "gap-0 p-1"
+            !lock && current && current.wide ? "w-[27rem]" : "w-76",
+            !current && !lock && "gap-0 p-1"
           )}
         >
-          {current ? (
+          {lock ? (
+            <>
+              <p className="font-medium">This table is locked</p>
+              <LockPanel databaseId={database.id} lock={lock} />
+            </>
+          ) : current ? (
             <>
               <Button
                 key={panel}
@@ -213,7 +240,8 @@ export function OptionsMenu({
             <>
               {Object.entries(entries).map(
                 ([id, entry]) =>
-                  entry && (
+                  entry &&
+                  id !== "lock" && (
                     <Item
                       key={id}
                       {...entry}
@@ -231,6 +259,12 @@ export function OptionsMenu({
                   setOpen(false)
                   setRules(true)
                 }}
+              />
+              <Item
+                label="Lock table"
+                icon={<LockIcon />}
+                autoFocus={left === "lock"}
+                onClick={() => setPanel("lock")}
               />
             </>
           )}
@@ -264,4 +298,92 @@ const Item = ({
     </span>
     <ChevronRightIcon className="text-muted-foreground" />
   </Button>
+)
+
+/** Satu pilihan dari beberapa, dengan centang di yang sedang berlaku. */
+const Choice = ({
+  icon,
+  label,
+  hint,
+  active,
+  onClick,
+}: {
+  icon?: React.ReactNode
+  label: string
+  hint?: string
+  active: boolean
+  onClick: () => void
+}) => (
+  <Button
+    variant="ghost"
+    aria-pressed={active}
+    className="h-auto min-h-8 w-full justify-start gap-2 px-2 py-1.5 text-left font-normal whitespace-normal"
+    onClick={onClick}
+  >
+    {icon}
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {label}
+      {hint && <span className="text-muted-foreground">{hint}</span>}
+    </span>
+    {active && <CheckIcon />}
+  </Button>
+)
+
+/** Mengganti wujud tampilan; filter, urutan, dan namanya tetap. */
+const TypePanel = ({ database, view }: { database: Database; view: View }) => (
+  <div className="-mx-1.5 -mb-1.5">
+    {(Object.keys(viewTypes) as ViewType[]).map((type) => {
+      const { label, icon: Icon } = viewTypes[type]
+      return (
+        <Choice
+          key={type}
+          icon={<Icon />}
+          label={label}
+          active={view.type === type}
+          onClick={() =>
+            updateDatabase(
+              database.id,
+              changeView(view.id, (current) =>
+                retypeView(current, type, database.views)
+              )
+            )
+          }
+        />
+      )
+    })}
+  </div>
+)
+
+const LOCKS: [lock: TableLock | undefined, label: string, hint: string][] = [
+  [undefined, "Not locked", "Everything can be changed."],
+  [
+    "setup",
+    "Columns and views",
+    "Rows can still be added and edited. Columns, views, filters, and other settings stay as they are.",
+  ],
+  [
+    "rows",
+    "Everything",
+    "Rows can only be read. Buttons, forms, and automations still work.",
+  ],
+]
+
+const LockPanel = ({
+  databaseId,
+  lock,
+}: {
+  databaseId: string
+  lock?: TableLock
+}) => (
+  <div className="-mx-1.5 -mb-1.5">
+    {LOCKS.map(([value, label, hint]) => (
+      <Choice
+        key={label}
+        label={label}
+        hint={hint}
+        active={lock === value}
+        onClick={() => updateDatabase(databaseId, lockTable(value))}
+      />
+    ))}
+  </div>
 )

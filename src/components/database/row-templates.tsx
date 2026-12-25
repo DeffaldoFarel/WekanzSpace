@@ -20,6 +20,7 @@ import type { Page } from "@/lib/page-tree"
 import { createPage } from "@/lib/pages"
 import { trashRow } from "./cards"
 import { RepeatDialog } from "./repeat-dialog"
+import { useTableLock } from "./table-lock"
 
 /** Panah di samping "Baris baru": memakai, menambah, dan mengatur template. */
 export function RowTemplates({
@@ -34,6 +35,7 @@ export function RowTemplates({
   onUse: (template: Page) => void
 }) {
   const navigate = useNavigate()
+  const lock = useTableLock()
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [repeating, setRepeating] = useState<Page | null>(null)
@@ -97,18 +99,20 @@ export function RowTemplates({
                       )}
                     </span>
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Repeat template ${name}`}
-                    title="Repeat on a schedule"
-                    onClick={() => {
-                      setOpen(false)
-                      setRepeating(page)
-                    }}
-                  >
-                    <RepeatIcon />
-                  </Button>
+                  {!lock.setup && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Repeat template ${name}`}
+                      title="Repeat on a schedule"
+                      onClick={() => {
+                        setOpen(false)
+                        setRepeating(page)
+                      }}
+                    >
+                      <RepeatIcon />
+                    </Button>
+                  )}
                   <Link
                     to="/p/$pageId"
                     params={{ pageId: page.id }}

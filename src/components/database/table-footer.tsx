@@ -17,6 +17,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import type { Pin } from "./pin"
+import { useTableLock } from "./table-lock"
 
 /** Hasil hitungan yang dipilih untuk kolom ini, atau null. */
 export function columnTotal(view: View, column: Column, rows: Row[]) {
@@ -47,6 +48,7 @@ export function TableFooter({
   /** Letak sel kolom ke sekian bila kolomnya dibekukan. */
   pin: (index: number) => Pin
 }) {
+  const lock = useTableLock()
   const choose = (column: string, calculation: Calculation | null) =>
     updateDatabase(
       databaseId,
@@ -75,13 +77,15 @@ export function TableFooter({
             >
               <DropdownMenu>
                 <DropdownMenuTrigger
+                  disabled={lock.setup}
                   aria-label={
                     result
                       ? `${column.name} calculation: ${result.label} ${result.text}`
                       : `Calculate ${column.name}`
                   }
                   className={cn(
-                    "flex h-8 w-full items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground outline-none hover:bg-muted focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:opacity-100",
+                    "flex h-8 w-full items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground outline-none focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted data-popup-open:opacity-100",
+                    !result && lock.setup && "invisible",
                     !result &&
                       "opacity-0 group-hover/footer:opacity-100 pointer-coarse:opacity-100"
                   )}

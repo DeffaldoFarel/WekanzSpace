@@ -93,6 +93,7 @@ import { useColumnDrag } from "./column-drag"
 import { ColumnIcon } from "./column-icon"
 import { columnTypes } from "./column-types"
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
+import { useTableLock } from "./table-lock"
 
 const configuredTypes: ConfiguredType[] = [
   "relation",
@@ -220,6 +221,7 @@ export function ColumnHeader({
   const [risky, setRisky] = useState<Conversion | null>(null)
   const [settings, setSettings] = useState<ConfiguredType | null>(null)
   const tables = useTables()
+  const lock = useTableLock()
   const { setDragRef, listeners, isDragging } = useColumnDrag(column)
   const index = columns.indexOf(column)
   const isTitle = column.type === "title"
@@ -299,11 +301,12 @@ export function ColumnHeader({
     <>
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
+          disabled={lock.setup}
           ref={setDragRef}
           {...listeners}
           aria-label={`${column.name} column`}
           className={cn(
-            "flex h-full min-h-8 w-full items-center gap-1.5 px-2 text-left text-xs font-normal text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+            "flex h-full min-h-8 w-full items-center gap-1.5 px-2 text-left text-xs font-normal text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
             isDragging && "bg-muted opacity-50"
           )}
         >

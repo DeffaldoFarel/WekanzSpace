@@ -15,6 +15,7 @@ import {
 } from "@/lib/table"
 import { cn, plural } from "@/lib/utils"
 import { OptionTag } from "./option-tag"
+import { useTableLock } from "./table-lock"
 
 export async function trashRow(page: Page, kind = "Row") {
   if (!(await trashPage(page.id))) return
@@ -123,7 +124,10 @@ export function CardValues({
   )
 }
 
-/** Tombol yang berubah menjadi kotak isian; Enter menambah lalu siap lagi. */
+/**
+ * Tombol yang berubah menjadi kotak isian; Enter menambah lalu siap lagi.
+ * Tidak ada di tabel yang barisnya dikunci.
+ */
 export function QuickAdd({
   label,
   children,
@@ -140,6 +144,7 @@ export function QuickAdd({
 }) {
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState("")
+  const lock = useTableLock()
 
   const submit = async () => {
     const name = title.trim()
@@ -150,6 +155,7 @@ export function QuickAdd({
     setOpen(true)
   }
 
+  if (lock.rows) return null
   if (!open) {
     return (
       <button

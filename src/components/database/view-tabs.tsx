@@ -33,6 +33,7 @@ import {
   type View,
   type ViewType,
 } from "@/lib/table"
+import { useTableLock } from "./table-lock"
 import { viewTypes } from "./view-types"
 
 /** Tambahkan kolom yang dibutuhkan tampilan, bila tabelnya belum punya. */
@@ -49,6 +50,7 @@ type TabsProps = {
 
 export function ViewTabs(props: TabsProps) {
   const { database, active, onSelect } = props
+  const lock = useTableLock()
   return (
     <div
       role="group"
@@ -58,33 +60,41 @@ export function ViewTabs(props: TabsProps) {
       {database.views.map((view) => {
         const Icon = viewTypes[view.type].icon
         const name = view.name || viewTypes[view.type].label
-        if (view.id === active.id) {
+        if (view.id === active.id && !lock.setup) {
           return <ViewSettings key={view.id} database={database} view={view} />
         }
         return (
           <Button
             key={view.id}
-            variant="ghost"
+            variant={view.id === active.id ? "secondary" : "ghost"}
+            aria-current={view.id === active.id || undefined}
             size="sm"
-            className="max-w-40 font-normal text-muted-foreground"
+            className={
+              view.id === active.id
+                ? "max-w-48"
+                : "max-w-40 font-normal text-muted-foreground"
+            }
             onClick={() => onSelect(view.id)}
           >
             <Icon /> <span className="truncate">{name}</span>
           </Button>
         )
       })}
-      <AddView {...props} />
+      {!lock.setup && <AddView {...props} />}
     </div>
   )
 }
 
 /** Pengganti tab bila tampilannya hanya satu: cukup dua ikon. */
-export const SingleView = (props: TabsProps) => (
-  <>
-    <AddView {...props} />
-    <ViewSettings icon database={props.database} view={props.active} />
-  </>
-)
+export function SingleView(props: TabsProps) {
+  if (useTableLock().setup) return null
+  return (
+    <>
+      <AddView {...props} />
+      <ViewSettings icon database={props.database} view={props.active} />
+    </>
+  )
+}
 
 function AddView({ database, onSelect }: TabsProps) {
   const add = (type: ViewType) => {

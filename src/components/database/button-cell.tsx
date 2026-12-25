@@ -5,6 +5,7 @@ import type { Page } from "@/lib/page-tree"
 import type { Column, Value } from "@/lib/table"
 import { ColumnDialog } from "./computed-dialogs"
 import { RunButton } from "./run-button"
+import { useTableLock } from "./table-lock"
 
 /** Tombol di sebuah baris; tulisannya nama kolomnya, atau dari rumus. */
 export function ButtonCell({
@@ -23,6 +24,7 @@ export function ButtonCell({
 }) {
   const { name, steps = [], look, error } = column
   const [editing, setEditing] = useState(false)
+  const lock = useTableLock()
   const [label, state] = Array.isArray(value) ? value : []
   const ready = steps.length > 0 && steps.every((step) => isStepReady(step))
   return (
@@ -38,8 +40,8 @@ export function ButtonCell({
         aria-label={`${label || name}, ${rowName}`}
         disabled={state === "disabled"}
         problem={ready ? error : "This button isn’t set up yet."}
-        hint="Right-click to edit"
-        onEdit={() => setEditing(true)}
+        hint={lock.setup ? undefined : "Right-click to edit"}
+        onEdit={lock.setup ? undefined : () => setEditing(true)}
       />
       {editing && (
         <ColumnDialog

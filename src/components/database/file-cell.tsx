@@ -21,6 +21,7 @@ import { pageCreated } from "@/lib/pages"
 import { cn, plural } from "@/lib/utils"
 import { cellClass, tagLines } from "./cell-class"
 import type { CellProps } from "./cells"
+import { useTableLock } from "./table-lock"
 
 const MAX_SIZE = 20 * 1024 * 1024
 
@@ -81,6 +82,7 @@ export function FileCell({
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const files = (value ?? []) as string[]
+  const locked = useTableLock().rows
   /** Isi terbaru saat unggahannya selesai, bukan saat dimulai. */
   const latest = useRef(files)
   useEffect(() => {
@@ -118,6 +120,7 @@ export function FileCell({
     // Editor di sekeliling tabel tidak boleh ikut mengambil filenya.
     event.preventDefault()
     event.stopPropagation()
+    if (locked) return
     if (event.type === "dragover") return setOver(true)
     setOver(false)
     void upload([...data.files])
@@ -143,6 +146,7 @@ export function FileCell({
       <PopoverTrigger
         ref={trigger}
         data-cell
+        disabled={locked && files.length === 0}
         aria-label={`${column.name}, ${rowName}: ${files.map(fileName).join(", ") || "empty"}`}
         className={cn(
           cellClass,
@@ -200,18 +204,20 @@ export function FileCell({
                   >
                     <DownloadIcon />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Remove ${name}`}
-                    title="Remove"
-                    onClick={() => {
-                      const next = files.filter((other) => other !== url)
-                      onChange(next.length > 0 ? next : null)
-                    }}
-                  >
-                    <XIcon />
-                  </Button>
+                  {!locked && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Remove ${name}`}
+                      title="Remove"
+                      onClick={() => {
+                        const next = files.filter((other) => other !== url)
+                        onChange(next.length > 0 ? next : null)
+                      }}
+                    >
+                      <XIcon />
+                    </Button>
+                  )}
                 </li>
               )
             })}
@@ -227,20 +233,24 @@ export function FileCell({
             event.target.value = ""
           }}
         />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={uploading > 0}
-          onClick={() => input.current!.click()}
-        >
-          <UploadIcon />
-          {uploading > 0
-            ? `Uploading ${plural(uploading, "file")}…`
-            : "Upload files"}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Or drop files on the cell, or paste an image here.
-        </p>
+        {!locked && (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={uploading > 0}
+              onClick={() => input.current!.click()}
+            >
+              <UploadIcon />
+              {uploading > 0
+                ? `Uploading ${plural(uploading, "file")}…`
+                : "Upload files"}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Or drop files on the cell, or paste an image here.
+            </p>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   )
