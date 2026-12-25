@@ -60,6 +60,15 @@ test("durasi dibaca dalam jam dan menit", () => {
   expect(read("1h lagi")).toBeUndefined()
 })
 
+test("rata-rata ditulis pendek, tetapi disalin utuh", () => {
+  const average: NumberFormat = { style: "average" }
+  expect(formatNumber(13 / 3, average)).toBe("4.33")
+  expect(formatNumber(12000, average)).toBe("12,000")
+  expect(formatNumber(0.004567, average)).toBe("0.0046")
+  expect(formatNumber(0, average)).toBe("0")
+  expect(plainNumber(13 / 3, average)).toBe(String(13 / 3))
+})
+
 test("persen dan bintang", () => {
   expect(readNumber("12.5%", percent)).toBe(12.5)
   expect(readNumber("12.5", percent)).toBe(12.5)

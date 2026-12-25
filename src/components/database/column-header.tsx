@@ -59,7 +59,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { REMINDER_DAYS } from "@/lib/automation"
-import type { NumberFormat } from "@/lib/number-format"
 import { errorMessage } from "@/lib/baseforge"
 import {
   applyConversion,
@@ -102,6 +101,7 @@ import { optionColors } from "./cell-class"
 import {
   InitialValue,
   NumberSettings,
+  type Style,
   formatStyles,
   newFormat,
 } from "./column-settings"
@@ -150,7 +150,7 @@ const convertible: ColumnType[] = simpleTypes.filter((type) => type !== "file")
 const newColumns: {
   label: string
   type: ColumnType
-  style?: NumberFormat["style"]
+  style?: Style
 }[] = [...simpleTypes, ...configuredTypes, ...automaticTypes].flatMap(
   (type) => [
     { type, label: columnTypes[type].label },
@@ -158,7 +158,7 @@ const newColumns: {
       ? Object.entries(formatStyles).map(([style, { label }]) => ({
           type,
           label,
-          style: style as NumberFormat["style"],
+          style: style as Style,
         }))
       : []),
   ]
@@ -166,7 +166,10 @@ const newColumns: {
 
 export function ColumnIcon({ type, format }: Pick<Column, "type" | "format">) {
   const Icon =
-    (type === "number" && format && formatStyles[format.style].icon) ||
+    (type === "number" &&
+      format &&
+      format.style !== "average" &&
+      formatStyles[format.style].icon) ||
     columnTypes[type].icon
   return <Icon className="size-3.5 shrink-0 text-muted-foreground" />
 }

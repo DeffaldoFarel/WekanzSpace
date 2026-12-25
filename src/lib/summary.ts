@@ -69,13 +69,15 @@ export function resultOf(
   }
   const { format } = column
   const style = valueType(column) === "number" ? format?.style : undefined
-  // Jumlah beberapa persen bukan persen, dan rata-rata bintang bisa pecahan.
+  // Rata-rata bintang bisa pecahan, dan 10 / 3 tidak perlu ditulis utuh.
+  if (calculation === "average" && (!style || style === "rating")) {
+    return { result: "number", format: { style: "average" } }
+  }
+  // Jumlah beberapa persen bukan persen.
   const kept =
     calculation === "sum"
-      ? style === "currency" || style === "duration"
-      : calculation === "average"
-        ? style !== "rating"
-        : calculation === "min" || calculation === "max"
+      ? style === "currency" || style === "duration" || style === "average"
+      : ["average", "min", "max"].includes(calculation)
   return { result: "number", format: kept ? format : undefined }
 }
 

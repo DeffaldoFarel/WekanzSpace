@@ -2,7 +2,8 @@
 // persen dan kemajuan 0–100, durasi dalam menit.
 
 export type NumberFormat = {
-  style: "currency" | "percent" | "progress" | "rating" | "duration"
+  /** "average" hanya dari rata-rata, dan tidak bisa dipilih pengguna. */
+  style: "currency" | "percent" | "progress" | "rating" | "duration" | "average"
   /** Kode tiga huruf, misalnya "IDR". */
   currency?: string
   /** Bintang terbanyak. */
@@ -38,6 +39,9 @@ const digits = (most: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: most })
 const oneDigit = digits(1)
 const twoDigits = digits(2)
+const twoSignificant = new Intl.NumberFormat("en-US", {
+  maximumSignificantDigits: 2,
+})
 
 const moneyFormats = new Map<string, Intl.NumberFormat>()
 function money(value: number, currency: string) {
@@ -97,6 +101,9 @@ export function formatNumber(value: number, format?: NumberFormat): string {
       return `${oneDigit.format(value)}%`
     case "duration":
       return duration(value)
+    case "average":
+      // Yang sangat kecil tidak boleh tampil sebagai nol.
+      return (Math.abs(value) < 1 ? twoSignificant : twoDigits).format(value)
     case "rating": {
       const max = maxRating(format)
       const stars = Math.max(0, Math.min(max, Math.round(value)))

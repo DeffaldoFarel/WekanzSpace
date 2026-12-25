@@ -290,7 +290,7 @@ test("hitungan di bawah kolom", () => {
       rows.map((r) => r.values[id] ?? null)
     )?.text
   expect(foot("h", "sum")).toBe("10")
-  expect(foot("h", "average")).toBe("3.3333333333")
+  expect(foot("h", "average")).toBe("3.33")
   expect(foot("h", "max")).toBe("5")
   expect(foot("biaya", "sum")).toBe("1,000")
   expect(foot("s", "percentIs:x")).toBe("66.7%")
@@ -350,6 +350,8 @@ test("format angka terbawa sampai ke hitungannya", () => {
   expect(text("percentFilled", harga, [1, 2])).toBe("100%")
   expect(text("max", bintang, [2, 4])).toBe("★★★★☆")
   expect(text("average", bintang, [2, 3])).toBe("2.5")
+  expect(text("average", bintang, [4, 4, 5])).toBe("4.33")
+  expect(text("average", harga, [1, 2, 2])).toBe("$1.67")
   // Beberapa persen dijumlahkan bukan lagi persen dari satu hal.
   expect(
     text("sum", { ...harga, format: { style: "percent" } }, [40, 70])
