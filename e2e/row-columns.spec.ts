@@ -60,7 +60,7 @@ test("kolom diatur langsung dari panel barisnya", async ({ page }) => {
 
   // Kolom baru langsung bisa diberi nama.
   await panel(page).getByRole("button", { name: "Add a column" }).click()
-  await page.getByRole("menuitem", { name: "Number", exact: true }).click()
+  await page.getByRole("option", { name: "Number", exact: true }).click()
   await page.getByLabel("Column name").fill("Limit")
   await page.keyboard.press("Enter")
   await expect(names(page)).toHaveText(["Issuer", "Date", "Status", "Limit"])

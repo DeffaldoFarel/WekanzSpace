@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   ArrowDownIcon,
@@ -16,12 +16,10 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { PopoverTrigger } from "@/components/ui/popover"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { updateDatabase } from "@/lib/databases"
 import { groupColumns, groupings } from "@/lib/groups"
 import { calculationsFor } from "@/lib/summary"
@@ -49,6 +47,7 @@ import { ColumnIcon } from "./column-icon"
 import { ColumnMenu } from "./column-menu"
 import { Choice, MenuItem } from "./menu-parts"
 import { chooseCalculation } from "./table-footer"
+import { SearchMenu, type SearchItem } from "./search-menu"
 import { FilterPanel } from "./view-controls"
 import {
   automaticTypes,
@@ -60,23 +59,53 @@ import {
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
 import { useTableLock } from "./table-lock"
 
+type NewColumn = SearchItem & { type: ColumnType; style?: Style }
+
+/** Sebutan lain dan penjelasan jenis yang namanya belum tentu dikenal. */
+const about: Partial<Record<ColumnType, Pick<SearchItem, "also" | "hint">>> = {
+  text: { also: "string note" },
+  number: { also: "integer decimal" },
+  select: { also: "status option choice dropdown" },
+  multi: { also: "tags labels options" },
+  date: { also: "time day reminder deadline" },
+  checkbox: { also: "yes no done tick" },
+  url: { also: "link website email phone" },
+  file: { also: "image photo attachment pdf" },
+  relation: { also: "link lookup table", hint: "Rows of a table" },
+  rollup: { also: "lookup sum count total", hint: "From related rows" },
+  formula: { also: "calculate math", hint: "Calculated" },
+  button: { also: "action automation", hint: "Runs actions" },
+  created: { also: "date added" },
+  updated: { also: "date modified changed" },
+  serial: { also: "number unique auto increment", hint: "1, 2, 3…" },
+}
+const ofType = (type: ColumnType): NewColumn => ({
+  id: type,
+  type,
+  label: columnTypes[type].label,
+  icon: <ColumnIcon type={type} />,
+  ...about[type],
+})
 /** Yang bisa ditambahkan: angka berformat ditawarkan seperti jenis sendiri. */
-const newColumns: {
-  label: string
-  type: ColumnType
-  style?: Style
-}[] = [...simpleTypes, ...configuredTypes, ...automaticTypes].flatMap(
-  (type) => [
-    { type, label: columnTypes[type].label },
-    ...(type === "number"
-      ? Object.entries(formatStyles).map(([style, { label }]) => ({
-          type,
-          label,
-          style: style as Style,
-        }))
-      : []),
-  ]
-)
+const newColumns: { name: string; items: NewColumn[] }[] = [
+  { name: "Basic", items: simpleTypes.map(ofType) },
+  {
+    name: "Numbers",
+    items: Object.entries(formatStyles).map(([key, { label }]) => {
+      const style = key as Style
+      return {
+        id: `number:${style}`,
+        type: "number",
+        style,
+        label,
+        icon: <ColumnIcon type="number" format={{ style }} />,
+        also: "number format",
+      }
+    }),
+  },
+  { name: "Linked and calculated", items: configuredTypes.map(ofType) },
+  { name: "Filled automatically", items: automaticTypes.map(ofType) },
+]
 
 /** Nama yang panjang dipotong setelah sekian baris; 0 berarti tidak dipotong. */
 const nameClass = (lines = 1) =>
@@ -97,7 +126,12 @@ export function AddColumnButton({
   trigger?: React.ReactElement
 }) {
   const [dialog, setDialog] = useState<ConfiguredType | null>(null)
-  const add = ({ type, label, style }: (typeof newColumns)[number]) => {
+  const [open, setOpen] = useState(false)
+  // Menu kolom barunya langsung terbuka; fokusnya jangan direbut lagi.
+  const added = useRef(false)
+  const add = ({ type, label, style }: NewColumn) => {
+    added.current = true
+    setOpen(false)
     if (isConfigured(type)) {
       setDialog(type)
       return
@@ -113,29 +147,36 @@ export function AddColumnButton({
   }
   return (
     <>
-      <DropdownMenu>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          added.current = false
+          setOpen(next)
+        }}
+      >
         {trigger ? (
-          <DropdownMenuTrigger render={trigger} />
+          <PopoverTrigger render={trigger} />
         ) : (
-          <DropdownMenuTrigger
+          <PopoverTrigger
             aria-label="Add column"
             className="flex h-8 w-full items-center px-2 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
           >
             <PlusIcon className="size-4" />
-          </DropdownMenuTrigger>
+          </PopoverTrigger>
         )}
-        <DropdownMenuContent className="w-40">
-          {newColumns.map((kind) => (
-            <DropdownMenuItem key={kind.label} onClick={() => add(kind)}>
-              <ColumnIcon
-                type={kind.type}
-                format={kind.style && { style: kind.style }}
-              />
-              {kind.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <PopoverContent
+          align="start"
+          finalFocus={() => !added.current}
+          className="w-64 gap-0 p-0"
+        >
+          <SearchMenu
+            label="Search column types"
+            empty="No matching column types."
+            groups={newColumns}
+            onSelect={add}
+          />
+        </PopoverContent>
+      </Popover>
       <ColumnDialog
         type={dialog}
         databaseId={databaseId}

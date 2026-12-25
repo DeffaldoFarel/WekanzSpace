@@ -248,7 +248,10 @@ export async function openRow(page: Page, name: string) {
 
 export async function addColumn(page: Page, type: string, name: string) {
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: type, exact: true }).click()
+  await page
+    .getByRole("listbox")
+    .getByRole("option", { name: type, exact: true })
+    .click()
   await page.getByLabel("Column name").fill(name)
   await page.keyboard.press("Enter")
   await expect(page.getByLabel("Column name")).toHaveCount(0)

@@ -20,7 +20,7 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
   await signIn(page)
   await createTable(page, "Belanja")
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Currency" }).click()
+  await page.getByRole("option", { name: "Currency" }).click()
   await page.getByLabel("Column name").fill("Harga")
   await columnMenuItem(page, "Edit column").click()
   await page
@@ -70,7 +70,7 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
 
   // Rumus bisa diberi format juga.
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Formula" }).click()
+  await page.getByRole("option", { name: "Formula" }).click()
   await page.getByRole("textbox", { name: "Formula" }).fill("[Harga] * 2")
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await columnMenuItem(page, "Format").click()

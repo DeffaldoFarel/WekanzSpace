@@ -75,7 +75,7 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
 
   // Tombol yang menambah baris di tabel ini membuat sub-baris.
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Button" }).click()
+  await page.getByRole("option", { name: "Button" }).click()
   const dialog = page.getByRole("dialog")
   await chooseAction(dialog.getByLabel("When pressed"), "Add a row to a table")
   await dialog
@@ -180,7 +180,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
   await addColumn(page, "URL", "Situs")
   await addColumn(page, "File", "Bukti")
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Relation" }).click()
+  await page.getByRole("option", { name: "Relation" }).click()
   await page.getByLabel("Relate to").selectOption({ label: "Tugas" })
   await page.getByRole("button", { name: "Create relation" }).click()
   await page.keyboard.press("Escape")
@@ -189,7 +189,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
 
   const addButton = async (name: string, setUp: () => Promise<void>) => {
     await page.getByRole("button", { name: "Add column" }).click()
-    await page.getByRole("menuitem", { name: "Button" }).click()
+    await page.getByRole("option", { name: "Button" }).click()
     await setUp()
     await page.getByRole("button", { name: "Save", exact: true }).click()
     await page.getByLabel("Column name").fill(name)

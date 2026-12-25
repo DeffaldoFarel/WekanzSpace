@@ -66,7 +66,7 @@ async function addButtonColumn(
   setUp: (step: Locator) => Promise<void>
 ) {
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Button", exact: true }).click()
+  await page.getByRole("option", { name: "Button", exact: true }).click()
   const step = action(page, 1)
   await chooseAction(step.getByLabel("When pressed"), kind)
   await setUp(step)

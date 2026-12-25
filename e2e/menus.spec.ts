@@ -170,3 +170,43 @@ test("menu tab: salin, pindah, ganti wujud, dan hapus tampilan", async ({
   await page.reload()
   await expect(tabs).toHaveText(["Table", "List", "Table (copy)"])
 })
+
+test("menu tambah kolom: berkelompok dan bisa dicari", async ({ page }) => {
+  await signIn(page)
+  await createTable(page, "Belanja")
+  await addRow(page, "Beras")
+  const search = page.getByRole("combobox", { name: "Search column types" })
+  const types = page.getByRole("option")
+  const heading = (name: string) =>
+    page.getByRole("group", { name, exact: true })
+
+  await page.getByRole("button", { name: "Add column" }).click()
+  await expect(heading("Basic")).toBeVisible()
+  await expect(heading("Numbers").getByRole("option")).not.toHaveCount(0)
+
+  // Kotak carinya langsung siap diketik, dan mengenal sebutan lain.
+  await expect(search).toBeFocused()
+  await page.keyboard.type("tags")
+  await expect(types).toHaveCount(1)
+  await search.fill("tidak ada")
+  await expect(page.getByText("No matching column types.")).toBeVisible()
+  await search.fill("curr")
+  await expect(types).toHaveText([/^Currency/])
+  await page.keyboard.press("Enter")
+
+  // Menu kolom barunya terbuka, siap diberi nama.
+  await expect(search).toHaveCount(0)
+  const name = page.getByLabel("Column name")
+  await expect(name).toBeFocused()
+  await page.keyboard.type("Harga")
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("button", { name: "Harga column" })).toBeVisible()
+
+  // Ditutup tanpa memilih: tidak ada kolom baru.
+  const headers = page.locator("thead th")
+  const count = await headers.count()
+  await page.getByRole("button", { name: "Add column" }).click()
+  await page.keyboard.press("Escape")
+  await expect(search).toHaveCount(0)
+  await expect(headers).toHaveCount(count)
+})

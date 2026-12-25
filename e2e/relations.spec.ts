@@ -20,7 +20,7 @@ import {
 
 async function openDialog(page: Page, type: "Relasi" | "Ringkasan" | "Rumus") {
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: type, exact: true }).click()
+  await page.getByRole("option", { name: type, exact: true }).click()
   return page.getByRole("dialog")
 }
 

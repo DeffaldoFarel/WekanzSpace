@@ -88,7 +88,7 @@ test("formulir menolak angka yang salah tanpa membuang isian lain", async ({
     .getByRole("button", { name: "Table", exact: true })
     .click()
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Number" }).click()
+  await page.getByRole("option", { name: "Number" }).click()
   await page.keyboard.press("Escape")
   await editor(page)
     .getByRole("group", { name: "Views" })

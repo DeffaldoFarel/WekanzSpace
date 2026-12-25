@@ -50,7 +50,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
 
   // Tombol: tandai selesai dan tambah hitungannya. Aturannya ikut berjalan.
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Button", exact: true }).click()
+  await page.getByRole("option", { name: "Button", exact: true }).click()
   await dialog.getByRole("button", { name: "Fill a column" }).click()
   const first = dialog.getByRole("group").first()
   await first.getByLabel("Column to fill").selectOption({ label: "Status" })

@@ -162,7 +162,7 @@ test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({
   await fill(page, "Jumlah", "Nota 1", "3")
 
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Button", exact: true }).click()
+  await page.getByRole("option", { name: "Button", exact: true }).click()
   const action = (n: number) =>
     page.getByRole("region", { name: `Action ${n}` })
   const more = page.getByRole("button", { name: "Add another action" })
@@ -277,7 +277,7 @@ test("tombol mengubah semua baris tabelnya sendiri", async ({
   await addColumn(page, "Number", "Skor")
 
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Button", exact: true }).click()
+  await page.getByRole("option", { name: "Button", exact: true }).click()
   const action = page.getByRole("region", { name: "Action 1" })
   await chooseAction(
     action.getByLabel("When pressed"),

@@ -68,7 +68,7 @@ test("pivot dan rumus yang membaca tabel lain", async ({ page }) => {
   await insertTable(page, "Anggaran")
   for (const name of ["Makan", "Rumah", "Liburan"]) await addRow(page, name)
   await page.getByRole("button", { name: "Add column" }).click()
-  await page.getByRole("menuitem", { name: "Formula" }).click()
+  await page.getByRole("option", { name: "Formula" }).click()
   const formula = page.getByRole("textbox", { name: "Formula" })
   const status = page.getByRole("dialog").getByRole("status")
   await formula.fill("")

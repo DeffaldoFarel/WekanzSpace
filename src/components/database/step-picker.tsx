@@ -19,18 +19,12 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  Command,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
 import type { Step } from "@/lib/table"
+import { SearchMenu } from "./search-menu"
 
 type Action = {
   label: string
@@ -146,15 +140,6 @@ const ACTIONS = Object.assign({}, ...GROUPS.map((g) => g.actions)) as Record<
   Action
 >
 
-/** Tiap kata yang dicari menjadi awal sebuah kata di nama atau sebutannya. */
-function matches({ label, also }: Action, query: string) {
-  const text = ` ${label} ${also}`.toLowerCase()
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .every((word) => text.includes(` ${word}`))
-}
-
 /** Pilihan aksi sebuah langkah tombol, berkelompok dan bisa dicari. */
 export function StepPicker({
   label,
@@ -169,28 +154,25 @@ export function StepPicker({
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")
   const current = ACTIONS[value]
   const place = onPage ? "page" : "row"
   const groups = GROUPS.map(({ name, actions }) => ({
     name,
-    actions: (Object.entries(actions) as [Step["kind"], Action][]).filter(
-      ([, action]) =>
-        (action.only ?? place) === place && matches(action, query.trim())
-    ),
-  })).filter(({ actions }) => actions.length > 0)
+    items: (Object.entries(actions) as [Step["kind"], Action][])
+      .filter(([, action]) => (action.only ?? place) === place)
+      .map(([id, { icon: Icon, label, also }]) => ({
+        id,
+        label,
+        also,
+        icon: <Icon />,
+      })),
+  }))
   return (
     <div className="flex flex-col gap-1.5 text-xs">
       <span id={`${id}-label`} className="text-muted-foreground">
         {label}
       </span>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (next) setQuery("")
-        }}
-      >
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={
             <Button
@@ -210,45 +192,17 @@ export function StepPicker({
           align="start"
           className="w-(--anchor-width) min-w-64 gap-0 p-0"
         >
-          <Command
+          <SearchMenu
             label="Search actions"
-            shouldFilter={false}
-            loop
-            defaultValue={value}
-          >
-            <CommandInput
-              placeholder="Search actions…"
-              value={query}
-              onValueChange={setQuery}
-            />
-            <CommandList className="max-h-[min(32rem,calc(var(--available-height)-2.25rem))] p-1">
-              {groups.map(({ name, actions }) => (
-                <CommandGroup key={name} heading={name}>
-                  {actions.map(([kind, action]) => (
-                    <CommandItem
-                      key={kind}
-                      value={kind}
-                      data-checked={kind === value}
-                      className="py-1.5"
-                      onSelect={() => {
-                        setOpen(false)
-                        // Memilih yang sama tidak menghapus isiannya.
-                        if (kind !== value) onChange(kind)
-                      }}
-                    >
-                      <action.icon className="text-muted-foreground" />
-                      <span className="truncate">{action.label}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              ))}
-              {groups.length === 0 && (
-                <p className="py-6 text-center text-xs text-muted-foreground">
-                  No matching actions.
-                </p>
-              )}
-            </CommandList>
-          </Command>
+            empty="No matching actions."
+            groups={groups}
+            value={value}
+            onSelect={({ id }) => {
+              setOpen(false)
+              // Memilih yang sama tidak menghapus isiannya.
+              if (id !== value) onChange(id)
+            }}
+          />
         </PopoverContent>
       </Popover>
     </div>
