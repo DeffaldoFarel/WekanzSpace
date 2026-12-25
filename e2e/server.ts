@@ -2,8 +2,9 @@ import { randomBytes, randomInt } from "node:crypto"
 import fs from "node:fs"
 import { PROJECT_NAME } from "../backend/schema.mjs"
 
-// Uji memakai server `npm run dev` yang sama dengan yang dibuka sehari-hari.
-const { WS_API_PORT = "5120", WS_WEB_PORT = "5173" } = process.env
+// Uji memakai server `npm run dev:local`, bukan BaseForge online: ia butuh
+// akun admin, dan akunnya menyebut alamat IP sendiri supaya tidak dibatasi.
+const { WS_API_PORT = "5120", WS_WEB_PORT = "5273" } = process.env
 const dataDir = process.env.WS_DATA_DIR ?? ".baseforge"
 
 export const WEB = `http://localhost:${WS_WEB_PORT}`

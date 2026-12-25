@@ -6,16 +6,24 @@ Frontend React + Vite, backend [BaseForge](https://github.com/DeffaldoFarel/Weka
 
 ## Menjalankan di komputer sendiri
 
-Perlu repo BaseForge di folder sebelah (`../WekanzBaseForge`) yang sudah di-`npm install`.
-Bila lokasinya lain, isi variabel `BASEFORGE_DIR`.
+Websitenya berjalan di komputer ini, datanya di BaseForge online.
 
 ```bash
 npm install
+npm run connect  # sekali saja, dan lagi setiap kali isi backend/ berubah
 npm run dev
 ```
 
-Buka http://localhost:5173. Perintah itu sekaligus menyalakan BaseForge di port 5120 dan
-menyiapkan koleksinya, juga setiap kali isi `backend/` berubah. Datanya ada di `.baseforge/`, terpisah dari BaseForge lain.
+Buka http://localhost:5173. `npm run connect` menanyakan alamat BaseForge dan akun adminnya, menyiapkan proyek,
+koleksi, dan fungsinya, lalu menyalakan cadangan harian databasenya. Lampiran tidak ikut dicadangkan. Alamatnya diingat di
+`.env.online.local`; kata sandi admin tidak disimpan. Permintaan ke server diteruskan oleh Vite, jadi alamat
+localhost tidak perlu diizinkan di BaseForge.
+
+### Tanpa BaseForge online
+
+`npm run dev:local` menyalakan BaseForge sendiri di port 5120 dan websitenya di http://localhost:5273, serta mengikuti
+perubahan di `backend/`. Datanya ada di `.baseforge/`. Perlu repo BaseForge di folder sebelah (`../WekanzBaseForge`)
+yang sudah di-`npm install`; bila lokasinya lain, isi variabel `BASEFORGE_DIR`.
 
 Email tidak benar-benar dikirim saat lokal; isinya masuk kotak keluar BaseForge.
 
@@ -26,17 +34,16 @@ npm test          # logika inti
 npm run test:e2e  # alur lengkap di Chrome
 ```
 
-Uji di Chrome memakai server `npm run dev` yang sedang menyala, atau menyalakannya dulu. Hampir semuanya
-masuk dengan satu akun dari `.baseforge/test-account.json` (`email` dan `password`, dibuat otomatis bila
-belum ada; boleh diisi akun sendiri). Uji hanya melihat dan menghapus halaman buatannya sendiri. Uji yang
+Uji di Chrome tidak pernah memakai BaseForge online. Yang dipakai adalah server `npm run dev:local` yang sedang
+menyala, atau dinyalakan dulu. Hampir semuanya masuk dengan satu akun dari `.baseforge/test-account.json`
+(`email` dan `password`, dibuat otomatis bila belum ada; boleh diisi akun sendiri). Uji hanya melihat dan menghapus halaman buatannya sendiri. Uji yang
 mengubah akun atau butuh pengguna lain memakai akun sekali pakai `uji-…@example.com`.
 
 Tanpa Chrome, pakai Edge dengan `PW_CHANNEL=msedge`.
 
-## Menyiapkan BaseForge yang online
+## Memasang websitenya secara online
 
-1. `BASEFORGE_URL=... BASEFORGE_ADMIN_TOKEN=... npm run provision` membuat proyek, koleksi, dan fungsinya,
-   lalu mencetak ID proyek.
+1. `npm run connect` seperti di atas. Alamat dan ID proyeknya ada di `.env.online.local`.
 2. Isi `.env.production.local` mengikuti `.env.example`, lalu `npm run build`. Hasilnya di `dist/`;
    semua alamat yang tidak dikenal harus diarahkan ke `index.html`.
 3. Di server BaseForge, tambahkan alamat web ke `CORS_ALLOWED_ORIGINS` dan `AUTH_REDIRECT_ORIGINS`.
@@ -84,4 +91,4 @@ SDK BaseForge dipasang dari `vendor/` karena versi di npm (0.2.0) belum punya ce
 ganti kata sandi, hapus akun, sesi yang aman antar-tab, dan batch. Server BaseForge-nya juga harus
 versi yang punya semuanya, termasuk `POST /api/p/:pid/batch`.
 
-Setelah SDK atau server BaseForge diperbarui, matikan lalu nyalakan lagi `npm run dev`.
+Setelah SDK atau server BaseForge diperbarui, matikan lalu nyalakan lagi `npm run dev:local`.

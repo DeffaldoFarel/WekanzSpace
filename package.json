@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:web": "vite",
+    "dev:local": "node scripts/dev-local.mjs",
+    "connect": "node scripts/connect.mjs",
     "provision": "node backend/provision.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",

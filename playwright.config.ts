@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test"
 import { WEB } from "./e2e/server"
 
-// Memakai server `npm run dev` yang sedang menyala, atau menyalakannya dulu.
+// Memakai server `npm run dev:local` yang sedang menyala, atau menyalakannya dulu.
 // Halaman dan akun buatan uji dihapus lagi setelah selesai.
 export default defineConfig({
   testDir: "e2e",
@@ -26,7 +26,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
+    command: "npm run dev:local",
     url: WEB,
     reuseExistingServer: true,
     timeout: 60_000,
