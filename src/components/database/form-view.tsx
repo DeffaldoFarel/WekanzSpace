@@ -51,12 +51,15 @@ export function FormView({
   const lock = useTableLock()
   const { description = "", required = [] } = view.form ?? {}
   const questions = formColumns(view, columns)
-  const { title, values, errors } = readAnswers(answers, questions, required)
+  const { title, values, errors, wrong } = readAnswers(
+    answers,
+    questions,
+    required
+  )
 
   const submit = async () => {
     if (sending) return
     setChecked(true)
-    const [wrong] = Object.keys(errors)
     if (wrong) {
       form.current
         ?.querySelector<HTMLElement>(

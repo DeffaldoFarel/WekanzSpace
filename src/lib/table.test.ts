@@ -645,6 +645,18 @@ describe("formulir", () => {
     expect(errors.harga).toBe("Enter a number.")
   })
 
+  test("yang salah pertama menurut urutan pertanyaan, juga bila ID-nya angka", () => {
+    const questions: Column[] = [
+      { id: "title", name: "Nama", type: "title" },
+      { id: "85224836", name: "Status", type: "text" },
+    ]
+    const required = ["title", "85224836"]
+    expect(readAnswers({}, questions, required).wrong).toBe("title")
+    expect(readAnswers({ title: "Rani" }, questions, required).wrong).toBe(
+      "85224836"
+    )
+  })
+
   test("tabel baru dari formulir punya tampilan untuk membaca jawabannya", () => {
     expect(defaultDatabase("form").views.map((v) => v.type)).toEqual([
       "form",

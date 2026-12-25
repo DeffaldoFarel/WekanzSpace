@@ -1076,7 +1076,9 @@ export function readAnswers(
     } else if (type === "title") title = String(value)
     else values[id] = value
   }
-  return { title, values, errors }
+  // Bukan dari urutan `errors`: ID yang seluruhnya angka selalu didahulukan.
+  const wrong = questions.find(({ id }) => errors[id])?.id
+  return { title, values, errors, wrong }
 }
 
 /** Disembunyikan di semua tampilan tabelnya, jadi jarang perlu dilihat. */
