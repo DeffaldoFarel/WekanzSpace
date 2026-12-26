@@ -83,7 +83,10 @@ function Workspace() {
   const { pageId } = useParams({ strict: false })
   const covered = usePeek()?.centered ?? false
   const [sidebar, setSidebar] = useState(() => !narrow())
-  const peek = useSidebarPeek(!sidebar)
+  const { pathname } = useLocation()
+  // Settings memakai seluruh layar; ada tombol untuk kembali dari sana.
+  const bare = pathname === "/settings"
+  const peek = useSidebarPeek(!sidebar && !bare)
   const { view, move, done } = useSidebarMotion(
     sidebar ? "docked" : peek ? "peek" : null
   )
@@ -96,7 +99,6 @@ function Workspace() {
 
   // Halaman berikutnya mulai dari atas, bukan dari posisi halaman sebelumnya.
   const scroller = useRef<HTMLDivElement>(null)
-  const { pathname } = useLocation()
   useLayoutEffect(() => {
     scroller.current?.scrollTo(0, 0)
   }, [pathname])
@@ -173,13 +175,13 @@ function Workspace() {
 
   return (
     <div className="flex h-svh">
-      {!sidebar && (
+      {!sidebar && !bare && (
         <div
           data-peek
           className="fixed inset-y-0 left-0 z-40 w-2 pointer-coarse:hidden"
         />
       )}
-      {view && (
+      {view && !bare && (
         <>
           {sidebar && (
             <button
@@ -297,7 +299,7 @@ function Workspace() {
         // Menu dan pegangan di halaman tidak menembus panel baris di atasnya.
         className="group/main relative isolate min-w-0 flex-1"
       >
-        {!sidebar && (
+        {!sidebar && !bare && (
           <Button
             variant="ghost"
             size="icon-sm"

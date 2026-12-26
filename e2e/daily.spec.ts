@@ -348,9 +348,14 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
   await expect(saveName).toBeDisabled()
   await page.getByLabel("Name", { exact: true }).fill("Budi Santoso")
   await saveName.click()
-  await expect(page.getByRole("button", { name: "Account menu" })).toHaveText(
-    "Budi Santoso"
-  )
+  await expect(page.getByText("Name updated.")).toBeVisible()
+
+  // Settings tanpa sidebar; tombolnya kembali ke halaman.
+  const menu = page.getByRole("button", { name: "Account menu" })
+  await expect(menu).toHaveCount(0)
+  await page.getByRole("link", { name: "Back to Space" }).click()
+  await expect(menu).toHaveText("Budi Santoso")
+  await page.goto("/settings")
 
   const open = page.getByRole("button", { name: "Change password…" })
   await expect(page.getByLabel("Current password")).toHaveCount(0)
@@ -376,6 +381,7 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
   await expect(section).toHaveAttribute("aria-current", "true")
 
   // Perangkat ini tetap masuk dan bisa menulis.
+  await page.getByRole("link", { name: "Back to Space" }).click()
   await createPage(page, "Setelah ganti", "aman")
   await page.reload()
   await expect(editor(page)).toContainText("aman")
@@ -405,10 +411,15 @@ test("hapus akun butuh kata sandi dan menghapus semuanya", async ({ page }) => {
   await dialog.getByLabel("Password", { exact: true }).fill("salah-sekali")
   await dialog.getByRole("button", { name: "Delete permanently" }).click()
   await expect(dialog.getByRole("alert")).toHaveText("Incorrect password.")
-  // Kata sandi salah: belum ada yang dihapus. Dialog menutupi sidebar.
-  await expect(
-    page.getByRole("link", { name: "Rumah", includeHidden: true })
-  ).toBeAttached()
+  // Kata sandi salah: belum ada yang dihapus.
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await page.getByRole("link", { name: "Back to Space" }).click()
+  await expect(link(page, "Induk")).toBeVisible()
+  await page.goto("/settings")
+  await page
+    .getByRole("region", { name: "Delete account" })
+    .getByRole("button", { name: "Delete account" })
+    .click()
 
   await dialog.getByLabel("Password", { exact: true }).fill(PASSWORD)
   await dialog.getByRole("button", { name: "Delete permanently" }).click()

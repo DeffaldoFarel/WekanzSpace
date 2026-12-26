@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { DownloadIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { ArrowLeftIcon, DownloadIcon } from "lucide-react"
 import { toast } from "sonner"
 import { ConnectedApps } from "@/components/connected-apps"
 import { runExport } from "@/components/page-actions"
@@ -13,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Field } from "@/components/form"
 import { deleteAccount } from "@/lib/account"
 import { bf, useCurrentUser } from "@/lib/baseforge"
@@ -137,6 +138,16 @@ export function SettingsPage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-16 lg:flex-row lg:gap-10">
       <div className="flex flex-col gap-4 lg:sticky lg:top-16 lg:w-44 lg:shrink-0 lg:self-start">
+        <Link
+          to="/"
+          className={buttonVariants({
+            variant: "ghost",
+            size: "sm",
+            className: "self-start text-muted-foreground",
+          })}
+        >
+          <ArrowLeftIcon /> Back to Space
+        </Link>
         <h1 className="px-2 text-xl font-semibold tracking-tight">Settings</h1>
         <SectionNav />
         <p className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
