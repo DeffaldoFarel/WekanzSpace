@@ -170,11 +170,15 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
             </li>
           ))}
         </ul>
-        <div className="border-t p-2">
+        <div
+          className="border-t p-2"
+          // Tombol yang mati tidak menerima kursor; bungkusnya ya.
+          data-tip={editable ? undefined : "Unlock the page first"}
+        >
           <Button
             className="w-full"
             disabled={busy || !content.data || !editable}
-            title={editable ? undefined : "Unlock the page first"}
+            aria-description={editable ? undefined : "Unlock the page first"}
             onClick={() => void restore()}
           >
             Restore this version

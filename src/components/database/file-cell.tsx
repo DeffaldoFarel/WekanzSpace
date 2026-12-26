@@ -188,7 +188,7 @@ export function FileCell({
                 <li key={url} className="flex items-center gap-1">
                   <button
                     type="button"
-                    title={name}
+                    data-tip={name}
                     onClick={() => void open(url, false)}
                     className="flex min-w-0 flex-1 items-center gap-2 p-1 text-left outline-none hover:bg-muted focus-visible:bg-muted"
                   >

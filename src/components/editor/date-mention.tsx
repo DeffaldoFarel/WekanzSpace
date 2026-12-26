@@ -29,7 +29,7 @@ export const dateMention = createReactInlineContentSpec(
       const icon = remind && <BellIcon aria-label="With reminder" />
       if (!useEditable(editor)) {
         return (
-          <span className="date-mention" title={formatRange(date)}>
+          <span className="date-mention" data-tip={formatRange(date)}>
             {icon}
             {text}
           </span>

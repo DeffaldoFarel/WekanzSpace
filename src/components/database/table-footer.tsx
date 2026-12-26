@@ -123,7 +123,7 @@ export function TableFooter({
                       </span>
                     </>
                   ) : counted ? (
-                    <span className="truncate" title={counted}>
+                    <span className="truncate" data-tip={counted}>
                       {counted}
                     </span>
                   ) : (

@@ -109,7 +109,7 @@ function ChoiceField({
       <PopoverTrigger
         disabled={disabled}
         aria-label={`${name}: ${text || nothing(control).toLowerCase()}`}
-        title={text}
+        data-tip={text}
         className="control-choice"
       >
         <span className="truncate">{text || nothing(control)}</span>
@@ -266,7 +266,7 @@ function RangeInput({ control, disabled, onSet }: FieldProps) {
         style={{ "--filled": `${filled}%` } as React.CSSProperties}
         data-bar={control.kind === "progress" ? "" : undefined}
         aria-label={controlName(control)}
-        title={hideNumber ? formatNumber(value) : undefined}
+        data-tip={hideNumber ? formatNumber(value) : undefined}
         disabled={disabled}
         min={min}
         max={max}

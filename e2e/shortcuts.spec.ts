@@ -15,7 +15,7 @@ test("daftar pintasan dan keterangan tombol ikon", async ({ page }) => {
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)
 
-  const tip = page.locator("[data-slot=tip]")
+  const tip = page.locator("[data-slot=tooltip-content]")
   const star = page.getByRole("button", { name: "Add to Favorites" })
   await star.hover()
   await expect(tip).toHaveText("Add to Favorites")

@@ -185,7 +185,7 @@ function LineIcons({
               key={name}
               type="button"
               aria-label={`${name[0].toUpperCase()}${name.slice(1)} color`}
-              title={name[0].toUpperCase() + name.slice(1)}
+              data-tip={name[0].toUpperCase() + name.slice(1)}
               aria-pressed={color === name}
               onClick={() => {
                 setColor(name)
@@ -252,7 +252,7 @@ const IconGrid = memo(function IconGrid({
             key={name}
             type="button"
             aria-label={label}
-            title={label}
+            data-tip={label}
             aria-pressed={current === name}
             onClick={() => onPick(name)}
             className="flex aspect-square items-center justify-center outline-none hover:bg-accent focus-visible:bg-accent aria-pressed:bg-accent"

@@ -156,7 +156,7 @@ export function PivotView({
 /** Nama kelompok; pilihan memakai warnanya sendiri. */
 const Label = ({ bucket, axis }: { bucket: Bucket; axis: Axis }) => (
   <span
-    title={bucket.label}
+    data-tip={bucket.label}
     className={cn(
       "inline-block max-w-48 truncate align-middle",
       bucket.key === "" && "text-muted-foreground",

@@ -240,7 +240,7 @@ const Grid = memo(function Grid({
           key={emoji}
           type="button"
           aria-label={emoji}
-          title={words}
+          data-tip={words}
           onClick={() => onSelect(emoji)}
           className="flex aspect-square items-center justify-center text-xl leading-none outline-none hover:bg-accent focus-visible:bg-accent"
         >

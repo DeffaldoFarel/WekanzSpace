@@ -127,7 +127,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   await openOption(page, "Conditional colors")
   await expect(
     page.getByRole("button", { name: "Formula condition" })
-  ).toHaveAttribute("title", /deleted/)
+  ).toHaveAttribute("data-tip", /deleted/)
 })
 
 test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({

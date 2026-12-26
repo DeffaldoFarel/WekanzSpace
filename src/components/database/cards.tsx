@@ -122,7 +122,7 @@ export function CardValues({
       )}
     >
       {filled.map(({ column, value }) => (
-        <div key={column.id} title={column.name} className="flex max-w-full">
+        <div key={column.id} data-tip={column.name} className="flex max-w-full">
           <dt className="sr-only">{column.name}</dt>
           <dd className="flex min-w-0 flex-wrap items-center gap-1">
             {isChoice(valueType(column)) ? (
@@ -181,7 +181,7 @@ export function QuickAdd({
       <button
         type="button"
         aria-label={label}
-        title={label}
+        data-tip={label}
         onClick={() => setOpen(true)}
         className={cn(
           "flex items-center gap-1 text-xs text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",

@@ -99,7 +99,7 @@ export function Outline({
               <button
                 type="button"
                 aria-current={id === current ? "location" : undefined}
-                title={label}
+                data-tip={label}
                 className={cn(
                   "w-full truncate px-1.5 py-1 text-left outline-none hover:bg-muted focus-visible:bg-muted",
                   id === current

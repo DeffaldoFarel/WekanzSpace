@@ -300,7 +300,7 @@ function PageView({
               to="/p/$pageId"
               params={{ pageId: page.id }}
               aria-label="Open as full page"
-              title="Open as full page"
+              data-tip="Open as full page"
               className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
             >
               <Maximize2Icon />
@@ -348,7 +348,7 @@ function PageView({
         )}
         {rowLocked && !page.locked && !trashed && (
           <span
-            title="This row’s table is locked. Unlock it from Options in the table."
+            data-tip="This row’s table is locked. Unlock it from Options in the table."
             className="flex items-center gap-1.5 px-2 text-xs"
           >
             <LockIcon className="size-3.5" /> Table locked
@@ -545,7 +545,7 @@ function RowHeading({
       rows={1}
       maxLength={5000}
       readOnly={!typed || !editable}
-      title={typed ? undefined : `From the “${column.name}” column`}
+      data-tip={typed ? undefined : `From the “${column.name}” column`}
       autoFocus={typed && editable && !value}
       value={draft ?? value}
       onChange={(event) => setDraft(event.target.value)}

@@ -189,7 +189,8 @@ function SyncedContent({
       <div className="synced-ui flex h-6 items-center gap-0.5 text-xs text-muted-foreground">
         <Popover>
           <PopoverTrigger
-            title="Where this is shown"
+            data-tip="Where this is shown"
+            aria-description="Where this is shown"
             className="mr-auto flex items-center gap-1 outline-none hover:text-foreground focus-visible:text-foreground"
           >
             <RefreshCwIcon className="size-3" /> Synced

@@ -102,7 +102,7 @@ export function DateCell({
       <PopoverTrigger
         data-cell
         aria-label={`${name}: ${text || "empty"}`}
-        title={text}
+        data-tip={text}
         className={className}
       >
         {icon}

@@ -214,7 +214,12 @@ function TabsFrame({
               <TabSettings
                 key={tab.id}
                 trigger={
-                  <button type="button" title="Tab settings" {...props}>
+                  <button
+                    type="button"
+                    data-tip="Tab settings"
+                    aria-description="Tab settings"
+                    {...props}
+                  >
                     {name}
                     <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   </button>

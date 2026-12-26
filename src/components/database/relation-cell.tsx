@@ -44,7 +44,8 @@ export function RelationCell({
       <p
         data-cell
         tabIndex={-1}
-        title={column.error}
+        data-tip={column.error}
+        aria-description={column.error}
         className={cn(readOnlyClass, "text-muted-foreground")}
       >
         {lines === 0 ? column.error : "–"}

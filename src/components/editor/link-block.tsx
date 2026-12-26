@@ -228,7 +228,7 @@ function Frame({
           aria-label="Resize embed"
           aria-valuenow={shown}
           tabIndex={0}
-          title="Drag to resize, double-click to reset"
+          data-tip="Drag to resize, double-click to reset"
           className="group/resize absolute inset-x-0 -bottom-2 flex h-4 cursor-row-resize touch-none items-center justify-center outline-none"
           onPointerDown={(event) => {
             if (event.button !== 0) return

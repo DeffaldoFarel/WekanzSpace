@@ -117,7 +117,7 @@ export function RowTemplates({
                     to="/p/$pageId"
                     params={{ pageId: page.id }}
                     aria-label={`Edit template ${name}`}
-                    title="Edit template"
+                    data-tip="Edit template"
                     className={buttonVariants({
                       variant: "ghost",
                       size: "icon-sm",

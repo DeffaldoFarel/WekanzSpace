@@ -36,7 +36,7 @@ export function SidebarResizer({
       aria-valuemin={MIN}
       aria-valuemax={MAX}
       tabIndex={0}
-      title="Drag to resize, double-click to reset"
+      data-tip="Drag to resize, double-click to reset"
       className="absolute inset-y-0 -right-1 z-10 hidden w-2 cursor-col-resize touch-none outline-none hover:bg-ring/50 focus-visible:bg-ring/50 md:block"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)

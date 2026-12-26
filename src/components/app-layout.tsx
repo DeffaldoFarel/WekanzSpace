@@ -283,7 +283,7 @@ function Workspace() {
             <PanelLeftIcon />
             {reminders.length > 0 && (
               <span
-                title={`${plural(reminders.length, "reminder")}`}
+                data-tip={`${plural(reminders.length, "reminder")}`}
                 className="absolute top-1 right-1 size-1.5 bg-primary"
               />
             )}

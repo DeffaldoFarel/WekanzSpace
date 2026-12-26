@@ -212,7 +212,7 @@ function CoverPicker({
               key={name}
               type="button"
               aria-label={`${label} cover`}
-              title={label}
+              data-tip={label}
               style={{ background: css }}
               className="h-10 outline-none hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => choose(coverKey(name))}

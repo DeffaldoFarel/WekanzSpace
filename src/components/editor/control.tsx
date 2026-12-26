@@ -37,7 +37,7 @@ function ControlView({
       ref={box}
       contentEditable={false}
       className="inline-control"
-      title={hideName ? name : undefined}
+      data-tip={hideName ? name : undefined}
       onContextMenu={(event) => {
         // Menu tempel di kotak isian tetap milik browser, dan klik kanan di
         // dalam pengaturannya sendiri bukan untuk kontrolnya.
@@ -53,7 +53,7 @@ function ControlView({
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger
             aria-label={`Edit control ${name}`}
-            title="Edit control"
+            data-tip="Edit control"
             className="control-name"
             data-hidden={hideName ? "" : undefined}
           >

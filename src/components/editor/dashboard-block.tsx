@@ -175,7 +175,8 @@ function CardBody({
             to="/p/$pageId"
             params={{ pageId: page.id }}
             draggable={false}
-            title="Open table"
+            data-tip="Open table"
+            aria-description="Open table"
             className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline"
           >
             <PageIcon page={page} />

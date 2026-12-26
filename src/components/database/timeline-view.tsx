@@ -448,7 +448,7 @@ const TimelineRow = memo(
         <div className={nameClass}>
           <RowLink
             id={row.page.id}
-            title={name}
+            data-tip={name}
             className="truncate outline-none hover:underline focus-visible:underline"
           >
             <RowTitle row={row} />
@@ -565,7 +565,7 @@ function Bar({
       <RowLink
         id={row.page.id}
         aria-label={text}
-        title={option ? `${text}, ${option.name}` : text}
+        data-tip={option ? `${text}, ${option.name}` : text}
         className={cn(
           "block h-full truncate text-xs leading-6 outline-none focus-visible:ring-1 focus-visible:ring-ring",
           // Batangnya mengikuti penunjuk, jadi melepasnya bisa membuka tautan.
@@ -592,7 +592,7 @@ function LinkHandle({ row }: { row: Row }) {
       ref={setNodeRef}
       {...listeners}
       data-link={rowName(row)}
-      title="Drag to a row that has to wait for this one"
+      data-tip="Drag to a row that has to wait for this one"
       className="absolute inset-y-0 -right-6 flex w-5 cursor-crosshair touch-manipulation items-center justify-center opacity-0 group-hover/bar:opacity-100 pointer-coarse:opacity-100"
     >
       <span className="size-2 rounded-full border border-muted-foreground bg-background" />
@@ -692,11 +692,8 @@ function Lines({
                         strokeWidth={9}
                         className="[pointer-events:stroke] cursor-pointer fill-none stroke-transparent"
                         onClick={() => onRemove(source.row, target.row)}
-                      >
-                        <title>
-                          {`“${rowName(target.row)}” waits for “${rowName(source.row)}”. Click to remove.`}
-                        </title>
-                      </path>
+                        data-tip={`“${rowName(target.row)}” waits for “${rowName(source.row)}”. Click to remove.`}
+                      />
                     )}
                   </g>
                 )

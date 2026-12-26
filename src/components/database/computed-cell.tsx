@@ -37,7 +37,8 @@ export function ComputedCell({
       <p
         data-cell
         tabIndex={-1}
-        title={column.error}
+        data-tip={column.error}
+        aria-description={column.error}
         className={cn(readOnlyClass, "text-muted-foreground")}
       >
         {lines === 0 ? column.error : "–"}
@@ -58,7 +59,7 @@ export function ComputedCell({
       tabIndex={-1}
       role="group"
       aria-label={label}
-      title={text || undefined}
+      data-tip={text || undefined}
       className={cn(
         readOnlyClass,
         "gap-2",

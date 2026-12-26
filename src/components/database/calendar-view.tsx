@@ -383,7 +383,7 @@ const Entry = memo(function Entry({
         ref={setNodeRef}
         {...listeners}
         id={row.page.id}
-        title={name}
+        data-tip={name}
         className="block truncate border bg-background px-1.5 py-0.5 text-xs outline-none hover:border-ring/60 focus-visible:ring-1 focus-visible:ring-ring"
       >
         {time && (

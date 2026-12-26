@@ -184,7 +184,7 @@ function FormulaView({
   }
   if (!editable) {
     return (
-      <span contentEditable={false} title={error} {...props}>
+      <span contentEditable={false} data-tip={error} {...props}>
         {shown}
       </span>
     )
@@ -209,7 +209,8 @@ function FormulaView({
         tabIndex={0}
         aria-label={source ? `Formula: ${shown}` : "New formula"}
         aria-haspopup="dialog"
-        title={error ?? (source ? "Right-click to edit" : undefined)}
+        data-tip={error ?? (source ? "Right-click to edit" : undefined)}
+        aria-description={error ?? (source ? "Right-click to edit" : undefined)}
         // Klik kiri tidak memindahkan kursor dan tidak membuka apa pun, kecuali
         // dari pembaca layar, layar sentuh, atau di rumus yang masih kosong.
         onMouseDown={(event) => source && event.preventDefault()}

@@ -182,7 +182,7 @@ function OwnOptions({ control, onChange }: Omit<Props, "editor">) {
           <Input
             aria-label={`Option ${index + 1}`}
             placeholder="Option"
-            title="Alt+Up or Alt+Down moves it"
+            data-tip="Alt+Up or Alt+Down moves it"
             maxLength={200}
             autoFocus={id === focus}
             className="h-7"

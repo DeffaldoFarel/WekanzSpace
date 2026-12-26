@@ -125,7 +125,7 @@ export function RunButton({
       {/* Tombol yang sedang mati tidak menerima klik kanan; bungkusnya ya. */}
       <span
         className="flex max-w-full"
-        title={[problem, hint].filter(Boolean).join(" ") || undefined}
+        data-tip={[problem, hint].filter(Boolean).join(" ") || undefined}
         onContextMenu={(event) => {
           if (!onEdit) return
           event.preventDefault()

@@ -63,6 +63,7 @@ export function Select<Value extends string>({
   disabled,
   size,
   className,
+  title,
   children,
   ...props
 }: {
@@ -71,6 +72,7 @@ export function Select<Value extends string>({
   disabled?: boolean
   size?: "sm" | "default"
   className?: string
+  /** Keterangan saat ditunjuk. */
   title?: string
   "aria-label"?: string
   children: ReactNode
@@ -84,6 +86,7 @@ export function Select<Value extends string>({
       <SelectTrigger
         size={size}
         className={cn("min-w-0 data-placeholder:text-foreground", className)}
+        data-tip={title}
         {...props}
       >
         <SelectValue className="block! min-w-0 truncate">

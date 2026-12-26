@@ -353,7 +353,7 @@ export function DatabaseView({
                             params={{ pageId: database.id }}
                             draggable={false}
                             aria-label="Open as full page"
-                            title="Open as full page"
+                            data-tip="Open as full page"
                             className={buttonVariants({
                               variant: "ghost",
                               size: "icon-sm",

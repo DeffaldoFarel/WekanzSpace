@@ -257,7 +257,7 @@ function Bars({ chart, points }: { chart: Chart; points: Point[] }) {
             className="group/point flex items-center gap-2 py-0.5 text-xs hover:bg-muted/40"
           >
             <span
-              title={label}
+              data-tip={label}
               className="w-[30%] max-w-40 shrink-0 truncate text-right text-muted-foreground"
             >
               {label}
@@ -376,7 +376,7 @@ function Pie({ chart, points }: { chart: Chart; points: Point[] }) {
               className="size-2.5 shrink-0"
               style={{ background: color }}
             />
-            <span title={point.label} className="mr-auto truncate">
+            <span data-tip={point.label} className="mr-auto truncate">
               {point.label}
             </span>
             <span className="tabular-nums">{chart.format(point.value)}</span>

@@ -1014,7 +1014,7 @@ const TableRow = memo(function TableRow({
               <span
                 data-fill
                 aria-hidden
-                title="Drag to fill"
+                data-tip="Drag to fill"
                 className={cn(
                   "absolute -right-1 -bottom-1 z-10 size-2 cursor-crosshair touch-none border border-background bg-blue-500 after:absolute after:-inset-1.5",
                   !picked && "opacity-0 group-focus-within/fill:opacity-100"

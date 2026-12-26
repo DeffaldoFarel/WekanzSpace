@@ -1,16 +1,34 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
+import { useEffect, useState } from "react"
+import { Tooltip, TooltipContent } from "@/components/ui/tooltip"
 
 const DELAY = 400
-const GAP = 6
 
 type Tip = { of: Element; text: string }
 
+const plain = (text: string) => text.replace(/\s+/g, " ").trim()
+
+/** Ada tulisan di dalamnya yang tidak muat, jadi terpotong. */
+const isCut = (element: Element) =>
+  [element, ...element.querySelectorAll("*")].some(
+    (part) =>
+      part.clientWidth > 0 &&
+      (part.scrollWidth > part.clientWidth + 1 ||
+        part.scrollHeight > part.clientHeight + 2) &&
+      getComputedStyle(part).overflow !== "visible"
+  )
+
+/** Yang tulisannya sudah terbaca utuh tidak perlu diulang. */
+const isNeeded = ({ of, text }: Tip) =>
+  !plain(of.textContent ?? "").endsWith(plain(text)) || isCut(of)
+
 /**
- * Keterangan tombol yang hanya berupa ikon, dari atribut `data-tip`-nya. Satu
- * untuk seluruh aplikasi, jadi tabel yang panjang tidak bertambah berat.
+ * Semua keterangan di aplikasi, dari atribut `data-tip` elemennya. Tooltipnya
+ * hanya satu dan berpindah-pindah, jadi tabel yang panjang tidak bertambah
+ * berat.
  */
 export function Tips() {
+  const [open, setOpen] = useState(false)
+  // Isinya tetap ada selama tooltipnya menghilang.
   const [tip, setTip] = useState<Tip | null>(null)
 
   useEffect(() => {
@@ -20,7 +38,7 @@ export function Tips() {
     const hide = () => {
       clearTimeout(timer)
       of = null
-      setTip(null)
+      setOpen(false)
     }
     const show = (target: EventTarget | null) => {
       const next =
@@ -32,7 +50,9 @@ export function Tips() {
       of = next
       timer = window.setTimeout(() => {
         const text = next.getAttribute("data-tip")
-        if (text && next.isConnected) setTip({ of: next, text })
+        if (!text || !next.isConnected || !isNeeded({ of: next, text })) return
+        setTip({ of: next, text })
+        setOpen(true)
       }, DELAY)
     }
     const onPointerOver = (event: PointerEvent) => {
@@ -69,34 +89,18 @@ export function Tips() {
     }
   }, [])
 
-  return tip && createPortal(<Bubble {...tip} />, document.body)
-}
-
-function Bubble({ of, text }: Tip) {
-  const box = useRef<HTMLDivElement>(null)
-  // Di bawah tombolnya, atau di atasnya bila tidak muat.
-  useLayoutEffect(() => {
-    const element = box.current!
-    const { width, height } = element.getBoundingClientRect()
-    const at = of.getBoundingClientRect()
-    const below = at.bottom + GAP
-    const top =
-      below + height > window.innerHeight ? at.top - GAP - height : below
-    const left = Math.min(
-      Math.max(GAP, at.left + at.width / 2 - width / 2),
-      window.innerWidth - width - GAP
-    )
-    element.style.translate = `${Math.round(left)}px ${Math.round(top)}px`
-  }, [of, text])
   return (
-    <div
-      ref={box}
-      // Pembaca layar sudah mendapatkannya dari nama tombolnya.
-      aria-hidden
-      data-slot="tip"
-      className="pointer-events-none fixed top-0 left-0 z-50 w-max max-w-64 animate-in bg-foreground px-2 py-1 text-xs text-background duration-100 fade-in-0 motion-reduce:animate-none"
-    >
-      {text}
-    </div>
+    // Buka tutupnya diatur di atas.
+    <Tooltip open={open} disableHoverablePopup>
+      <TooltipContent
+        anchor={tip?.of}
+        side="bottom"
+        // Pembaca layar sudah mendapatkannya dari elemennya.
+        aria-hidden
+        className="pointer-events-none"
+      >
+        <span className="line-clamp-6 min-w-0 wrap-anywhere">{tip?.text}</span>
+      </TooltipContent>
+    </Tooltip>
   )
 }
