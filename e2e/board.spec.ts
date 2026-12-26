@@ -1,11 +1,14 @@
 import { expect, type Page } from "@playwright/test"
 import {
+  addColumn,
   addRow,
   addView,
   cell,
   createTable,
   drag,
   expectSaved,
+  fill,
+  openColumnMenu,
   panel,
   saveStatus,
   titleBox,
@@ -137,4 +140,40 @@ test("pemindahan kartu tersimpan setelah koneksi pulih", async ({ page }) => {
   await expectSaved(page)
   await page.reload()
   await expect(cards(page, "Done")).toHaveText(["Kartu"])
+})
+
+test("jumlah per kelompok di papan, dan chip filter yang bisa dicabut", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createTable(page, "Biaya")
+  await addColumn(page, "Number", "Harga")
+  await addRow(page, "Beras")
+  await addRow(page, "Gula")
+  await fill(page, "Harga", "Beras", "20")
+  await fill(page, "Harga", "Gula", "5")
+  await openColumnMenu(page, "Harga", "Calculate")
+  await page.getByRole("button", { name: "Sum", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await addView(page, "Board")
+  await expect(group(page, "No Status").locator("h2")).toContainText("25")
+
+  await page.getByRole("button", { name: "Table", exact: true }).click()
+  await openColumnMenu(page, "Harga", "Filter")
+  await page
+    .getByRole("group", { name: "Harga filter" })
+    .getByLabel("Value", { exact: true })
+    .fill("5")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  const chips = page.getByRole("group", { name: "Active sorts and filters" })
+  await expect(chips).toContainText("Harga = 5")
+  await expect(cell(page, "Name", "Beras")).toHaveCount(0)
+  await chips.getByRole("button", { name: "Clear chip: Harga = 5" }).click()
+  await expect(cell(page, "Name", "Beras")).toBeVisible()
+  await expect(chips).toHaveCount(0)
+  await page.getByRole("button", { name: "Board", exact: true }).click()
+  await page.screenshot({
+    path: "C:/Users/USER/AppData/Local/Temp/claude/s/257534446338/scratchpad/board.png",
+  })
 })

@@ -101,13 +101,13 @@ export function GalleryPanel({
         <div className="grid grid-cols-2 gap-2">
           <Layout
             label="Compact"
-            active={cards.compact ?? false}
+            active={cards.compact ?? true}
             rows={["w-4 w-6 w-5", "w-7 w-4"]}
             onClick={() => update({ compact: true })}
           />
           <Layout
             label="List"
-            active={!cards.compact}
+            active={cards.compact === false}
             rows={["w-10", "w-6", "w-8"]}
             onClick={() => update({ compact: false })}
           />

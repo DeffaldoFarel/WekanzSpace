@@ -191,21 +191,22 @@ export function OptionsMenu({
     setPanel(id)
     setOpen(true)
   }
+  /** Ikon yang selalu ada; yang sedang dipakai diberi latar. */
   const shortcut = (id: string, count: number) => {
     const entry = entries[id]
-    if (!entry || count === 0) return null
-    const label = `${entry.label} (${count})`
+    // Tabel terkunci hanya menunjukkan yang memang dipakai.
+    if (!entry || (lock !== undefined && count === 0)) return null
+    const label = count > 0 ? `${entry.label} (${count})` : entry.label
     return (
       <Button
-        variant="secondary"
-        size="sm"
-        className="px-2"
+        variant={count > 0 ? "secondary" : "ghost"}
+        size="icon-sm"
         aria-label={label}
         title={label}
         disabled={lock !== undefined}
         onClick={() => show(id)}
       >
-        {entry.icon} {count}
+        {entry.icon}
       </Button>
     )
   }
@@ -224,9 +225,11 @@ export function OptionsMenu({
         }}
       >
         <PopoverTrigger
-          render={<Button variant="ghost" size="sm" className="px-2" />}
+          render={<Button variant="ghost" size="icon-sm" />}
+          aria-label="Options"
+          data-tip="Options"
         >
-          {lock ? <LockIcon /> : <SlidersHorizontalIcon />} Options
+          {lock ? <LockIcon /> : <SlidersHorizontalIcon />}
         </PopoverTrigger>
         <PopoverContent
           align="end"

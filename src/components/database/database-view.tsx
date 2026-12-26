@@ -40,6 +40,7 @@ import {
   viewColumn,
   visibleColumns,
   columnOrder,
+  dataColumns,
   orderedColumns,
   type Column,
   type Row,
@@ -58,6 +59,7 @@ import { PivotView } from "./pivot-view"
 import { RowTemplates } from "./row-templates"
 import { LockContext } from "./table-lock"
 import { TableView } from "./table-view"
+import { ViewChips } from "./view-chips"
 import { TimelineView } from "./timeline-view"
 import { SearchControl } from "./view-controls"
 import { SingleView, ViewTabs, addMissingColumn } from "./view-tabs"
@@ -101,6 +103,18 @@ function listedRows(rows: Row[], { type }: View, column?: Column) {
     return ids(rows.toSorted((a, b) => dateOf(a).localeCompare(dateOf(b))))
   }
   return ids(rows)
+}
+
+/**
+ * Kolom angka yang dijumlahkan di tiap kelompok papan: yang dihitung "sum" di
+ * tampilan ini, atau bila tidak ada, di tampilan lain tabelnya.
+ */
+function summedColumns(database: Database, view: View, columns: Column[]) {
+  const summed = (from: View) =>
+    columns.filter((c) => !c.error && from.calculations?.[c.id] === "sum")
+  const own = summed(view)
+  if (own.length > 0) return own.slice(0, 1)
+  return database.views.flatMap(summed).slice(0, 1)
 }
 
 const NO_CONTROLS: Control[] = []
@@ -396,6 +410,15 @@ export function DatabaseView({
                 )}
               </div>
             )}
+            {!bare && readRow && !isForm && (
+              <ViewChips
+                key={`chips-${view.id}`}
+                databaseId={database.id}
+                view={view}
+                columns={dataColumns(columns)}
+                locked={lock !== undefined}
+              />
+            )}
             {!readRow ? (
               error ? (
                 <div className="flex flex-col items-start gap-3 py-3 text-sm">
@@ -527,6 +550,7 @@ export function DatabaseView({
                 rows={shown}
                 sorted={sorted}
                 paint={paint}
+                summed={summedColumns(database, view, columns)}
                 onAdd={addCard}
               />
             )}

@@ -25,6 +25,7 @@ import {
   cardColumns,
   addOption,
   createOption,
+  getValue,
   groupRows,
   type Column,
   type OptionColor,
@@ -32,6 +33,7 @@ import {
   type SelectOption,
   type Values,
 } from "@/lib/table"
+import { footerText } from "@/lib/summary"
 import { cn } from "@/lib/utils"
 import { tintColors } from "./cell-class"
 import { CardValues, QuickAdd, RowTitle, rowName } from "./cards"
@@ -83,6 +85,7 @@ export function BoardView({
   rows,
   sorted,
   paint,
+  summed,
   onAdd,
 }: {
   databaseId: string
@@ -93,6 +96,8 @@ export function BoardView({
   /** Urutan kartu ditentukan oleh "Urutkan", jadi tidak bisa digeser. */
   sorted: boolean
   paint: Painter
+  /** Kolom yang jumlahnya ditulis di kepala tiap kelompok. */
+  summed: Column[]
   onAdd: (values: Values, title: string) => Promise<boolean>
 }) {
   const sensors = useDragSensors()
@@ -183,6 +188,7 @@ export function BoardView({
             drop={drop?.group === (option?.id ?? null) ? drop : null}
             showLine={!sorted}
             paint={paint}
+            summed={summed}
             onAdd={(title) => onAdd({ [column.id]: option?.id ?? null }, title)}
           />
         ))}
@@ -227,6 +233,7 @@ function Group({
   drop,
   showLine,
   paint,
+  summed,
   onAdd,
 }: {
   databaseId: string
@@ -237,6 +244,7 @@ function Group({
   drop: Drop | null
   showLine: boolean
   paint: Painter
+  summed: Column[]
   onAdd: (title: string) => Promise<boolean>
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE)
@@ -264,6 +272,22 @@ function Group({
         <span className="text-muted-foreground tabular-nums">
           {rows.length}
         </span>
+        {rows.length > 0 &&
+          summed.map((total) => (
+            <span
+              key={total.id}
+              data-tip={`Sum of ${total.name || "Untitled"}`}
+              className="ml-auto truncate text-muted-foreground tabular-nums"
+            >
+              {
+                footerText(
+                  "sum",
+                  total,
+                  rows.map((row) => getValue(row, total))
+                )?.text
+              }
+            </span>
+          ))}
       </h2>
       <ul>
         {rows.slice(0, limit).map((row) => (

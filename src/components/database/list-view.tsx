@@ -243,7 +243,7 @@ const Tile = memo(function Tile({
           <CardValues
             row={row}
             columns={cardColumns(columns)}
-            compact={cards.compact}
+            compact={cards.compact ?? true}
             wrap={cards.wrap}
           />
         </span>
