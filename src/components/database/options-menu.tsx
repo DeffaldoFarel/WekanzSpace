@@ -11,6 +11,7 @@ import {
   ListFilterIcon,
   LockIcon,
   PaintBucketIcon,
+  RepeatIcon,
   Rows3Icon,
   SlidersHorizontalIcon,
   WorkflowIcon,
@@ -25,6 +26,8 @@ import {
 import { updateDatabase, type Database } from "@/lib/databases"
 import { dependencyColumn } from "@/lib/dependencies"
 import { groupings, nestColumns } from "@/lib/groups"
+import type { Page } from "@/lib/page-tree"
+import { repeatsOf } from "@/lib/repeats"
 import {
   activeFilters,
   changeView,
@@ -43,6 +46,7 @@ import { FormPanel } from "./form-view"
 import { GalleryPanel } from "./gallery-panel"
 import { Choice, MenuBack, MenuItem } from "./menu-parts"
 import { PivotPanel } from "./pivot-view"
+import { RepeatsDialog } from "./repeat-dialog"
 import { RulesDialog } from "./rules-dialog"
 import { SchedulesDialog } from "./schedules-dialog"
 import {
@@ -75,6 +79,7 @@ export function OptionsMenu({
   view,
   columns,
   ordered,
+  templates,
   embedded,
 }: {
   database: Database
@@ -82,6 +87,8 @@ export function OptionsMenu({
   columns: Column[]
   /** Kolom yang sama, dengan urutan tampilan ini. */
   ordered: Column[]
+  /** Template barisnya. */
+  templates: Page[]
   /** Tabelnya ada di tengah tulisan. */
   embedded: boolean
 }) {
@@ -91,6 +98,7 @@ export function OptionsMenu({
   const [left, setLeft] = useState<string | null>(null)
   const [rules, setRules] = useState(false)
   const [scheduling, setScheduling] = useState(false)
+  const [repeating, setRepeating] = useState(false)
 
   const props = { databaseId: database.id, view, columns }
   const data = { ...props, columns: dataColumns(columns) }
@@ -267,7 +275,9 @@ export function OptionsMenu({
                   id !== "lock" && (
                     <Item
                       key={id}
-                      {...entry}
+                      label={entry.label}
+                      icon={entry.icon}
+                      detail={entry.detail}
                       autoFocus={left === id}
                       onClick={() => setPanel(id)}
                     />
@@ -282,6 +292,16 @@ export function OptionsMenu({
                 onClick={() => {
                   setOpen(false)
                   setRules(true)
+                }}
+              />
+              <Item
+                label="Repeating rows"
+                dialog
+                icon={<RepeatIcon />}
+                detail={repeatsOf(database, templates).length}
+                onClick={() => {
+                  setOpen(false)
+                  setRepeating(true)
                 }}
               />
               <Item
@@ -305,6 +325,12 @@ export function OptionsMenu({
         </PopoverContent>
       </Popover>
       <RulesDialog database={database} open={rules} onOpenChange={setRules} />
+      <RepeatsDialog
+        database={database}
+        templates={templates}
+        open={repeating}
+        onOpenChange={setRepeating}
+      />
       <SchedulesDialog
         database={database}
         open={scheduling}

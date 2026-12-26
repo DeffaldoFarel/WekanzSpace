@@ -4,6 +4,7 @@ import {
   daysBetween,
   parseRange,
   shiftDay,
+  shiftMonth,
   shiftRange,
   timeOf,
   weekdayOf,
@@ -222,33 +223,88 @@ export function applyRules(
 
 // ── Baris berulang ───────────────────────────────────────────────────────────
 
-type Days = Pick<Repeat, "every" | "days">
-export function occursOn({ every, days }: Days, day: string): boolean {
-  if (every === "day") return true
-  if (every === "week") return days.includes(weekdayOf(day))
-  return days.some((date) => dayInMonth(day.slice(0, 7), date) === day)
+type Days = Pick<Repeat, "every" | "days" | "interval" | "from">
+export function occursOn(repeat: Days, day: string): boolean {
+  const { interval = 1, from } = repeat
+  if (from && day < from) return false
+  return (
+    isListed(repeat, day) &&
+    (interval === 1 ||
+      !from ||
+      distance(repeat.every, from, day) % interval === 0)
+  )
 }
 
-/** Lebih dari ini pasti sudah melewati satu kali jadwal bulanan. */
-const LONGEST = 31
+/** Harinya cocok, tanpa melihat jaraknya. */
+function isListed({ every, days, from }: Days, day: string): boolean {
+  switch (every) {
+    case "day":
+      return true
+    case "week":
+      return days.includes(weekdayOf(day))
+    case "month":
+      return days.some((date) => dayInMonth(day.slice(0, 7), date) === day)
+    case "year": {
+      if (!from) return false
+      const month = `${day.slice(0, 5)}${from.slice(5, 7)}`
+      return dayInMonth(month, Number(from.slice(8))) === day
+    }
+  }
+}
+
+/** Berapa hari, minggu (mulai Senin), bulan, atau tahun di antaranya. */
+function distance(every: Repeat["every"], from: string, to: string): number {
+  if (every === "day") return daysBetween(from, to)
+  if (every === "week") {
+    const monday = (day: string) => shiftDay(day, -((weekdayOf(day) + 6) % 7))
+    return daysBetween(monday(from), monday(to)) / 7
+  }
+  const years = Number(to.slice(0, 4)) - Number(from.slice(0, 4))
+  if (every === "year") return years
+  return years * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
+}
+
+export const MAX_INTERVAL = 99
+
+/** Hari mulai untuk formulirnya; jadwal lama belum menyimpannya. */
+export function startOfRepeat({ every, days, from }: Days, today: string) {
+  if (from || every !== "month") return from ?? today
+  // Bulan pendek tidak punya tanggal 31, jadi mundur ke yang punya.
+  for (let back = 0; ; back--) {
+    const day = dayInMonth(shiftMonth(today.slice(0, 7), back), days[0])
+    if (Number(day.slice(8)) === days[0] || back === -2) return day
+  }
+}
+
+/** Sebanyak ini hari pasti memuat satu kali jadwalnya. */
+const PERIOD = { day: 1, week: 7, month: 31, year: 366 }
+const longest = ({ every, interval = 1 }: Days) =>
+  // Satu putaran lagi bila hari pertamanya sudah lewat di putaran ini.
+  PERIOD[every] * (interval + 1)
 
 /**
  * Hari yang barisnya perlu dibuat sekarang. Bila aplikasi lama tidak dibuka,
  * hanya yang paling akhir, supaya tabelnya tidak dibanjiri baris lama.
  */
 export function dueDay(repeat: Repeat, today: string): string | null {
-  for (let back = 0; back <= LONGEST; back++) {
+  const { last, from = "" } = repeat
+  for (let back = 0; back <= longest(repeat); back++) {
     const day = shiftDay(today, -back)
-    if (day <= repeat.last) return null
+    if (day <= last || day < from) return null
     if (occursOn(repeat, day)) return day
   }
   return null
 }
 
-export function nextDay(repeat: Repeat, today: string): string | null {
-  for (let ahead = 0; ahead <= LONGEST; ahead++) {
-    const day = shiftDay(today, ahead)
-    if (day > repeat.last && occursOn(repeat, day)) return day
+export function nextDay(
+  repeat: Omit<Repeat, "template">,
+  today: string
+): string | null {
+  const { last, from = "" } = repeat
+  const first = from > today ? from : today
+  for (let ahead = 0; ahead <= longest(repeat); ahead++) {
+    const day = shiftDay(first, ahead)
+    if (day > last && occursOn(repeat, day)) return day
   }
   return null
 }
@@ -264,12 +320,27 @@ export const WEEKDAYS = [
 ]
 const list = new Intl.ListFormat("en-US")
 
-export function describeRepeat({ every, days }: Days): string {
-  if (every === "day") return "Every day"
-  if (every === "month") return `Monthly on day ${days[0]}`
+const dayOfYear = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+})
+
+export function describeRepeat(repeat: Days): string {
+  const { every, days, interval = 1, from } = repeat
+  const spaced = interval > 1 && `Every ${interval} ${every}s`
+  if (every === "day") return spaced || "Every day"
+  if (every === "month") {
+    return `${spaced || "Monthly"} on day ${days[0]}`
+  }
+  if (every === "year") {
+    const on = from ? ` on ${dayOfYear.format(new Date(from))}` : ""
+    return `${spaced || "Yearly"}${on}`
+  }
   // Minggu ditulis paling akhir, seperti di kalender kerja.
   const sorted = [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-  return `Every ${list.format(sorted.map((day) => WEEKDAYS[day]))}`
+  const names = list.format(sorted.map((day) => WEEKDAYS[day]))
+  return spaced ? `${spaced} on ${names}` : `Every ${names}`
 }
 
 /** ID baris untuk satu hari. Dua perangkat tidak bisa membuatnya dua kali. */

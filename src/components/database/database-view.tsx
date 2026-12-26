@@ -379,6 +379,7 @@ export function DatabaseView({
                           view={view}
                           columns={columns}
                           ordered={ordered}
+                          templates={templates}
                           embedded={heading !== undefined}
                         />
                         {heading !== undefined && (

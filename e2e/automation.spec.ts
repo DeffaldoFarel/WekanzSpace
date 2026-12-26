@@ -155,15 +155,15 @@ test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {
     .getByRole("button", { name: "Repeat template Siram tanaman" })
     .click()
   const dialog = page.getByRole("dialog")
-  await pickOption(dialog.getByLabel("Schedule"), "Every day")
+  await pickOption(dialog.getByLabel("Repeats"), "Daily")
   await pickOption(dialog.getByLabel("Put the date in"), "Tenggat")
-  await expect(dialog.getByRole("status")).toHaveText("Next: today")
+  await expect(dialog.getByText("Next: today")).toBeVisible()
   await dialog.getByRole("button", { name: "Save" }).click()
 
   // Yang pertama langsung muncul, sekali saja.
   const rows = page.getByRole("link", { name: "Open Siram tanaman" })
   await expect(rows).toHaveCount(1)
-  await expect(page.getByText("Recurring rows added")).toBeVisible()
+  await expect(page.getByText("Repeating rows added")).toBeVisible()
   await expect(cell(page, "Status", "Siram tanaman")).toHaveText("In progress")
   await expect(cell(page, "Tenggat", "Siram tanaman")).not.toHaveText("")
   await expectSaved(page)
@@ -185,6 +185,66 @@ test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {
   await rows.first().focus()
   await rows.first().press("Enter")
   await expect(editor(page)).toContainText("kaktusnya")
+})
+
+test("baris berulang diatur dari Options", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-26T10:00"))
+  await signIn(page)
+  await createTable(page, "Pengingat")
+  await expectSaved(page)
+  await page.getByRole("button", { name: "Options", exact: true }).click()
+  await page.getByRole("button", { name: /^Repeating rows/ }).click()
+  const dialog = page.getByRole("dialog")
+  const list = dialog.getByRole("list", { name: "Repeating rows" })
+  const add = dialog.getByRole("button", { name: "Add repeating row" })
+  const save = dialog.getByRole("button", { name: "Save" })
+
+  // Templatenya dibuat sekalian.
+  await add.click()
+  await expect(save).toBeDisabled()
+  await dialog.getByLabel("Name of the row").fill("Pajak motor")
+  await pickOption(dialog.getByLabel("Repeats"), "Yearly")
+  await dialog.getByLabel("Starting").fill("2027-01-05")
+  await expect(dialog.getByText("Next: Jan 5, 2027")).toBeVisible()
+  await save.click()
+  await expect(list).toContainText("Yearly on Jan 5")
+
+  await add.click()
+  await dialog.getByLabel("Name of the row").fill("Servis motor")
+  await pickOption(dialog.getByLabel("Repeats"), "Monthly")
+  await dialog.getByLabel("Every how many months").fill("3")
+  await expect(dialog.getByText("Next: today")).toBeVisible()
+  await save.click()
+  const service = list.getByRole("listitem").filter({ hasText: "Servis" })
+  await expect(service).toContainText("Every 3 months on day 26")
+  // Yang jatuh hari ini langsung dibuat, lalu menunggu tiga bulan.
+  await expect(service).toContainText("Next: Mar 26, 2027")
+
+  // Berhenti tidak membuang templatenya, dan bisa diurungkan.
+  await dialog
+    .getByRole("button", { name: "Stop repeating Pajak motor" })
+    .click()
+  await expect(list.getByRole("listitem")).toHaveCount(1)
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(list.getByRole("listitem")).toHaveCount(2)
+  await dialog
+    .getByRole("button", { name: "Edit schedule of Pajak motor" })
+    .click()
+  await expect(dialog.getByLabel("Starting")).toHaveValue("2027-01-05")
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await page.keyboard.press("Escape")
+
+  await expect(cell(page, "Date", "Servis motor")).toHaveText("Dec 26, 2026")
+  await expect(
+    page.getByRole("link", { name: "Open Pajak motor" })
+  ).toHaveCount(0)
+  await expectSaved(page)
+  await page.clock.setFixedTime(new Date("2027-01-06T10:00"))
+  await page.reload()
+  await expect(cell(page, "Date", "Pajak motor")).toHaveText("Jan 5, 2027")
+  await expect(
+    page.getByRole("link", { name: "Open Servis motor" })
+  ).toHaveCount(1)
 })
 
 test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {

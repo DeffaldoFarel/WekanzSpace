@@ -192,9 +192,16 @@ export type Rule = { id: string; when: Filter; then: Assignment[] }
 /** Baris baru dari template menurut jadwal. */
 export type Repeat = {
   template: string
-  every: "day" | "week" | "month"
-  /** Hari dalam minggu (0 = Minggu), atau satu tanggal dalam bulan. */
+  every: "day" | "week" | "month" | "year"
+  /**
+   * Hari dalam minggu (0 = Minggu), atau satu tanggal dalam bulan. Kosong bila
+   * tiap hari atau tiap tahun.
+   */
   days: number[]
+  /** Tiap berapa hari, minggu, bulan, atau tahun, dihitung dari `from`. */
+  interval?: number
+  /** Hari mulainya; untuk tiap tahun sekaligus tanggalnya. */
+  from?: string
   /** Kolom tanggal yang diisi dengan harinya. */
   column?: string
   /** Hari terakhir yang barisnya sudah dibuat. */
@@ -204,7 +211,7 @@ export type Repeat = {
 export type Schedule = {
   id: string
   name: string
-  every: "hour" | Repeat["every"]
+  every: "hour" | Exclude<Repeat["every"], "year">
   /** Seperti di Repeat; kosong bila tiap jam atau tiap hari. */
   days: number[]
   /** "07:00"; tidak dipakai bila tiap jam. */

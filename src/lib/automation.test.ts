@@ -7,6 +7,7 @@ import {
   initialValues,
   dueReminders,
   nextDay,
+  startOfRepeat,
 } from "./automation"
 import { thisMinute } from "./calendar"
 import type { Page } from "./page-tree"
@@ -138,11 +139,73 @@ describe("baris berulang", () => {
     )
   })
 
+  test("tiap beberapa minggu atau bulan, dihitung dari hari mulainya", () => {
+    // Mulai Kamis; Senin di minggu yang sama sudah lewat.
+    const weekly: Repeat = {
+      ...repeat("week", [1, 4], "2026-12-23"),
+      interval: 2,
+      from: TODAY,
+    }
+    expect(nextDay(weekly, TODAY)).toBe(TODAY)
+    const later = { ...weekly, last: TODAY }
+    expect(nextDay(later, TODAY)).toBe("2027-01-04")
+    expect(dueDay(later, "2027-01-03")).toBeNull()
+    expect(dueDay(later, "2027-01-08")).toBe("2027-01-07")
+
+    const monthly: Repeat = {
+      ...repeat("month", [31], "2026-12-31"),
+      interval: 3,
+      from: "2026-08-31",
+    }
+    expect(nextDay(monthly, "2027-01-01")).toBe("2027-02-28")
+    expect(dueDay(monthly, "2027-02-27")).toBeNull()
+
+    const daily: Repeat = {
+      ...repeat("day", [], "2026-12-23"),
+      interval: 99,
+      from: "2027-02-01",
+    }
+    expect(dueDay(daily, "2027-01-31")).toBeNull()
+    expect(nextDay(daily, TODAY)).toBe("2027-02-01")
+    expect(nextDay({ ...daily, last: "2027-02-01" }, "2027-02-02")).toBe(
+      "2027-05-11"
+    )
+  })
+
+  test("tiap tahun pada tanggal mulainya", () => {
+    const yearly: Repeat = {
+      ...repeat("year", [], "2026-12-23"),
+      from: "2024-02-29",
+    }
+    expect(nextDay(yearly, TODAY)).toBe("2027-02-28")
+    expect(dueDay(yearly, TODAY)).toBeNull()
+    expect(dueDay(yearly, "2027-12-31")).toBe("2027-02-28")
+    expect(nextDay({ ...yearly, interval: 4 }, TODAY)).toBe("2028-02-29")
+  })
+
+  test("jadwal lama mendapat hari mulai yang tanggalnya sama", () => {
+    const start = (date: number, now: string) =>
+      startOfRepeat(repeat("month", [date], ""), now)
+    expect(start(5, TODAY)).toBe("2026-12-05")
+    expect(start(31, "2027-02-10")).toBe("2027-01-31")
+    expect(startOfRepeat(repeat("day", [], ""), TODAY)).toBe(TODAY)
+  })
+
   test("jadwalnya dijelaskan", () => {
     expect(describeRepeat(repeat("week", [0, 4, 1], ""))).toBe(
       "Every Monday, Thursday, and Sunday"
     )
     expect(describeRepeat(repeat("month", [5], ""))).toBe("Monthly on day 5")
+    const from = "2027-01-05"
+    expect(describeRepeat({ ...repeat("year", [], ""), from })).toBe(
+      "Yearly on Jan 5"
+    )
+    expect(
+      describeRepeat({ ...repeat("week", [1], ""), from, interval: 2 })
+    ).toBe("Every 2 weeks on Monday")
+    expect(
+      describeRepeat({ ...repeat("month", [5], ""), from, interval: 3 })
+    ).toBe("Every 3 months on day 5")
   })
 })
 

@@ -114,7 +114,7 @@ function Workspace() {
       (tables) => {
         if (tables.length > 0) {
           toast.info(
-            `Recurring rows added to ${[...new Set(tables)].join(", ")}.`
+            `Repeating rows added to ${[...new Set(tables)].join(", ")}.`
           )
         }
       },
