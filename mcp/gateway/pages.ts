@@ -26,6 +26,7 @@ body {
   font: 14px/1.5 "Inter Variable", Inter, system-ui, sans-serif;
 }
 main { width: 100%; max-width: 352px; display: grid; gap: 20px; }
+.logo { display: block; width: 48px; height: 48px; margin-bottom: 16px; }
 h1 { font-size: 20px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
 .quiet { color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .quiet strong { color: var(--foreground); font-weight: 500; }
@@ -73,7 +74,7 @@ const layout = (nonce: string, title: string, body: string): Html => ({
 })
 
 const heading = (title: string) =>
-  `<div><p class="quiet">WekanzSpace</p><h1>${escape(title)}</h1></div>`
+  `<div><img class="logo" src="/logo.png" alt=""><p class="quiet">WekanzSpace</p><h1>${escape(title)}</h1></div>`
 
 /** Nama aplikasi bisa dipalsukan, sedangkan alamat kembalinya tidak. */
 const destination = (redirect: string) =>

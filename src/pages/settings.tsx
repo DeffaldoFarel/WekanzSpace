@@ -94,8 +94,9 @@ export function SettingsPage() {
       >
         <DeleteAccount />
       </Section>
-      <p className="border-t py-6 text-xs text-muted-foreground">
-        WekanzSpace {VERSION}
+      <p className="flex items-center gap-2 border-t py-6 text-xs text-muted-foreground">
+        <img src="/logo.png" alt="" className="size-6" />
+        <span>WekanzSpace {VERSION}</span>
       </p>
     </div>
   )

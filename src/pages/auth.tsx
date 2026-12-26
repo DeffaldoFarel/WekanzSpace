@@ -28,6 +28,7 @@ function AuthForm({
         onSubmit={form.onSubmit}
       >
         <div>
+          <img src="/logo.png" alt="" className="mb-4 size-12" />
           <p className="text-xs text-muted-foreground">WekanzSpace</p>
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         </div>
