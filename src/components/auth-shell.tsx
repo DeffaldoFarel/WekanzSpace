@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react"
+import { DotField } from "@/components/dot-field"
 import { cn } from "@/lib/utils"
 
 const messages = [
@@ -21,7 +22,9 @@ function Showcase() {
   const [at, setAt] = useState(0)
 
   return (
-    <aside className="hidden flex-col items-center justify-end border-r bg-linear-to-bl from-muted to-background px-12 pb-10 text-center md:flex md:w-[53%]">
+    <aside className="relative isolate hidden flex-col items-center justify-end border-r bg-linear-to-bl from-muted to-background px-12 pb-10 text-center md:flex md:w-[53%]">
+      {/* Memudar di bawah supaya tulisannya tetap mudah dibaca. */}
+      <DotField className="absolute inset-0 -z-10 size-full mask-linear-180 mask-linear-from-45% mask-linear-to-90% text-foreground" />
       <div className="mb-8 flex size-18 items-center justify-center bg-foreground/5">
         <img src="/logo.png" alt="" className="size-10" />
       </div>
