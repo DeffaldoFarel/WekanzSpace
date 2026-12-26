@@ -327,6 +327,8 @@ test("kanban dan kalender dari tabel yang ada; pilihannya diingat halaman", asyn
   await expect(group("In progress")).toContainText("Rapat")
   await expectSaved(page)
 
+  // dnd-kit menelan klik selama 50 md setelah kartunya dilepas.
+  await page.waitForTimeout(60)
   await block.getByRole("button", { name: "Table", exact: true }).click()
   await fill(page, "Date", "Rapat", "2026-12-24")
   await expectSaved(page)
