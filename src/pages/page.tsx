@@ -237,6 +237,8 @@ function PageView({
   const editor = useRef<EditorHandle>(null)
   const article = useRef<HTMLElement>(null)
   const [count, setCount] = useState<ReturnType<EditorHandle["count"]>>()
+  /** Animasi masuk hanya sekali; yang dimuat belakangan tidak mengulangnya. */
+  const [entered, setEntered] = useState(false)
   const [contentStatus, setContentStatus] = useState<SaveStatus>("saved")
   const [historyOpen, setHistoryOpen] = useState(false)
   const [title, setTitle] = useState(page.title ?? "")
@@ -428,7 +430,15 @@ function PageView({
       {/* Kerangka tulisan menempati ruang di samping artikelnya. Sampulnya ikut
           di sini, supaya ikon yang menjorok ke sana tidak menutupi tombolnya. */}
       <div
-        className={cn("relative", editable && "min-h-[calc(100%-2.75rem)]")}
+        className={cn(
+          "relative",
+          editable && "min-h-[calc(100%-2.75rem)]",
+          !isPanel && !entered && "page-enter"
+        )}
+        onAnimationEnd={({ target, currentTarget, animationName }) => {
+          if (target === currentTarget && animationName === "page-enter")
+            setEntered(true)
+        }}
         // Klik di ruang kosong bawah tulisan melanjutkan menulis di sana.
         onMouseDown={(event) => {
           const { target, currentTarget, button, clientY } = event
