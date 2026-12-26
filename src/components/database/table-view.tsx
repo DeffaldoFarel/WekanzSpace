@@ -9,6 +9,7 @@ import {
   useState,
 } from "react"
 import { ChevronRightIcon, PanelRightOpenIcon, PlusIcon } from "lucide-react"
+import { toast } from "sonner"
 import { RowLink } from "@/components/row-link"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -51,6 +52,7 @@ import {
   type Row,
   type Values,
   type View,
+  isOff,
 } from "@/lib/table"
 import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
@@ -406,6 +408,21 @@ export function TableView({
    */
   const onPlace = (id: string, wanted: Drop) => {
     const { parentOf, parts } = nesting
+    const moving = tree.rows.find((r) => r.page.id === id)
+    // Kelompoknya hanya bisa berganti bila kotak centangnya boleh diubah.
+    const off = groupedBy.find((column) => {
+      const near = tree.rows.find((r) => r.page.id === wanted.id)
+      return (
+        moving &&
+        near &&
+        isOff(moving, column) &&
+        getValue(moving, column) !== getValue(near, column)
+      )
+    })
+    if (off) {
+      toast.error(`“${off.name}” is disabled in this row.`)
+      return null
+    }
     for (let up: string | undefined = wanted.id; up; up = parentOf(up)) {
       if (up === id) return null
     }
@@ -961,7 +978,11 @@ function sameRow(a: RowProps, b: RowProps) {
     a.onAddPart === b.onAddPart &&
     sameTints(a.tints, b.tints) &&
     (a.values === b.values ||
-      a.columns.every(({ id }) => sameValue(a.values[id], b.values[id])))
+      a.columns.every(
+        (column) =>
+          sameValue(a.values[column.id], b.values[column.id]) &&
+          isOff(a, column) === isOff(b, column)
+      ))
   )
 }
 
@@ -1204,6 +1225,7 @@ const TableRow = memo(function TableRow({
                 value={value}
                 rowName={name}
                 rowId={page.id}
+                off={isOff({ values }, column)}
                 onChange={(next) => setCell(databaseId, page.id, column, next)}
                 onCreateOption={(option) =>
                   updateDatabase(databaseId, addOption(column.id, option))

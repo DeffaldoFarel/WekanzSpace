@@ -78,7 +78,7 @@ const ONLY_FOR: Partial<Record<keyof Settings | "add_options", ColumnType[]>> =
     rollup: ["rollup"],
     formula: ["formula"],
     steps: ["button"],
-    look: ["button"],
+    look: ["button", "checkbox"],
     remind: ["date"],
     prefix: ["serial"],
   }
@@ -527,8 +527,15 @@ export class Setup {
           this.set(id, { reminder: this.reminder(given.remind) })
         }
         if (given.look) {
+          const other = Object.keys(given.look).find((k) => k !== "disable_if")
+          if (type === "checkbox" && other) {
+            throw new ToolError(
+              `A checkbox only takes “disable_if” in look, not “${other}”.`
+            )
+          }
+          const look = this.builder.look(given.look, this.find(id).look)
           this.set(id, {
-            look: this.builder.look(given.look, this.find(id).look),
+            look: Object.keys(look).length > 0 ? look : undefined,
           })
         }
         if (type === "button" && given.steps?.length === 0) {

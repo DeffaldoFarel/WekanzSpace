@@ -57,6 +57,7 @@ import {
   DateSettings,
   InitialValue,
   NumberSettings,
+  DisableIf,
   RelationSettings,
   hasAppearance,
 } from "./column-settings"
@@ -254,6 +255,9 @@ export function ColumnMenu({
           )}
           {assignableColumns([column]).length > 0 && (
             <InitialValue databaseId={databaseId} column={column} />
+          )}
+          {column.type === "checkbox" && (
+            <DisableIf databaseId={databaseId} column={column} />
           )}
         </>
       ),

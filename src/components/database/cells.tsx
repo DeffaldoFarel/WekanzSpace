@@ -73,24 +73,32 @@ export type CellProps = {
   rowId?: string
   /** Baris tulisan paling banyak; 0 berarti semuanya. Bawaannya satu. */
   lines?: number
+  /** Kotak centangnya sedang mati; lihat isOff. */
+  off?: boolean
   onChange: (value: Value) => void
   onCreateOption: (option: SelectOption) => void
 }
 
 export function Cell(props: CellProps) {
-  const { column, value, rowName, onChange } = props
+  const { column, value, rowName, off, onChange } = props
   const locked = useTableLock().rows
   if (isComputed(column)) return <ComputedCell {...props} />
   if (column.type === "relation") return <RelationCell {...props} />
   if (column.type === "checkbox") {
     const Box = column.appearance === "toggle" ? Switch : Checkbox
     return (
-      <div className="flex h-9 items-center px-2">
+      <div
+        className="flex h-9 items-center px-2"
+        data-tip={off ? "Disabled by a formula in this column" : undefined}
+      >
         <Box
           data-cell
           aria-label={`${column.name}, ${rowName}`}
           checked={value === true}
-          readOnly={locked}
+          readOnly={locked || off}
+          // Tetap bisa disorot, supaya panah di papan ketik melewatinya.
+          aria-disabled={off || undefined}
+          className={off ? "cursor-not-allowed bg-muted opacity-70" : undefined}
           onCheckedChange={(checked) => onChange(checked)}
         />
       </div>

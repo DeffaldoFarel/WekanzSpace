@@ -29,6 +29,8 @@ import {
   formatValue,
   getValue,
   hasFormulaLook,
+  offFormula,
+  offKey,
   isComputed,
   mapFormulas,
   mapSteps,
@@ -145,6 +147,8 @@ export type Reader = {
 /** Rumus di luar kolom rumus, atau alasan ia tidak bisa dihitung. */
 export type PageFormula = { formula?: Formula; error?: string; needs: string[] }
 
+const OFF_TYPE = "“Disable if” needs to be true or false."
+
 export class Tables {
   private configs: Map<string, TableConfig>
   private allPages: Page[]
@@ -214,10 +218,24 @@ export class Tables {
     const needs = new Set([id])
     for (const column of this.configs.get(id)?.columns ?? []) {
       this.resolve(id, column).needs.forEach((other) => needs.add(other))
+      this.off(id, column)?.needs.forEach((other) => needs.add(other))
     }
     const list = [...needs]
     this.needsCache.set(id, list)
     return list
+  }
+
+  /**
+   * Syarat yang mematikan sebuah kotak centang, bila ada. Terpisah dari
+   * kolomnya, jadi boleh membaca kotak itu sendiri dan tidak merusak isinya.
+   */
+  off(table: string, column: Column): PageFormula | undefined {
+    const source = offFormula(column)
+    if (!source) return undefined
+    const { formula, error, needs } = this.expression(table, source)
+    return !formula || formula.type === "checkbox"
+      ? { formula, error, needs }
+      : { error: OFF_TYPE, needs }
   }
 
   resolve(table: string, column: Column): Resolved {
@@ -327,7 +345,7 @@ export class Tables {
           this.use(table, id, needs)
         )
         if (source === disabled && formula.type !== "checkbox") {
-          throw new FormulaError("“Disable if” needs to be true or false.")
+          throw new FormulaError(OFF_TYPE)
         }
       }
     }
@@ -646,8 +664,12 @@ export class Tables {
           isComputed(column) ||
           (hasFormulaLook(column) && !column.error)
       )
+      const off = this.columns(table).flatMap((column) => {
+        const formula = this.off(table, column)?.formula
+        return formula ? [[offKey(column.id), formula] as const] : []
+      })
       // Tabel biasa memakai objek aslinya, jadi barisnya tidak digambar ulang.
-      if (derived.length === 0) return { page, values }
+      if (derived.length + off.length === 0) return { page, values }
       return {
         page,
         values: {
@@ -658,6 +680,12 @@ export class Tables {
               column.type === "button"
                 ? buttonState({ table, page }, column)
                 : cell(table, page, column),
+            ])
+          ),
+          ...Object.fromEntries(
+            off.map(([key, formula]) => [
+              key,
+              evaluate({ table, page }, formula) === true,
             ])
           ),
         },

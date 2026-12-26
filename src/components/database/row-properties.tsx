@@ -32,6 +32,7 @@ import {
   rowColumns,
   type Column,
   type OnPage,
+  isOff,
 } from "@/lib/table"
 import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
@@ -144,6 +145,7 @@ export function RowProperties({
                       value={getValue(row, column)}
                       rowName={nameOf(page)}
                       rowId={page.id}
+                      off={isOff(row, column)}
                       onChange={(next) =>
                         column.type === "title"
                           ? renamePage(page.id, String(next ?? ""))

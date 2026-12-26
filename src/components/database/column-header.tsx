@@ -22,7 +22,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { updateDatabase } from "@/lib/databases"
+import { updateDatabase, useTables } from "@/lib/databases"
 import { groupColumns, groupings } from "@/lib/groups"
 import { calculationsFor } from "@/lib/summary"
 import {
@@ -247,6 +247,8 @@ export function ColumnHeader({
   const { setDragRef, listeners, isDragging } = useColumnDrag(column)
   const index = columns.indexOf(column)
   const isTitle = column.type === "title"
+  const tables = useTables()
+  const problem = column.error ?? tables.off(databaseId, column)?.error
   const update = (change: Parameters<typeof updateDatabase>[1]) =>
     updateDatabase(databaseId, change)
   /** Memilih urutan yang sedang berlaku melepasnya lagi. */
@@ -358,9 +360,9 @@ export function ColumnHeader({
             <span className={nameClass(view.nameLines)}>
               {column.name || "Untitled"}
             </span>
-            {column.error && (
+            {problem && (
               <TriangleAlertIcon
-                aria-label={column.error}
+                aria-label={problem}
                 className="size-3 shrink-0 text-destructive"
               />
             )}

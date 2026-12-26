@@ -14,7 +14,13 @@ import {
 } from "./controls"
 import { tableCsv } from "./export-files"
 import type { Page } from "./page-tree"
-import { formulaFilter, type Column, type Step, type Values } from "./table"
+import {
+  formulaFilter,
+  isOff,
+  type Column,
+  type Step,
+  type Values,
+} from "./table"
 import { Tables } from "./tables"
 
 const old = { label: "Catat", action: "page", source: "jurnal", target: "p1" }
@@ -201,6 +207,37 @@ describe("rumus tombol", () => {
     expect(error("{stok} < 1")).toBeUndefined()
     expect(error("{stok} + 1")).toContain("true or false")
     expect(error("{hilang} < 1")).toContain("deleted")
+  })
+
+  test("kotak centang mati menurut rumusnya, yang boleh membacanya sendiri", () => {
+    const list = (disabled: string): Column[] => [
+      { id: "title", name: "Name", type: "title" },
+      { id: "stok", name: "Stok", type: "number" },
+      { id: "habis", name: "Habis", type: "checkbox", look: { disabled } },
+    ]
+    const off = (disabled: string) => {
+      const tables = tablesOf(list(disabled))
+      const reader = tables.reader(
+        (_, id) => ({ ...values[id], habis: id === "Teh" }),
+        TODAY
+      )
+      const column = tables.columns("barang")[2]
+      // Isinya sendiri tidak pernah rusak karena syaratnya.
+      expect(column.error).toBeUndefined()
+      return tables
+        .rowPages("barang")
+        .map((page) => isOff(reader.row("barang", page), column))
+    }
+    expect(off("{stok} > 0")).toEqual([true, false])
+    expect(off("{habis}")).toEqual([false, true])
+    expect(off("{hilang} > 0")).toEqual([false, false])
+    const problem = (disabled: string) => {
+      const columns = list(disabled)
+      return tablesOf(columns).off("barang", columns[2])?.error
+    }
+    expect(problem("{stok} > 0")).toBeUndefined()
+    expect(problem("{stok} + 1")).toContain("true or false")
+    expect(problem("{hilang} > 0")).toContain("deleted")
   })
 
   test("tabel lain yang dibaca tulisannya ikut dimuat", () => {

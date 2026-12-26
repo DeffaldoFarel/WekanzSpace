@@ -23,6 +23,7 @@ import {
   type Column,
   type Row,
   type Values,
+  isOff,
 } from "@/lib/table"
 import { keepOpened } from "@/lib/grid"
 import { plural } from "@/lib/utils"
@@ -185,8 +186,14 @@ export function useCellRange({
   // ── Menjalankan perubahan ──────────────────────────────────────────────────
 
   const run = async (
-    done: string,
-    { edits, rows: added = [], options = [], unread = 0 }: Partial<Paste>,
+    /** `off` banyaknya sel yang dilewati karena sedang mati. */
+    done: (off: number) => string,
+    {
+      edits: all = [],
+      rows: added = [],
+      options = [],
+      unread = 0,
+    }: Partial<Paste>,
     dropped = 0
   ) => {
     if (busy.current) return
@@ -194,8 +201,15 @@ export function useCellRange({
       toast.error("This table is locked, so its rows can’t be changed.")
       return
     }
-    const count = (edits?.length ?? 0) + added.length
+    const known = new Map(rows.map((row) => [row.page.id, row]))
+    const edits = all.filter((edit) => {
+      const row = known.get(edit.row)
+      return !row || !isOff(row, edit.column)
+    })
+    const off = all.length - edits.length
+    const count = edits.length + added.length
     const skipped = [
+      off > 0 && `${plural(off, "cell")} ${off === 1 ? "is" : "are"} disabled.`,
       unread > 0 && `${plural(unread, "cell")} didn’t fit the column type.`,
       dropped > 0 && `${plural(dropped, "row")} didn’t fit in the table.`,
     ]
@@ -216,7 +230,7 @@ export function useCellRange({
       for (const { column, option } of options) {
         updateDatabase(databaseId, addOption(column, option))
       }
-      if (edits?.length) await changeCells(databaseId, edits)
+      if (edits.length > 0) await changeCells(databaseId, edits)
       let created: string[] = []
       if (added.length > 0 && onCreate) {
         created = await onCreate(added)
@@ -229,7 +243,7 @@ export function useCellRange({
       const revert = () => {
         undo.current = null
         toast.dismiss(id)
-        const back = (edits ?? []).map((change): CellEdit => ({
+        const back = edits.map((change): CellEdit => ({
           ...change,
           value: change.before,
           before: change.value,
@@ -245,7 +259,7 @@ export function useCellRange({
         })()
       }
       undo.current = revert
-      toast(done, {
+      toast(done(off), {
         id,
         description: skipped || undefined,
         action: { label: "Undo", onClick: revert },
@@ -259,7 +273,9 @@ export function useCellRange({
 
   const clear = (area: Box, verb: string) => {
     const edits = clearCells(pick(rows, area.rows), pick(columns, area.columns))
-    void run(`${verb} ${plural(edits.length, "cell")}.`, { edits })
+    void run((off) => `${verb} ${plural(edits.length - off, "cell")}.`, {
+      edits,
+    })
   }
 
   /** Tempel mulai dari pojok kiri atas `area`, atau sebagai baris baru. */
@@ -288,7 +304,7 @@ export function useCellRange({
     const dropped = onCreate ? 0 : plan.rows.length
     if (dropped) plan.rows = []
     const pasted = grid.length * Math.min(grid[0].length, columns.length - left)
-    void run(`Pasted ${plural(pasted, "cell")}.`, plan, dropped)
+    void run((off) => `Pasted ${plural(pasted - off, "cell")}.`, plan, dropped)
     const lastRow = rows[Math.min(top + grid.length, rows.length) - 1]
     const lastColumn =
       columns[Math.min(left + grid[0].length, columns.length) - 1]
@@ -313,7 +329,9 @@ export function useCellRange({
       targets,
       pick(columns, area.columns)
     )
-    void run(`Filled ${plural(edits.length, "cell")}.`, { edits })
+    void run((off) => `Filled ${plural(edits.length - off, "cell")}.`, {
+      edits,
+    })
     setRange({
       anchor: {
         row: rows[Math.min(area.rows.from, to)].page.id,

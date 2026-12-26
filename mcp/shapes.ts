@@ -267,7 +267,11 @@ const settings = {
     "formula: such as [Price] * [Quantity], or sum([Orders.Total]) over another table"
   ).optional(),
   steps: z.array(step).optional().describe("button: what it does, in order"),
-  look: look.optional().describe("button: how it looks and behaves"),
+  look: look
+    .optional()
+    .describe(
+      "button: how it looks and behaves. checkbox: only disable_if, for when it can’t be changed by hand"
+    ),
   remind: z
     .object({
       days: z

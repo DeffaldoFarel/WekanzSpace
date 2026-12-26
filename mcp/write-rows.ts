@@ -26,6 +26,7 @@ import {
   type Step,
   type Value,
   type Values,
+  isOff,
 } from "../src/lib/table"
 import { createRowFromTemplate } from "../src/lib/templates"
 import { plural } from "../src/lib/utils"
@@ -326,6 +327,14 @@ export async function updateRows(
     const titled = cells.some(({ column }) => column.type === "title")
     refuseLocked(space, page, !titled)
     refuseLockedLinks(space, cells)
+  }
+  for (const { page, cells, row } of changes) {
+    const off = cells.find(({ column }) => isOff(row, column))
+    if (!off) continue
+    const labels = space.labels(table)
+    throw new ToolError(
+      `[${labels.get(off.column.id)}] is disabled for “${titleOf(page)}” (${page.id}) right now, so nothing was changed. read_table shows when that is.`
+    )
   }
 
   // Banyak baris sekaligus: hitung dulu, simpan setelah jumlahnya disetujui.

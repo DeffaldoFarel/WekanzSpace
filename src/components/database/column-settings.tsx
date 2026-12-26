@@ -35,6 +35,7 @@ import {
   addColumn,
   changeColumn,
   isComputed,
+  offFormula,
   removeColumn,
   type Appearance,
   type Column,
@@ -42,6 +43,7 @@ import {
 import { reverseColumns } from "@/lib/tables"
 import { AssignmentValue } from "./assignment-list"
 import { colorName } from "./cell-class"
+import { OptionalFormula } from "./formula-dialog"
 import { ratingIcons } from "./rating-icons"
 import { Toggle } from "./menu-parts"
 
@@ -564,6 +566,32 @@ export function RelationSettings({ databaseId, column }: Props) {
     </>
   )
 }
+
+/** Kapan kotak centangnya tidak bisa diubah. */
+export const DisableIf = ({ databaseId, column }: Props) => (
+  <div className="mb-1 flex flex-col gap-1 px-1 text-muted-foreground">
+    Disable if this is true
+    <div className="text-foreground">
+      <OptionalFormula
+        label="Disable if"
+        place={{
+          table: databaseId,
+          hint: "Checked in every row. While it’s true, the checkbox can’t be changed by hand. Buttons and rules can still change it.",
+        }}
+        expected="condition"
+        source={offFormula(column)}
+        onChange={(disabled) =>
+          updateDatabase(
+            databaseId,
+            changeColumn(column.id, () => ({
+              look: disabled ? { disabled } : undefined,
+            }))
+          )
+        }
+      />
+    </div>
+  </div>
+)
 
 /** Isi awal kolom ini di baris baru. */
 export function InitialValue({

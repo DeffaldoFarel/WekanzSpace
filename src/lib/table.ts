@@ -97,6 +97,7 @@ export type Column = {
   formula?: string
   /** Yang dilakukan tombol, berurutan. */
   steps?: Step[]
+  /** Untuk tombol. Kotak centang hanya memakai `disabled`. */
   look?: ButtonLook
   /** Hanya untuk kolom tanggal. */
   reminder?: Reminder
@@ -220,6 +221,18 @@ export type ButtonLook = {
 /** Tampilannya dihitung lebih dulu, karena memakai rumus. */
 export const hasFormulaLook = ({ look }: Pick<Column, "look">) =>
   Boolean(look?.label || look?.disabled)
+
+/**
+ * Syarat yang mematikan kotak centangnya. Hanya untuk yang diubah dengan tangan:
+ * tombol dan aturan tetap bisa mengisinya.
+ */
+export const offFormula = ({ type, look }: Pick<Column, "type" | "look">) =>
+  type === "checkbox" ? look?.disabled : undefined
+/** Tempat hasilnya di isi baris, di samping isi kolomnya. Tidak disimpan. */
+export const offKey = (id: string) => `${id}:off`
+/** Kotak centangnya sedang mati di baris ini. */
+export const isOff = ({ values }: Pick<Row, "values">, column: Column) =>
+  offFormula(column) !== undefined && values[offKey(column.id)] === true
 
 /** Saat isi sebuah baris mulai memenuhi `when`, kolom lainnya ikut diisi. */
 export type Rule = { id: string; when: Filter; then: Assignment[] }
@@ -2191,6 +2204,7 @@ export function convertColumn(
   delete next.reminder
   delete next.status
   delete next.initial
+  delete next.look
   if (options.length > 0) next.options = options
   return { column: next, values, lost }
 }

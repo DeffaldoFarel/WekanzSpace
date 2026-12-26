@@ -20,6 +20,7 @@ import {
   type Column,
   type Row,
   type Value,
+  isOff,
 } from "@/lib/table"
 import { trashRows } from "./cards"
 import { Cell } from "./cells"
@@ -55,7 +56,8 @@ export function RowSelection({
     }
   }
   const change = async (column: Column, next: Value) => {
-    const before = rows.map((row): [string, Value] => [
+    const open = rows.filter((row) => !isOff(row, column))
+    const before = open.map((row): [string, Value] => [
       row.page.id,
       getValue(row, column),
     ])
@@ -70,8 +72,11 @@ export function RowSelection({
       before.map(([id], index) => [id, after[index]])
     )
     if (!saved) return
-    toast(`“${column.name}” changed in ${plural(rows.length, "row")}.`, {
+    const off = rows.length - open.length
+    toast(`“${column.name}” changed in ${plural(open.length, "row")}.`, {
       id: TOAST,
+      description:
+        off > 0 ? `It’s disabled in ${plural(off, "row")}.` : undefined,
       action: { label: "Undo", onClick: () => void save(column, before) },
     })
   }
@@ -121,6 +126,7 @@ export function RowSelection({
                     column={column}
                     value={sharedValue(rows, column)}
                     rowName={`${plural(rows.length, "row")}`}
+                    off={rows.every((row) => isOff(row, column))}
                     onChange={(next) => void change(column, next)}
                     onCreateOption={(option) =>
                       updateDatabase(databaseId, addOption(column.id, option))
