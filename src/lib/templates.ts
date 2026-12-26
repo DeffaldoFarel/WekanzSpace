@@ -10,7 +10,7 @@ import {
   setValues,
   updateDatabase,
 } from "./databases"
-import { saveContent, type Blocks } from "./documents"
+import { saveContent, saveEverything, type Blocks } from "./documents"
 import { cachedPages, createPage, deletePage } from "./pages"
 import { isInTrash, type Page } from "./page-tree"
 import { changeRepeats, type Values } from "./table"
@@ -211,12 +211,13 @@ export async function createDueRows(): Promise<string[]> {
         const { template, column } = repeat
         const day = usable(template) ? dueDay(repeat, today()) : null
         if (!day) continue
+        const id = repeatId(template, day)
         try {
-          const id = await createRowFromTemplate(
+          await createRowFromTemplate(
             database,
             template,
             {},
-            { now: new Date(`${day}T12:00`), id: repeatId(template, day) }
+            { now: new Date(`${day}T12:00`), id }
           )
           if (column) setValues(database, id, { [column]: day })
           filled.push(pages.find((p) => p.id === database)!.title || "Untitled")
@@ -226,7 +227,14 @@ export async function createDueRows(): Promise<string[]> {
             error instanceof ClientResponseError &&
             error.code === "DOCUMENT_ID_TAKEN"
           if (!done) throw error
+          // Bisa jadi terputus sebelum tanggalnya sempat disimpan.
+          const values = (await fetchRowValues(database))[id]?.value
+          if (column && (values?.[column] ?? null) === null) {
+            setValues(database, id, { [column]: day })
+          }
         }
+        // Baru dianggap selesai setelah barisnya lengkap.
+        await saveEverything().catch(() => {})
         updateDatabase(
           database,
           changeRepeats((repeats) =>

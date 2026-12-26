@@ -1,13 +1,19 @@
 import { expect } from "@playwright/test"
+import { repeatId } from "../src/lib/automation"
 import { connect } from "../src/lib/baseforge"
 import { pressButton } from "../src/lib/buttons"
 import { shiftDay, today } from "../src/lib/calendar"
-import { fetchDatabases, updateDatabase } from "../src/lib/databases"
+import {
+  createDatabase,
+  fetchDatabases,
+  updateDatabase,
+} from "../src/lib/databases"
 import { saveEverything } from "../src/lib/documents"
-import { fetchPages } from "../src/lib/pages"
+import { createPage, fetchPages } from "../src/lib/pages"
 import { NOWHERE } from "../src/lib/schedule"
-import { lockTable } from "../src/lib/table"
-import { agent, closeAgents } from "./agent"
+import { changeRepeats, lockTable } from "../src/lib/table"
+import { createRowFromTemplate } from "../src/lib/templates"
+import { agent, closeAgents, column } from "./agent"
 import { cell, editor, makeKey, openPage, register, test } from "./helpers"
 
 // Yang berjalan sendiri, tombol dan kontrol di halaman, serta tampilannya,
@@ -426,4 +432,40 @@ test("nama baris, kartu galeri, sampul, ikon, dan template halaman", async ({
   await openPage(page, "Shops")
   await expect(page.getByText("Ana").first()).toBeVisible()
   await expect(page.getByRole("alert")).toHaveCount(0)
+})
+
+test("baris berulang yang terputus di tengah jalan dilengkapi tanggalnya", async ({
+  page,
+}) => {
+  await connect(await makeKey(await register(page), "write"))
+  await Promise.all([fetchPages(), fetchDatabases()])
+  const table = (await createDatabase(null, { title: "Rutin" }))!.id
+  updateDatabase(table, column("tgl", "Due", "date"))
+  const template = (await createPage(table, "Sewa", { template: true }))!.id
+  const now = today()
+  // Barisnya sempat dibuat, tetapi halamannya ditutup sebelum tanggalnya diisi.
+  await createRowFromTemplate(
+    table,
+    template,
+    {},
+    { id: repeatId(template, now) }
+  )
+  updateDatabase(
+    table,
+    changeRepeats(() => [
+      {
+        template,
+        every: "day",
+        days: [],
+        column: "tgl",
+        last: shiftDay(now, -1),
+      },
+    ])
+  )
+  await saveEverything()
+
+  await page.reload()
+  await openPage(page, "Rutin")
+  await expect(cell(page, "Due", "Sewa")).not.toHaveText("")
+  await expect(cell(page, "Due", "Sewa")).toHaveCount(1)
 })
