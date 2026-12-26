@@ -47,18 +47,12 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   const email = await register(page)
   const table = await createTable(page, "Tagihan")
 
-  await openOption(page, "Schedules")
+  await openOption(page, "Automations")
   const dialog = page.getByRole("dialog")
-  await dialog.getByRole("button", { name: "Turn on schedules" }).click()
-  await dialog.getByLabel("Your password").fill("salah-sekali")
-  await dialog.getByRole("button", { name: "Turn on" }).click()
-  await expect(dialog.getByRole("alert")).toHaveText(/password/i)
-  await dialog.getByLabel("Your password").fill(PASSWORD)
-  await dialog.getByRole("button", { name: "Turn on" }).click()
-  await expect(dialog.getByText(/Schedules are on/)).toBeVisible()
 
   // Aksi yang butuh layar tidak ditawarkan.
-  await dialog.getByRole("button", { name: "Add schedule" }).click()
+  await dialog.getByRole("button", { name: "Add automation" }).click()
+  await pickOption(dialog.getByLabel("Runs"), "At set times")
   const save = dialog.getByRole("button", { name: "Save" })
   await expect(save).toBeDisabled()
   await dialog.getByRole("button", { name: /^Do this/ }).click()
@@ -84,9 +78,22 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   await second.getByRole("button", { name: "Fill a column" }).click()
   await pickOption(second.getByLabel("Column to fill"), "Status")
   await pickOption(second.getByLabel("Value", { exact: true }), "In progress")
-  await dialog.getByLabel("Time").fill(soon())
+  await dialog.getByLabel("Time", { exact: true }).fill(soon())
   await save.click()
+
+  // Izinnya baru diminta saat dibutuhkan, dan boleh ditunda.
+  const password = dialog.getByLabel("Your password")
+  await expect(dialog).toContainText("Run in the background?")
+  await dialog.getByRole("button", { name: "Not now" }).click()
   const item = dialog.getByRole("listitem")
+  await expect(item).not.toContainText("Next:")
+  await dialog.getByRole("button", { name: "Run in the background" }).click()
+  await password.fill("salah-sekali")
+  await dialog.getByRole("button", { name: "Turn on" }).click()
+  await expect(dialog.getByRole("alert")).toHaveText(/password/i)
+  await password.fill(PASSWORD)
+  await dialog.getByRole("button", { name: "Turn on" }).click()
+  await expect(dialog.getByText(/^Runs in the background/)).toBeVisible()
   await expect(item).toContainText("Next:")
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)
@@ -110,7 +117,7 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   await page.goto(table)
   await expect(cell(page, "Name", "Listrik")).toHaveCount(1)
   await expect(cell(page, "Status", "Listrik")).toHaveText("In progress")
-  await openOption(page, "Schedules")
+  await openOption(page, "Automations")
   await expect(item).toContainText("Last run")
 
   // Dijalankan sekarang dari aplikasinya, lalu dimatikan dan dibuang.
@@ -127,7 +134,7 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   // Settings mencatatnya, dan mematikannya mencabut kuncinya.
   await page.goto("/settings")
   const apps = page.getByRole("list", { name: "Connected apps" })
-  const section = page.getByRole("region", { name: "Schedules" })
+  const section = page.getByRole("region", { name: "Run in the background" })
   await expect(apps).toBeVisible()
   await expect(apps).not.toContainText("Schedules")
   await section.getByRole("button", { name: "Activity" }).click()
@@ -137,10 +144,50 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Turn off" }).click()
   await expect(
-    page.getByRole("button", { name: "Turn on schedules" })
+    section.getByRole("button", { name: "Run in the background" })
   ).toBeVisible()
   await expect(section.getByRole("button", { name: "Activity" })).toHaveCount(0)
   await expect(apps).not.toContainText("Schedules")
+})
+
+test("ditanya sekali untuk baris berulang, dan bertahan saat ganti password", async ({
+  page,
+}) => {
+  await reachGateway(page)
+  await register(page)
+  await createTable(page, "Tagihan")
+  await openOption(page, "Repeating rows")
+  const dialog = page.getByRole("dialog")
+  const add = async (name: string) => {
+    await dialog.getByRole("button", { name: "Add repeating row" }).click()
+    await dialog.getByLabel("Name of the row").fill(name)
+    await dialog.getByRole("button", { name: "Save" }).click()
+  }
+  const items = dialog.getByRole("listitem")
+  await add("Listrik")
+  await dialog.getByRole("button", { name: "Not now" }).click()
+  await expect(items).toHaveCount(1)
+  await add("Air")
+  await expect(items).toHaveCount(2)
+  await page.keyboard.press("Escape")
+  await expectSaved(page)
+
+  await page.goto("/settings")
+  const section = page.getByRole("region", { name: "Run in the background" })
+  await section.getByRole("button", { name: "Run in the background" }).click()
+  await section.getByLabel("Your password").fill(PASSWORD)
+  await section.getByRole("button", { name: "Turn on" }).click()
+  const off = section.getByRole("button", { name: "Turn off" })
+  await expect(off).toBeVisible()
+
+  await page.getByRole("button", { name: "Change password…" }).click()
+  await page.getByLabel("Current password").fill(PASSWORD)
+  await page.getByLabel("New password").fill(`${PASSWORD}-baru`)
+  await page.getByRole("button", { name: "Change password" }).click()
+  await expect(page.getByText("Password changed.")).toBeVisible()
+  await expect(page.getByText(/no longer runs/)).toHaveCount(0)
+  await page.reload()
+  await expect(off).toBeVisible()
 })
 
 test("hanya pemiliknya yang bisa menyalakan jadwal, dengan kuncinya sendiri", async ({

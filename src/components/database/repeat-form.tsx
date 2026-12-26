@@ -6,10 +6,15 @@ import { formatRange, isDay, shiftDay, today, weekdayOf } from "@/lib/calendar"
 import { updateDatabase, type Database } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
 import { createPage } from "@/lib/pages"
+import { useScheduler } from "@/lib/scheduler"
 import { changeRepeats, type Repeat } from "@/lib/table"
+import { BackgroundStep } from "./background-step"
 import { Actions, Field, Heading } from "./dialog-parts"
 import { useUnsaved } from "./form-dialog"
 import { WeekdayPicker } from "./schedule-days"
+
+/** Pernah memilih untuk tidak berjalan di latar belakang. */
+const SKIPPED = "wekanzspace_background:skipped"
 
 type Every = Repeat["every"]
 const EVERY: [every: Every, label: string, one: string, many: string][] = [
@@ -54,6 +59,8 @@ export function RepeatForm({
     saved ? (saved.column ?? "") : (dates[0]?.id ?? "")
   )
   const [saving, setSaving] = useState(false)
+  const background = useScheduler().data?.on
+  const [asking, setAsking] = useState(false)
 
   const written = JSON.stringify([
     name.trim(),
@@ -111,7 +118,23 @@ export function RepeatForm({
         ...(schedule ? [{ template: id, ...schedule }] : []),
       ])
     )
-    onClose()
+    // Barisnya tetap dibuat saat aplikasinya dibuka, jadi cukup ditanya sekali.
+    if (schedule && background === false && !localStorage.getItem(SKIPPED)) {
+      setAsking(true)
+    } else onClose()
+  }
+  if (asking) {
+    return (
+      <BackgroundStep
+        onClose={() => {
+          localStorage.setItem(SKIPPED, "1")
+          onClose()
+        }}
+      >
+        Rows are added when you open WekanzSpace. Allow this to also add them
+        while it’s closed.
+      </BackgroundStep>
+    )
   }
 
   return (
@@ -123,8 +146,9 @@ export function RepeatForm({
             : "New repeating row"
         }
       >
-        Rows are added when WekanzSpace is open, or on the server once schedules
-        are turned on in Settings.
+        {background
+          ? "Rows are also added while WekanzSpace is closed."
+          : "Rows are added when you open WekanzSpace."}
       </Heading>
       {!template && unused.length > 0 && (
         <Field label="Start from">

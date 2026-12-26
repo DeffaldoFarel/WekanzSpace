@@ -35,14 +35,28 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Options" })).toHaveCount(0)
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Add automation" }).click()
-  const rule = dialog.getByRole("region", { name: "Automation 1" })
-  await pickOption(rule.getByLabel("Trigger column"), "Status")
+  await pickOption(dialog.getByLabel("Trigger column"), "Status")
   const save = dialog.getByRole("button", { name: "Save" })
   await expect(save).toBeDisabled()
-  await pickOption(rule.getByLabel("Value", { exact: true }), "Done")
-  await rule.getByRole("button", { name: "Fill a column" }).click()
-  await pickOption(rule.getByLabel("Column to fill"), "Selesai pada")
+  await pickOption(dialog.getByLabel("Value", { exact: true }), "Done")
+  await dialog.getByRole("button", { name: "Fill a column" }).click()
+  await pickOption(dialog.getByLabel("Column to fill"), "Selesai pada")
   await save.click()
+  const item = dialog.getByRole("listitem")
+  await expect(item).toContainText("When Status is Done")
+  await expect(item).toContainText("Fills in Selesai pada")
+
+  // Bisa dibuka lagi, dan yang terbuang bisa dikembalikan.
+  await item.getByRole("button", { name: "Edit" }).click()
+  await expect(dialog.getByLabel("Column to fill")).toContainText(
+    "Selesai pada"
+  )
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await item.getByRole("button", { name: "Delete" }).click()
+  await expect(item).toHaveCount(0)
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(item).toHaveCount(1)
+  await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)
 
   // Tombol: tandai selesai dan tambah hitungannya. Aturannya ikut berjalan.

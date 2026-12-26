@@ -15,10 +15,10 @@ import {
 import { useSubmit } from "@/lib/use-submit"
 
 /**
- * Apakah server menjalankan jadwal akun ini. `settings`: dengan semua
- * pengaturannya, di halaman Settings.
+ * Apakah server boleh bekerja untuk akun ini selama aplikasinya tertutup.
+ * `settings`: dengan semua pengaturannya, di halaman Settings.
  */
-export function SchedulerStatus({ settings }: { settings?: boolean }) {
+export function BackgroundStatus({ settings }: { settings?: boolean }) {
   const { data, error } = useScheduler()
   const app = useSchedulerApp()
   const [asking, setAsking] = useState(false)
@@ -33,14 +33,18 @@ export function SchedulerStatus({ settings }: { settings?: boolean }) {
   if (!data) return <Skeleton className="h-8 w-full" />
   if (!data.on) {
     return asking ? (
-      <TurnOn onClose={() => setAsking(false)} />
+      <div className="w-full border p-3">
+        <BackgroundForm onClose={() => setAsking(false)} />
+      </div>
     ) : (
       <div className="flex w-full flex-wrap items-center gap-3 border p-3 text-xs">
         <p className="min-w-0 flex-1 basis-56">
-          Schedules are off, so nothing runs on its own yet.
+          {settings
+            ? "Off. Nothing runs while WekanzSpace is closed."
+            : "Automations at set times don’t run until this is turned on."}
         </p>
         <Button size="sm" onClick={() => setAsking(true)}>
-          Turn on schedules
+          Run in the background
         </Button>
       </div>
     )
@@ -49,10 +53,9 @@ export function SchedulerStatus({ settings }: { settings?: boolean }) {
   return (
     <div className="flex w-full flex-wrap items-center gap-3 text-xs text-muted-foreground">
       <p className="min-w-0 flex-1 basis-56">
-        Schedules are on{!settings && ", also while WekanzSpace is closed"}.
-        Times are in {data.zone}.
+        {settings ? "On" : "Runs in the background"}. Times are in {data.zone}.
         {moved &&
-          ` Turn them off and on again${settings ? "" : " in Settings"} to use this device’s time zone.`}
+          ` Turn it off and on again${settings ? "" : " in Settings"} to use this device’s time zone.`}
       </p>
       {settings && (
         <div className="flex gap-1 text-foreground">
@@ -65,7 +68,7 @@ export function SchedulerStatus({ settings }: { settings?: boolean }) {
               setBusy(true)
               try {
                 await turnOffSchedules()
-                toast.success("Schedules are off.")
+                toast.success("Nothing runs in the background anymore.")
               } catch (reason) {
                 showError(reason)
               } finally {
@@ -81,17 +84,24 @@ export function SchedulerStatus({ settings }: { settings?: boolean }) {
   )
 }
 
-function TurnOn({ onClose }: { onClose: () => void }) {
+/** Minta password sekali, supaya server mendapat kuncinya sendiri. */
+export function BackgroundForm({
+  cancel = "Cancel",
+  onClose,
+}: {
+  cancel?: string
+  onClose: () => void
+}) {
   const { busy, error, onSubmit } = useSubmit(async ({ scheduling }) => {
     await turnOnSchedules(scheduling)
-    toast.success("Schedules are on.")
+    toast.success("WekanzSpace now runs in the background.")
     onClose()
   })
   return (
-    <form className="flex w-full flex-col gap-3 border p-3" onSubmit={onSubmit}>
+    <form className="flex w-full flex-col gap-3" onSubmit={onSubmit}>
       <Field
         label="Your password"
-        hint="The server gets its own access to run your schedules. Changing your password turns schedules off."
+        hint="The server gets its own access to your workspace. You can turn it off in Settings."
         name="scheduling"
         type="password"
         autoComplete="current-password"
@@ -107,7 +117,7 @@ function TurnOn({ onClose }: { onClose: () => void }) {
           Turn on
         </Button>
         <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
-          Cancel
+          {cancel}
         </Button>
       </div>
     </form>

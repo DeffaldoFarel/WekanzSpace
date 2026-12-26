@@ -9,6 +9,7 @@ import { queryClient } from "./pages"
 export type SchedulerState = { on: boolean; zone?: string }
 
 const ADDRESS = "/oauth/schedules"
+/** Juga dikenali versi website sebelumnya, jadi jangan diganti. */
 const KEY_NAME = "Schedules"
 export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -23,7 +24,7 @@ async function call(method: string, body?: object): Promise<SchedulerState> {
   // Tanpa server MCP, alamat ini dijawab halaman websitenya.
   const isJson = response.headers.get("content-type")?.includes("json")
   if (!response.ok || !isJson) {
-    throw new Error("Schedules can’t be reached on this server.")
+    throw new Error("Running in the background isn’t available on this server.")
   }
   return response.json()
 }
@@ -51,7 +52,7 @@ function show(state: SchedulerState) {
   void queryClient.invalidateQueries({ queryKey: ["apps"] })
 }
 
-export async function turnOnSchedules(password: string) {
+export async function turnOnSchedules(password: string, zone = deviceZone()) {
   // Tanpa server yang menjawab, kuncinya tidak perlu dibuat.
   await call("GET")
   const { apiKey, key } = await bf.auth.createApiKey({
@@ -60,7 +61,7 @@ export async function turnOnSchedules(password: string) {
     password,
   })
   try {
-    show(await call("POST", { key, zone: deviceZone() }))
+    show(await call("POST", { key, zone }))
   } catch (error) {
     await bf.auth.revokeApiKey(apiKey.id).catch(() => {})
     throw error
@@ -68,3 +69,23 @@ export async function turnOnSchedules(password: string) {
 }
 
 export const turnOffSchedules = async () => show(await call("DELETE"))
+
+/**
+ * Mengganti password mencabut semua kunci. Yang tadinya berjalan di latar
+ * belakang dinyalakan lagi; false bila itu gagal.
+ */
+export async function changePassword(
+  current: string,
+  password: string
+): Promise<boolean> {
+  const before = await call("GET").catch(() => null)
+  await bf.auth.changePassword(current, password)
+  if (!before?.on) return true
+  try {
+    await turnOnSchedules(password, before.zone)
+    return true
+  } catch {
+    void queryClient.invalidateQueries({ queryKey: ["scheduler"] })
+    return false
+  }
+}

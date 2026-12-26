@@ -13,51 +13,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { updateDatabase } from "@/lib/databases"
-import {
-  changeView,
-  editFilters,
-  formatValue,
-  isChoice,
-  isFilterGroup,
-  needsValue,
-  operatorsFor,
-  selectedOptions,
-  valueType,
-  type Column,
-  type FilterItem,
-  type View,
-} from "@/lib/table"
-import { cn, plural } from "@/lib/utils"
+import { describeFilter, nameOfColumn } from "@/lib/filter-text"
+import { changeView, editFilters, type Column, type View } from "@/lib/table"
+import { cn } from "@/lib/utils"
 import { FilterPanel, SortPanel } from "./view-controls"
-
-const nameOfColumn = (column: Column) => column.name || "Untitled"
-
-/** Satu syarat dalam beberapa kata, misalnya "Status is Done". */
-function describe(item: FilterItem, columns: Column[]) {
-  if (isFilterGroup(item))
-    return `Group of ${plural(item.filters.length, "condition")}`
-  if (item.formula !== undefined) return "Formula"
-  const column = columns.find((c) => c.id === item.column)
-  if (!column) return null
-  const operator = operatorsFor(column).find(([id]) => id === item.operator)
-  const words = [nameOfColumn(column), operator?.[1] ?? item.operator]
-  const { value } = item
-  if (needsValue(item.operator) && value !== null && value !== "") {
-    const type = valueType(column)
-    words.push(
-      type === "checkbox"
-        ? value === true
-          ? "checked"
-          : "unchecked"
-        : isChoice(type)
-          ? selectedOptions(column, value)
-              .map((option) => option.name)
-              .join(", ")
-          : formatValue(column, value)
-    )
-  }
-  return words.join(" ")
-}
 
 const chip = "flex h-6 max-w-64 items-center bg-muted text-xs"
 
@@ -109,7 +68,7 @@ export function ViewChips({
         )
       })}
       {view.filters.map((item) => {
-        const text = describe(item, columns)
+        const text = describeFilter(item, columns)
         if (text === null) return null
         return (
           <div key={item.id} className={chip}>

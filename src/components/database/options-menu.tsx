@@ -1,7 +1,6 @@
 import { useState } from "react"
 import {
   ArrowUpDownIcon,
-  CalendarClockIcon,
   ChartColumnIcon,
   ClipboardListIcon,
   Columns3Icon,
@@ -41,14 +40,13 @@ import {
   type ViewType,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
+import { AutomationsDialog } from "./automations-dialog"
 import { ChartPanel } from "./chart-view"
 import { FormPanel } from "./form-view"
 import { GalleryPanel } from "./gallery-panel"
 import { Choice, MenuBack, MenuItem } from "./menu-parts"
 import { PivotPanel } from "./pivot-view"
 import { RepeatsDialog } from "./repeat-dialog"
-import { RulesDialog } from "./rules-dialog"
-import { SchedulesDialog } from "./schedules-dialog"
 import {
   ColorPanel,
   ColumnsPanel,
@@ -96,8 +94,7 @@ export function OptionsMenu({
   const [panel, setPanel] = useState<string | null>(null)
   /** Panel yang baru ditinggalkan, supaya fokusnya kembali ke sana. */
   const [left, setLeft] = useState<string | null>(null)
-  const [rules, setRules] = useState(false)
-  const [scheduling, setScheduling] = useState(false)
+  const [automating, setAutomating] = useState(false)
   const [repeating, setRepeating] = useState(false)
 
   const props = { databaseId: database.id, view, columns }
@@ -112,9 +109,8 @@ export function OptionsMenu({
   const nested = nestColumns(columns, database.id).some(
     (c) => c.id === view.nest
   )
-  const automations = database.automations?.rules?.length ?? 0
-  const schedules =
-    database.automations?.schedules?.filter(({ off }) => !off).length ?? 0
+  const { rules = [], schedules = [] } = database.automations ?? {}
+  const automations = rules.length + schedules.filter(({ off }) => !off).length
   const lock = database.automations?.lock
   const { label: typeName, icon: TypeIcon } = viewTypes[view.type]
 
@@ -291,7 +287,7 @@ export function OptionsMenu({
                 detail={automations}
                 onClick={() => {
                   setOpen(false)
-                  setRules(true)
+                  setAutomating(true)
                 }}
               />
               <Item
@@ -305,16 +301,6 @@ export function OptionsMenu({
                 }}
               />
               <Item
-                label="Schedules"
-                dialog
-                icon={<CalendarClockIcon />}
-                detail={schedules}
-                onClick={() => {
-                  setOpen(false)
-                  setScheduling(true)
-                }}
-              />
-              <Item
                 label="Lock table"
                 icon={<LockIcon />}
                 autoFocus={left === "lock"}
@@ -324,17 +310,16 @@ export function OptionsMenu({
           )}
         </PopoverContent>
       </Popover>
-      <RulesDialog database={database} open={rules} onOpenChange={setRules} />
+      <AutomationsDialog
+        database={database}
+        open={automating}
+        onOpenChange={setAutomating}
+      />
       <RepeatsDialog
         database={database}
         templates={templates}
         open={repeating}
         onOpenChange={setRepeating}
-      />
-      <SchedulesDialog
-        database={database}
-        open={scheduling}
-        onOpenChange={setScheduling}
       />
     </>
   )

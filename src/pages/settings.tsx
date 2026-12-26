@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon, DownloadIcon } from "lucide-react"
 import { toast } from "sonner"
+import { BackgroundStatus } from "@/components/background-status"
 import { ConnectedApps } from "@/components/connected-apps"
 import { runExport } from "@/components/page-actions"
-import { SchedulerStatus } from "@/components/scheduler-status"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,6 +18,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Field } from "@/components/form"
 import { deleteAccount } from "@/lib/account"
 import { bf, useCurrentUser } from "@/lib/baseforge"
+import { changePassword } from "@/lib/scheduler"
 import { useSubmit } from "@/lib/use-submit"
 import { VERSION } from "@/lib/version"
 
@@ -25,7 +26,7 @@ const SECTIONS = [
   "Profile",
   "Password",
   "Connected apps",
-  "Schedules",
+  "Run in the background",
   "Export all content",
   "Delete account",
 ]
@@ -172,10 +173,10 @@ export function SettingsPage() {
           <ConnectedApps />
         </Section>
         <Section
-          title="Schedules"
-          description="Run scheduled actions and recurring rows on the server, also while WekanzSpace is closed. Add them from a table’s Options menu."
+          title="Run in the background"
+          description="Lets repeating rows and automations at set times run while WekanzSpace is closed. Add them from a table’s Options menu."
         >
-          <SchedulerStatus settings />
+          <BackgroundStatus settings />
         </Section>
         <Section
           title="Export all content"
@@ -231,8 +232,13 @@ function NameForm({ name }: { name: string }) {
 function PasswordForm() {
   const [open, setOpen] = useState(false)
   const { busy, error, onSubmit } = useSubmit(async ({ current, password }) => {
-    await bf.auth.changePassword(current, password)
+    const running = await changePassword(current, password)
     toast.success("Password changed.")
+    if (!running) {
+      toast.warning(
+        "WekanzSpace no longer runs in the background. Turn it on again below."
+      )
+    }
     setOpen(false)
   })
   if (!open) {

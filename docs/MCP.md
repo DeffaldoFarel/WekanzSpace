@@ -272,7 +272,7 @@ Perintah siap pakai yang dipilih penggunanya sendiri: `morning_brief`, `weekly_r
 
 Gerbang MCP juga menjalankan jadwal, karena di sana mesin tombol, rumus, dan aturan aplikasinya sudah bisa dipakai di luar browser.
 
-- **Menyalakannya:** websitenya membuat kunci API bernama "Schedules" dengan password penggunanya, lalu menyerahkannya ke `/oauth/schedules`. Password tidak sampai ke gerbang. Kunci itu tampil di Connected apps beserta catatan perubahannya, dan ikut tercabut bila password diganti.
+- **Menyalakannya:** websitenya membuat kunci API bernama "Schedules" dengan password penggunanya, lalu menyerahkannya ke `/oauth/schedules`. Password tidak sampai ke gerbang. Izinnya diminta sekali, saat otomasi berjadwal atau baris berulang pertama disimpan; mematikannya di Settings, bagian Run in the background, beserta catatan perubahannya. Mengganti password mencabut kunci itu, lalu websitenya langsung membuat yang baru.
 - **Menyimpan kuncinya:** terkunci di `connections.db`, dengan rahasia di berkas terpisah `schedules.key` di `DATA_DIR`. Berbeda dengan kunci milik agen, yang ini harus bisa dibuka tanpa penggunanya. Siapa pun yang memegang kedua berkas itu bisa membuka akunnya, jadi jangan disalin bersama.
 - **Tiap menit:** gerbang hanya membaca pengaturan tabel yang punya jadwal. Bila ada yang sudah waktunya, `scheduler.js` dinyalakan untuk akun itu dengan zona waktu pemiliknya, lalu berhenti lagi.
 - **Sekali untuk tiap waktu:** jadwal ditandai sebelum dijalankan. Bila server sempat mati, yang terlewat dijalankan sekali saja. Yang terlewat selama jadwal dimatikan tidak disusul.

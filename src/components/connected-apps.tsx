@@ -75,7 +75,7 @@ export function AppDetails({ app }: { app: App }) {
 export function ConnectedApps() {
   const apps = useApps()
   const loading = useScheduler().isPending
-  // Diatur di bagian Schedules, supaya tidak ada dua cara mematikannya.
+  // Diatur di bagian Run in the background, supaya tidak ada dua cara mematikannya.
   const scheduler = useSchedulerApp()
   const [disconnecting, setDisconnecting] = useState<App | null>(null)
   const [activity, setActivity] = useState(false)

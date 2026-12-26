@@ -107,7 +107,7 @@ Di tengah tulisan, rumus bisa membaca tabel mana pun dan kontrol di halaman yang
 ### 7. Tombol dan otomatisasi: selesai
 Tombol di baris dan di halaman (mengisi kolom, menambah, mengubah, menduplikat, membuka, atau menghapus baris di tabel mana pun dengan syarat, mengekspor baris ke CSV, membuat atau menduplikat halaman, mengisi kontrol atau mengembalikannya ke nilai awal, menyalin teks, membuka tautan, dan menekan tombol lain), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom. Satu tombol bisa menjalankan beberapa aksi berurutan, dan semuanya bisa diurungkan sekaligus. Tombol punya ikon, warna, ukuran, tulisan dari rumus, dan pesan sendiri setelah berhasil, bisa mati menurut syarat, dan bisa bertanya dulu sebelum dijalankan.
 
-Jadwal (menu Options di tabel, lalu Schedules) menjalankan aksi yang sama seperti tombol tiap jam, hari, minggu, atau bulan. Jadwal dan baris berulang berjalan di server setelah dinyalakan sekali di Settings, juga saat aplikasinya tertutup. Cara kerjanya ada di [MCP.md](MCP.md#jadwal-di-server).
+Otomasi berjadwal (menu Options di tabel, lalu Automations, "At set times") menjalankan aksi yang sama seperti tombol tiap jam, hari, minggu, atau bulan. Baris berulang (Options, lalu Repeating rows) juga bisa tiap tahun atau dengan jarak sendiri. Keduanya berjalan di server setelah diizinkan sekali, juga saat aplikasinya tertutup. Cara kerjanya ada di [MCP.md](MCP.md#jadwal-di-server).
 
 Tombol, aturan, dan pengingat berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada.
 
