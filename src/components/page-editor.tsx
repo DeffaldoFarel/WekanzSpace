@@ -6,7 +6,7 @@ import {
 } from "react"
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
-import { syntaxHighlighter } from "@blocknote/code-block"
+import { syntaxHighlighter } from "@/components/editor/code-colors"
 import { useNavigate } from "@tanstack/react-router"
 import { BlockMenu } from "@/components/editor/block-menu"
 import { LinkedBlock } from "@/components/editor/linked-block"

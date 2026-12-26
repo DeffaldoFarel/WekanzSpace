@@ -55,9 +55,14 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      "@": resolve(import.meta.dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: resolve(import.meta.dirname, "./src") },
+      // Paket rumus matematika memuatnya sejak awal; lihat berkas penggantinya.
+      {
+        find: /^katex$/,
+        replacement: resolve(import.meta.dirname, "./src/lib/katex.ts"),
+      },
+    ],
   },
   test: {
     include: ["src/**/*.test.ts", "mcp/**/*.test.ts"],

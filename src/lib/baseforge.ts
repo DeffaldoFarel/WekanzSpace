@@ -49,6 +49,30 @@ export async function signOut() {
   await bf.auth.logout().catch(() => {})
 }
 
+/** Terbanyak yang diberikan server dalam satu permintaan. */
+const PER_REQUEST = 500
+
+/**
+ * Semua record sebuah koleksi, yang terlama lebih dulu. Permintaan pertama
+ * memberi tahu jumlahnya; sisanya diambil bersamaan.
+ */
+export async function loadAll<T>(
+  collection: string,
+  filter?: string
+): Promise<T[]> {
+  const load = (page: number) =>
+    bf
+      .collection(collection)
+      .getList<T>(page, PER_REQUEST, { sort: "created", filter })
+  const first = await load(1)
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) =>
+      load(i + 2)
+    )
+  )
+  return [first, ...rest].flatMap(({ items }) => items)
+}
+
 /**
  * Jalankan banyak perubahan dalam transaksi: sekaligus bila muat, selain itu
  * bertahap dengan urutan yang sama. `onCommit` dipanggil tiap satu tersimpan.

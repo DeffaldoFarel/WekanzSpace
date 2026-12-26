@@ -4,7 +4,8 @@ import type { RealtimeEvent, RecordModel } from "@wekanz/baseforge"
 import { bf } from "./baseforge"
 import { receiveDatabase, receiveValues, refreshTables } from "./databases"
 import { announceContent, announceStored, receiveContent } from "./documents"
-import { receiveFavorite } from "./favorites"
+import { receiveFavorite, refreshFavorites } from "./favorites"
+import { setLive } from "./freshness"
 import { receivePage, refreshPages } from "./pages"
 
 // Perubahan dari tab, perangkat, atau agen lain langsung tampil di sini, lewat
@@ -48,7 +49,9 @@ const schedule = (ms: number) => {
 
 /** Yang terlewat selama sambungannya terputus tidak dikirim ulang. */
 function catchUp() {
+  setLive(true)
   void refreshPages()
+  void refreshFavorites()
   refreshTables()
   announceContent()
   announceStored()
@@ -95,6 +98,7 @@ function start(): () => void {
         await connect()
         // Selanjutnya SDK menyambung kembali sendiri bila terputus.
         if (wait > 2000) catchUp()
+        else setLive(true)
         return
       } catch {
         await disconnect()
@@ -106,6 +110,7 @@ function start(): () => void {
   last = running
   return () => {
     stopped = true
+    setLive(false)
     stopListening()
     wake()
     clearTimeout(timer)

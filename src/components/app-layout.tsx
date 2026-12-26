@@ -63,7 +63,7 @@ import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
 import { createDueRows } from "@/lib/templates"
 import { usePeek } from "@/lib/row-panel"
-import { RowPanel } from "@/pages/page"
+import { RowPanel } from "@/pages/lazy-page"
 
 export function AppLayout() {
   const user = useCurrentUser()
@@ -81,7 +81,8 @@ function Workspace() {
   const error = pages.error ?? databases.error
   const navigate = useNavigate()
   const { pageId } = useParams({ strict: false })
-  const covered = usePeek()?.centered ?? false
+  const row = usePeek()
+  const covered = row?.centered ?? false
   const [sidebar, setSidebar] = useState(() => !narrow())
   const { pathname } = useLocation()
   // Settings memakai seluruh layar; ada tombol untuk kembali dari sana.
@@ -337,7 +338,7 @@ function Workspace() {
           ) : null}
         </div>
       </div>
-      {loaded && <RowPanel />}
+      {loaded && row && <RowPanel />}
       <TemplateDialog
         pages={pages.data ?? []}
         target={template}

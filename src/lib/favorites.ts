@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
-import { bf, showError } from "./baseforge"
+import { bf, loadAll, showError } from "./baseforge"
+import { whileLive } from "./freshness"
 import { queryClient } from "./pages"
 
 const favorites = () => bf.collection("favorites")
@@ -10,14 +11,16 @@ const favoritesQuery = () =>
   queryOptions({
     queryKey: ["favorites", userId()],
     refetchOnMount: false,
+    staleTime: whileLive,
     queryFn: async () =>
       // ID record sama dengan ID halamannya.
-      (await favorites().getFullList(500, { sort: "created" })).map(
-        (f) => f.id
-      ),
+      (await loadAll<{ id: string }>("favorites")).map((f) => f.id),
   })
 
-export const fetchFavorites = () => queryClient.fetchQuery(favoritesQuery())
+export const fetchFavorites = () =>
+  queryClient.fetchQuery({ ...favoritesQuery(), staleTime: 0 })
+export const refreshFavorites = () =>
+  queryClient.invalidateQueries(favoritesQuery())
 
 /** Tampilkan perubahan dari tempat lain. Lihat live.ts. */
 export function receiveFavorite(
@@ -27,7 +30,7 @@ export function receiveFavorite(
   const query = favoritesQuery()
   const known = queryClient.getQueryData(query.queryKey)
   if (known && known.includes(id) === deleted) {
-    void queryClient.invalidateQueries(query)
+    void refreshFavorites()
   }
   return true
 }

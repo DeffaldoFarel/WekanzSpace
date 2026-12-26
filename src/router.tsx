@@ -3,20 +3,15 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
 } from "@tanstack/react-router"
 import { AppLayout } from "@/components/app-layout"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/baseforge"
-import {
-  ForgotPasswordPage,
-  LoginPage,
-  RegisterPage,
-  ResetPasswordPage,
-} from "@/pages/auth"
 import type { RowSearch } from "@/lib/row-panel"
-import { HomePage, PageRoute } from "@/pages/page"
-import { SettingsPage } from "@/pages/settings"
-import { TrashPage } from "@/pages/trash"
+import { HomePage, PageRoute } from "@/pages/lazy-page"
+
+const auth = () => import("@/pages/auth")
 
 const root = createRootRoute()
 const app = createRoute({
@@ -46,33 +41,36 @@ const routeTree = root.addChildren([
     createRoute({
       getParentRoute: () => app,
       path: "/trash",
-      component: TrashPage,
+      component: lazyRouteComponent(() => import("@/pages/trash"), "TrashPage"),
     }),
     createRoute({
       getParentRoute: () => app,
       path: "/settings",
-      component: SettingsPage,
+      component: lazyRouteComponent(
+        () => import("@/pages/settings"),
+        "SettingsPage"
+      ),
     }),
   ]),
   createRoute({
     getParentRoute: () => root,
     path: "/login",
-    component: LoginPage,
+    component: lazyRouteComponent(auth, "LoginPage"),
   }),
   createRoute({
     getParentRoute: () => root,
     path: "/register",
-    component: RegisterPage,
+    component: lazyRouteComponent(auth, "RegisterPage"),
   }),
   createRoute({
     getParentRoute: () => root,
     path: "/forgot-password",
-    component: ForgotPasswordPage,
+    component: lazyRouteComponent(auth, "ForgotPasswordPage"),
   }),
   createRoute({
     getParentRoute: () => root,
     path: "/reset-password",
-    component: ResetPasswordPage,
+    component: lazyRouteComponent(auth, "ResetPasswordPage"),
   }),
 ])
 

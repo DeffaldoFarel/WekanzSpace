@@ -7,6 +7,7 @@ import { Field } from "@/components/form"
 import { Button } from "@/components/ui/button"
 import { bf, returnTo, useCurrentUser } from "@/lib/baseforge"
 import { useSubmit } from "@/lib/use-submit"
+import { warmUp } from "@/lib/warm-up"
 
 function AuthForm({
   title,
@@ -102,6 +103,8 @@ function useEnterApp() {
   const user = useCurrentUser()
   const navigate = useNavigate()
   const [already] = useState(() => user !== null)
+  // Halamannya langsung siap begitu berhasil masuk.
+  useEffect(warmUp, [])
 
   useEffect(() => {
     if (already || !user) return

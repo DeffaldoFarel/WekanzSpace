@@ -1,4 +1,4 @@
-import { syntaxHighlighter } from "@blocknote/code-block"
+import { syntaxHighlighter } from "@/components/editor/code-colors"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useCreateBlockNote } from "@blocknote/react"

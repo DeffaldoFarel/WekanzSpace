@@ -1,11 +1,4 @@
-import {
-  Suspense,
-  lazy,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Link, Navigate, useParams } from "@tanstack/react-router"
 import {
   ChevronDownIcon,
@@ -39,6 +32,7 @@ import { RowProperties } from "@/components/database/row-properties"
 import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
 import { setCell, useDatabases, useTable } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
+import { deferred } from "@/lib/deferred"
 import { useEditStatus } from "@/lib/edits"
 import { useSyncedStatus } from "@/lib/synced"
 import { layoutOf, lockOf } from "@/lib/page-layout"
@@ -61,7 +55,9 @@ import {
 import { getValue, headingColumn, type Column } from "@/lib/table"
 import { cn } from "@/lib/utils"
 
-const PageEditor = lazy(() => import("@/components/page-editor"))
+const PageEditor = deferred(() =>
+  import("@/components/page-editor").then((m) => m.default)
+)
 const LAST_PAGE_KEY = "ws-last-page"
 const TITLE_CLASS =
   "mb-4 field-sizing-content w-full resize-none overflow-hidden bg-transparent px-5 text-3xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/40 sm:px-14 sm:text-4xl"
@@ -504,18 +500,16 @@ function PageView({
           {database ? (
             <DatabasePage database={database} pages={pages} editable={usable} />
           ) : (
-            <Suspense>
-              <PageEditor
-                page={page}
-                editable={editable}
-                usable={usable}
-                isPanel={isPanel}
-                editorRef={editor}
-                onStatus={setContentStatus}
-                historyOpen={historyOpen}
-                onHistoryOpenChange={setHistoryOpen}
-              />
-            </Suspense>
+            <PageEditor
+              page={page}
+              editable={editable}
+              usable={usable}
+              isPanel={isPanel}
+              editorRef={editor}
+              onStatus={setContentStatus}
+              historyOpen={historyOpen}
+              onHistoryOpenChange={setHistoryOpen}
+            />
           )}
           <Backlinks pageId={page.id} pages={pages} />
         </article>

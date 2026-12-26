@@ -7,8 +7,13 @@ import "./index.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Tips } from "@/components/tips"
 import { Toaster } from "@/components/ui/sonner"
+import { bf } from "@/lib/baseforge"
 import { queryClient } from "@/lib/pages"
+import { warmUp } from "@/lib/warm-up"
 import { router } from "@/router"
+
+// Yang belum masuk mengunduhnya di halaman masuk.
+if (bf.auth.user) warmUp()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

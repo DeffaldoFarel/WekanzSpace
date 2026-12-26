@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { syntaxHighlighter } from "@blocknote/code-block"
+import { syntaxHighlighter } from "@/components/editor/code-colors"
 import { createExtension } from "@blocknote/core"
 import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"

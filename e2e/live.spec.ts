@@ -109,3 +109,36 @@ test("yang sedang dibaca tidak bergeser saat isinya diperbarui", async ({
   await other.waitForTimeout(300)
   expect(Math.abs((await read.boundingBox())!.y - before)).toBeLessThan(3)
 })
+
+test("kembali ke tab tidak memuat ulang data selama sambungannya menyala", async ({
+  page,
+  context,
+}) => {
+  await signIn(page)
+  const url = await createTable(page, "Tenang")
+  await addRow(page, "Satu")
+  await expectSaved(page)
+  const asked: string[] = []
+  page.on("request", (request) => {
+    const list = request.url().match(/collections\/(\w+)\/records\?/)?.[1]
+    if (list && list !== "page_contents") asked.push(list)
+  })
+  const comeBack = async () => {
+    asked.length = 0
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+    )
+    await page.waitForTimeout(400)
+    return asked.length
+  }
+  // Yang dimuat sebelum sambungannya siap masih diperiksa sekali lagi.
+  await page.waitForTimeout(3000)
+  await comeBack()
+  expect(await comeBack()).toBe(0)
+
+  const other = await context.newPage()
+  await other.goto(url)
+  await addRow(other, "Dua")
+  await expect(cell(page, "Name", "Dua")).toBeVisible()
+  expect(await comeBack()).toBe(0)
+})

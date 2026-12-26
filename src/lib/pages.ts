@@ -1,9 +1,16 @@
 import { useSyncExternalStore } from "react"
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
-import { bf, showError, onUserChange, saveVersioned } from "./baseforge"
+import {
+  bf,
+  loadAll,
+  onUserChange,
+  saveVersioned,
+  showError,
+} from "./baseforge"
 import { onBeforeOpen } from "./documents"
 import { edit, finish, pendingValue } from "./edits"
+import { trackLoads, whileLive } from "./freshness"
 import {
   nameOf,
   isInTrash,
@@ -25,6 +32,7 @@ export const queryClient = new QueryClient({
     },
   },
 })
+trackLoads(queryClient)
 onUserChange(() => queryClient.clear())
 
 const collection = () => bf.collection("pages")
@@ -40,13 +48,12 @@ onUserChange(() => typedTitles.clear())
 const pagesQuery = () =>
   queryOptions({
     queryKey: ["pages", userId()],
-    // Selalu dipakai kerangka aplikasi, dan diperbarui saat kembali ke tab ini.
+    // Selalu dipakai kerangka aplikasi, dan diperbarui oleh live.ts.
     // Komponen lain yang ikut membacanya tidak perlu memuatnya lagi.
     refetchOnMount: false,
+    staleTime: whileLive,
     queryFn: async () => {
-      const pages = await collection().getFullList<Page>(500, {
-        sort: "created",
-      })
+      const pages = await loadAll<Page>("pages")
       const known = new Set(pages.map((page) => page.id))
       const creating = allCachedPages().filter(
         ({ id }) => !known.has(id) && pendingValue(newKey(id))
@@ -102,7 +109,8 @@ export const cachedPlainPages = () => visible(allCachedPages())
 export const useSyncedPages = () =>
   useQuery({ ...pagesQuery(), select: hidden }).data
 /** Termasuk tempat isi synced block. */
-export const fetchAllPages = () => queryClient.fetchQuery(pagesQuery())
+export const fetchAllPages = () =>
+  queryClient.fetchQuery({ ...pagesQuery(), staleTime: 0 })
 export const allCachedPages = (): Page[] =>
   queryClient.getQueryData<Page[]>(["pages", userId()]) ?? []
 

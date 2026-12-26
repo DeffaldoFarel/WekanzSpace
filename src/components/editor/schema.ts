@@ -1,4 +1,3 @@
-import { codeBlockOptions } from "@blocknote/code-block"
 import { createReactDiagramBlockSpec } from "@blocknote/diagram-block"
 import { createReactMathBlockSpec } from "@blocknote/math-block"
 import {
@@ -32,6 +31,7 @@ import type { Blocks } from "@/lib/documents"
 import { actionButton } from "./action-button"
 import { callout } from "./callout"
 import { checkListItem } from "./check-list"
+import { supportedLanguages } from "./code-languages"
 import { column, columns } from "./columns"
 import { inlineControl } from "./control"
 import { dashboardBlock } from "./dashboard-block"
@@ -52,7 +52,7 @@ export const schema = BlockNoteSchema.create({
     checkListItem,
     // Bahasa bawaan tetap "text", supaya blok lama tidak berubah warnanya.
     codeBlock: createCodeBlockSpec({
-      ...codeBlockOptions,
+      supportedLanguages,
       defaultLanguage: "text",
     }),
     [CALLOUT]: callout(),

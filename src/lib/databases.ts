@@ -3,7 +3,14 @@ import { queryOptions, useQueries, useQuery } from "@tanstack/react-query"
 import { ClientResponseError, type BatchRequest } from "@wekanz/baseforge"
 import { generateNKeysBetween } from "fractional-indexing"
 import type { Stored } from "./auto-saver"
-import { bf, showError, inTransactions, saveVersioned } from "./baseforge"
+import {
+  bf,
+  showError,
+  inTransactions,
+  saveVersioned,
+  loadAll,
+} from "./baseforge"
+import { whileLive } from "./freshness"
 import type { CellEdit } from "./cell-blocks"
 import {
   applyRules,
@@ -100,10 +107,9 @@ const databasesQuery = () =>
   queryOptions({
     queryKey: ["databases", userId()],
     refetchOnMount: false,
+    staleTime: whileLive,
     queryFn: async () => {
-      const records = await databases().getFullList<DatabaseRecord>(500, {
-        sort: "created",
-      })
+      const records = await loadAll<DatabaseRecord>("databases")
       return records.map((record) => ({
         ...toDatabase(record),
         ...pendingValue<DatabaseConfig>(configKey(record.id)),
@@ -112,7 +118,8 @@ const databasesQuery = () =>
   })
 
 export const useDatabases = () => useQuery(databasesQuery())
-export const fetchDatabases = () => queryClient.fetchQuery(databasesQuery())
+export const fetchDatabases = () =>
+  queryClient.fetchQuery({ ...databasesQuery(), staleTime: 0 })
 
 const NONE: Database[] = []
 export function useDatabaseIds(): ReadonlySet<string> {
@@ -247,11 +254,12 @@ const valuesKey = (row: string) => `values:${row}`
 const valuesQuery = (database: string) =>
   queryOptions({
     queryKey: ["values", userId(), database],
+    staleTime: whileLive,
     queryFn: async (): Promise<RowValues> => {
-      const records = await properties().getFullList<PropertiesRecord>(500, {
-        filter: `database = "${database}"`,
-        sort: "created",
-      })
+      const records = await loadAll<PropertiesRecord>(
+        "page_properties",
+        `database = "${database}"`
+      )
       return Object.fromEntries(
         records.map((record) => [
           record.id,
@@ -268,7 +276,7 @@ const valuesQuery = (database: string) =>
   })
 
 export const fetchRowValues = (database: string) =>
-  queryClient.fetchQuery(valuesQuery(database))
+  queryClient.fetchQuery({ ...valuesQuery(database), staleTime: 0 })
 
 /** Tampilkan perubahan dari tempat lain. Lihat live.ts. */
 export function receiveValues(
