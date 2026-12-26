@@ -356,6 +356,7 @@ function TreeItem({
               )}
               <DropdownMenuItem
                 variant="destructive"
+                disabled={Boolean(node.locked)}
                 onClick={() => onTrash(node)}
               >
                 <Trash2Icon />

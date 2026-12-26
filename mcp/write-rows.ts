@@ -322,7 +322,9 @@ export async function updateRows(
     return `${plural(wanted.length, "row")} already ${wanted.length === 1 ? "has" : "have"} these values, so nothing was changed.`
   }
   for (const { page, cells } of changes) {
-    refuseLocked(space, page)
+    // Kolomnya boleh diisi bila hanya tulisannya yang dikunci; judulnya tidak.
+    const titled = cells.some(({ column }) => column.type === "title")
+    refuseLocked(space, page, !titled)
     refuseLockedLinks(space, cells)
   }
 
@@ -433,7 +435,7 @@ export async function pressNamed(
   const inRow = columns.includes(button)
   // Tombol di kolom tabel tetap berjalan di tabel yang dikunci, seperti di
   // aplikasi; yang di halaman tidak.
-  if (!inRow) refuseLocked(space, page)
+  if (!inRow) refuseLocked(space, page, true)
   const ask = confirmed ? undefined : question(button)
   if (ask) return ask
 

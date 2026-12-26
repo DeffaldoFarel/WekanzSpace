@@ -38,7 +38,7 @@ import { keepDatabase } from "./keep-database"
 import { isCreating, takeUnnamed } from "./new-table"
 import { island } from "./island"
 import { useControls } from "./use-controls"
-import { useEditable } from "./use-editable"
+import { useEditable, useUsable } from "./use-editable"
 import { useHeadingAbove } from "./use-headings"
 
 export const Note = ({ children }: { children: React.ReactNode }) => (
@@ -68,7 +68,7 @@ function TableTitle({
         aria-label="Table name"
         placeholder="Untitled table"
         maxLength={500}
-        readOnly={lock.setup}
+        readOnly={lock.setup || Boolean(page.locked)}
         value={page.title ?? ""}
         onType={(title) => renamePage(page.id, title)}
         onFocus={() => onNaming(true)}
@@ -238,6 +238,7 @@ export const databaseBlock = createReactBlockSpec(
     meta: { selectable: false },
     render: function DatabaseBlock({ block, editor }) {
       const editable = useEditable(editor)
+      const usable = useUsable(editor)
       const above = useHeadingAbove(editor, block.id)
       const controls = useControls(editor)
       const { databaseId, viewId, viewType } = block.props
@@ -254,7 +255,7 @@ export const databaseBlock = createReactBlockSpec(
               above={above}
               viewId={viewId}
               onSelectView={(next) => update({ viewId: next })}
-              editable={editable}
+              editable={usable}
               controls={controls}
             />
           ) : isCreating(block.id) ? (

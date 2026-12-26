@@ -191,6 +191,7 @@ export function RowMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
+          disabled={Boolean(page.locked)}
           onClick={() => void trashRow(page)}
         >
           <Trash2Icon /> Move to Trash

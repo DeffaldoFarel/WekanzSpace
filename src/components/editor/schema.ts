@@ -31,6 +31,7 @@ import {
 import type { Blocks } from "@/lib/documents"
 import { actionButton } from "./action-button"
 import { callout } from "./callout"
+import { checkListItem } from "./check-list"
 import { column, columns } from "./columns"
 import { inlineControl } from "./control"
 import { dashboardBlock } from "./dashboard-block"
@@ -48,6 +49,7 @@ import { toc } from "./toc"
 export const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
+    checkListItem,
     // Bahasa bawaan tetap "text", supaya blok lama tidak berubah warnanya.
     codeBlock: createCodeBlockSpec({
       ...codeBlockOptions,

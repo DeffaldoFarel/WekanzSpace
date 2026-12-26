@@ -41,7 +41,7 @@ import { setCell, useDatabases, useTable } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
 import { useEditStatus } from "@/lib/edits"
 import { useSyncedStatus } from "@/lib/synced"
-import { layoutOf } from "@/lib/page-layout"
+import { layoutOf, lockOf } from "@/lib/page-layout"
 import {
   restorePage,
   trashPage,
@@ -228,8 +228,11 @@ function PageView({
   /** Kolom yang isinya tampil sebagai judul baris ini. */
   const heading = table && headingColumn(page, table)
   const rowLocked = table?.automations?.lock === "rows"
-  const open = !trashed && !page.locked
-  const editable = open && !rowLocked
+  const lock = lockOf(page)
+  /** Yang dipakai, bukan ditulis: kontrol, tombol, dan isi tabel. */
+  const open = !trashed && lock !== "all"
+  const usable = open && !rowLocked
+  const editable = usable && !lock
   /** Judul, ikon, dan sampul. */
   const headEditable = editable && !database?.automations?.lock
   const editStatus = useEditStatus()
@@ -345,7 +348,7 @@ function PageView({
             title="Unlock page"
             onClick={() => void updatePage(page.id, { locked: false })}
           >
-            <LockIcon /> Locked
+            <LockIcon /> {lock === "text" ? "Text locked" : "Locked"}
           </Button>
         )}
         {rowLocked && !page.locked && !trashed && (
@@ -388,7 +391,7 @@ function PageView({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
-                disabled={rowLocked}
+                disabled={rowLocked || Boolean(page.locked)}
                 onClick={() => void trashPage(page.id)}
               >
                 <Trash2Icon />
@@ -499,16 +502,13 @@ function PageView({
             <RowProperties database={table} page={page} editable={open} />
           )}
           {database ? (
-            <DatabasePage
-              database={database}
-              pages={pages}
-              editable={editable}
-            />
+            <DatabasePage database={database} pages={pages} editable={usable} />
           ) : (
             <Suspense>
               <PageEditor
                 page={page}
                 editable={editable}
+                usable={usable}
                 isPanel={isPanel}
                 editorRef={editor}
                 onStatus={setContentStatus}

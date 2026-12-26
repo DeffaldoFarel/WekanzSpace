@@ -2,6 +2,7 @@ import fs from "node:fs"
 import { expect, type Page } from "@playwright/test"
 import { strFromU8, unzipSync } from "fflate"
 import {
+  lockPage,
   PASSWORD,
   PNG,
   addRow,
@@ -225,7 +226,7 @@ test("nama halaman diganti langsung di sidebar", async ({ page }) => {
   await expect(sidebar(page).getByRole("link")).toHaveText(["Catatan", "Arsip"])
 
   // Yang dikunci tidak bisa diganti.
-  await pageAction(page, "Lock page")
+  await lockPage(page)
   await link(page, "Catatan").dblclick()
   await expect(name).toHaveCount(0)
 })

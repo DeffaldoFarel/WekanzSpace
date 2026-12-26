@@ -20,6 +20,7 @@ import {
   type PastedLink,
 } from "@/components/editor/paste-link"
 import { initialContent, schema } from "@/components/editor/schema"
+import { useProvideUsable } from "@/components/editor/use-editable"
 import { UnshownTables } from "@/components/editor/unshown-tables"
 import { useTableHomes } from "@/components/editor/use-table-homes"
 import { useResolvedTheme } from "@/components/theme-provider"
@@ -57,6 +58,8 @@ export type EditorHandle = {
 type Props = {
   page: Page
   editable: boolean
+  /** Kontrol, tombol, dan tabelnya bisa dipakai, walau tulisannya dikunci. */
+  usable: boolean
   /** Di panel samping, alamatnya milik halaman lain. */
   isPanel: boolean
   editorRef: RefObject<EditorHandle | null>
@@ -123,6 +126,7 @@ export default function PageEditor(props: Props) {
 function LoadedEditor({
   page,
   editable,
+  usable,
   isPanel,
   editorRef,
   onStatus,
@@ -148,6 +152,7 @@ function LoadedEditor({
   })
 
   useTableHomes(editor, page.id)
+  useProvideUsable(editor, usable)
   useEffect(() => onStatus(status), [status, onStatus])
 
   useEffect(() => {

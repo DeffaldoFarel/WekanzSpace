@@ -29,7 +29,7 @@ import { isCreating } from "./new-table"
 import type { Editor } from "./schema"
 import { enterSynced, type Direction } from "./synced-keys"
 import { island } from "./island"
-import { useEditable } from "./use-editable"
+import { useEditable, useUsable } from "./use-editable"
 
 // Editor di dalamnya memakai skema yang memuat blok ini sendiri.
 const SyncedEditor = lazy(() => import("./synced-editor"))
@@ -140,6 +140,7 @@ function SyncedContent({
   editor: Editor
 }) {
   const editable = useEditable(editor)
+  const usable = useUsable(editor)
   const outer = useContext(OuterSynced)
   /** Pemilik file di tempat blok ini berada. */
   const page = useCurrentPage()
@@ -229,6 +230,7 @@ function SyncedContent({
             id={id}
             blocks={content.blocks as Blocks}
             editable={editable}
+            usable={usable}
             onLeave={leave}
           />
         </Suspense>

@@ -16,7 +16,7 @@ export type Page = {
   cover?: string | null
   /** Bisa dipilih di "Dari template". */
   template?: boolean | null
-  /** Judul dan isinya tidak bisa diubah sampai kuncinya dibuka. */
+  /** Judul dan isinya tidak bisa diubah; jenis kuncinya dibaca lockOf. */
   locked?: boolean | null
   /** Bukan halaman, melainkan tempat isi synced block. Lihat synced.ts. */
   synced?: boolean | null

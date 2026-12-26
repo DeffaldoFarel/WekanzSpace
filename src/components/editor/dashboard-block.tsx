@@ -49,16 +49,19 @@ import { cn } from "@/lib/utils"
 import { Note } from "./database-block"
 import { island } from "./island"
 import { useControls } from "./use-controls"
-import { useEditable } from "./use-editable"
+import { useEditable, useUsable } from "./use-editable"
 
 function Dashboard({
   cards,
   editable,
+  usable,
   controls,
   onChange,
 }: {
   cards: Card[]
   editable: boolean
+  /** Isi tabelnya bisa diubah, walau susunan kartunya tidak. */
+  usable: boolean
   controls: Control[]
   onChange: (cards: Card[]) => void
 }) {
@@ -74,7 +77,7 @@ function Dashboard({
                 card.wide && "@xl:col-span-2"
               )}
             >
-              <CardBody card={card} editable={editable} controls={controls}>
+              <CardBody card={card} editable={usable} controls={controls}>
                 {editable && (
                   <DropdownMenu>
                     <DropdownMenuTrigger
@@ -365,6 +368,7 @@ export const dashboardBlock = createReactBlockSpec(
           <Dashboard
             cards={parseCards(block.props.cards)}
             editable={useEditable(editor)}
+            usable={useUsable(editor)}
             controls={useControls(editor)}
             onChange={(cards) =>
               editor.updateBlock(block, {

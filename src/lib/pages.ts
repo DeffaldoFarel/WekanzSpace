@@ -4,7 +4,13 @@ import { ClientResponseError } from "@wekanz/baseforge"
 import { bf, showError, onUserChange, saveVersioned } from "./baseforge"
 import { onBeforeOpen } from "./documents"
 import { edit, finish, pendingValue } from "./edits"
-import { isInTrash, lastPosition, withNames, type Page } from "./page-tree"
+import {
+  nameOf,
+  isInTrash,
+  lastPosition,
+  withNames,
+  type Page,
+} from "./page-tree"
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -294,8 +300,19 @@ export const movePage = (
   target: Pick<Page, "parent" | "position">
 ) => updatePage(id, target)
 
-export const trashPage = (id: string) =>
-  updatePage(id, { trashedAt: new Date().toISOString() })
+/** Yang dikunci harus dibuka kuncinya dulu. */
+export async function trashPage(id: string) {
+  const page = cachedPages().find((p) => p.id === id)
+  if (page?.locked) {
+    showError(
+      new Error(
+        `“${nameOf(page)}” is locked. Unlock it before moving it to the Trash.`
+      )
+    )
+    return false
+  }
+  return updatePage(id, { trashedAt: new Date().toISOString() })
+}
 
 export function restorePage(page: Page) {
   const pages = cachedPages()

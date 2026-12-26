@@ -345,3 +345,14 @@ export async function trashRow(page: Page, name: string) {
     .click()
   await page.getByRole("menuitem", { name: "Move to Trash" }).click()
 }
+
+/** Pilihan di "Lock page", di menu halaman yang terbuka. */
+export async function lockPage(page: Page, choice = "Everything") {
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "Page menu" })
+    .click()
+  await page.getByRole("menuitem", { name: "Lock page" }).click()
+  await page.getByRole("menuitemradio", { name: choice }).click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+}

@@ -5,12 +5,11 @@ import {
   DownloadIcon,
   LayoutTemplateIcon,
   LinkIcon,
-  LockIcon,
-  LockOpenIcon,
   StarIcon,
   StarOffIcon,
 } from "lucide-react"
 import { toast } from "sonner"
+import { PageLockMenu } from "@/components/page-lock-menu"
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -106,12 +105,7 @@ export function PageActions({ page }: { page: Page }) {
         {page.template ? "Stop using as template" : "Turn into template"}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        onClick={() => void updatePage(pageId, { locked: !page.locked })}
-      >
-        {page.locked ? <LockOpenIcon /> : <LockIcon />}
-        {page.locked ? "Unlock page" : "Lock page"}
-      </DropdownMenuItem>
+      <PageLockMenu page={page} isTable={databases.has(pageId)} />
       <DropdownMenuItem onClick={() => void runExport(pageId)}>
         <DownloadIcon />
         Export

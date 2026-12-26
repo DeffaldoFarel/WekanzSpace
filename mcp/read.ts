@@ -20,7 +20,7 @@ import { fileName } from "../src/lib/file-ref"
 import { FUNCTIONS, type Formula } from "../src/lib/formula"
 import { blocksToMarkdown } from "../src/lib/markdown-page"
 import { controlsIn, formulaText, readFormat } from "../src/lib/page-formulas"
-import { layoutOf } from "../src/lib/page-layout"
+import { layoutOf, lockOf } from "../src/lib/page-layout"
 import {
   nameOf,
   buildTree,
@@ -240,13 +240,14 @@ export async function readPage({
   const page = space.page(reference)
   const path = space.path(page)
   const { width } = layoutOf(page)
+  const lock = lockOf(page)
   const head = lines(
     `# ${iconOf(page)}${page.synced ? "Synced block" : titleOf(page)}`,
     [
       `ID ${page.id}`,
       path && `in ${path}`,
       `edited ${formatRange(thisMinute(new Date(page.updated)))}`,
-      page.locked && "locked",
+      lock && (lock === "text" ? "text and layout locked" : "locked"),
       page.template && "template",
       width && `${width} width`,
       ...lookOf(page),

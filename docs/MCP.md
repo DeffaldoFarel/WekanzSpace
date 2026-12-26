@@ -280,7 +280,7 @@ Alat yang sudah ada juga bertambah kemampuannya:
 ## Yang sengaja tidak dibuat
 
 - Hapus permanen, mengganti kata sandi, dan mengubah akun.
-- Membuka kunci halaman atau tabel, dan menyalakan Run in the background.
+- Membuka kunci halaman atau tabel, dan menyalakan Run in the background. Di halaman yang hanya tulisannya dikunci, tombol dan tabelnya tetap bisa dipakai agen.
 - Komentar, tim, dan agen bawaan seperti di Notion. Notion punya lebih dari 60 alat, dan banyak di antaranya untuk hal itu.
 - Alat khusus per jenis data, seperti "tambah tagihan". Tabel dan tombol sudah mencukupi.
 

@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import {
+  lockPage,
   createPage,
   editor,
   expectSaved,
@@ -232,8 +233,7 @@ test("halaman terkunci menampilkan kartu tanpa mengubahnya", async ({
   await page.getByRole("menuitem", { name: "Bookmark" }).click()
   await expect(card(page)).toBeVisible()
   await expectSaved(page)
-  await page.getByRole("button", { name: "Page menu" }).click()
-  await page.getByRole("menuitem", { name: "Lock page" }).click()
+  await lockPage(page)
   await expect(card(page)).toBeVisible()
   await expect(page.getByRole("button", { name: "Link options" })).toHaveCount(
     0

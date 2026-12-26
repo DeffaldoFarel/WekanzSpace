@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import {
+  lockPage,
   createPage,
   editor,
   expectSaved,
@@ -173,7 +174,8 @@ test("halaman: salin tautan, jumlah kata, dan kunci", async ({ page }) => {
 
   await page.getByRole("button", { name: "Page menu" }).click()
   await expect(page.getByText("4 words · 21 characters")).toBeVisible()
-  await page.getByRole("menuitem", { name: "Lock page" }).click()
+  await page.keyboard.press("Escape")
+  await lockPage(page)
   const unlock = page.getByRole("button", { name: "Unlock page" })
   await expect(unlock).toBeVisible()
   await expect(editor(page)).toHaveAttribute("contenteditable", "false")

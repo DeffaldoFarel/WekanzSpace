@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import {
+  lockPage,
   createPage,
   editor,
   expectSaved,
@@ -164,8 +165,7 @@ test("halaman terkunci tidak bisa mengubah synced block, dan Backspace tidak men
   await expect(synced(page)).toHaveCount(1)
   await expectSaved(page)
 
-  await page.getByRole("button", { name: "Page menu" }).click()
-  await page.getByRole("menuitem", { name: "Lock page" }).click()
+  await lockPage(page)
   await expect(inside(page)).toHaveAttribute("contenteditable", "false")
   await expect(
     synced(page).getByRole("button", { name: "Unsync" })

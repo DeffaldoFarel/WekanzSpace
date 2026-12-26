@@ -14,7 +14,7 @@ import { FormulaError, toStored } from "../src/lib/formula"
 import { recordVersion, type SavedContent } from "../src/lib/history"
 import { applyMarkdown } from "../src/lib/markdown-merge"
 import { controlsIn } from "../src/lib/page-formulas"
-import { layoutOf, type PageLayout } from "../src/lib/page-layout"
+import { layoutOf, lockOf, type PageLayout } from "../src/lib/page-layout"
 import {
   ancestors,
   isInTrash,
@@ -55,11 +55,17 @@ const readWidth = (width: Width) => (width === "default" ? undefined : width)
 
 const newest = (id: string) => cachedPages().find((page) => page.id === id)
 
-/** Kunci dibuka oleh pengguna sendiri, di aplikasi. */
-export function refuseLocked(space: Workspace, page: Page) {
-  if (page.locked) {
+/**
+ * Kunci dibuka oleh pengguna sendiri, di aplikasi. `using`: hanya memakai yang
+ * ada di halamannya, yang tetap boleh bila hanya tulisannya yang dikunci.
+ */
+export function refuseLocked(space: Workspace, page: Page, using = false) {
+  const lock = lockOf(page)
+  if (lock && !(using && lock === "text")) {
     throw new ToolError(
-      `“${titleOf(page)}” is locked. Only the user can unlock it, in the app.`
+      lock === "text"
+        ? `The text and layout of “${titleOf(page)}” are locked. Its controls, buttons, and tables still work. Only the user can unlock it, in the app.`
+        : `“${titleOf(page)}” is locked. Only the user can unlock it, in the app.`
     )
   }
   const table = page.parent
@@ -542,7 +548,7 @@ export async function trashPages(
         "A synced block can’t be moved to the Trash. Remove it from its page with edit_page."
       )
     }
-    if (space.isTable(page.parent)) refuseLockedRows(space, page.parent!)
+    refuseLocked(space, page)
   }
   const list: string[] = []
   for (const page of pages) {

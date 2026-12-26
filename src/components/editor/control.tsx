@@ -14,7 +14,7 @@ import {
 } from "@/lib/controls"
 import { ControlField } from "./control-field"
 import { ControlSettings } from "./control-settings"
-import { useEditable } from "./use-editable"
+import { useEditable, useUsable } from "./use-editable"
 import { forgetFresh, isFresh, uniqueControls } from "./use-controls"
 
 function ControlView({
@@ -27,6 +27,7 @@ function ControlView({
   onChange: (change: Partial<Control>) => void
 }) {
   const editable = useEditable(editor)
+  const usable = useUsable(editor)
   const { id, hideName } = control
   // Namanya langsung diketik hanya untuk kontrol yang baru disisipkan.
   const [isNew, setIsNew] = useState(() => editable && isFresh(id))
@@ -88,7 +89,7 @@ function ControlView({
       )}
       <ControlField
         control={control}
-        disabled={!editable}
+        disabled={!usable}
         onSet={(value) => onChange({ value })}
       />
     </span>

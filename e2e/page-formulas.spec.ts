@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { expect, type Page } from "@playwright/test"
 import {
+  lockPage,
   addColumn,
   addRow,
   cell,
@@ -109,9 +110,7 @@ test("kontrol di tulisan menggerakkan rumus", async ({ page }) => {
   expect(file).toContain("biaya $150")
 
   // Halaman yang dikunci hanya bisa dibaca.
-  await page.getByRole("button", { name: "Page menu" }).click()
-  await page.getByRole("menuitem", { name: /^Lock/ }).click()
-  await page.keyboard.press("Escape")
+  await lockPage(page)
   await expect(page.getByRole("slider", { name: "People" })).toBeDisabled()
   await expect(result(page)).toHaveText("$150")
 })

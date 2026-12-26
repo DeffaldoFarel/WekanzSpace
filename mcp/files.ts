@@ -353,7 +353,7 @@ export async function addFile(
       `“${titleOf(page)}” is a table. Give one of its rows, with column for a file column.`
     )
   }
-  refuseLocked(space, page)
+  refuseLocked(space, page, wanted !== undefined)
   const table = space.isTable(page.parent) ? page.parent! : undefined
   if (wanted !== undefined && !table) {
     throw new ToolError(

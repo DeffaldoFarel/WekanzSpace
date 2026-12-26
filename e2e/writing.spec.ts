@@ -2,6 +2,7 @@ import fs from "node:fs"
 import { expect, type Page } from "@playwright/test"
 import { strFromU8, unzipSync } from "fflate"
 import {
+  lockPage,
   PNG,
   addRow,
   cell,
@@ -494,7 +495,7 @@ test("klik ruang kosong di bawah tulisan melanjutkan di baris baru", async ({
   await expect(blocks.last()).toHaveText("Setelah garis")
   await expectSaved(page)
 
-  await pageMenu(page, "Lock page")
+  await lockPage(page)
   await expect(page.getByRole("button", { name: "Unlock page" })).toBeVisible()
   await click()
   await expect(blocks.last()).toHaveText("Setelah garis")

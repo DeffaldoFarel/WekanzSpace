@@ -20,7 +20,7 @@ import type { ButtonLook } from "@/lib/table"
 import { resultText } from "@/lib/tables"
 import { controlsOf, setControl, useControls } from "./use-controls"
 import { island } from "./island"
-import { useEditable } from "./use-editable"
+import { useEditable, useUsable } from "./use-editable"
 
 /** Tulisan dan keadaan tombolnya menurut rumusnya sekarang. */
 function useButtonState({ label, disabled }: ButtonLook, editor: unknown) {
@@ -85,6 +85,7 @@ function ActionButton({
   onChange: (button: PageButton) => void
 }) {
   const editable = useEditable(editor)
+  const usable = useUsable(editor)
   const { label, steps, look } = button
   const configured = label !== ""
   const [open, setOpen] = useState(editable && !configured)
@@ -103,7 +104,7 @@ function ActionButton({
         look={look}
         label={state.label || label || "New button"}
         icon={<MousePointerClickIcon />}
-        disabled={!editable || state.disabled}
+        disabled={!(configured ? usable : editable) || state.disabled}
         problem={
           configured && !ready ? "This button isn’t set up yet." : state.problem
         }

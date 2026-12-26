@@ -16,6 +16,7 @@ import { takeUnfocused } from "./new-synced"
 import { offerAfterPaste, PastedLinkMenu, type PastedLink } from "./paste-link"
 import { initialContent, schema, type Editor } from "./schema"
 import { ENTER_SYNCED, LEAVE_SYNCED, type Direction } from "./synced-keys"
+import { useProvideUsable } from "./use-editable"
 import { useTableHomes } from "./use-table-homes"
 
 const lastInside = (block: Block): Block => {
@@ -80,11 +81,14 @@ export default function SyncedEditor({
   id,
   blocks,
   editable,
+  usable,
   onLeave,
 }: {
   id: string
   blocks: Blocks
   editable: boolean
+  /** Kontrol dan tombolnya bisa dipakai, walau tulisannya dikunci. */
+  usable: boolean
   onLeave: (direction: Direction) => void
 }) {
   const theme = useResolvedTheme()
@@ -106,6 +110,7 @@ export default function SyncedEditor({
     trailingBlock: false,
   })
   useTableHomes(editor, pageId)
+  useProvideUsable(editor, usable)
 
   useEffect(
     () =>
