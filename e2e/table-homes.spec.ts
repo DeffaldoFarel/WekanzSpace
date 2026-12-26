@@ -95,6 +95,47 @@ test("tabel yang dihapus dari halaman masuk Sampah, dan bisa kembali", async ({
   await expect(page.getByRole("link", { name: /^Tugas Deleted/ })).toBeVisible()
 })
 
+test("tabel bisa disembunyikan dari halamannya tanpa masuk Sampah", async ({
+  page,
+}) => {
+  await signIn(page)
+  await pageWithTable(page)
+  const hidden = page.getByRole("region", { name: "Hidden tables" })
+  const toggle = hidden.getByRole("button", { name: "Hidden tables" })
+  const show = hidden.getByRole("button", { name: "Show Tugas here" })
+
+  await blockMenu(page, "Hide from page")
+  await expect(table(page)).toHaveCount(0)
+  await expect(page.getByText("“Tugas” is hidden.")).toBeVisible()
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expectSaved(page)
+  await expect(hidden).toHaveCount(0)
+
+  await blockMenu(page, "Hide from page")
+  await toggle.click()
+  await expect(hidden.getByRole("link")).toHaveText(["Tugas"])
+  await expect(trashedToast(page)).toHaveCount(0)
+  await expectSaved(page)
+  await page.reload()
+  await toggle.click()
+  await show.click()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await expect(hidden).toHaveCount(0)
+  await expectSaved(page)
+
+  // Bisa disembunyikan lagi, dan yang terlanjur dihapus bisa disimpan.
+  await blockMenu(page, "Hide from page")
+  await show.click()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  await blockMenu(page, "Delete")
+  await expectPage(page, "Tugas", false)
+  await page.getByRole("button", { name: "Keep table" }).click()
+  await expectPage(page, "Tugas", true)
+  await expect(table(page)).toHaveCount(0)
+  await expect(toggle).toBeVisible()
+})
+
 test("tabel yang dipotong lalu ditempel pindah ke halaman barunya", async ({
   page,
 }) => {
@@ -131,7 +172,16 @@ test("tabel yang masih tampil di halaman lain tidak dibuang", async ({
   await titleBox(page).press("Enter")
   await linkTable()
 
-  // Yang dihapus hanya tampilannya.
+  // Yang dihapus hanya tampilannya, jadi tidak perlu disembunyikan.
+  await table(page).getByLabel("Table name").hover()
+  await page.getByRole("button", { name: "Open block menu" }).click()
+  await expect(
+    page.getByRole("menuitem", { name: "Delete", exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByRole("menuitem", { name: "Hide from page" })
+  ).toHaveCount(0)
+  await page.keyboard.press("Escape")
   await blockMenu(page, "Delete")
   await expect(table(page)).toHaveCount(0)
   await expectSaved(page)

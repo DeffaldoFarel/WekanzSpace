@@ -22,6 +22,7 @@ import {
   Columns3Icon,
   CopyIcon,
   CornerUpRightIcon,
+  EyeOffIcon,
   LinkIcon,
   PaletteIcon,
   PanelTopIcon,
@@ -49,6 +50,7 @@ import { onlyLink, showLink } from "./link-actions"
 import { turnIntoSynced } from "./new-synced"
 import { PagePickerDialog } from "./page-picker"
 import type { Editor } from "./schema"
+import { hideTable, hideableTable } from "./use-table-homes"
 
 const MoveContext = createContext<(blocks: string[]) => void>(() => {})
 
@@ -84,6 +86,7 @@ function BlockMenuItems() {
     selector: (state) => (state ? editor.getBlock(state.blockId) : undefined),
   })
   if (!block) return null
+  const table = hideableTable(editor, block, pageId)
 
   /** Semua blok yang dipilih, bila blok ini salah satunya. */
   const targets = () => {
@@ -119,6 +122,14 @@ function BlockMenuItems() {
       >
         <CornerUpRightIcon /> Move to…
       </Item>
+      {table && (
+        <Item
+          className="bn-menu-item"
+          onClick={() => hideTable(editor, block, table)}
+        >
+          <EyeOffIcon /> Hide from page
+        </Item>
+      )}
       <RemoveBlockItem>
         <Trash2Icon /> {labels.delete_menuitem}
       </RemoveBlockItem>

@@ -313,14 +313,13 @@ test("template baris mengisi kolom dan tulisan baris baru", async ({
   // Salinannya disebut di halamannya sampai ditaruh di sana.
   await sidebar(page).getByRole("link", { name: "Rumah" }).click()
   await expect(page.getByRole("region", { name: "Table Bug" })).toBeVisible()
-  const unshown = page.getByRole("region", {
-    name: "Tables not shown on this page",
-  })
-  await expect(unshown.getByRole("link")).toHaveText(["Bug (copy)"])
-  await unshown.getByRole("button", { name: "Show Bug (copy) here" }).click()
+  const hidden = page.getByRole("region", { name: "Hidden tables" })
+  await hidden.getByRole("button", { name: "Hidden tables" }).click()
+  await expect(hidden.getByRole("link")).toHaveText(["Bug (copy)"])
+  await hidden.getByRole("button", { name: "Show Bug (copy) here" }).click()
   await expect(
     page.getByRole("region", { name: "Table Bug (copy)" })
   ).toBeVisible()
-  await expect(unshown).toHaveCount(0)
+  await expect(hidden).toHaveCount(0)
   await expectSaved(page)
 })

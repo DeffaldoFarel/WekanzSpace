@@ -21,7 +21,7 @@ import {
 } from "@/components/editor/paste-link"
 import { initialContent, schema } from "@/components/editor/schema"
 import { useProvideUsable } from "@/components/editor/use-editable"
-import { UnshownTables } from "@/components/editor/unshown-tables"
+import { HiddenTables } from "@/components/editor/hidden-tables"
 import { useTableHomes } from "@/components/editor/use-table-homes"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
@@ -231,7 +231,7 @@ function LoadedEditor({
       {blank && editable && !isPanel && (
         <EmptyPage editor={editor} page={page} />
       )}
-      <UnshownTables editor={editor} pageId={page.id} editable={editable} />
+      <HiddenTables editor={editor} pageId={page.id} editable={editable} />
       {!isPanel && <LinkedBlock editor={editor} />}
       {!hideOutline && (
         <Outline

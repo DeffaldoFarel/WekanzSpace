@@ -5,7 +5,7 @@ import { useCreateBlockNote } from "@blocknote/react"
 import { BlockNoteView } from "@blocknote/shadcn"
 import { toast } from "sonner"
 import { initialContent, schema } from "@/components/editor/schema"
-import { trashedMessage } from "@/components/editor/use-table-homes"
+import { tellTrashed } from "@/components/editor/use-table-homes"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -129,7 +129,7 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
           page: pageId,
           before: shownRefs(previous),
           after: shownRefs(content.data),
-          onTrashed: (tables) => toast(trashedMessage(tables)),
+          onTrashed: (tables) => tellTrashed(tables),
         })
         toast.success(
           "Version restored. The previous content is in the history."
