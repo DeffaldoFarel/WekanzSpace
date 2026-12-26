@@ -399,6 +399,7 @@ export const repeat = z.object({
 export type RepeatInput = z.infer<typeof repeat>
 
 const per = z.enum(["day", "week", "month", "year"])
+const position = z.enum(["inline", "top", "left"])
 export const viewSettings = {
   name: z.string().min(1).max(100).optional(),
   type: z.enum(VIEW_TYPES).optional(),
@@ -433,6 +434,14 @@ export const viewSettings = {
       "Second grouping: inside the groups of a table, or across in a pivot. Empty for none"
     ),
   then_per: per.optional(),
+  position: position
+    .optional()
+    .describe(
+      "table: where the groups of by go. inline: a heading above their rows; top: side by side, each its own table; left: the name beside its rows"
+    ),
+  then_position: position
+    .optional()
+    .describe("The same for then_by. One left and one top make a grid"),
   chart: z.enum(["bar", "line", "pie", "number"]).optional(),
   value: z
     .string()

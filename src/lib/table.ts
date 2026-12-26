@@ -386,6 +386,11 @@ export type CardSettings = {
   /** Isi kolomnya berderet, bukan bertumpuk. */
   compact?: boolean
 }
+/**
+ * Letak kelompok tabel: berjajar ke samping dengan judulnya di atas, atau
+ * judulnya di kiri baris-barisnya. Kosong berarti judulnya sebaris di tabel.
+ */
+export type GroupSide = "top" | "left"
 export type View = {
   id: string
   name: string
@@ -401,13 +406,19 @@ export type View = {
   nest?: string
   /** Lebar kelompok tanggal di tabel. */
   interval?: ChartSettings["interval"]
+  /** Letak kelompoknya di tabel. */
+  side?: GroupSide
   /**
    * Linimasa: relasi ke baris yang harus selesai lebih dulu. Dengan `shift`,
    * baris yang menunggu ikut mundur bila bertabrakan.
    */
   dependency?: { column: string; shift?: boolean }
   /** Kelompok tingkat kedua di tabel. */
-  subgroup?: { column: string; interval?: ChartSettings["interval"] }
+  subgroup?: {
+    column: string
+    interval?: ChartSettings["interval"]
+    side?: GroupSide
+  }
   /** Kelompok dan baris tabel yang sedang dilipat; lihat groups.ts. */
   collapsed?: string[]
   /** Warna otomatis. Yang lebih atas didahulukan. */

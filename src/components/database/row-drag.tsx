@@ -62,6 +62,30 @@ const detectRow: CollisionDetection = ({
     .slice(0, 1)
 }
 
+/** Tabel yang berjajar: kelompok di kolom kursornya lebih dulu. */
+const detectBeside: CollisionDetection = ({
+  droppableContainers,
+  droppableRects,
+  pointerCoordinates,
+}) => {
+  if (!pointerCoordinates) return []
+  const { x, y } = pointerCoordinates
+  return droppableContainers
+    .flatMap(({ id }) => {
+      const rect = droppableRects.get(id)
+      if (!rect) return []
+      const beside = Math.max(rect.left - x, x - rect.right, 0)
+      const distance = Math.max(rect.top - y, y - rect.bottom, 0)
+      const after = y > rect.top + rect.height / 2
+      return beside > REACH ? [] : [{ id, data: { beside, distance, after } }]
+    })
+    .sort(
+      ({ data: a }, { data: b }) =>
+        a.beside - b.beside || a.distance - b.distance
+    )
+    .slice(0, 1)
+}
+
 const detectTile: CollisionDetection = (args) => {
   const [hit] = pointerWithin(args)
   const rect = hit && args.droppableRects.get(hit.id)
@@ -76,6 +100,7 @@ export function RowOrderArea({
   rows,
   sorted,
   tiles = false,
+  beside = false,
   onPlace,
   onInsert,
   children,
@@ -85,6 +110,8 @@ export function RowOrderArea({
   sorted: boolean
   /** Tersusun menyamping seperti galeri, bukan ke bawah. */
   tiles?: boolean
+  /** Terbagi ke beberapa daftar yang berjajar ke samping. */
+  beside?: boolean
   /**
    * Dipanggil sebelum baris `id` dijatuhkan. Mengembalikan tempat jatuhnya,
    * `null` untuk membatalkan, dan `moved` bila barisnya berpindah induk atau
@@ -126,7 +153,9 @@ export function RowOrderArea({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={tiles ? detectTile : detectRow}
+      collisionDetection={
+        tiles ? detectTile : beside ? detectBeside : detectRow
+      }
       autoScroll={gentleScroll}
       onDragStart={({ active }) =>
         setDragged(rows[indexOf(String(active.id))] ?? null)

@@ -22,6 +22,27 @@ export function keepOpened(event: React.MouseEvent) {
 }
 
 /**
+ * Baris berikutnya di tabel lain yang tepat di atas atau di bawahnya, bila
+ * kelompoknya masing-masing menjadi tabel sendiri.
+ */
+function rowBeyond(row: HTMLTableRowElement, step: number) {
+  const own = row.closest("tbody")
+  const bodies = [
+    ...(row
+      .closest("[data-tables]")
+      ?.querySelectorAll<HTMLTableSectionElement>("tbody") ?? []),
+  ]
+  const left = own?.getBoundingClientRect().left
+  for (let at = bodies.indexOf(own!) + step; bodies[at]; at += step) {
+    if (bodies[at].getBoundingClientRect().left !== left) continue
+    const rows = [...bodies[at].rows].filter(
+      (other) => !other.hasAttribute("data-group") && other.querySelector(CELL)
+    )
+    if (rows.length > 0) return step > 0 ? rows[0] : rows.at(-1)
+  }
+}
+
+/**
  * Papan ketik di dalam `<tbody>`: panah berpindah sel. Enter membuka sel sudah
  * ditangani selnya sendiri, karena selnya berupa tombol.
  */
@@ -52,7 +73,8 @@ export function moveInGrid(event: React.KeyboardEvent<HTMLElement>) {
   let at = row.sectionRowIndex + step[0]
   // Judul kelompok bukan baris; dibuka dan dilipat lewat Tab.
   while (step[0] && rows[at]?.hasAttribute("data-group")) at += step[0]
-  const { cells } = rows[at] ?? { cells: [] }
+  const beside = step[0] ? (rows[at] ?? rowBeyond(row, step[0])) : rows[at]
+  const { cells } = beside ?? { cells: [] }
   const index = Math.max(
     0,
     Math.min(cells.length - 1, cell.cellIndex + step[1])

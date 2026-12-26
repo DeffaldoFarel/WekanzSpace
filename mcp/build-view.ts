@@ -20,6 +20,7 @@ import {
   viewColumns,
   type ChartSettings,
   type Column,
+  type GroupSide,
   type DatabaseConfig,
   type Filter,
   type View,
@@ -304,6 +305,12 @@ class Settings {
   private grouping(): Partial<View> {
     const { view, given, columns } = this
     const { by, per, then_by: thenBy, then_per: thenPer } = given
+    const { position, then_position: thenPosition } = given
+    if (view.type !== "table" && (position ?? thenPosition)) {
+      throw new ToolError("Only a table has a “position” for its groups.")
+    }
+    const sideOf = (given: typeof position, before?: GroupSide) =>
+      given === undefined ? before : given === "inline" ? undefined : given
     const patch: Partial<View> = {}
     const isGroup = view.type === "chart" || view.type === "pivot"
     const fitting =
@@ -342,7 +349,13 @@ class Settings {
     }
     if (view.type === "table") {
       if (per) patch.interval = per
-      if (thenBy !== undefined || thenPer) {
+      if (position) {
+        if (!main) {
+          throw new ToolError("“position” needs a group in “by”.")
+        }
+        Object.assign(patch, { side: sideOf(position), collapsed: undefined })
+      }
+      if (thenBy !== undefined || thenPer || thenPosition) {
         const column = thenBy?.trim()
           ? this.among(thenBy, fitting, "grouped by").id
           : thenBy === undefined
@@ -357,9 +370,15 @@ class Settings {
         if (thenPer && !isDate(column)) {
           throw new ToolError("“then_per” goes with a date in “then_by”.")
         }
+        if (thenPosition && !column) {
+          throw new ToolError("“then_position” needs a group in “then_by”.")
+        }
+        const side = sideOf(thenPosition, view.subgroup?.side)
+        if (thenPosition) patch.collapsed = undefined
         patch.subgroup = column
           ? {
               column,
+              ...(side && { side }),
               ...(isDate(column) && {
                 interval: thenPer ?? view.subgroup?.interval ?? "month",
               }),

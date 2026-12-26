@@ -17,10 +17,15 @@ import { IconView } from "@/components/page-icon"
 import { today } from "@/lib/calendar"
 import { setCell, updateDatabase } from "@/lib/databases"
 import {
+  acrossGroups,
+  drawnGroupings,
+  groupBlocks,
   groupKey,
   groupValues,
-  groupings,
-  limitItems,
+  besideDepth,
+  besideSpans,
+  loadItems,
+  rowsIn,
   nestRows,
   rowKey,
   tableItems,
@@ -62,7 +67,14 @@ import { Cell, InputCell } from "./cells"
 import { ColumnHead, ColumnOrderArea } from "./column-drag"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { AddRowButton } from "./cards"
-import { OptionTag } from "./option-tag"
+import { ColumnIcon } from "./column-icon"
+import {
+  AddToGroup,
+  GroupBar,
+  GroupToggle,
+  GroupTotals,
+  groupName,
+} from "./group-heads"
 import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
@@ -101,9 +113,6 @@ const defaultWidths: Record<ColumnType, number> = {
   updated: 180,
   serial: 100,
 }
-
-const rowsIn = (items: TableItem[]) =>
-  items.flatMap((item) => ("row" in item ? [item.row] : []))
 
 /** Di layar ponsel nama barisnya disempitkan, supaya kolom lain ikut terlihat. */
 const compact = window.matchMedia("(max-width: 640px)")
@@ -186,11 +195,21 @@ export function TableView({
   } else if (naming && !shown.added.has(naming)) {
     setShown({ ...shown, added: new Set(shown.added).add(naming) })
   }
-  const [openColumn, setOpenColumn] = useState<string | null>(null)
+  /** `at` adalah tabelnya, karena tiap kelompok bisa punya judul kolom. */
+  const [openColumn, setOpenColumn] = useState<{
+    id: string
+    at: string
+  } | null>(null)
   const [marked, setMarked] = useState(NONE)
   const [area, areaWidth] = useWidth()
-  const table = useRef<HTMLTableElement>(null)
-  const body = useRef<HTMLTableSectionElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const frame = useCallback(
+    (element: HTMLDivElement | null) => {
+      body.current = element
+      return area(element)
+    },
+    [area]
+  )
   const openedRow = useOpenedRow()
 
   const nest = allColumns.find((c) => c.id === view.nest && !c.error)?.id
@@ -207,13 +226,34 @@ export function TableView({
   const listed = useMemo(() => visible.map((row) => row.page.id), [visible])
   useRowList(useContext(RowListContext), listed)
   const limit = size * shown.batches
+  // Tanpa baris tidak ada kelompoknya, jadi tabelnya digambar seperti biasa.
+  const layout = useMemo(
+    () => (items.length > 0 ? drawnGroupings(view, allColumns) : []),
+    [items, view, allColumns]
+  )
+  const sides = layout.map(({ side }) => side)
+  const isBeside = besideDepth(layout) >= 0
   const loaded = useMemo(
-    () => limitItems(items, limit, shown.added),
-    [items, limit, shown.added]
+    () => loadItems(items, limit, shown.added, besideDepth(layout)),
+    [items, limit, shown.added, layout]
   )
   const loadedRows = useMemo(() => rowsIn(loaded), [loaded])
+  const indexes = useMemo(
+    () => new Map(loadedRows.map((row, index) => [row.page.id, index])),
+    [loadedRows]
+  )
+  const parts = useMemo(
+    () => besideSpans(loaded, besideDepth(layout)),
+    [loaded, layout]
+  )
   const rest = visible.length - loadedRows.length
-  const groupedBy = groupings(view, allColumns).map(({ column }) => column)
+  const more = !isBeside
+    ? Math.min(size, rest)
+    : rest > 0
+      ? rowsIn(loadItems(items, limit + size, shown.added, besideDepth(layout)))
+          .length - loadedRows.length
+      : 0
+  const groupedBy = layout.map(({ column }) => column)
   const fold = useCallback(
     (key: string, closed: boolean) =>
       updateDatabase(
@@ -281,7 +321,7 @@ export function TableView({
   }, [unfold, fold])
   useEffect(() => {
     if (!naming) return
-    const name = table.current?.querySelector<HTMLElement>(
+    const name = body.current?.querySelector<HTMLElement>(
       `[data-row="${naming}"] [data-name] [data-cell]`
     )
     if (!name) return
@@ -346,7 +386,6 @@ export function TableView({
     return { ...actions, filter: () => filterBy({ row, column }) }
   }
 
-  const last = visible.at(-1)
   /** Isi kolom kelompoknya, supaya baris baru masuk ke kelompok yang sama. */
   const groupValuesOf = (row: Row): Values =>
     Object.fromEntries(
@@ -358,18 +397,19 @@ export function TableView({
     databaseId,
     body,
     rows: loadedRows,
+    parts,
     columns,
     onCreate:
       // Selama masih ada baris yang belum tampil, tempelannya tidak berlanjut
       // ke bawah semuanya.
       selectable && rest === 0
-        ? (added) =>
+        ? (added, after) =>
             onCreate(
-              last
+              after
                 ? added.map((row) => ({
                     ...row,
                     values: {
-                      ...groupValuesOf(last),
+                      ...groupValuesOf(after),
                       ...row.values,
                     },
                   }))
@@ -395,7 +435,9 @@ export function TableView({
   )
   const clear = () => setMarked(NONE)
 
-  const wanted = selectable ? countFrozen(view, columns, allColumns) : 0
+  // Kolom beku dari tabel yang berjajar akan saling menutupi.
+  const wanted =
+    selectable && !isBeside ? countFrozen(view, columns, allColumns) : 0
   const frozenWidth = totalWidth(columns.slice(0, wanted))
   // Di layar sempit kolom beku akan menutupi kolom lainnya.
   const frozen = frozenWidth < areaWidth * 0.7 ? wanted : 0
@@ -464,15 +506,545 @@ export function TableView({
     }
     return { drop, moved }
   }
-  let shownRows = 0
   const growable = !lock.setup && showsPart(view, "newColumn")
   const addable = selectable && showsPart(view, "newRow")
+
+  /** Baris baru di kelompok ini; undefined bila isinya tidak bisa ditentukan. */
+  const adderOf = (...groups: RowGroup[]) => {
+    if (!addable || lock.rows) return undefined
+    const values = groups.map((group) => groupValues(group, today()))
+    if (values.includes(undefined)) return undefined
+    return () => onAdd(Object.assign({}, ...values) as Values)
+  }
+
+  // ── Menggambar tabelnya ────────────────────────────────────────────────────
+  // Biasanya satu tabel. Kelompok di atas dan di kiri masing-masing memakai
+  // tabel sendiri dengan kolom yang sama lebarnya.
+
+  const space = selectable ? GUTTER : 0
+  /** Lebar judul kelompok di kiri baris-barisnya. */
+  const sideWidth = compact.matches ? 112 : 160
+  const ownWidth = totalWidth(columns) + space
+  const lefts = layout.filter(({ side }) => side === "left")
+  const isGrid = lefts.length > 0 && isBeside
+  const minWidth =
+    lefts.length === 0
+      ? "100%"
+      : areaWidth - space - lefts.length * (sideWidth + GRIP)
+  const gutterCell = selectable && (
+    <td style={gutter.style} className={gutter.className} />
+  )
+
+  const drawTable = ({
+    key,
+    items,
+    head,
+    foot,
+    totals,
+    add,
+    last = true,
+  }: {
+    key: string
+    items?: TableItem[]
+    /** Baris di bawah judul kolomnya; `first` letak baris pertamanya. */
+    head?: { rows: Row[]; first: number; name?: string }
+    foot?: { rows: Row[]; count?: string }
+    /** Kelompok yang hitungannya ditulis di bawah baris-barisnya. */
+    totals?: RowGroup
+    add?: () => void
+    /** Yang paling kanan, tempat tombol kolom baru. */
+    last?: boolean
+  }) => {
+    const grows = growable && last
+    return (
+      <table
+        key={key}
+        style={{
+          width: ownWidth + (grows ? 48 : 0),
+          minWidth: isBeside ? undefined : minWidth,
+        }}
+        className={cn(
+          "table-fixed border-separate border-spacing-0 text-left",
+          // Garisnya tembus pandang, supaya ukuran selnya tidak berubah.
+          !showsPart(view, "rowLines") &&
+            "[&>tbody>tr>td]:border-b-transparent",
+          // Batas kolom yang dibekukan tetap terlihat.
+          !showsPart(view, "columnLines") &&
+            "[&_:is(td,th):not(.pin-edge)]:border-r-transparent",
+          cells.many && "select-none"
+        )}
+      >
+        <colgroup>
+          {selectable && <col style={{ width: GUTTER }} />}
+          {columns.map((column) => (
+            <col key={column.id} style={{ width: widthOf(column) }} />
+          ))}
+          <col />
+        </colgroup>
+        {head && (
+          <thead>
+            <ColumnOrderArea
+              columns={columns}
+              onPlace={(id, before) =>
+                updateDatabase(databaseId, placeColumn(view.id, id, before))
+              }
+            >
+              <tr className="group/head">
+                {selectable && (
+                  <th
+                    style={gutter.style}
+                    className={cn("p-0", gutter.className)}
+                  >
+                    <SelectBox
+                      label={
+                        head.name
+                          ? `Select all rows in ${head.name}`
+                          : "Select all rows"
+                      }
+                      checked={
+                        head.rows.length > 0 &&
+                        head.rows.every((row) => marked.has(row.page.id))
+                      }
+                      shown={selected.length > 0}
+                      className="group-hover/head:opacity-100"
+                      onChange={(on) =>
+                        setMarked((current) => {
+                          const next = new Set(current)
+                          for (const { page } of head.rows) {
+                            if (on) next.add(page.id)
+                            else next.delete(page.id)
+                          }
+                          return next
+                        })
+                      }
+                    />
+                  </th>
+                )}
+                {columns.map((column, index) => (
+                  <ColumnHead
+                    key={column.id}
+                    id={column.id}
+                    style={pin(index).style}
+                    className={cn(
+                      "group/column relative h-px border-r border-b p-0",
+                      pin(index).className
+                    )}
+                  >
+                    <ColumnHeader
+                      databaseId={databaseId}
+                      view={view}
+                      column={column}
+                      columns={columns}
+                      allColumns={allColumns}
+                      onInserted={(id) => setOpenColumn({ id, at: key })}
+                      picked={cells.isColumnPicked(index, head.first)}
+                      onSelect={(extend) =>
+                        cells.selectColumn(column.id, extend, head.first)
+                      }
+                      open={
+                        openColumn?.id === column.id && openColumn.at === key
+                      }
+                      onOpenChange={(open) =>
+                        setOpenColumn(open ? { id: column.id, at: key } : null)
+                      }
+                    />
+                    {!lock.setup && (
+                      <ResizeHandle
+                        index={index + (selectable ? 1 : 0)}
+                        onResize={(width) =>
+                          updateDatabase(
+                            databaseId,
+                            changeColumn(column.id, () => ({ width }))
+                          )
+                        }
+                      />
+                    )}
+                  </ColumnHead>
+                ))}
+                <th className="border-b p-0 align-top">
+                  {grows && (
+                    <AddColumnButton
+                      databaseId={databaseId}
+                      columns={allColumns}
+                      onAdded={(id) => setOpenColumn({ id, at: key })}
+                    />
+                  )}
+                </th>
+              </tr>
+            </ColumnOrderArea>
+          </thead>
+        )}
+        {(items || add) && (
+          <tbody
+            {...cells.handlers}
+            onContextMenu={openMenu}
+            onKeyDown={(event) => {
+              cells.onKeyDown(event)
+              moveInGrid(event)
+            }}
+          >
+            {items?.map((item) => {
+              if ("group" in item) {
+                const { group, open } = item
+                return (
+                  <GroupRow
+                    key={groupKey(group)}
+                    group={group}
+                    open={open}
+                    view={view}
+                    columns={columns}
+                    pin={pin}
+                    gutter={gutterCell}
+                    onFold={() => fold(groupKey(group), open)}
+                    onAdd={adderOf(group)}
+                  />
+                )
+              }
+              const { row, depth, branch } = item
+              const pick = cells.pickOf(indexes.get(row.page.id)!)
+              return (
+                <TableRow
+                  key={row.page.id}
+                  databaseId={databaseId}
+                  columns={columns}
+                  page={row.page}
+                  values={row.values}
+                  lines={view.lines ?? 1}
+                  openButton={view.openButton ?? false}
+                  frozen={frozen}
+                  selectable={selectable}
+                  selected={marked.has(row.page.id)}
+                  selecting={selected.length > 0}
+                  opened={openedRow === row.page.id}
+                  tints={paint(row)}
+                  {...pick}
+                  nested={nest !== undefined}
+                  context={tree.context.has(row.page.id)}
+                  depth={depth}
+                  branch={branch}
+                  onFold={fold}
+                  onAddPart={selectable && nest ? addPart : undefined}
+                  onSelect={select}
+                />
+              )
+            })}
+            {totals && (
+              <TotalsRow
+                view={view}
+                columns={columns}
+                rows={totals.rows}
+                name={groupName(totals)}
+                pin={pin}
+                gutter={gutterCell}
+              />
+            )}
+            {add && (
+              <tr>
+                <td style={gutter.style} className={gutter.className} />
+                <td colSpan={columns.length + 1} className="border-b p-0">
+                  <AddRowButton
+                    data-cell
+                    data-new-row
+                    // Bukan `disabled`, yang melepas fokusnya: menu sel yang
+                    // sedang menutup akan merebutnya dari nama baris baru.
+                    aria-disabled={adding}
+                    // Tetap terlihat walau tabelnya digulir ke samping.
+                    className="sticky w-fit min-w-40"
+                    style={{ left: GUTTER }}
+                    onClick={add}
+                  />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        )}
+        {foot && (
+          <TableFooter
+            databaseId={databaseId}
+            view={view}
+            columns={columns}
+            rows={foot.rows}
+            count={foot.count}
+            pin={pin}
+            gutter={gutterCell}
+          />
+        )}
+      </table>
+    )
+  }
+
+  /** Garis di bawah sebuah deret, dari nama kelompoknya sampai ujung kanan. */
+  const lineFrom = (left: number, always = false) =>
+    (always || showsPart(view, "rowLines")) && (
+      <div
+        aria-hidden
+        className="pointer-events-none absolute right-0 bottom-0 border-b"
+        style={{ left }}
+      />
+    )
+  const atSide = (index: number): React.CSSProperties => ({
+    width: sideWidth,
+    marginLeft: index === 0 ? space : 0,
+    marginRight: GRIP,
+  })
+  const across = isGrid
+    ? acrossGroups(nesting, view, layout[1], tree.context)
+    : []
+
+  /** Isi sebuah kelompok, mulai dari kelompok di tingkat `depth`. */
+  const drawGroups = (
+    items: TableItem[],
+    depth: number,
+    group: RowGroup | undefined,
+    last: boolean
+  ): React.ReactNode => {
+    if (!sides.slice(depth).some(Boolean)) {
+      if (!group || lefts.length > 0) {
+        return drawTable({ key: "rows", items, totals: group, last })
+      }
+      const [row] = rowsIn(items)
+      return drawTable({
+        key: groupKey(group),
+        items,
+        head: {
+          rows: group.rows,
+          first: row ? indexes.get(row.page.id)! : -1,
+          name: groupName(group),
+        },
+        foot: { rows: group.rows },
+        add: adderOf(group),
+        last,
+      })
+    }
+    const blocks = groupBlocks(items, depth)
+    if (sides[depth] === "top" && isGrid) {
+      return across.map((top, index) => {
+        const cell = blocks.find((block) => block.group.key === top.key)
+        const add = !cell && group && adderOf(group, top)
+        const isLast = index === across.length - 1
+        return (
+          <div
+            key={top.key}
+            className="shrink-0"
+            style={{
+              width: ownWidth + (growable && isLast ? 48 : 0),
+              marginRight: isLast ? 0 : GRIP,
+            }}
+          >
+            {cell
+              ? drawTable({
+                  key: "rows",
+                  items: cell.items,
+                  totals: cell.group,
+                  last: isLast,
+                })
+              : add && (
+                  <Button
+                    variant="ghost"
+                    aria-label={`Add row to ${group.label}, ${top.label}`}
+                    className="h-full min-h-9 w-full opacity-0 hover:opacity-100 focus-visible:opacity-100"
+                    onClick={add}
+                  >
+                    <PlusIcon />
+                  </Button>
+                )}
+          </div>
+        )
+      })
+    }
+    if (sides[depth] === "top") {
+      return (
+        <div className="flex w-max items-start" style={{ gap: GRIP }}>
+          {blocks.map(({ group, open, items }, index) => (
+            <section
+              key={group.key}
+              aria-label={groupName(group)}
+              style={open ? undefined : { width: sideWidth + space }}
+            >
+              <div style={{ marginLeft: space }}>
+                <GroupBar
+                  group={group}
+                  open={open}
+                  onFold={() => fold(groupKey(group), open)}
+                  onAdd={adderOf(group)}
+                />
+                {sides[depth + 1] && (
+                  <GroupTotals
+                    view={view}
+                    columns={columns}
+                    rows={group.rows}
+                    className="px-2 py-1"
+                  />
+                )}
+              </div>
+              {open &&
+                drawGroups(
+                  items,
+                  depth + 1,
+                  group,
+                  last && index === blocks.length - 1
+                )}
+            </section>
+          ))}
+        </div>
+      )
+    }
+    if (sides[depth] === "left") {
+      return (
+        <div className="min-w-0 grow">
+          {blocks.map(({ group, open, items }) => (
+            <section
+              key={group.key}
+              aria-label={groupName(group)}
+              className="relative flex"
+            >
+              <div
+                className="group/group shrink-0"
+                style={atSide(depth === sides.indexOf("left") ? 0 : 1)}
+              >
+                <div className="flex h-9 items-center gap-1">
+                  <GroupToggle
+                    group={group}
+                    open={open}
+                    onFold={() => fold(groupKey(group), open)}
+                  />
+                  {adderOf(group) && (
+                    <AddToGroup group={group} onAdd={adderOf(group)!} />
+                  )}
+                </div>
+                {sides[depth + 1] && (
+                  <GroupTotals
+                    view={view}
+                    columns={columns}
+                    rows={group.rows}
+                    className="px-1 pb-2"
+                  />
+                )}
+              </div>
+              {open && drawGroups(items, depth + 1, group, last)}
+              {lineFrom(depth === sides.indexOf("left") ? space : 0)}
+            </section>
+          ))}
+        </div>
+      )
+    }
+    return blocks.map(({ group, open, items }) => (
+      <section key={group.key} aria-label={groupName(group)} className="pb-3">
+        <div
+          className={cn(
+            "group/group flex h-9 items-center gap-1 border-b pr-1",
+            sides[depth + 1] === "top" && "mb-2"
+          )}
+          style={{ marginLeft: space }}
+        >
+          <GroupToggle
+            group={group}
+            open={open}
+            onFold={() => fold(groupKey(group), open)}
+          />
+          <GroupTotals view={view} columns={columns} rows={group.rows} />
+          {adderOf(group) && (
+            <AddToGroup group={group} onAdd={adderOf(group)!} />
+          )}
+        </div>
+        {open && drawGroups(items, depth + 1, group, last)}
+      </section>
+    ))
+  }
+
+  const summary = isBeside && (
+    <div
+      className="flex flex-wrap items-center gap-x-4 px-2 pt-3 text-xs text-muted-foreground"
+      style={{ marginLeft: space }}
+    >
+      {count}
+      <GroupTotals view={view} columns={columns} rows={rows} />
+    </div>
+  )
+  const newRow = addable ? () => onAdd() : undefined
+  let content: React.ReactNode
+  if (!sides.some(Boolean)) {
+    content = drawTable({
+      key: "all",
+      items: loaded,
+      head: { rows, first: 0 },
+      foot: { rows, count },
+      add: newRow,
+    })
+  } else if (lefts.length === 0) {
+    content = (
+      <>
+        {drawGroups(loaded, 0, undefined, true)}
+        {summary}
+      </>
+    )
+  } else {
+    const beside = (draw: (top: RowGroup, last: boolean) => React.ReactNode) =>
+      across.map((top, index) => {
+        const last = index === across.length - 1
+        return (
+          <div
+            key={top.key}
+            className="shrink-0"
+            style={{ marginRight: last ? 0 : GRIP }}
+          >
+            {draw(top, last)}
+          </div>
+        )
+      })
+    content = (
+      <div className="w-max min-w-full">
+        <div className="relative flex items-end">
+          {lineFrom(space, true)}
+          {lefts.map(({ column }, index) => (
+            <div
+              key={column.id + index}
+              className="flex h-8 shrink-0 items-center gap-1.5 px-1 text-xs text-muted-foreground"
+              style={atSide(index)}
+            >
+              <ColumnIcon {...column} />
+              <span className="truncate">{column.name || "Untitled"}</span>
+            </div>
+          ))}
+          {isGrid
+            ? beside((top, last) => (
+                <>
+                  <div style={{ marginLeft: space }}>
+                    <GroupBar group={top} open onAdd={adderOf(top)} />
+                  </div>
+                  {drawTable({
+                    key: `head:${top.key}`,
+                    head: { rows: top.rows, first: -1, name: top.label },
+                    last,
+                  })}
+                </>
+              ))
+            : drawTable({ key: "head", head: { rows, first: 0 } })}
+        </div>
+        {drawGroups(loaded, 0, undefined, true)}
+        <div
+          className="flex"
+          style={{
+            paddingLeft: space + lefts.length * (sideWidth + GRIP),
+          }}
+        >
+          {isGrid
+            ? beside((top, last) =>
+                drawTable({ key: "foot", foot: { rows: top.rows }, last })
+              )
+            : drawTable({ key: "foot", add: newRow, foot: { rows, count } })}
+        </div>
+        {summary}
+      </div>
+    )
+  }
 
   return (
     <SubItemsContext value={subItems}>
       <RowOrderArea
         pages={pages}
         rows={visible}
+        beside={isBeside}
         sorted={view.sorts.length > 0 || lock.rows}
         onPlace={onPlace}
         onInsert={selectable ? insertRow : undefined}
@@ -488,7 +1060,8 @@ export function TableView({
         >
           {/* Pegangan dan kotak centang baris ada di ruang kosong di kiri tabel. */}
           <div
-            ref={area}
+            ref={frame}
+            data-tables
             className={cn(
               "-ml-5 overflow-x-auto pl-5",
               selectable && "sm:-ml-12 pointer-coarse:pl-0"
@@ -499,209 +1072,7 @@ export function TableView({
                 : undefined
             }
           >
-            <table
-              ref={table}
-              style={{
-                width:
-                  totalWidth(columns) +
-                  (selectable ? GUTTER : 0) +
-                  (growable ? 48 : 0),
-              }}
-              className={cn(
-                "min-w-full table-fixed border-separate border-spacing-0 text-left",
-                // Garisnya tembus pandang, supaya ukuran selnya tidak berubah.
-                !showsPart(view, "rowLines") &&
-                  "[&>tbody>tr>td]:border-b-transparent",
-                // Batas kolom yang dibekukan tetap terlihat.
-                !showsPart(view, "columnLines") &&
-                  "[&_:is(td,th):not(.pin-edge)]:border-r-transparent",
-                cells.many && "select-none"
-              )}
-            >
-              <colgroup>
-                {selectable && <col style={{ width: GUTTER }} />}
-                {columns.map((column) => (
-                  <col key={column.id} style={{ width: widthOf(column) }} />
-                ))}
-                <col />
-              </colgroup>
-              <thead>
-                <ColumnOrderArea
-                  columns={columns}
-                  onPlace={(id, before) =>
-                    updateDatabase(databaseId, placeColumn(view.id, id, before))
-                  }
-                >
-                  <tr className="group/head">
-                    {selectable && (
-                      <th
-                        style={gutter.style}
-                        className={cn("p-0", gutter.className)}
-                      >
-                        <SelectBox
-                          label="Select all rows"
-                          checked={
-                            rows.length > 0 && selected.length === rows.length
-                          }
-                          shown={selected.length > 0}
-                          className="group-hover/head:opacity-100"
-                          onChange={(on) =>
-                            setMarked(
-                              on ? new Set(rows.map((r) => r.page.id)) : NONE
-                            )
-                          }
-                        />
-                      </th>
-                    )}
-                    {columns.map((column, index) => (
-                      <ColumnHead
-                        key={column.id}
-                        id={column.id}
-                        style={pin(index).style}
-                        className={cn(
-                          "group/column relative h-px border-r border-b p-0",
-                          pin(index).className
-                        )}
-                      >
-                        <ColumnHeader
-                          databaseId={databaseId}
-                          view={view}
-                          column={column}
-                          columns={columns}
-                          allColumns={allColumns}
-                          onInserted={setOpenColumn}
-                          picked={cells.isColumnPicked(index)}
-                          onSelect={(extend) =>
-                            cells.selectColumn(column.id, extend)
-                          }
-                          open={openColumn === column.id}
-                          onOpenChange={(open) =>
-                            setOpenColumn(open ? column.id : null)
-                          }
-                        />
-                        {!lock.setup && (
-                          <ResizeHandle
-                            index={index + (selectable ? 1 : 0)}
-                            onResize={(width) =>
-                              updateDatabase(
-                                databaseId,
-                                changeColumn(column.id, () => ({ width }))
-                              )
-                            }
-                          />
-                        )}
-                      </ColumnHead>
-                    ))}
-                    <th className="border-b p-0 align-top">
-                      {growable && (
-                        <AddColumnButton
-                          databaseId={databaseId}
-                          columns={allColumns}
-                          onAdded={setOpenColumn}
-                        />
-                      )}
-                    </th>
-                  </tr>
-                </ColumnOrderArea>
-              </thead>
-              <tbody
-                ref={body}
-                {...cells.handlers}
-                onContextMenu={openMenu}
-                onKeyDown={(event) => {
-                  cells.onKeyDown(event)
-                  moveInGrid(event)
-                }}
-              >
-                {loaded.map((item) => {
-                  if ("group" in item) {
-                    const { group, open } = item
-                    const values = addable && groupValues(group, today())
-                    return (
-                      <GroupRow
-                        key={groupKey(group)}
-                        group={group}
-                        open={open}
-                        view={view}
-                        columns={columns}
-                        pin={pin}
-                        gutter={
-                          selectable && (
-                            <td
-                              style={gutter.style}
-                              className={gutter.className}
-                            />
-                          )
-                        }
-                        onFold={() => fold(groupKey(group), open)}
-                        onAdd={
-                          values && !lock.rows ? () => onAdd(values) : undefined
-                        }
-                      />
-                    )
-                  }
-                  const { row, depth, branch } = item
-                  const pick = cells.pickOf(shownRows)
-                  shownRows++
-                  return (
-                    <TableRow
-                      key={row.page.id}
-                      databaseId={databaseId}
-                      columns={columns}
-                      page={row.page}
-                      values={row.values}
-                      lines={view.lines ?? 1}
-                      openButton={view.openButton ?? false}
-                      frozen={frozen}
-                      selectable={selectable}
-                      selected={marked.has(row.page.id)}
-                      selecting={selected.length > 0}
-                      opened={openedRow === row.page.id}
-                      tints={paint(row)}
-                      {...pick}
-                      nested={nest !== undefined}
-                      context={tree.context.has(row.page.id)}
-                      depth={depth}
-                      branch={branch}
-                      onFold={fold}
-                      onAddPart={selectable && nest ? addPart : undefined}
-                      onSelect={select}
-                    />
-                  )
-                })}
-                {addable && (
-                  <tr>
-                    <td style={gutter.style} className={gutter.className} />
-                    <td colSpan={columns.length + 1} className="border-b p-0">
-                      <AddRowButton
-                        data-cell
-                        data-new-row
-                        // Bukan `disabled`, yang melepas fokusnya: menu sel yang
-                        // sedang menutup akan merebutnya dari nama baris baru.
-                        aria-disabled={adding}
-                        // Tetap terlihat walau tabelnya digulir ke samping.
-                        className="sticky w-fit min-w-40"
-                        style={{ left: GUTTER }}
-                        onClick={() => onAdd()}
-                      />
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-              <TableFooter
-                databaseId={databaseId}
-                view={view}
-                columns={columns}
-                rows={rows}
-                count={count}
-                pin={pin}
-                gutter={
-                  selectable && (
-                    <td style={gutter.style} className={gutter.className} />
-                  )
-                }
-              />
-            </table>
+            {content}
           </div>
           {menu && (
             <RowMenu
@@ -737,7 +1108,7 @@ export function TableView({
             className="mt-2"
             onClick={() => setShown({ ...shown, batches: shown.batches + 1 })}
           >
-            Show {plural(Math.min(size, rest), "more row")}
+            Show {plural(more, "more row")}
           </Button>
         )}
       </RowOrderArea>
@@ -766,8 +1137,8 @@ function GroupRow({
   /** Kosong bila isi kolom kelompoknya tidak bisa ditentukan. */
   onAdd?: () => void
 }) {
-  const { label, options, rows, within } = group
-  const name = within ? `${within.label}, ${label}` : label
+  const { rows } = group
+  const name = groupName(group)
   const totals = columns.map(
     (column) => column.type !== "title" && columnTotal(view, column, rows)
   )
@@ -825,42 +1196,8 @@ function GroupRow({
                   group.within && "pl-5"
                 )}
               >
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-label={`${name}, ${plural(rows.length, "row")}`}
-                  onClick={onFold}
-                  className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-1 text-left text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                >
-                  <ChevronRightIcon
-                    className={cn(
-                      "size-4 shrink-0 text-muted-foreground transition-transform",
-                      open && "rotate-90"
-                    )}
-                  />
-                  {options.length > 0 ? (
-                    options.map((option) => (
-                      <OptionTag key={option.id} option={option} />
-                    ))
-                  ) : (
-                    <span className="truncate">{label}</span>
-                  )}
-                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                    {rows.length}
-                  </span>
-                </button>
-                {onAdd && (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Add row to ${name}`}
-                    title="Add row"
-                    className="opacity-0 group-hover/group:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-                    onClick={onAdd}
-                  >
-                    <PlusIcon />
-                  </Button>
-                )}
+                <GroupToggle group={group} open={open} onFold={onFold} />
+                {onAdd && <AddToGroup group={group} onAdd={onAdd} />}
                 {columns.slice(0, span).map(({ id }, at) => (
                   <Fragment key={id}>{totalAt(at)}</Fragment>
                 ))}
@@ -871,6 +1208,51 @@ function GroupRow({
           </td>
         )
       })}
+      <td className="border-b" />
+    </tr>
+  )
+}
+
+/** Hitungan sebuah kelompok di bawah baris-barisnya, bila ada. */
+function TotalsRow({
+  view,
+  columns,
+  rows,
+  name,
+  pin,
+  gutter,
+}: {
+  view: View
+  columns: Column[]
+  rows: Row[]
+  name: string
+  pin: (index: number) => Pin
+  gutter: React.ReactNode
+}) {
+  const totals = columns.map((column) => columnTotal(view, column, rows))
+  if (!totals.some(Boolean)) return null
+  return (
+    <tr data-group>
+      {gutter}
+      {totals.map((total, index) => (
+        <td
+          key={columns[index].id}
+          style={pin(index).style}
+          className={cn("border-b p-0", pin(index).className)}
+        >
+          {total && (
+            <p
+              aria-label={`${columns[index].name} in ${name}: ${total.label} ${total.text}`}
+              className="flex h-8 items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground"
+            >
+              <span className="truncate">{total.label}</span>
+              <span className="shrink-0 text-foreground tabular-nums">
+                {total.text}
+              </span>
+            </p>
+          )}
+        </td>
+      ))}
       <td className="border-b" />
     </tr>
   )
@@ -911,9 +1293,12 @@ function ResizeHandle({
   index: number
   onResize: (width: number) => void
 }) {
-  const drag = useRef<{ start: number; width: number; table: number } | null>(
-    null
-  )
+  const drag = useRef<{
+    start: number
+    width: number
+    /** Semua tabelnya, karena kelompok bisa punya tabel sendiri. */
+    tables: { table: HTMLTableElement; width: number }[]
+  } | null>(null)
   const widthAt = (x: number) =>
     Math.max(
       MIN_WIDTH,
@@ -928,17 +1313,21 @@ function ResizeHandle({
         drag.current = {
           start: event.clientX,
           width: event.currentTarget.parentElement!.offsetWidth,
-          table: parseFloat(event.currentTarget.closest("table")!.style.width),
+          tables: [
+            ...event.currentTarget
+              .closest("[data-tables]")!
+              .querySelectorAll("table"),
+          ].map((table) => ({ table, width: parseFloat(table.style.width) })),
         }
       }}
       onPointerMove={(event) => {
         if (!drag.current) return
         // Langsung ke elemen: menggambar ulang tabel tiap piksel terlalu berat.
-        const table = event.currentTarget.closest("table")!
-        const col = table.querySelectorAll("col")[index]
         const width = widthAt(event.clientX)
-        col.style.width = `${width}px`
-        table.style.width = `${drag.current.table + width - drag.current.width}px`
+        for (const { table, width: before } of drag.current.tables) {
+          table.querySelectorAll("col")[index].style.width = `${width}px`
+          table.style.width = `${before + width - drag.current.width}px`
+        }
       }}
       onPointerUp={(event) => {
         if (!drag.current) return

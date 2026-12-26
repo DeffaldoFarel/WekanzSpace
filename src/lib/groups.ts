@@ -20,6 +20,7 @@ import {
   type ChartSettings,
   type Column,
   type FormulaTest,
+  type GroupSide,
   type OptionColor,
   type Row,
   type SelectOption,
@@ -143,7 +144,11 @@ export const groupColumns = (columns: Column[]) =>
   groupableColumns(columns).filter((c) => c.type !== "title")
 
 /** Kolom kelompok dan lebar tanggalnya, dari tingkat teratas. */
-export type Grouping = { column: Column; interval: Interval }
+export type Grouping = {
+  column: Column
+  interval: Interval
+  side?: GroupSide
+}
 
 /** Kosong, satu, atau dua tingkat. */
 export function groupings(view: View, columns: Column[]): Grouping[] {
@@ -155,11 +160,29 @@ export function groupings(view: View, columns: Column[]): Grouping[] {
   // Kolom yang sama hanya berguna untuk tanggal, misalnya tahun lalu bulan.
   const useful = second && (second !== first || valueType(second) === "date")
   return [
-    { column: first, interval: view.interval ?? "month" },
+    { column: first, interval: view.interval ?? "month", side: view.side },
     ...(useful
-      ? [{ column: second, interval: subgroup!.interval ?? "month" }]
+      ? [
+          {
+            column: second,
+            interval: subgroup!.interval ?? "month",
+            side: subgroup!.side,
+          },
+        ]
       : []),
   ]
+}
+
+/**
+ * Kelompok menurut urutan gambarnya. Kiri dan atas bersama-sama menjadi kisi,
+ * yang digambar per baris; mana yang dipilih lebih dulu tidak berpengaruh.
+ */
+export function drawnGroupings(view: View, columns: Column[]): Grouping[] {
+  const list = groupings(view, columns)
+  const [first, second] = list
+  return first?.side === "top" && second?.side === "left"
+    ? [second, first]
+    : list
 }
 
 /**
@@ -343,6 +366,10 @@ export function tableItems(
       ...(open ? own.flatMap((part) => place(part, depth + 1)) : []),
     ]
   }
+  const layout = drawnGroupings(view, columns)
+  // Di kisi, judul tingkat keduanya ada di atas, jadi tidak ada yang bisa
+  // membukanya lagi.
+  const isGrid = layout[0]?.side === "left" && layout[1]?.side === "top"
   const divide = (
     rows: Row[],
     [by, ...deeper]: Grouping[],
@@ -350,7 +377,8 @@ export function tableItems(
   ): TableItem[] => {
     if (!by) return rows.flatMap((row) => place(row, 0))
     return rowGroups(rows, view, by, within).flatMap((group): TableItem[] => {
-      const open = !closed.has(groupKey(group))
+      const open =
+        (isGrid && within !== undefined) || !closed.has(groupKey(group))
       return [
         // Bagian selalu ikut kelompok induknya, juga dalam hitungannya.
         {
@@ -366,8 +394,80 @@ export function tableItems(
       ]
     })
   }
-  return divide(roots, groupings(view, columns))
+  return divide(roots, layout)
 }
+
+const depthOf = ({ within }: RowGroup) => (within ? 1 : 0)
+
+export type GroupBlock = { group: RowGroup; open: boolean; items: TableItem[] }
+
+/** Kelompok di tingkat `depth`, masing-masing dengan isinya. */
+export function groupBlocks(items: TableItem[], depth: number): GroupBlock[] {
+  const blocks: GroupBlock[] = []
+  for (const item of items) {
+    if ("group" in item && depthOf(item.group) === depth) {
+      blocks.push({ ...item, items: [] })
+    } else blocks.at(-1)?.items.push(item)
+  }
+  return blocks
+}
+
+export const rowsIn = (items: TableItem[]) =>
+  items.flatMap((item) => ("row" in item ? [item.row] : []))
+
+/** Tingkat kelompok terdalam yang berjajar ke samping, atau -1. */
+export const besideDepth = (layout: Grouping[]) =>
+  layout.findLastIndex(({ side }) => side === "top")
+
+/** Potong di tiap judul kelompok sampai tingkat `depth`. */
+function splitItems(items: TableItem[], depth: number): TableItem[][] {
+  const parts: TableItem[][] = []
+  for (const item of items) {
+    const starts = "group" in item && depthOf(item.group) <= depth
+    if (starts || parts.length === 0) parts.push([item])
+    else parts.at(-1)!.push(item)
+  }
+  return parts
+}
+
+/**
+ * Seperti limitItems. Kelompok yang berjajar di tingkat `beside` masing-masing
+ * punya batas sendiri, supaya yang di kanan tidak kosong.
+ */
+export const loadItems = (
+  items: TableItem[],
+  limit: number,
+  kept: ReadonlySet<string>,
+  beside: number
+): TableItem[] =>
+  beside < 0
+    ? limitItems(items, limit, kept)
+    : splitItems(items, beside).flatMap((part) => limitItems(part, limit, kept))
+
+/** Letak baris pertama dan terakhir tiap tabel yang berjajar. */
+export function besideSpans(items: TableItem[], beside: number) {
+  if (beside < 0) return undefined
+  const spans: { from: number; to: number }[] = []
+  let from = 0
+  for (const part of splitItems(items, beside)) {
+    const { length } = rowsIn(part)
+    if (length > 0) spans.push({ from, to: from + length - 1 })
+    from += length
+  }
+  return spans
+}
+
+/** Kelompok yang berjajar di atas kisi, dari semua baris di dalamnya. */
+export const acrossGroups = (
+  { roots, branch }: Nesting,
+  view: View,
+  by: Grouping,
+  context: ReadonlySet<string>
+): RowGroup[] =>
+  rowGroups(roots, view, by).map((group) => ({
+    ...group,
+    rows: group.rows.flatMap(branch).filter((row) => !context.has(row.page.id)),
+  }))
 
 /**
  * Sebanyak `limit` baris pertama. Baris di `kept` tetap ikut, bersama judul

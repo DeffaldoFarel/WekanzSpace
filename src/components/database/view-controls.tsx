@@ -28,6 +28,7 @@ import {
   valueType,
   type ColorRule,
   type Column,
+  type GroupSide,
   type Filter,
   type FilterGroup,
   type FilterItem,
@@ -702,6 +703,12 @@ export function DisplayPanel({
   )
 }
 
+const SIDES: [string, string][] = [
+  ["", "Inline"],
+  ["top", "Top"],
+  ["left", "Left"],
+]
+
 /** Kelompok dan induk baris di tampilan tabel. */
 export function GroupPanel({ databaseId, view, columns }: Props) {
   const [group, subgroup] = groupings(view, columns)
@@ -728,6 +735,16 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
           update({ column, subgroup: undefined, collapsed: [] })
         }
       />
+      {group && (
+        <LayoutChoice
+          label="Group position"
+          value={group.side ?? ""}
+          options={SIDES}
+          onChange={(side) =>
+            update({ side: (side || undefined) as GroupSide, collapsed: [] })
+          }
+        />
+      )}
       {group && valueType(group.column) === "date" && (
         <LayoutChoice
           label="Dates by"
@@ -750,7 +767,25 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
           ]}
           onChange={(column) =>
             update({
-              subgroup: column ? { column } : undefined,
+              subgroup: column
+                ? { column, side: view.subgroup?.side }
+                : undefined,
+              collapsed: [],
+            })
+          }
+        />
+      )}
+      {subgroup && (
+        <LayoutChoice
+          label="Subgroup position"
+          value={subgroup.side ?? ""}
+          options={SIDES}
+          onChange={(side) =>
+            update({
+              subgroup: {
+                ...view.subgroup!,
+                side: (side || undefined) as GroupSide,
+              },
               collapsed: [],
             })
           }
@@ -764,7 +799,7 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
           onChange={(value) =>
             update({
               subgroup: {
-                column: subgroup.column.id,
+                ...view.subgroup!,
                 interval: value as View["interval"],
               },
               collapsed: [],

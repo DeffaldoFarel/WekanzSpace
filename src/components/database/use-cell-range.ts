@@ -39,7 +39,7 @@ type Range = {
   /** Dipilih dari judul kolomnya: semua baris, juga yang baru muncul. */
   whole?: boolean
 }
-type Span = { from: number; to: number }
+export type Span = { from: number; to: number }
 type Box = { rows: Span; columns: Span }
 
 /** Yang perlu diketahui sebuah baris tentang blok yang dipilih. */
@@ -106,16 +106,26 @@ export function useCellRange({
   databaseId,
   body,
   rows,
+  parts,
   columns,
   onCreate,
 }: {
   databaseId: string
-  body: React.RefObject<HTMLTableSectionElement | null>
+  /** Memuat semua tabelnya. */
+  body: React.RefObject<HTMLElement | null>
   /** Yang sedang tampil, urut. */
   rows: Row[]
+  /** Baris tiap tabel yang berjajar; bloknya tidak melewati tabelnya. */
+  parts?: Span[]
   columns: Column[]
-  /** Kosong bila baris tidak bisa ditambah dari sini. */
-  onCreate?: (rows: { title: string; values: Values }[]) => Promise<string[]>
+  /**
+   * Baris baru setelah `after`. Kosong bila baris tidak bisa ditambah dari
+   * sini.
+   */
+  onCreate?: (
+    rows: { title: string; values: Values }[],
+    after?: Row
+  ) => Promise<string[]>
 }) {
   const lock = useTableLock()
   const locked = lock.rows
@@ -127,6 +137,12 @@ export function useCellRange({
   const notice = useRef("")
 
   const rowIndex = (id: string) => rows.findIndex((r) => r.page.id === id)
+  /** Baris-baris yang setabel dengan baris ke `index`. */
+  const partOf = (index: number): Span =>
+    parts?.find(({ from, to }) => from <= index && index <= to) ?? {
+      from: 0,
+      to: rows.length - 1,
+    }
   const columnIndex = (id: string) => columns.findIndex((c) => c.id === id)
   const boxOf = (current: typeof range): Box | null => {
     if (!current) return null
@@ -136,7 +152,7 @@ export function useCellRange({
     // Barisnya bisa sudah dihapus, disaring, atau dilipat.
     if ([...x, ...y].includes(-1)) return null
     return {
-      rows: current.whole ? { from: 0, to: rows.length - 1 } : span(y[0], y[1]),
+      rows: current.whole ? partOf(y[0]) : span(y[0], y[1]),
       columns: span(x[0], x[1]),
     }
   }
@@ -194,7 +210,8 @@ export function useCellRange({
       options = [],
       unread = 0,
     }: Partial<Paste>,
-    dropped = 0
+    dropped = 0,
+    after?: Row
   ) => {
     if (busy.current) return
     if (locked) {
@@ -233,7 +250,7 @@ export function useCellRange({
       if (edits.length > 0) await changeCells(databaseId, edits)
       let created: string[] = []
       if (added.length > 0 && onCreate) {
-        created = await onCreate(added)
+        created = await onCreate(added, after)
         added.forEach(({ links }, index) =>
           links.forEach(([column, value]) =>
             setCell(databaseId, created[index], column, value)
@@ -279,7 +296,7 @@ export function useCellRange({
   }
 
   /** Tempel mulai dari pojok kiri atas `area`, atau sebagai baris baru. */
-  const paste = (source: Grid, area: Box | null) => {
+  const paste = (source: Grid, area: Box | null, near = rows.length - 1) => {
     const grid = area
       ? tileGrid(
           source,
@@ -293,19 +310,25 @@ export function useCellRange({
       )
       return
     }
-    const top = area ? area.rows.from : rows.length
+    const { to: end } = partOf(area ? area.rows.from : near)
+    const top = area ? area.rows.from : end + 1
     const left = area ? area.columns.from : 0
     const plan = planPaste(
       grid,
-      rows.slice(top),
+      rows.slice(top, end + 1),
       columns.slice(left),
       lock.setup
     )
     const dropped = onCreate ? 0 : plan.rows.length
     if (dropped) plan.rows = []
     const pasted = grid.length * Math.min(grid[0].length, columns.length - left)
-    void run((off) => `Pasted ${plural(pasted - off, "cell")}.`, plan, dropped)
-    const lastRow = rows[Math.min(top + grid.length, rows.length) - 1]
+    void run(
+      (off) => `Pasted ${plural(pasted - off, "cell")}.`,
+      plan,
+      dropped,
+      rows[end]
+    )
+    const lastRow = rows[Math.min(top + grid.length - 1, end)]
     const lastColumn =
       columns[Math.min(left + grid[0].length, columns.length) - 1]
     if (area && lastRow) {
@@ -375,7 +398,13 @@ export function useCellRange({
       } else if (!focused.matches("[data-cell]")) return
       handled()
       if (area) paste(grid, area)
-      else if (focused.matches("[data-new-row]")) paste(grid, null)
+      else if (focused.matches("[data-new-row]")) {
+        const above = focused.closest("tbody")?.querySelectorAll("tr[data-row]")
+        const near = spotOf(
+          [...(above ?? [])].at(-1)?.querySelector("td[data-column]")
+        )
+        paste(grid, null, near ? rowIndex(near.row) : undefined)
+      }
       return
     }
 
@@ -402,11 +431,10 @@ export function useCellRange({
     if (!selecting) return
     const release = (event: PointerEvent) => {
       const target = event.target as Element
-      if (body.current?.contains(target)) return
       // Shift+klik di judul kolom lain memperluas pilihannya, dan menunya
       // tidak melepasnya.
-      const head = target.closest("th[data-column]")
-      if (head && head.closest("table")?.contains(body.current)) return
+      const kept = target.closest("tbody, th[data-column]")
+      if (kept && body.current?.contains(kept)) return
       setRange(null)
     }
     document.addEventListener("pointerdown", release)
@@ -416,12 +444,18 @@ export function useCellRange({
   // ── Mouse dan papan ketik ──────────────────────────────────────────────────
 
   /** Ikuti mouse sampai dilepas. `move` mendapat sel yang ditunjuk. */
-  const track = (move: (spot: Spot) => void, end: () => boolean) => {
+  const track = (
+    start: Spot,
+    move: (spot: Spot) => void,
+    end: () => boolean
+  ) => {
+    const part = partOf(rowIndex(start.row))
     const onMove = (event: PointerEvent) => {
       const element = document.elementFromPoint(event.clientX, event.clientY)
       if (!element || !body.current?.contains(element)) return
       const spot = spotOf(element)
-      if (spot) move(spot)
+      const index = spot ? rowIndex(spot.row) : -1
+      if (spot && index >= part.from && index <= part.to) move(spot)
     }
     const stop = () => {
       window.removeEventListener("pointermove", onMove)
@@ -459,6 +493,7 @@ export function useCellRange({
       extending.current = true
       let to = box.rows.to
       track(
+        spot,
         (next) => {
           const index = rowIndex(next.row)
           if (index < 0 || index === to) return
@@ -489,6 +524,7 @@ export function useCellRange({
       setRange({ anchor, head })
     }
     track(
+      spot,
       (next) => {
         if (same(next, head)) return
         head = next
@@ -503,12 +539,15 @@ export function useCellRange({
       }
     )
   }
-  /** Klik di judul kolom. False bila tidak ada baris yang bisa dipilih. */
-  const selectColumn = (id: string, extend: boolean): boolean => {
-    if (rows.length === 0) return false
+  /**
+   * Klik di judul kolom, di tabel yang baris pertamanya ke `first`. False bila
+   * tidak ada baris yang bisa dipilih.
+   */
+  const selectColumn = (id: string, extend: boolean, first = 0): boolean => {
+    if (!rows[first]) return false
     const start = extend && range ? range.anchor.column : id
-    const anchor = { row: rows[0].page.id, column: start }
-    const head = { row: rows.at(-1)!.page.id, column: id }
+    const anchor = { row: rows[first].page.id, column: start }
+    const head = { row: rows[partOf(first).to].page.id, column: id }
     setRange({ anchor, head, whole: true })
     // Salin, tempel, dan Delete bekerja dari sel yang sedang fokus.
     focusCell(anchor)
@@ -589,10 +628,11 @@ export function useCellRange({
           row: row.page.id,
           column: column.id,
         })
+        const { to } = partOf(box.rows.from)
         act(() =>
           setRange({
             anchor: range.anchor,
-            head: corner(rows.at(-1)!, columns.at(-1)!),
+            head: corner(rows[to], columns.at(-1)!),
           })
         )
       } else if (letter === "d") {
@@ -610,7 +650,10 @@ export function useCellRange({
       act(() => setRange({ anchor: range.anchor, head: range.anchor }))
     } else if (shiftKey && STEPS[key]) {
       const [down, right] = STEPS[key]
-      const row = rows[rowIndex(range.head.row) + down]
+      const at = rowIndex(range.head.row)
+      const { from, to } = partOf(at)
+      const row =
+        at + down < from || at + down > to ? undefined : rows[at + down]
       const column = columns[columnIndex(range.head.column) + right]
       act(() => {
         if (!row || !column) return
@@ -628,9 +671,10 @@ export function useCellRange({
     pickOf,
     selectColumn,
     /** Seluruh kolom ini sedang dipilih. */
-    isColumnPicked: (index: number) =>
+    isColumnPicked: (index: number, first = 0) =>
       range?.whole === true &&
       box !== null &&
+      box.rows.from === first &&
       box.columns.from <= index &&
       index <= box.columns.to,
     actionsAt,

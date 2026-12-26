@@ -1,6 +1,11 @@
 import { expect, test } from "vitest"
 import {
+  besideDepth,
+  besideSpans,
+  drawnGroupings,
+  groupBlocks,
   groupValues,
+  loadItems,
   nestRows,
   painter,
   rowGroups,
@@ -136,6 +141,48 @@ test("batas baris menyisakan yang pertama dan baris yang baru dibuat", () => {
     ...full.slice(0, upTo),
     ...full.slice(-2),
   ])
+})
+
+test("kelompok yang berjajar punya batas baris sendiri", () => {
+  const v = view({ column: "s", side: "top" })
+  const layout = drawnGroupings(v, columns)
+  const items = tableItems(nestRows(rows, undefined), v, columns)
+  const loaded = loadItems(items, 1, new Set(), besideDepth(layout))
+  const blocks = groupBlocks(loaded, 0)
+  expect(blocks.map((b) => [b.group.label, b.items.length])).toEqual([
+    ["Baru", 1],
+    ["Baru, Selesai", 1],
+    ["Selesai", 1],
+    ["No Status", 1],
+  ])
+  expect(besideSpans(items, 0)).toEqual([
+    { from: 0, to: 1 },
+    { from: 2, to: 2 },
+    { from: 3, to: 3 },
+    { from: 4, to: 4 },
+  ])
+  // Selain itu semuanya satu tabel.
+  expect(besideDepth(drawnGroupings(view({ column: "s" }), columns))).toBe(-1)
+  expect(besideSpans(items, -1)).toBeUndefined()
+})
+
+test("atas lalu kiri digambar per baris, dan selnya tidak bisa dilipat", () => {
+  const v = view({
+    column: "s",
+    side: "top",
+    subgroup: { column: "t", side: "left" },
+  })
+  expect(drawnGroupings(v, columns).map((by) => by.column.id)).toEqual([
+    "t",
+    "s",
+  ])
+  const items = tableItems(
+    nestRows(rows, undefined),
+    { ...v, collapsed: ["group:2026-11/b"] },
+    columns
+  )
+  const [november] = groupBlocks(items, 0)
+  expect(groupBlocks(november.items, 1)[0].items).toHaveLength(2)
 })
 
 test("baris baru mendapat isi kelompoknya", () => {
