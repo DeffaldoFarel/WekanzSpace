@@ -33,6 +33,8 @@ type Action = {
   also: string
   /** Hanya ada di tombol halaman, atau hanya di tombol baris. */
   only?: "page" | "row"
+  /** Butuh orang di depan layarnya, jadi tidak bisa dijadwalkan. */
+  screen?: true
 }
 
 const GROUPS: {
@@ -72,11 +74,13 @@ const GROUPS: {
         label: "Open a row",
         icon: Maximize2Icon,
         also: "show view",
+        screen: true,
       },
       export: {
         label: "Export rows to CSV",
         icon: FileDownIcon,
         also: "download file excel spreadsheet",
+        screen: true,
       },
     },
   },
@@ -104,12 +108,14 @@ const GROUPS: {
         icon: SlidersHorizontalIcon,
         also: "value slider checkbox select",
         only: "page",
+        screen: true,
       },
       reset: {
         label: "Reset controls on this page",
         icon: RotateCcwIcon,
         also: "clear starting value",
         only: "page",
+        screen: true,
       },
     },
   },
@@ -120,11 +126,13 @@ const GROUPS: {
         label: "Open a link",
         icon: ExternalLinkIcon,
         also: "url website hyperlink",
+        screen: true,
       },
       copy: {
         label: "Copy text",
         icon: ClipboardIcon,
         also: "clipboard",
+        screen: true,
       },
       push: {
         label: "Press other buttons",
@@ -145,21 +153,26 @@ export function StepPicker({
   label,
   value,
   onPage,
+  scheduled,
   onChange,
 }: {
   label: string
   value: Step["kind"]
   onPage: boolean
+  scheduled: boolean
   onChange: (kind: Step["kind"]) => void
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const current = ACTIONS[value]
   const place = onPage ? "page" : "row"
-  const groups = GROUPS.map(({ name, actions }) => ({
+  const all = GROUPS.map(({ name, actions }) => ({
     name,
     items: (Object.entries(actions) as [Step["kind"], Action][])
-      .filter(([, action]) => (action.only ?? place) === place)
+      .filter(
+        ([, { only = place, screen }]) =>
+          only === place && !(scheduled && screen)
+      )
       .map(([id, { icon: Icon, label, also }]) => ({
         id,
         label,
@@ -167,6 +180,7 @@ export function StepPicker({
         icon: <Icon />,
       })),
   }))
+  const groups = all.filter(({ items }) => items.length > 0)
   return (
     <div className="flex flex-col gap-1.5 text-xs">
       <span id={`${id}-label`} className="text-muted-foreground">

@@ -40,7 +40,7 @@ Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan 
 | Offline | 🟡 per halaman, hanya di aplikasi | 🟡 aplikasi macOS dan mobile | ❌ | ditunda |
 | Rumus | ✅ | ✅ | ✅ | 6 |
 | Tombol dan otomatisasi | ✅ | ✅ | ✅ | 7 |
-| Otomatisasi terjadwal tanpa aplikasi terbuka | ✅ harian, mingguan | ✅ per jam, harian, mingguan | ❌ | usulan |
+| Otomatisasi terjadwal tanpa aplikasi terbuka | ✅ harian, mingguan | ✅ per jam, harian, mingguan | ✅ per jam, harian, mingguan, bulanan | 7 |
 | Formulir | ✅ | ✅ pertanyaan bersyarat (berbayar) | 🟡 hanya untuk diisi sendiri | 5 |
 | Tab, blok tersinkron, rumus matematika, Mermaid | ✅ ¹ | ❔ | ✅ | 4 |
 | Jumlah kata | ✅ | ❔ | ✅ juga untuk teks yang dipilih | 4 |
@@ -107,7 +107,9 @@ Di tengah tulisan, rumus bisa membaca tabel mana pun dan kontrol di halaman yang
 ### 7. Tombol dan otomatisasi: selesai
 Tombol di baris dan di halaman (mengisi kolom, menambah, mengubah, menduplikat, membuka, atau menghapus baris di tabel mana pun dengan syarat, mengekspor baris ke CSV, membuat atau menduplikat halaman, mengisi kontrol atau mengembalikannya ke nilai awal, menyalin teks, membuka tautan, dan menekan tombol lain), pengingat tanggal di dalam aplikasi, baris berulang dari template, dan aturan pengisian kolom. Satu tombol bisa menjalankan beberapa aksi berurutan, dan semuanya bisa diurungkan sekaligus. Tombol punya ikon, warna, ukuran, tulisan dari rumus, dan pesan sendiri setelah berhasil, bisa mati menurut syarat, dan bisa bertanya dulu sebelum dijalankan.
 
-Semuanya berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada, dengan fungsi terjadwal BaseForge.
+Jadwal (menu Options di tabel, lalu Schedules) menjalankan aksi yang sama seperti tombol tiap jam, hari, minggu, atau bulan. Jadwal dan baris berulang berjalan di server setelah dinyalakan sekali di Settings, juga saat aplikasinya tertutup. Cara kerjanya ada di [MCP.md](MCP.md#jadwal-di-server).
+
+Tombol, aturan, dan pengingat berjalan di aplikasi yang sedang terbuka. Pengingat lewat email menyusul setelah SMTP ada.
 
 ### 8. Melihat gambaran besar: selesai
 Tampilan linimasa dengan ketergantungan antar tugas, grafik batang, garis, lingkaran, dan angka tunggal dari isi tabel, tabel pivot, serta halaman ringkasan yang menyandingkan semuanya.

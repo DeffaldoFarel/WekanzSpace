@@ -46,32 +46,43 @@ import { FilterList } from "./view-controls"
 /** Tempat tombolnya: di tiap baris sebuah tabel, atau di sebuah halaman. */
 type Home =
   /** `column` kosong selama kolom tombolnya belum ada. */
-  | { table: string; column?: string }
-  | {
-      page: string
-      controls: Control[]
-      /** Tombol lain di halaman yang sama. */
-      buttons: { id: string; button: PageButton }[]
-    }
+  { table: string; column?: string } | PageHome
+export type PageHome = {
+  page: string
+  controls: Control[]
+  /** Tombol lain di halaman yang sama. */
+  buttons: { id: string; button: PageButton }[]
+  /**
+   * Tabel yang memuat jadwalnya. Langkahnya berjalan di server: tidak ada
+   * halaman, dan tidak ada yang bisa dibuka di layar.
+   */
+  schedule?: string
+}
+const scheduledIn = (home: Home) => ("page" in home ? home.schedule : undefined)
+/** Halaman tombolnya, bila memang ada. */
+const pageOf = (home: Home) =>
+  "page" in home && home.schedule === undefined ? home.page : undefined
 
-function newStep(kind: Step["kind"], home: Home): Step {
+export function newStep(kind: Step["kind"], home: Home): Step {
+  const table = scheduledIn(home)
+  const open = table === undefined || undefined
   switch (kind) {
     case "fill":
       return { kind, values: [] }
     case "add":
-      return { kind, table: "", values: [] }
+      return { kind, table: table ?? "", values: [] }
     case "change":
-      return { kind, table: "", filters: [], values: [] }
+      return { kind, table: table ?? "", filters: [], values: [] }
     case "copy":
       return { kind, content: { kind: "set", value: null } }
     case "control":
       return { kind, control: "", content: { kind: "set", value: null } }
     case "page":
-      return { kind, parent: "page" in home ? home.page : "", open: true }
+      return { kind, parent: pageOf(home) ?? "", open }
     case "copyPage":
-      return { kind, page: "page" in home ? home.page : "", open: true }
+      return { kind, page: pageOf(home) ?? "", open }
     case "push":
-      return { kind, button: "" }
+      return { kind, table, button: "" }
     case "export":
       return { kind, table: "table" in home ? home.table : "" }
     case "open":
@@ -79,7 +90,7 @@ function newStep(kind: Step["kind"], home: Home): Step {
       return { kind }
     default:
       // Di halaman tidak ada "baris ini", jadi tabelnya harus dipilih.
-      return "table" in home ? { kind } : { kind, table: "" }
+      return "table" in home ? { kind } : { kind, table: table ?? "" }
   }
 }
 
@@ -93,6 +104,12 @@ function useOwnPlace(home: Home): FormulaPlace {
       }
     }
     const { controls, values } = controlPlace(home.controls)
+    if (home.schedule !== undefined) {
+      return {
+        button: controls,
+        hint: "Can read any table, such as sum([Table.Price]). today() is the day it runs.",
+      }
+    }
     return {
       button: controls,
       controls: values,
@@ -107,7 +124,9 @@ function targetPlace(own: FormulaPlace, table: string): FormulaPlace {
     ? {
         ...own,
         table,
-        hint: "[Name] is the row being checked or changed. [Button page.Name] is a control on this page.",
+        hint: own.controls
+          ? "[Name] is the row being checked or changed. [Button page.Name] is a control on this page."
+          : "[Name] is the row being checked or changed. today() is the day it runs.",
       }
     : {
         table,
@@ -133,7 +152,7 @@ function pushable(tables: Tables, home: Home, table?: string) {
 }
 
 /** Tidak ada yang akan membuat tombolnya menolak bekerja. */
-function isUsable(step: Step, tables: Tables, home: Home): boolean {
+export function isUsable(step: Step, tables: Tables, home: Home): boolean {
   if (!isStepReady(step, !("table" in home))) return false
   if (step.kind === "control") {
     return (
@@ -175,6 +194,85 @@ type StepProps<K extends Step["kind"]> = {
   onChange: (step: StepOf<K>) => void
 }
 
+type Keyed = { key: string; step: Step }
+export const keyed = (steps: Step[]): Keyed[] =>
+  steps.map((step) => ({ key: crypto.randomUUID(), step }))
+
+/** Langkah-langkah yang dijalankan berurutan, masing-masing bisa diatur. */
+export function StepSections({
+  home,
+  steps,
+  first,
+  onChange,
+}: {
+  home: Home
+  steps: Keyed[]
+  /** Sebutan langkah pertamanya. */
+  first: string
+  onChange: (steps: Keyed[]) => void
+}) {
+  const own = useOwnPlace(home)
+  const onPage = "page" in home
+  const replace = (key: string, step: Step) =>
+    onChange(steps.map((s) => (s.key === key ? { key, step } : s)))
+  return (
+    <>
+      {steps.map(({ key, step }, index) => (
+        <section
+          key={key}
+          aria-label={`Action ${index + 1}`}
+          className="flex flex-col gap-3 p-4"
+        >
+          <div className="flex items-end gap-1.5">
+            <div className="min-w-0 flex-1">
+              <StepPicker
+                label={index === 0 ? first : "Then"}
+                value={step.kind}
+                onPage={onPage}
+                scheduled={scheduledIn(home) !== undefined}
+                onChange={(kind) => replace(key, newStep(kind, home))}
+              />
+            </div>
+            {steps.length > 1 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove action ${index + 1}`}
+                title="Remove action"
+                onClick={() => onChange(steps.filter((s) => s.key !== key))}
+              >
+                <Trash2Icon />
+              </Button>
+            )}
+          </div>
+          <StepSettings
+            home={home}
+            own={own}
+            step={step}
+            onChange={(next) => replace(key, next)}
+          />
+        </section>
+      ))}
+      {steps.length < MAX_STEPS && (
+        <div className="px-2 py-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              onChange([
+                ...steps,
+                ...keyed([newStep(onPage ? "add" : "fill", home)]),
+              ])
+            }
+          >
+            <PlusIcon /> Add another action
+          </Button>
+        </div>
+      )}
+    </>
+  )
+}
+
 type Settings = {
   /** Kosong untuk tombol baru di tabel, yang namanya diisi di judul kolomnya. */
   label?: string
@@ -196,19 +294,14 @@ export function ButtonForm({
   const tables = useTables()
   const own = useOwnPlace(home)
   const onPage = "page" in home
-  const first = () => newStep(onPage ? "page" : "fill", home)
   const [label, setLabel] = useState(button.label)
   const [look, setLook] = useState(button.look)
   const [steps, setSteps] = useState(() => {
     const stored = onPage ? tables.currentSteps(button.steps) : button.steps
-    return (stored.length > 0 ? stored : [first()]).map((step) => ({
-      key: crypto.randomUUID(),
-      step,
-    }))
+    return keyed(
+      stored.length > 0 ? stored : [newStep(onPage ? "page" : "fill", home)]
+    )
   })
-  const replace = (key: string, step: Step) =>
-    setSteps((all) => all.map((s) => (s.key === key ? { key, step } : s)))
-  const several = steps.length > 1
   const ready =
     label?.trim() !== "" &&
     steps.every(({ step }) => isUsable(step, tables, home)) &&
@@ -240,62 +333,12 @@ export function ButtonForm({
             </Field>
           </div>
         )}
-        {steps.map(({ key, step }, index) => (
-          <section
-            key={key}
-            aria-label={`Action ${index + 1}`}
-            className="flex flex-col gap-3 p-4"
-          >
-            <div className="flex items-end gap-1.5">
-              <div className="min-w-0 flex-1">
-                <StepPicker
-                  label={index === 0 ? "When pressed" : "Then"}
-                  value={step.kind}
-                  onPage={onPage}
-                  onChange={(kind) => replace(key, newStep(kind, home))}
-                />
-              </div>
-              {several && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove action ${index + 1}`}
-                  title="Remove action"
-                  onClick={() =>
-                    setSteps((all) => all.filter((s) => s.key !== key))
-                  }
-                >
-                  <Trash2Icon />
-                </Button>
-              )}
-            </div>
-            <StepSettings
-              home={home}
-              own={own}
-              step={step}
-              onChange={(next) => replace(key, next)}
-            />
-          </section>
-        ))}
-        {steps.length < MAX_STEPS && (
-          <div className="px-2 py-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                setSteps((all) => [
-                  ...all,
-                  {
-                    key: crypto.randomUUID(),
-                    step: onPage ? newStep("add", home) : first(),
-                  },
-                ])
-              }
-            >
-              <PlusIcon /> Add another action
-            </Button>
-          </div>
-        )}
+        <StepSections
+          home={home}
+          steps={steps}
+          first="When pressed"
+          onChange={setSteps}
+        />
         <LookSettings look={look} own={own} onChange={setLook} />
       </div>
       <Actions
@@ -589,7 +632,7 @@ function TableSelect({
     <Field label={label ?? (self ? "Which rows" : "Table")}>
       <NativeSelect
         className="w-full"
-        value={value ?? SELF}
+        value={value ?? (self ? SELF : "")}
         onChange={(event) => {
           const next = event.target.value
           onChange(next === SELF ? undefined : next)
@@ -603,7 +646,8 @@ function TableSelect({
         {tables.available().map((id) => (
           <NativeSelectOption key={id} value={id}>
             {self ? `Rows in ${tables.title(id)}` : tables.title(id)}
-            {"table" in home && id === home.table && " (this table)"}
+            {id === ("table" in home ? home.table : home.schedule) &&
+              " (this table)"}
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -739,11 +783,13 @@ function AddStep({ home, own, step, onChange }: StepProps<"add">) {
             assignments={step.values}
             onChange={(values) => onChange({ ...step, values })}
           />
-          <Check
-            label="Open the new row"
-            checked={step.open}
-            onChange={(open) => onChange({ ...step, open })}
-          />
+          {scheduledIn(home) === undefined && (
+            <Check
+              label="Open the new row"
+              checked={step.open}
+              onChange={(open) => onChange({ ...step, open })}
+            />
+          )}
         </>
       )}
     </>
@@ -936,7 +982,13 @@ function PushStep({ home, own, step, onChange }: StepProps<"push">) {
         home={home}
         label="Where the button is"
         value={table}
-        self={"table" in home ? "This row" : "This page"}
+        self={
+          "table" in home
+            ? "This row"
+            : home.schedule === undefined
+              ? "This page"
+              : undefined
+        }
         onChange={(next) => onChange({ kind, table: next, button: "" })}
       />
       {buttons.length === 0 && !button ? (
@@ -981,7 +1033,7 @@ function PushStep({ home, own, step, onChange }: StepProps<"push">) {
         />
       )}
       <p className="text-xs text-muted-foreground">
-        Its confirmation isn’t asked again, and it’s skipped while disabled.
+        Its confirmation isn’t asked, and it’s skipped while disabled.
       </p>
     </>
   )
@@ -1061,8 +1113,17 @@ const CopyStep = ({ own, step, onChange }: StepProps<"copy">) => (
 
 function PageStep({ home, step, onChange }: StepProps<"page">) {
   const pages = usePages().data ?? []
-  const here = "page" in home ? home.page : ""
+  const databases = useDatabaseIds()
+  const scheduled = scheduledIn(home) !== undefined
+  const here = pageOf(home) ?? ""
   const parent = pages.find((p) => p.id === step.parent)
+  // Tanpa halaman tempat tombolnya berdiri, induknya dipilih dari daftar.
+  const parents = scheduled
+    ? listed(buildTree(pages, databases)).filter(
+        ({ page }) => !databases.has(page.id)
+      )
+    : []
+  const known = parents.some(({ page }) => page.id === step.parent)
   return (
     <>
       <Field label="Where to put the page">
@@ -1073,13 +1134,23 @@ function PageStep({ home, step, onChange }: StepProps<"page">) {
             onChange({ ...step, parent: event.target.value })
           }
         >
-          <NativeSelectOption value={here}>Under this page</NativeSelectOption>
-          {step.parent !== here && parent && (
+          {!scheduled && (
+            <NativeSelectOption value={here}>
+              Under this page
+            </NativeSelectOption>
+          )}
+          {step.parent !== here && parent && !known && (
             <NativeSelectOption value={parent.id}>
               Under {nameOf(parent)}
             </NativeSelectOption>
           )}
           <NativeSelectOption value="">At the top level</NativeSelectOption>
+          {parents.map(({ page, depth }) => (
+            <NativeSelectOption key={page.id} value={page.id}>
+              {"\u00a0\u00a0".repeat(depth)}
+              Under {nameOf(page)}
+            </NativeSelectOption>
+          ))}
         </NativeSelect>
       </Field>
       <TemplateSelect
@@ -1087,14 +1158,18 @@ function PageStep({ home, step, onChange }: StepProps<"page">) {
         onChange={(template) => onChange({ ...step, template })}
       />
       <p className="text-xs text-muted-foreground">
-        If the template title contains {"{date}"}, pressing the button twice on
-        the same day opens the existing page.
+        If the template title contains {"{date}"},{" "}
+        {scheduled
+          ? "only one page is created per day."
+          : "pressing the button twice on the same day opens the existing page."}
       </p>
-      <Check
-        label="Open the page"
-        checked={step.open}
-        onChange={(open) => onChange({ ...step, open })}
-      />
+      {!scheduled && (
+        <Check
+          label="Open the page"
+          checked={step.open}
+          onChange={(open) => onChange({ ...step, open })}
+        />
+      )}
     </>
   )
 }
@@ -1112,7 +1187,7 @@ const listed = (
 function CopyPageStep({ home, step, onChange }: StepProps<"copyPage">) {
   const pages = usePages().data ?? []
   const databases = useDatabaseIds()
-  const here = "page" in home ? home.page : undefined
+  const here = pageOf(home)
   const choices = listed(buildTree(pages, databases)).filter(
     ({ page }) => page.id !== here
   )
@@ -1148,11 +1223,13 @@ function CopyPageStep({ home, step, onChange }: StepProps<"copyPage">) {
         The copy goes right below the page, with its subpages, tables, and
         files.
       </p>
-      <Check
-        label="Open the copy"
-        checked={step.open}
-        onChange={(open) => onChange({ ...step, open })}
-      />
+      {scheduledIn(home) === undefined && (
+        <Check
+          label="Open the copy"
+          checked={step.open}
+          onChange={(open) => onChange({ ...step, open })}
+        />
+      )}
     </>
   )
 }

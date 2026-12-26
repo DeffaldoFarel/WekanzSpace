@@ -34,6 +34,10 @@ export default defineConfig({
   server: {
     ...(online && {
       proxy: {
+        // Penjalan jadwal ada di server MCP, di alamat websitenya.
+        ...(process.env.WS_GATEWAY_URL && {
+          "/oauth": { target: process.env.WS_GATEWAY_URL, changeOrigin: true },
+        }),
         "/api": {
           target: online,
           changeOrigin: true,

@@ -1,5 +1,6 @@
 import { EVERYTHING, type Access } from "../../src/lib/agent-access"
 import type { Page } from "../../src/lib/page-tree"
+import type { Automations } from "../../src/lib/table"
 
 // Yang dilakukan gerbang di BaseForge: login sekali untuk membuat kunci bagi
 // aplikasinya. Sesinya ditutup begitu selesai.
@@ -129,6 +130,46 @@ export class BaseForgeApi {
       }
     }
     return { id, key: data.key }
+  }
+
+  /** Pemilik sebuah sesi atau kunci; undefined bila ditolak. */
+  async owner(token: string): Promise<string | undefined> {
+    const { status, data } = await this.call<{ user: { id: string } }>(
+      "auth/me",
+      { token }
+    )
+    if (status === 401 || status === 403) return undefined
+    if (status !== 200) throw new Error(`Owner: ${status}`)
+    return data.user.id
+  }
+  async keyInfo(key: string) {
+    const { status, data } = await this.call<{
+      apiKey: { id: string; scope: "read" | "write" }
+    }>("auth/api-keys/current", { token: key })
+    return status === 200 ? data.apiKey : undefined
+  }
+
+  /** Tabel yang punya jadwal; undefined bila kuncinya sudah dicabut. */
+  async automations(
+    key: string
+  ): Promise<{ id: string; automations: Automations | null }[] | undefined> {
+    const filter = encodeURIComponent(
+      'automations ~ "schedules" || automations ~ "repeats"'
+    )
+    const items: { id: string; automations: Automations | null }[] = []
+    for (let page = 1; ; page++) {
+      const { status, data } = await this.call<{
+        items: typeof items
+        totalPages: number
+      }>(
+        `collections/databases/records?perPage=500&sort=created&page=${page}&filter=${filter}`,
+        { token: key }
+      )
+      if (status === 401) return undefined
+      if (status !== 200) throw new Error(`Schedules: ${status}`)
+      items.push(...data.items)
+      if (page >= data.totalPages) return items
+    }
   }
 
   revokeKey = (token: string, id: string) =>

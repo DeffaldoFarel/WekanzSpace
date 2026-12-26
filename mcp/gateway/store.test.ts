@@ -91,3 +91,25 @@ describe("akses aplikasi", () => {
     expect(store.unusedKeys("u")).toEqual([])
   })
 })
+
+describe("jadwal", () => {
+  const scheduled = {
+    userId: "u",
+    keyId: "k",
+    zone: "Asia/Jakarta",
+    since: "2026-12-26T07:00",
+  }
+
+  it("kuncinya hanya terbuka dengan rahasianya, dan tidak tertulis di berkas", () => {
+    store.saveScheduled(scheduled, KEY, "rahasia")
+    expect(store.scheduled("rahasia")).toEqual([{ ...scheduled, key: KEY }])
+    expect(store.scheduled("lain")).toEqual([{ ...scheduled, key: undefined }])
+    for (const name of readdirSync(folder)) {
+      expect(readFileSync(join(folder, name), "latin1")).not.toContain(KEY)
+    }
+    store.saveScheduled({ ...scheduled, keyId: "k2" }, KEY, "rahasia")
+    expect(store.scheduled("rahasia")).toHaveLength(1)
+    store.removeScheduled("u")
+    expect(store.scheduled("rahasia")).toEqual([])
+  })
+})

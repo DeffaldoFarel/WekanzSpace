@@ -200,11 +200,29 @@ export type Repeat = {
   /** Hari terakhir yang barisnya sudah dibuat. */
   last: string
 }
+/** Langkah seperti tombol yang dijalankan server menurut jadwal. */
+export type Schedule = {
+  id: string
+  name: string
+  every: "hour" | Repeat["every"]
+  /** Seperti di Repeat; kosong bila tiap jam atau tiap hari. */
+  days: number[]
+  /** "07:00"; tidak dipakai bila tiap jam. */
+  time: string
+  steps: Step[]
+  /** Sedang dimatikan. */
+  off?: boolean
+  /** Waktu terakhir yang sudah ditangani, "2026-12-26T07:00". */
+  last: string
+  /** Hasil terakhir kali dijalankan. */
+  result?: { at: string; message: string; failed?: boolean }
+}
 /** "setup": kolom dan tampilannya. "rows": baris dan isinya juga. */
 export type TableLock = "setup" | "rows"
 export type Automations = {
   rules?: Rule[]
   repeats?: Repeat[]
+  schedules?: Schedule[]
   /** Ikut disimpan di sini, supaya server lama tidak perlu kolom baru. */
   lock?: TableLock
   /** Urutan ID kolom di halaman barisnya; juga di sini karena alasan yang sama. */
@@ -1629,13 +1647,21 @@ export function mapFormulas(
         })),
       }),
     })),
-    ...(automations?.rules && {
+    ...(automations && {
       automations: {
         ...automations,
-        rules: automations.rules.map((rule) => ({
-          ...rule,
-          then: rule.then.map((v) => mapContent(v, change)),
-        })),
+        ...(automations.rules && {
+          rules: automations.rules.map((rule) => ({
+            ...rule,
+            then: rule.then.map((v) => mapContent(v, change)),
+          })),
+        }),
+        ...(automations.schedules && {
+          schedules: automations.schedules.map((schedule) => ({
+            ...schedule,
+            steps: mapSteps(schedule.steps, change),
+          })),
+        }),
       },
     }),
   }
@@ -1781,6 +1807,16 @@ export const changeRepeats =
     automations: {
       ...config.automations,
       repeats: change(config.automations?.repeats ?? []),
+    },
+  })
+
+export const changeSchedules =
+  (change: (schedules: Schedule[]) => Schedule[]): Change =>
+  (config) => ({
+    ...config,
+    automations: {
+      ...config.automations,
+      schedules: change(config.automations?.schedules ?? []),
     },
   })
 

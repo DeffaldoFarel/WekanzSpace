@@ -222,7 +222,8 @@ export function applyRules(
 
 // ── Baris berulang ───────────────────────────────────────────────────────────
 
-function occursOn({ every, days }: Repeat, day: string): boolean {
+type Days = Pick<Repeat, "every" | "days">
+export function occursOn({ every, days }: Days, day: string): boolean {
   if (every === "day") return true
   if (every === "week") return days.includes(weekdayOf(day))
   return days.some((date) => dayInMonth(day.slice(0, 7), date) === day)
@@ -263,7 +264,7 @@ export const WEEKDAYS = [
 ]
 const list = new Intl.ListFormat("en-US")
 
-export function describeRepeat({ every, days }: Repeat): string {
+export function describeRepeat({ every, days }: Days): string {
   if (every === "day") return "Every day"
   if (every === "month") return `Monthly on day ${days[0]}`
   // Minggu ditulis paling akhir, seperti di kalender kerja.

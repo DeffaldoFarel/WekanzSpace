@@ -91,15 +91,22 @@ export function onUserChange(callback: (previousId: string) => void) {
   })
 }
 
+/** `fetch` dengan sesi login pengguna ini. */
+export async function fetchAsUser(url: string, init: RequestInit = {}) {
+  const send = () =>
+    fetch(url, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${store.token}` },
+    })
+  const response = await send()
+  if (response.status !== 401) return response
+  await bf.auth.refresh()
+  return send()
+}
+
 /** Mengambil file privat. Tag <img> tidak bisa mengirim token login sendiri. */
 export async function fetchPrivateFile(url: string): Promise<Blob> {
-  const get = () =>
-    fetch(url, { headers: { Authorization: `Bearer ${store.token}` } })
-  let response = await get()
-  if (response.status === 401) {
-    await bf.auth.refresh()
-    response = await get()
-  }
+  const response = await fetchAsUser(url)
   if (!response.ok) {
     throw new ClientResponseError(
       response.status,

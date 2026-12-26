@@ -7,13 +7,13 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { WEEKDAYS, nextDay } from "@/lib/automation"
+import { nextDay } from "@/lib/automation"
 import { formatRange, shiftDay, today, weekdayOf } from "@/lib/calendar"
 import { updateDatabase, type Database } from "@/lib/databases"
 import type { Page } from "@/lib/page-tree"
 import { changeRepeats, type Repeat } from "@/lib/table"
+import { MonthDayInput, WeekdayPicker, isMonthDay } from "./schedule-days"
 
 /** Jadwal untuk membuat baris dari sebuah template. */
 export function RepeatDialog({
@@ -44,9 +44,6 @@ export function RepeatDialog({
   )
 }
 
-/** Senin lebih dulu. */
-const WEEK = [1, 2, 3, 4, 5, 6, 0]
-
 function RepeatForm({
   database,
   template,
@@ -72,11 +69,10 @@ function RepeatForm({
     saved ? (saved.column ?? "") : (dates[0]?.id ?? "")
   )
   const days = every === "week" ? weekdays : every === "month" ? [date] : []
-  const validDate = Number.isInteger(date) && date >= 1 && date <= 31
   const valid =
     every === "" ||
     every === "day" ||
-    (every === "week" ? weekdays.length > 0 : validDate)
+    (every === "week" ? weekdays.length > 0 : isMonthDay(date))
   const repeat: Repeat | null =
     every && valid
       ? {
@@ -95,8 +91,8 @@ function RepeatForm({
       <div className="flex flex-col gap-1 pr-6">
         <DialogTitle>Repeat “{template.title || "Untitled"}”</DialogTitle>
         <DialogDescription>
-          New rows from this template are created on schedule when WekanzSpace
-          is open.
+          New rows from this template are created when WekanzSpace is open, or
+          on the server once schedules are turned on in Settings.
         </DialogDescription>
       </div>
       <label className="flex flex-col gap-1.5 text-xs">
@@ -113,43 +109,9 @@ function RepeatForm({
         </NativeSelect>
       </label>
       {every === "week" && (
-        <div role="group" aria-label="Day" className="flex flex-wrap gap-1">
-          {WEEK.map((day) => {
-            const chosen = weekdays.includes(day)
-            return (
-              <Button
-                key={day}
-                size="sm"
-                variant={chosen ? "default" : "outline"}
-                aria-pressed={chosen}
-                onClick={() =>
-                  setWeekdays(
-                    chosen
-                      ? weekdays.filter((d) => d !== day)
-                      : [...weekdays, day]
-                  )
-                }
-              >
-                {WEEKDAYS[day]}
-              </Button>
-            )
-          })}
-        </div>
+        <WeekdayPicker value={weekdays} onChange={setWeekdays} />
       )}
-      {every === "month" && (
-        <label className="flex flex-col gap-1.5 text-xs">
-          <span className="text-muted-foreground">
-            Day of month (shorter months use their last day)
-          </span>
-          <Input
-            type="number"
-            min={1}
-            max={31}
-            value={Number.isNaN(date) ? "" : date}
-            onChange={(event) => setDate(event.target.valueAsNumber)}
-          />
-        </label>
-      )}
+      {every === "month" && <MonthDayInput value={date} onChange={setDate} />}
       {every && dates.length > 0 && (
         <label className="flex flex-col gap-1.5 text-xs">
           <span className="text-muted-foreground">Put the date in</span>

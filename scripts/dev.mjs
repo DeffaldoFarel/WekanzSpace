@@ -27,6 +27,8 @@ const child = spawn(process.execPath, [vite, "--port", port, "--strictPort"], {
     BASEFORGE_URL: online.url,
     VITE_BASEFORGE_URL: `http://localhost:${port}`,
     VITE_BASEFORGE_PROJECT: online.project,
+    // Jadwal dijalankan server MCP yang memakai BaseForge yang sama.
+    WS_GATEWAY_URL: process.env.WS_GATEWAY_URL ?? "https://space.wekanz.id",
   },
 })
 for (const signal of ["SIGINT", "SIGTERM"])

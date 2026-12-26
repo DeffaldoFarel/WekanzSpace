@@ -32,6 +32,7 @@ import {
   type Grant,
   type Tokens,
 } from "./gateway/store"
+import { Schedules, wallTime } from "./gateway/schedules"
 import { Busy, Workers } from "./gateway/workers"
 
 // Gerbang untuk agen di luar komputer ini: login, izin, dan MCP lewat HTTP.
@@ -57,6 +58,12 @@ mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 })
 const store = new Store(join(DATA_DIR, "connections.db"))
 const workers = new Workers()
 const baseforge = new BaseForgeApi(BASEFORGE_URL, BASEFORGE_PROJECT)
+const schedules = new Schedules(
+  store,
+  baseforge,
+  { baseUrl: BASEFORGE_URL, projectId: BASEFORGE_PROJECT },
+  DATA_DIR
+)
 
 const MINUTE = 60_000
 
@@ -596,6 +603,45 @@ async function mcp(exchange: Exchange) {
   send(exchange, reply.status, reply.body, reply.headers)
 }
 
+// ── Jadwal ───────────────────────────────────────────────────────────────────
+
+/** Dipanggil websitenya, dengan sesi login penggunanya. */
+async function scheduling(exchange: Exchange) {
+  limit("schedules", exchange.ip, 200, 10 * MINUTE)
+  const { request } = exchange
+  const [, token] =
+    request.headers.authorization?.match(/^Bearer ([\w.-]+)$/i) ?? []
+  // Agen memegang kunci, bukan sesi; ia tidak boleh mengatur ini.
+  const user =
+    token && !token.startsWith("bfp_")
+      ? await baseforge.owner(token)
+      : undefined
+  if (!user) return sendJson(exchange, 401, { error: "unauthorized" })
+
+  if (request.method === "POST") {
+    const body = await readBody(request, 4096)
+    let sent: { key?: unknown; zone?: unknown }
+    try {
+      sent = JSON.parse(body) ?? {}
+    } catch {
+      sent = {}
+    }
+    const key = String(sent.key ?? "")
+    const [info, owner] = /^bfp_[\w-]+$/.test(key)
+      ? await Promise.all([baseforge.keyInfo(key), baseforge.owner(key)])
+      : []
+    if (info?.scope !== "write" || owner !== user) {
+      throw new OAuthError("invalid_request", "This key can’t be used.")
+    }
+    const zone = readZone(typeof sent.zone === "string" ? sent.zone : null)
+    await schedules.turnOn(
+      { userId: user, keyId: info.id, zone, since: wallTime(zone) },
+      key
+    )
+  } else if (request.method === "DELETE") await schedules.turnOff(user)
+  sendJson(exchange, 200, await schedules.status(user))
+}
+
 // ── Alamat ───────────────────────────────────────────────────────────────────
 
 const resourceMetadata = (exchange: Exchange) =>
@@ -634,6 +680,9 @@ const ROUTES: Record<string, (exchange: Exchange) => unknown> = {
   "POST /oauth/token": token,
   "POST /oauth/revoke": revoke,
   "POST /oauth/register": register,
+  "GET /oauth/schedules": scheduling,
+  "POST /oauth/schedules": scheduling,
+  "DELETE /oauth/schedules": scheduling,
   "GET /oauth/health": (exchange) =>
     sendJson(exchange, 200, { ok: true, version }),
 }
@@ -695,9 +744,10 @@ const server = createServer((request, response) => {
   }
   handle(exchange).catch((error: unknown) => fail(exchange, error))
 })
-server.listen(PORT, "127.0.0.1", () =>
+server.listen(PORT, "127.0.0.1", () => {
   console.log(`MCP WekanzSpace: ${RESOURCE}`)
-)
+  schedules.start()
+})
 
 function cleanUp() {
   const now = Date.now()
@@ -719,6 +769,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     timers.forEach(clearInterval)
     workers.stopAll()
+    schedules.stop()
     server.close(() => {
       store.close()
       process.exit()

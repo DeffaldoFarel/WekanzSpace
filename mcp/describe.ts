@@ -1,4 +1,5 @@
 import { describeRepeat, REMINDER_DAYS } from "../src/lib/automation"
+import { describeSchedule } from "../src/lib/schedule"
 import { chartOf } from "../src/lib/chart"
 import { groupings, INTERVALS } from "../src/lib/groups"
 import { pivotOf } from "../src/lib/pivot"
@@ -321,12 +322,16 @@ export class Describer {
   /** Jadwal, aturan, dan kunci tabel ini. */
   automations(): string[] {
     const { automations } = this.space.config(this.table)
-    const { rules = [], repeats = [], lock } = automations ?? {}
+    const { rules = [], repeats = [], schedules = [], lock } = automations ?? {}
     return [
       ...rules.map(this.rule),
       ...repeats.map(
         (repeat) =>
           `- ${describeRepeat(repeat)}, a row is added from the template “${this.space.title(repeat.template) ?? "deleted"}”`
+      ),
+      ...schedules.map(
+        (schedule) =>
+          `- Schedule “${schedule.name}”${schedule.off ? " (off)" : ""}, ${describeSchedule(schedule)}: ${schedule.steps.map(this.step).join(", then ")}`
       ),
       ...(lock === "rows" ? ["- Locked: nothing can be changed"] : []),
       ...(lock === "setup" ? ["- Its columns and views are locked"] : []),

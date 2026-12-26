@@ -1,6 +1,7 @@
 import { useState } from "react"
 import {
   ArrowUpDownIcon,
+  CalendarClockIcon,
   ChartColumnIcon,
   ClipboardListIcon,
   Columns3Icon,
@@ -43,6 +44,7 @@ import { GalleryPanel } from "./gallery-panel"
 import { Choice, MenuBack, MenuItem } from "./menu-parts"
 import { PivotPanel } from "./pivot-view"
 import { RulesDialog } from "./rules-dialog"
+import { SchedulesDialog } from "./schedules-dialog"
 import {
   ColorPanel,
   ColumnsPanel,
@@ -88,6 +90,7 @@ export function OptionsMenu({
   /** Panel yang baru ditinggalkan, supaya fokusnya kembali ke sana. */
   const [left, setLeft] = useState<string | null>(null)
   const [rules, setRules] = useState(false)
+  const [scheduling, setScheduling] = useState(false)
 
   const props = { databaseId: database.id, view, columns }
   const data = { ...props, columns: dataColumns(columns) }
@@ -102,6 +105,8 @@ export function OptionsMenu({
     (c) => c.id === view.nest
   )
   const automations = database.automations?.rules?.length ?? 0
+  const schedules =
+    database.automations?.schedules?.filter(({ off }) => !off).length ?? 0
   const lock = database.automations?.lock
   const { label: typeName, icon: TypeIcon } = viewTypes[view.type]
 
@@ -276,6 +281,15 @@ export function OptionsMenu({
                 }}
               />
               <Item
+                label="Schedules"
+                icon={<CalendarClockIcon />}
+                detail={schedules}
+                onClick={() => {
+                  setOpen(false)
+                  setScheduling(true)
+                }}
+              />
+              <Item
                 label="Lock table"
                 icon={<LockIcon />}
                 autoFocus={left === "lock"}
@@ -286,6 +300,11 @@ export function OptionsMenu({
         </PopoverContent>
       </Popover>
       <RulesDialog database={database} open={rules} onOpenChange={setRules} />
+      <SchedulesDialog
+        database={database}
+        open={scheduling}
+        onOpenChange={setScheduling}
+      />
     </>
   )
 }

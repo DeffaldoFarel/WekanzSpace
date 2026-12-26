@@ -9,8 +9,9 @@ import { DatabaseSync } from "node:sqlite"
 import type { Client } from "./clients"
 
 // Aplikasi yang terdaftar dan aksesnya. Token hanya disimpan hash-nya, dan
-// kunci BaseForge dikunci dengan token itu. Isi berkas ini saja tidak cukup
-// untuk membuka akun siapa pun.
+// kunci BaseForge dikunci dengan token itu. Kunci untuk jadwal harus bisa dibuka
+// tanpa penggunanya, jadi rahasianya ada di berkas lain (schedules.ts). Isi
+// berkas ini saja tidak cukup untuk membuka akun siapa pun.
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -29,6 +30,14 @@ export type Grant = {
   scope: "read" | "write"
   /** Zona waktu pemiliknya, untuk arti "hari ini". */
   zone: string
+}
+/** Pengguna yang jadwalnya dijalankan di sini. */
+export type Scheduled = {
+  userId: string
+  keyId: string
+  zone: string
+  /** Sejak kapan, dalam jam dinding zona itu. */
+  since: string
 }
 export type Opened = { grant: Grant; key: string }
 export type Tokens = { access: string; refresh: string }
@@ -95,6 +104,10 @@ export class Store {
       CREATE INDEX IF NOT EXISTS tokens_grant ON tokens(grant_id);
       CREATE TABLE IF NOT EXISTS unused_keys (
         key_id TEXT PRIMARY KEY, user_id TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS scheduled (
+        user_id TEXT PRIMARY KEY, key_id TEXT NOT NULL,
+        locked_key BLOB NOT NULL, zone TEXT NOT NULL, since TEXT NOT NULL
       );
     `)
   }
@@ -205,6 +218,41 @@ export class Store {
 
   removeGrant(id: string) {
     this.db.prepare("DELETE FROM grants WHERE id = ?").run(id)
+  }
+
+  // ── Jadwal ─────────────────────────────────────────────────────────────────
+
+  saveScheduled(
+    { userId, keyId, zone, since }: Scheduled,
+    key: string,
+    secret: string
+  ) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO scheduled VALUES (?, ?, ?, ?, ?)")
+      .run(userId, keyId, lock(key, secret), zone, since)
+  }
+  /** Beserta kuncinya; kosong bila rahasianya sudah lain. */
+  scheduled(secret: string): (Scheduled & { key?: string })[] {
+    const rows = this.db.prepare("SELECT * FROM scheduled").all() as {
+      user_id: string
+      key_id: string
+      locked_key: Uint8Array
+      zone: string
+      since: string
+    }[]
+    return rows.map((row) => {
+      let key: string | undefined
+      try {
+        key = unlock(row.locked_key, secret)
+      } catch {
+        // Berkas rahasianya hilang atau diganti.
+      }
+      const { user_id: userId, key_id: keyId, zone, since } = row
+      return { userId, keyId, zone, since, key }
+    })
+  }
+  removeScheduled(user: string) {
+    this.db.prepare("DELETE FROM scheduled WHERE user_id = ?").run(user)
   }
 
   // ── Kebersihan ─────────────────────────────────────────────────────────────

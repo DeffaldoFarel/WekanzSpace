@@ -267,3 +267,15 @@ Perintah siap pakai yang dipilih penggunanya sendiri: `morning_brief`, `weekly_r
 - Claude: [batas dan cara menyambung](https://claude.com/docs/connectors/building), [login](https://claude.com/docs/connectors/building/authentication)
 - Notion: [daftar alat](https://developers.notion.com/guides/mcp/mcp-supported-tools)
 - Superhuman Docs: [MCP masih beta](https://help.coda.io/hc/en-us/articles/44722661982989). Daftar alatnya belum berhasil dibaca.
+
+## Jadwal di server
+
+Gerbang MCP juga menjalankan jadwal, karena di sana mesin tombol, rumus, dan aturan aplikasinya sudah bisa dipakai di luar browser.
+
+- **Menyalakannya:** websitenya membuat kunci API bernama "Schedules" dengan password penggunanya, lalu menyerahkannya ke `/oauth/schedules`. Password tidak sampai ke gerbang. Kunci itu tampil di Connected apps beserta catatan perubahannya, dan ikut tercabut bila password diganti.
+- **Menyimpan kuncinya:** terkunci di `connections.db`, dengan rahasia di berkas terpisah `schedules.key` di `DATA_DIR`. Berbeda dengan kunci milik agen, yang ini harus bisa dibuka tanpa penggunanya. Siapa pun yang memegang kedua berkas itu bisa membuka akunnya, jadi jangan disalin bersama.
+- **Tiap menit:** gerbang hanya membaca pengaturan tabel yang punya jadwal. Bila ada yang sudah waktunya, `scheduler.js` dinyalakan untuk akun itu dengan zona waktu pemiliknya, lalu berhenti lagi.
+- **Sekali untuk tiap waktu:** jadwal ditandai sebelum dijalankan. Bila server sempat mati, yang terlewat dijalankan sekali saja. Yang terlewat selama jadwal dimatikan tidak disusul.
+- **Yang tidak bisa dijadwalkan:** aksi yang butuh layar, yaitu membuka tautan atau baris, menyalin teks, mengekspor, dan mengisi kontrol.
+
+Jadwalnya disimpan di `automations.schedules` pada tabelnya, jadi tidak ada koleksi baru. Agen bisa membacanya lewat `read_table`, tetapi belum bisa membuatnya. Ujinya di `e2e/schedules.spec.ts`.

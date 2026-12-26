@@ -3,6 +3,7 @@ import { DownloadIcon } from "lucide-react"
 import { toast } from "sonner"
 import { ConnectedApps } from "@/components/connected-apps"
 import { runExport } from "@/components/page-actions"
+import { SchedulerStatus } from "@/components/scheduler-status"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -69,6 +70,12 @@ export function SettingsPage() {
         description="Agents such as Claude that can use your workspace. Changing your password disconnects them all."
       >
         <ConnectedApps />
+      </Section>
+      <Section
+        title="Schedules"
+        description="Run scheduled actions and recurring rows on the server, also while WekanzSpace is closed. Add them from a table’s Options menu."
+      >
+        <SchedulerStatus canTurnOff />
       </Section>
       <Section
         title="Export all content"
