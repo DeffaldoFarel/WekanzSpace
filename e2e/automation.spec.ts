@@ -122,7 +122,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   const menu = page.getByRole("button", { name: "Options", exact: true })
   const automations = page.getByRole("button", { name: "Automations" })
   await menu.click()
-  await expect(automations).toHaveText("Automations1")
+  await expect(automations).toHaveText("Automations…1")
   await page.keyboard.press("Escape")
   await page
     .getByRole("button", { name: "Selesai pada column" })
@@ -133,7 +133,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
     .getByRole("button", { name: "Delete column" })
     .click()
   await menu.click()
-  await expect(automations).toHaveText("Automations")
+  await expect(automations).toHaveText("Automations…")
 })
 
 test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {

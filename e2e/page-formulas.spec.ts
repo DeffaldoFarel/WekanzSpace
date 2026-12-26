@@ -77,7 +77,15 @@ test("kontrol di tulisan menggerakkan rumus", async ({ page }) => {
   await name.fill("People")
   await page.keyboard.press("Escape")
   await expect(result(page)).toHaveText("$150")
+  // Klik kiri tidak membuka apa pun, dan sarannya menunggu diminta.
   await result(page).click()
+  await page.waitForTimeout(300)
+  await expect(dialog(page)).toHaveCount(0)
+  await result(page).click({ button: "right" })
+  const suggestions = dialog(page).getByRole("listbox")
+  await expect(suggestions).toHaveCount(0)
+  await dialog(page).getByRole("button", { name: "Browse" }).click()
+  await expect(suggestions).toBeVisible()
   await expect(dialog(page).getByLabel("Formula", { exact: true })).toHaveValue(
     "[People] * 25"
   )
@@ -227,7 +235,7 @@ test("rumus ditulis tanpa meninggalkan papan ketik", async ({ page }) => {
   await expect(line).toHaveText(/juta lagi$/)
 
   // Menekan di luar menyimpan yang benar, dan menahan yang belum.
-  await result(page).click()
+  await result(page).click({ button: "right" })
   await input.fill("[Unit price] * ")
   await page.getByRole("textbox", { name: "Page title" }).click()
   await expect(dialog(page)).toBeVisible()

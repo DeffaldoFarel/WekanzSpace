@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react"
-import { CircleHelpIcon } from "lucide-react"
+import { CircleHelpIcon, ListIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   accept,
@@ -80,6 +80,7 @@ export function FormulaEditor({
   self,
   error,
   status,
+  compact = false,
   onSubmit,
 }: {
   draft: FormulaDraft
@@ -88,6 +89,8 @@ export function FormulaEditor({
   error?: string
   /** Jenis dan contoh hasilnya. */
   status?: string
+  /** Rumus yang sudah jadi dibuka tanpa daftar sarannya. */
+  compact?: boolean
   onSubmit: () => void
 }) {
   const { text, setText, judged, judge } = draft
@@ -106,6 +109,13 @@ export function FormulaEditor({
   const [picked, setPicked] = useState({ key: "", index: 0 })
   const [hovered, setHovered] = useState<Suggestion>()
   const [tips, setTips] = useState(false)
+  const [listed, setListed] = useState(!compact || !text.trim())
+
+  // Kursornya di ujung, supaya bisa langsung dilanjutkan.
+  useEffect(() => {
+    const element = input.current!
+    element.setSelectionRange(element.value.length, element.value.length)
+  }, [])
 
   const pieces = useMemo(() => piecesOf(text), [text])
   const typing = useMemo(() => typingAt(text, caret), [text, caret])
@@ -120,7 +130,10 @@ export function FormulaEditor({
   const { word, value, call } = typing
   const writing = word !== undefined && typedAt === caret
   const choosing =
-    suggestions.length > 0 && dismissed !== key && (writing || (value && !word))
+    listed &&
+    suggestions.length > 0 &&
+    dismissed !== key &&
+    (writing || (value && !word))
   const moved = picked.key === key
   const index = moved ? Math.min(picked.index, suggestions.length - 1) : 0
   const current = choosing ? suggestions[index] : undefined
@@ -248,6 +261,7 @@ export function FormulaEditor({
           maxLength={2000}
           value={text}
           onChange={({ target }) => {
+            setListed(true)
             setText(target.value)
             setSelection([target.selectionStart, target.selectionEnd])
             setTypedAt(target.selectionEnd)
@@ -281,9 +295,21 @@ export function FormulaEditor({
               {call.info.help}
             </span>
           ) : (
-            "Tab inserts a suggestion, Enter saves, Shift+Enter adds a line."
+            `${listed ? "Tab inserts a suggestion" : "Type for suggestions"}, Enter saves, Shift+Enter adds a line.`
           )}
         </div>
+        {compact && (
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-expanded={listed}
+            className="-my-1"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setListed(!listed)}
+          >
+            <ListIcon /> Browse
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="xs"
@@ -306,55 +332,57 @@ export function FormulaEditor({
           ))}
         </dl>
       )}
-      <div className="grid h-[clamp(11rem,34svh,17rem)] grid-cols-2 border text-xs">
-        <div
-          ref={list}
-          id={`${id}-list`}
-          role="listbox"
-          aria-label="Suggestions"
-          className="overflow-y-auto border-r"
-          onMouseLeave={() => setHovered(undefined)}
-        >
-          {suggestions.map((suggestion) => {
-            const { label } = suggestion
-            const selected = suggestion === current
-            return (
-              <div
-                key={suggestion.id}
-                id={`${id}-${suggestion.id}`}
-                role="option"
-                aria-selected={selected}
-                className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-muted aria-selected:bg-muted"
-                // Kursornya tetap di rumus.
-                onMouseDown={(event) => event.preventDefault()}
-                onMouseEnter={() => setHovered(suggestion)}
-                onClick={() => choose(suggestion)}
-              >
-                <SuggestionIcon suggestion={suggestion} />
-                <span className="truncate">
-                  {suggestion.kind === "function" ? `${label}()` : label}
-                </span>
-                {selected && (
-                  <kbd
-                    aria-hidden
-                    className="ml-auto border px-1 font-sans text-[0.625rem] text-muted-foreground"
-                  >
-                    Tab
-                  </kbd>
-                )}
-              </div>
-            )
-          })}
-          {suggestions.length === 0 && (
-            <p className="px-2 py-1 text-muted-foreground">
-              {word ? `Nothing matches “${word.query}”.` : "No suggestions."}
-            </p>
-          )}
+      {listed && (
+        <div className="grid h-[clamp(11rem,34svh,17rem)] grid-cols-2 border text-xs">
+          <div
+            ref={list}
+            id={`${id}-list`}
+            role="listbox"
+            aria-label="Suggestions"
+            className="overflow-y-auto border-r"
+            onMouseLeave={() => setHovered(undefined)}
+          >
+            {suggestions.map((suggestion) => {
+              const { label } = suggestion
+              const selected = suggestion === current
+              return (
+                <div
+                  key={suggestion.id}
+                  id={`${id}-${suggestion.id}`}
+                  role="option"
+                  aria-selected={selected}
+                  className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-muted aria-selected:bg-muted"
+                  // Kursornya tetap di rumus.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setHovered(suggestion)}
+                  onClick={() => choose(suggestion)}
+                >
+                  <SuggestionIcon suggestion={suggestion} />
+                  <span className="truncate">
+                    {suggestion.kind === "function" ? `${label}()` : label}
+                  </span>
+                  {selected && (
+                    <kbd
+                      aria-hidden
+                      className="ml-auto border px-1 font-sans text-[0.625rem] text-muted-foreground"
+                    >
+                      Tab
+                    </kbd>
+                  )}
+                </div>
+              )
+            })}
+            {suggestions.length === 0 && (
+              <p className="px-2 py-1 text-muted-foreground">
+                {word ? `Nothing matches “${word.query}”.` : "No suggestions."}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1.5 overflow-y-auto p-2">
+            {detail && <SuggestionDetail suggestion={detail} />}
+          </div>
         </div>
-        <div className="flex flex-col gap-1.5 overflow-y-auto p-2">
-          {detail && <SuggestionDetail suggestion={detail} />}
-        </div>
-      </div>
+      )}
     </div>
   )
 }

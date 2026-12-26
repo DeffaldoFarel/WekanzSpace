@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { PanelLeftIcon } from "lucide-react"
 import { PageIcon } from "@/components/page-icon"
 import {
   Command,
@@ -16,6 +17,8 @@ type Props = {
   placeholder: string
   allowed: (page: Page) => boolean
   onSelect: (page: Page) => void
+  /** Pilihan di luar semua halaman, selama belum ada yang dicari. */
+  top?: { label: string; onSelect: () => void }
 }
 
 /** Dialog untuk memilih satu halaman. */
@@ -37,7 +40,7 @@ export function PagePickerDialog({
   )
 }
 
-function Choices({ label, placeholder, allowed, onSelect }: Props) {
+function Choices({ label, placeholder, allowed, onSelect, top }: Props) {
   const pages = usePages().data ?? []
   const [query, setQuery] = useState("")
   const found = findPages(pages, query, allowed)
@@ -49,6 +52,12 @@ function Choices({ label, placeholder, allowed, onSelect }: Props) {
         onValueChange={setQuery}
       />
       <CommandList className="max-h-80 p-1">
+        {top && !query.trim() && (
+          <CommandItem value="top" onSelect={top.onSelect}>
+            <PanelLeftIcon className="size-3.5 text-muted-foreground" />
+            {top.label}
+          </CommandItem>
+        )}
         {found.map(({ page, path }) => (
           <CommandItem
             key={page.id}
@@ -66,7 +75,7 @@ function Choices({ label, placeholder, allowed, onSelect }: Props) {
             </span>
           </CommandItem>
         ))}
-        {found.length === 0 && (
+        {found.length === 0 && !(top && !query.trim()) && (
           <p className="py-6 text-center text-xs text-muted-foreground">
             No matching pages.
           </p>

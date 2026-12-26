@@ -263,7 +263,7 @@ export function ColumnMenu({
               setSettings(column.type as ConfiguredType)
             }}
           >
-            <SettingsIcon /> {dialogName}
+            <SettingsIcon /> {dialogName}…
           </MenuItem>
         )}
         {all.settings && (

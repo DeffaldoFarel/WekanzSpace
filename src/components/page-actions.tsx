@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router"
 import {
   CopyIcon,
+  CornerUpRightIcon,
   DownloadIcon,
   LayoutTemplateIcon,
   LinkIcon,
@@ -10,12 +11,16 @@ import {
   StarOffIcon,
 } from "lucide-react"
 import { toast } from "sonner"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
 import { errorMessage } from "@/lib/baseforge"
 import { copyLink } from "@/lib/copy-link"
 import { duplicatePage } from "@/lib/copy-pages"
 import { useDatabaseIds } from "@/lib/databases"
 import { setFavorite, useFavorites } from "@/lib/favorites"
+import { askToMove } from "@/lib/moving-page"
 import type { Page } from "@/lib/page-tree"
 import { updatePage } from "@/lib/pages"
 
@@ -84,14 +89,23 @@ export function PageActions({ page }: { page: Page }) {
         <LinkIcon />
         Copy link
       </DropdownMenuItem>
+      <DropdownMenuSeparator />
       <DropdownMenuItem onClick={() => void duplicate()}>
         <CopyIcon />
         Duplicate
       </DropdownMenuItem>
+      {/* Baris milik tabelnya, dan tabel mengikuti halaman tempatnya. */}
+      {!isRow && !databases.has(pageId) && (
+        <DropdownMenuItem onClick={() => askToMove(pageId)}>
+          <CornerUpRightIcon />
+          Move to…
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem onClick={() => void toggleTemplate()}>
         <LayoutTemplateIcon />
         {page.template ? "Stop using as template" : "Turn into template"}
       </DropdownMenuItem>
+      <DropdownMenuSeparator />
       <DropdownMenuItem
         onClick={() => void updatePage(pageId, { locked: !page.locked })}
       >

@@ -117,6 +117,7 @@ function FormulaForm({
     <>
       <PopoverTitle>Formula</PopoverTitle>
       <FormulaEditor
+        compact
         draft={draft}
         error={error}
         status={
@@ -178,13 +179,12 @@ function FormulaView({
         : text || "empty"
   const props = {
     className: "inline-formula",
-    title: error,
     "data-error": error ? "" : undefined,
     "data-empty": !source || text === "" ? "" : undefined,
   }
   if (!editable) {
     return (
-      <span contentEditable={false} {...props}>
+      <span contentEditable={false} title={error} {...props}>
         {shown}
       </span>
     )
@@ -208,7 +208,20 @@ function FormulaView({
         role="button"
         tabIndex={0}
         aria-label={source ? `Formula: ${shown}` : "New formula"}
-        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        title={error ?? (source ? "Right-click to edit" : undefined)}
+        // Klik kiri tidak memindahkan kursor dan tidak membuka apa pun, kecuali
+        // dari pembaca layar, layar sentuh, atau di rumus yang masih kosong.
+        onMouseDown={(event) => source && event.preventDefault()}
+        onClick={({ detail, nativeEvent }) => {
+          const touched = (nativeEvent as PointerEvent).pointerType === "touch"
+          if (!source || detail === 0 || touched) setOpen(true)
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          setOpen(true)
+        }}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return
           event.preventDefault()
@@ -320,5 +333,5 @@ const spec = createReactInlineContentSpec(
   }
 )
 
-/** Rumus di tengah tulisan. Ditekan untuk mengubahnya. */
+/** Rumus di tengah tulisan. Klik kanan untuk mengubahnya. */
 export const pageFormula = { ...spec, extensions: [typedFormula] }

@@ -32,6 +32,7 @@ import {
   type App,
 } from "@/lib/agents"
 import { errorMessage } from "@/lib/baseforge"
+import { useScheduler, useSchedulerApp } from "@/lib/scheduler"
 import { useDatabaseIds } from "@/lib/databases"
 import { usePages } from "@/lib/pages"
 import { nameOf, buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
@@ -49,13 +50,35 @@ function accessText({ mode, pages }: Access) {
   return mode === "only" ? `Only ${count}` : `All pages except ${pages.length}`
 }
 
-type Open = { app: App | null; what: "pages" | "activity" | "disconnect" }
+/** Halaman yang boleh dijangkau sebuah aplikasi, dan yang sudah diubahnya. */
+export function AppDetails({ app }: { app: App }) {
+  const [open, setOpen] = useState<"pages" | "activity" | null>(null)
+  const close = () => setOpen(null)
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen("pages")}>
+        Pages
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => setOpen("activity")}>
+        Activity
+      </Button>
+      <Dialog open={open === "pages"} onOpenChange={close}>
+        {open === "pages" && <PagesDialog app={app} onClose={close} />}
+      </Dialog>
+      <Dialog open={open === "activity"} onOpenChange={close}>
+        {open === "activity" && <Activity app={app} onLeave={close} />}
+      </Dialog>
+    </>
+  )
+}
 
 export function ConnectedApps() {
   const apps = useApps()
-  const [open, setOpen] = useState<Open | null>(null)
-  const close = () => setOpen(null)
-  const dialog = (what: Open["what"]) => (open?.what === what ? open : null)
+  const loading = useScheduler().isPending
+  // Diatur di bagian Schedules, supaya tidak ada dua cara mematikannya.
+  const scheduler = useSchedulerApp()
+  const [disconnecting, setDisconnecting] = useState<App | null>(null)
+  const [activity, setActivity] = useState(false)
 
   if (apps.error) {
     return (
@@ -64,14 +87,15 @@ export function ConnectedApps() {
       </p>
     )
   }
-  if (!apps.data) return <Skeleton className="h-16 w-full" />
+  if (!apps.data || loading) return <Skeleton className="h-16 w-full" />
+  const shown = apps.data.filter(({ id }) => id !== scheduler?.id)
   return (
     <>
-      {apps.data.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="text-xs text-muted-foreground">No apps are connected.</p>
       ) : (
         <ul className="w-full divide-y border" aria-label="Connected apps">
-          {apps.data.map((app) => (
+          {shown.map((app) => (
             <li
               key={app.id}
               className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3"
@@ -89,24 +113,11 @@ export function ConnectedApps() {
                 </p>
               </div>
               <div className="flex gap-1">
+                <AppDetails app={app} />
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setOpen({ app, what: "pages" })}
-                >
-                  Pages
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setOpen({ app, what: "activity" })}
-                >
-                  Activity
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setOpen({ app, what: "disconnect" })}
+                  onClick={() => setDisconnecting(app)}
                 >
                   Disconnect
                 </Button>
@@ -115,19 +126,13 @@ export function ConnectedApps() {
           ))}
         </ul>
       )}
-      <Button
-        variant="outline"
-        onClick={() => setOpen({ app: null, what: "activity" })}
-      >
+      <Button variant="outline" onClick={() => setActivity(true)}>
         All activity
       </Button>
-      <Dialog open={dialog("pages") !== null} onOpenChange={close}>
-        {dialog("pages") && <PagesDialog app={open!.app!} onClose={close} />}
+      <Dialog open={activity} onOpenChange={setActivity}>
+        {activity && <Activity app={null} onLeave={() => setActivity(false)} />}
       </Dialog>
-      <Dialog open={dialog("activity") !== null} onOpenChange={close}>
-        {dialog("activity") && <Activity app={open!.app} onLeave={close} />}
-      </Dialog>
-      <Disconnect app={dialog("disconnect")?.app ?? null} onClose={close} />
+      <Disconnect app={disconnecting} onClose={() => setDisconnecting(null)} />
     </>
   )
 }

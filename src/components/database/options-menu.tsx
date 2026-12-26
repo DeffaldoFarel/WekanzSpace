@@ -273,6 +273,7 @@ export function OptionsMenu({
               <div className="my-1 border-t" />
               <Item
                 label="Automations"
+                dialog
                 icon={<ZapIcon />}
                 detail={automations}
                 onClick={() => {
@@ -282,6 +283,7 @@ export function OptionsMenu({
               />
               <Item
                 label="Schedules"
+                dialog
                 icon={<CalendarClockIcon />}
                 detail={schedules}
                 onClick={() => {
@@ -312,13 +314,16 @@ export function OptionsMenu({
 const Item = (
   props: Pick<Entry, "label" | "icon" | "detail"> & {
     autoFocus?: boolean
+    /** Membuka dialog, bukan isi di dalam menu ini. */
+    dialog?: boolean
     onClick: () => void
   }
 ) => {
-  const { label, icon, ...rest } = props
+  const { label, icon, dialog, ...rest } = props
   return (
-    <MenuItem more size="default" {...rest}>
+    <MenuItem more={!dialog} size="default" {...rest}>
       {icon} {label}
+      {dialog && "…"}
     </MenuItem>
   )
 }

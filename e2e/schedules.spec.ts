@@ -127,12 +127,10 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   // Settings mencatatnya, dan mematikannya mencabut kuncinya.
   await page.goto("/settings")
   const apps = page.getByRole("list", { name: "Connected apps" })
-  await expect(apps.getByText("Schedules", { exact: true })).toBeVisible()
-  await apps
-    .getByRole("listitem")
-    .filter({ hasText: "Schedules" })
-    .getByRole("button", { name: "Activity" })
-    .click()
+  const section = page.getByRole("region", { name: "Schedules" })
+  await expect(apps).toBeVisible()
+  await expect(apps).not.toContainText("Schedules")
+  await section.getByRole("button", { name: "Activity" }).click()
   await expect(dialog.getByRole("list", { name: "Changes" })).toContainText(
     "Tagihan rutin"
   )
@@ -141,7 +139,8 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   await expect(
     page.getByRole("button", { name: "Turn on schedules" })
   ).toBeVisible()
-  await expect(apps.getByText("Schedules", { exact: true })).toHaveCount(0)
+  await expect(section.getByRole("button", { name: "Activity" })).toHaveCount(0)
+  await expect(apps).not.toContainText("Schedules")
 })
 
 test("hanya pemiliknya yang bisa menyalakan jadwal, dengan kuncinya sendiri", async ({

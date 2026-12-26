@@ -1,4 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
+import { useApps } from "./agents"
 import { bf, fetchAsUser } from "./baseforge"
 import { queryClient } from "./pages"
 
@@ -8,7 +9,7 @@ import { queryClient } from "./pages"
 export type SchedulerState = { on: boolean; zone?: string }
 
 const ADDRESS = "/oauth/schedules"
-export const KEY_NAME = "Schedules"
+const KEY_NAME = "Schedules"
 export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 async function call(method: string, body?: object): Promise<SchedulerState> {
@@ -34,6 +35,16 @@ const schedulerQuery = () =>
     retry: false,
   })
 export const useScheduler = () => useQuery(schedulerQuery())
+
+/** Akses milik penjalan jadwal, di antara aplikasi yang tersambung. */
+export function useSchedulerApp() {
+  const on = useScheduler().data?.on
+  const apps = useApps().data
+  if (!on) return undefined
+  return apps
+    ?.filter(({ name, scope }) => name === KEY_NAME && scope === "write")
+    .toSorted((a, b) => b.created.localeCompare(a.created))[0]
+}
 
 function show(state: SchedulerState) {
   queryClient.setQueryData(schedulerQuery().queryKey, state)

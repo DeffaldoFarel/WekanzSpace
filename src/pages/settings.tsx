@@ -30,7 +30,10 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col items-start gap-4 border-t py-6">
+    <section
+      aria-label={title}
+      className="flex flex-col items-start gap-4 border-t py-6"
+    >
       <div>
         <h2 className="text-sm font-medium">{title}</h2>
         {description && (
@@ -75,7 +78,7 @@ export function SettingsPage() {
         title="Schedules"
         description="Run scheduled actions and recurring rows on the server, also while WekanzSpace is closed. Add them from a table’s Options menu."
       >
-        <SchedulerStatus canTurnOff />
+        <SchedulerStatus settings />
       </Section>
       <Section
         title="Export all content"
@@ -99,6 +102,8 @@ export function SettingsPage() {
 }
 
 function NameForm({ name }: { name: string }) {
+  const [typed, setTyped] = useState(name)
+  const changed = typed.trim() !== "" && typed.trim() !== name
   const { busy, error, onSubmit } = useSubmit(async ({ name }) => {
     await bf.auth.updateProfile({ name: name.trim() })
     toast.success("Name updated.")
@@ -110,10 +115,17 @@ function NameForm({ name }: { name: string }) {
         name="name"
         autoComplete="name"
         maxLength={100}
-        defaultValue={name}
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
       />
       <FormError>{error}</FormError>
-      <Button type="submit" className="self-start" disabled={busy}>
+      <Button
+        type="submit"
+        className="self-start data-disabled:opacity-50"
+        disabled={busy || !changed}
+        // Fokusnya tidak hilang setelah tersimpan.
+        focusableWhenDisabled
+      >
         Save name
       </Button>
     </form>

@@ -154,6 +154,37 @@ test("favorit tampil di atas, bertahan, dan hilang bersama halamannya", async ({
   await expect(favorites(page)).toHaveCount(0)
 })
 
+test("halaman dipindah dari menunya, dan bisa diurungkan", async ({ page }) => {
+  await signIn(page)
+  await createPage(page, "Tujuan")
+  await createPage(page, "Induk")
+  await addSubPage(page, "Induk", "Anak")
+  await link(page, "Induk").click()
+  await expect(titleBox(page)).toHaveValue("Induk")
+  await pageAction(page, "Move to…")
+  const picker = page.getByRole("dialog", { name: "Move page" })
+  // Halamannya sendiri dan isinya bukan tujuan.
+  await expect(picker.getByRole("option", { name: "Tujuan" })).toBeVisible()
+  await expect(picker.getByRole("option", { name: "Anak" })).toHaveCount(0)
+  await expect(picker.getByRole("option", { name: "Top level" })).toHaveCount(0)
+  await page.keyboard.type("tuj")
+  await page.keyboard.press("Enter")
+  await expect(page.getByText("“Induk” moved to “Tujuan”.")).toBeVisible()
+  const path = page.locator("header").getByRole("link", { name: "Tujuan" })
+  await expect(path).toBeVisible()
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(path).toHaveCount(0)
+
+  await link(page, "Anak").click()
+  await expect(titleBox(page)).toHaveValue("Anak")
+  await pageAction(page, "Move to…")
+  await picker.getByRole("option", { name: "Top level" }).click()
+  await expect(
+    page.locator("header").getByRole("link", { name: "Induk" })
+  ).toHaveCount(0)
+  await expectSaved(page)
+})
+
 test("nama halaman diganti langsung di sidebar", async ({ page }) => {
   await signIn(page)
   await createPage(page, "Draf", "isi")
@@ -313,8 +344,10 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
   ).toBeVisible()
 
   await page.goto("/settings")
+  const saveName = page.getByRole("button", { name: "Save name" })
+  await expect(saveName).toBeDisabled()
   await page.getByLabel("Name", { exact: true }).fill("Budi Santoso")
-  await page.getByRole("button", { name: "Save name" }).click()
+  await saveName.click()
   await expect(page.getByRole("button", { name: "Account menu" })).toHaveText(
     "Budi Santoso"
   )
@@ -325,9 +358,9 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
     await page.getByRole("button", { name: "Change password" }).click()
   }
   await change("salah-sekali", "sandi-baru-456")
-  await expect(page.getByRole("alert")).toHaveText(
-    "Your current password is incorrect."
-  )
+  await expect(
+    page.getByRole("region", { name: "Password" }).getByRole("alert")
+  ).toHaveText("Your current password is incorrect.")
   await change(PASSWORD, "sandi-baru-456")
   await expect(page.getByText("Password changed.")).toBeVisible()
 
