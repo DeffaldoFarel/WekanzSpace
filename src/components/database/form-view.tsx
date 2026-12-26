@@ -12,6 +12,7 @@ import { useOpenRow } from "@/lib/row-panel"
 import {
   addOption,
   changeForm,
+  LINK_TYPES,
   formColumns,
   hideColumn,
   readAnswers,
@@ -20,7 +21,7 @@ import {
   type View,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { Cell } from "./cells"
+import { Cell, inputModes } from "./cells"
 import { EmptyHint } from "./empty-hint"
 import { LockContext, useTableLock } from "./table-lock"
 
@@ -28,8 +29,10 @@ import { LockContext, useTableLock } from "./table-lock"
 const isTyped = ({ type, format }: Column) =>
   type === "title" ||
   type === "text" ||
-  type === "url" ||
-  (type === "number" && format?.style !== "rating")
+  LINK_TYPES.includes(type) ||
+  (type === "number" &&
+    format?.style !== "rating" &&
+    format?.style !== "slider")
 
 /** Mengisi satu baris baru lewat pertanyaan, satu untuk tiap kolom. */
 export function FormView({
@@ -169,9 +172,7 @@ export function FormView({
                     column.type === "number" &&
                     column.format?.style !== "duration"
                       ? "decimal"
-                      : column.type === "url"
-                        ? "url"
-                        : undefined
+                      : inputModes[column.type]
                   }
                   maxLength={column.type === "title" ? 500 : 5000}
                   aria-required={required.includes(column.id)}

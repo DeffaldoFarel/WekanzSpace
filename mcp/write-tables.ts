@@ -26,7 +26,7 @@ import { Describer } from "./describe"
 import { readPageIcon } from "./look"
 import { Plan, refuseLockedSetup } from "./plan"
 import { FUNCTION_LIST, findView, lines, section, titleOf } from "./read"
-import { Setup, readOptions, type Entry } from "./setup"
+import { Setup, readOptions, storedType, type Entry } from "./setup"
 import type { ColumnChange, NewColumn, RuleInput, ViewInput } from "./shapes"
 import { ToolError, Workspace, bare } from "./workspace"
 
@@ -250,9 +250,10 @@ export async function updateTable(
   const entries: Entry[] = []
   for (const { given, column } of changed) {
     let id = column.id
-    if (given.type && given.type !== column.type) {
+    const type = given.type && storedType(given.type)
+    if (type && type !== column.type) {
       const { options } = given
-      const converted = await convert(plan, table, column, given.type)
+      const converted = await convert(plan, table, column, type)
       lose(
         `[${column.name}] becomes ${given.type}, and this can’t be converted`,
         converted.lost
@@ -328,6 +329,8 @@ async function convert(
     "date",
     "checkbox",
     "url",
+    "email",
+    "phone",
   ]
   if (!simple.includes(column.type)) {
     throw new ToolError(

@@ -1,35 +1,77 @@
 import { Checkbox } from "@/components/ui/checkbox"
-import type { NumberFormat } from "@/lib/number-format"
+import { Switch } from "@/components/ui/switch"
+import { useToday } from "@/lib/clock"
+import { filledPart, type NumberFormat } from "@/lib/number-format"
 import { formatValue, valueType, type Value } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { boxLines, readOnlyClass, textLines } from "./cell-class"
+import { barColors, boxLines, readOnlyClass, textLines } from "./cell-class"
 import type { CellProps } from "./cells"
 
-/** Batang di depan angka kolom kemajuan. */
-export const ProgressBar = ({
+/** Batang atau cincin di depan angka kolom kemajuan. */
+export function ProgressBar({
   format,
   value,
 }: {
   format?: NumberFormat
   value: Value
-}) =>
-  format?.style === "progress" &&
-  typeof value === "number" && (
-    <span aria-hidden className="h-1.5 max-w-16 flex-1 self-center bg-muted">
+}) {
+  if (format?.style !== "progress" || typeof value !== "number") return null
+  const filled = filledPart(value, format)
+  const color = format.color && barColors[format.color]
+  if (format.look === "ring") {
+    return (
+      <svg
+        aria-hidden
+        viewBox="0 0 16 16"
+        fill="none"
+        strokeWidth={3}
+        className={cn("size-4 shrink-0 -rotate-90 self-center", color)}
+      >
+        <circle cx={8} cy={8} r={6} className="stroke-muted" />
+        <circle
+          cx={8}
+          cy={8}
+          r={6}
+          pathLength={100}
+          strokeDasharray={`${filled} 100`}
+          className="stroke-(--bar,var(--primary))"
+        />
+      </svg>
+    )
+  }
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "h-1.5 flex-1 self-center bg-muted",
+        !format.hideNumber && "max-w-16",
+        color
+      )}
+    >
       <span
-        className="block h-full bg-primary"
-        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+        className="block h-full bg-(--bar,var(--primary))"
+        style={{ width: `${filled}%` }}
       />
     </span>
   )
+}
 
 /** Hasil rumus atau ringkasan: hanya untuk dibaca. */
-export function ComputedCell({
-  column,
-  value,
-  rowName,
-  lines = 1,
-}: Pick<CellProps, "column" | "value" | "rowName" | "lines">) {
+export const ComputedCell = (props: ComputedProps) =>
+  props.column.dates?.date === "relative" ? (
+    <DailyCell {...props} />
+  ) : (
+    <Result {...props} />
+  )
+
+/** "Today" ikut berganti saat harinya berganti. */
+function DailyCell(props: ComputedProps) {
+  useToday()
+  return <Result {...props} />
+}
+
+type ComputedProps = Pick<CellProps, "column" | "value" | "rowName" | "lines">
+function Result({ column, value, rowName, lines = 1 }: ComputedProps) {
   const type = valueType(column)
   const label = `${column.name}, ${rowName}`
   if (column.error) {
@@ -46,9 +88,10 @@ export function ComputedCell({
     )
   }
   if (type === "checkbox") {
+    const Box = column.appearance === "toggle" ? Switch : Checkbox
     return (
       <div data-cell tabIndex={-1} className={readOnlyClass}>
-        <Checkbox disabled aria-label={label} checked={value === true} />
+        <Box disabled aria-label={label} checked={value === true} />
       </div>
     )
   }
@@ -70,7 +113,11 @@ export function ComputedCell({
       {type === "number" && (
         <ProgressBar format={column.format} value={value} />
       )}
-      <span className={textLines(lines)}>{text}</span>
+      <span
+        className={cn(textLines(lines), column.format?.hideNumber && "sr-only")}
+      >
+        {text}
+      </span>
     </div>
   )
 }

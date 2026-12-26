@@ -15,7 +15,8 @@ export function EmptyHint({
 }) {
   // Kotak centang dan bintang selalu terlihat.
   if (column.type === "button" || column.type === "checkbox") return null
-  if (column.format?.style === "rating" || column.error) return null
+  if (column.error) return null
+  if (["rating", "slider"].includes(column.format?.style ?? "")) return null
   const blank =
     value === null || value === "" || (Array.isArray(value) && !value[0])
   if (!blank) return null

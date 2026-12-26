@@ -2,6 +2,7 @@ import { acceptsResult, fillableColumns } from "../src/lib/automation"
 import { isStepReady, type PageButton } from "../src/lib/button-steps"
 import { canFill, fillableControl, type Control } from "../src/lib/controls"
 import {
+  LINK_TYPES,
   linkTarget,
   mapSteps,
   type Assignment,
@@ -372,7 +373,7 @@ export class StepBuilder {
         throw new ToolError("There is no row here to read a column of.")
       }
       const column = this.space.column(this.home.table, input.column)
-      if (column.type !== "url" && column.type !== "text") {
+      if (column.type !== "text" && !LINK_TYPES.includes(column.type)) {
         throw new ToolError(`[${column.name}] doesn’t hold links.`)
       }
       return { kind: "open", column: column.id }

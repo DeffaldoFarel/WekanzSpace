@@ -102,9 +102,102 @@ const clock = new Intl.DateTimeFormat("en-US", {
 export const formatTime = (time: string) =>
   clock.format(toDate(`2000-01-01T${time}`))
 
-export function formatRange(value: string): string {
+/** Penulisan tanggal sebuah kolom. Yang kosong memakai cara biasa. */
+export type DateFormat = {
+  /** Kosong berarti "Dec 31, 2026". */
+  date?:
+    | "long"
+    | "weekday"
+    | "day"
+    | "dayLong"
+    | "dmy"
+    | "mdy"
+    | "ymd"
+    | "short"
+    | "relative"
+  /** Kosong berarti "2:30 PM"; "none" tidak menulis jamnya. */
+  time?: "24" | "none"
+}
+
+const dayFormat = (options: Intl.DateTimeFormatOptions) => {
+  const { format } = new Intl.DateTimeFormat("en-US", {
+    ...options,
+    timeZone: "UTC",
+  })
+  return (day: string) => format(parse(day))
+}
+const DAY_FORMATS: Record<
+  Exclude<NonNullable<DateFormat["date"]>, "relative">,
+  (day: string) => string
+> = {
+  long: dayFormat({ dateStyle: "long" }),
+  weekday: dayFormat({
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }),
+  day: (day) =>
+    `${Number(day.slice(8))} ${shortMonth(day)} ${Number(day.slice(0, 4))}`,
+  dayLong: (day) =>
+    `${Number(day.slice(8))} ${longMonth(day)} ${Number(day.slice(0, 4))}`,
+  dmy: (day) => day.split("-").reverse().join("/"),
+  mdy: (day) => `${day.slice(5, 7)}/${day.slice(8)}/${day.slice(0, 4)}`,
+  ymd: (day) => day,
+  short: dayFormat({ month: "short", day: "numeric" }),
+}
+const shortMonth = dayFormat({ month: "short" })
+const longMonth = dayFormat({ month: "long" })
+
+const NEARBY = new Map([
+  [-1, "Yesterday"],
+  [0, "Today"],
+  [1, "Tomorrow"],
+])
+/** "Tomorrow" atau "In 3 days"; yang jauh ditulis biasa. */
+function relativeDay(day: string, now: string): string {
+  const distance = daysBetween(now, day)
+  const near = NEARBY.get(distance)
+  if (near) return near
+  if (Math.abs(distance) > 30) return dateOnly.format(parse(day))
+  return distance > 0 ? `In ${distance} days` : `${-distance} days ago`
+}
+
+function formatWith(
+  { start, end }: DateRange,
+  { date, time }: DateFormat,
+  now: string
+): string {
+  const dayText = (day: string) =>
+    !date
+      ? dateOnly.format(parse(day))
+      : date === "relative"
+        ? relativeDay(day, now)
+        : DAY_FORMATS[date](day)
+  const timeText = (moment: string) => {
+    const at = timeOf(moment)
+    if (!at || time === "none") return ""
+    return time === "24" ? at : formatTime(at)
+  }
+  const join = (day: string, at: string) => (at ? `${day}, ${at}` : day)
+  const first = join(dayText(dayOf(start)), timeText(start))
+  if (!end) return first
+  // Hari yang sama tidak ditulis dua kali.
+  if (dayOf(end) === dayOf(start)) {
+    const until = timeText(end)
+    return until ? `${first} – ${until}` : first
+  }
+  return `${first} – ${join(dayText(dayOf(end)), timeText(end))}`
+}
+
+export function formatRange(
+  value: string,
+  style: DateFormat = {},
+  now = today()
+): string {
   const range = parseRange(value)
   if (!range) return ""
+  if (style.date || style.time) return formatWith(range, style, now)
   const { start, end } = range
   const format = timeOf(start) || (end && timeOf(end)) ? dateAndTime : dateOnly
   return end
@@ -150,7 +243,7 @@ const MONTHS =
   )
 const MONTH_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 8, 8, 10, 12]
 
-function readMoment(text: string): string | null {
+function readMoment(text: string, dayFirst = false): string | null {
   const [, date = "", typedHour, minute, half] =
     text
       .trim()
@@ -164,16 +257,18 @@ function readMoment(text: string): string | null {
       : typedHour
   const iso = date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
   const short = date.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)
-  const dayFirst = date.match(/^(\d{1,2})\s+([a-z]{3,})\.?,?\s+(\d{4})$/i)
+  const dayMonth = date.match(/^(\d{1,2})\s+([a-z]{3,})\.?,?\s+(\d{4})$/i)
   const monthFirst = date.match(/^([a-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})$/i)
-  const long = dayFirst
-    ? [dayFirst[1], dayFirst[2], dayFirst[3]]
+  const long = dayMonth
+    ? [dayMonth[1], dayMonth[2], dayMonth[3]]
     : monthFirst && [monthFirst[2], monthFirst[1], monthFirst[3]]
   const month = long
     ? MONTH_NUMBERS[MONTHS.indexOf(long[1].slice(0, 3).toLowerCase())]
     : undefined
-  // Bulan di depan seperti kebiasaan Inggris, kecuali angkanya tidak mungkin.
-  const swapped = short && Number(short[1]) > 12
+  // Bulan di depan seperti kebiasaan Inggris, kecuali angkanya tidak mungkin
+  // atau kolomnya menulis harinya lebih dulu.
+  const swapped =
+    short && (Number(short[1]) > 12 || (dayFirst && Number(short[2]) <= 12))
   const parts = iso
     ? [iso[1], iso[2], iso[3]]
     : short
@@ -190,13 +285,13 @@ function readMoment(text: string): string | null {
 /**
  * Tanggal dari tulisan bebas, misalnya "12/24/2026" atau "Dec 24, 2026 9:00 AM".
  * Bulan di depan hari, kecuali angka pertamanya di atas 12. Rentang ditulis
- * dengan "→".
+ * dengan "→". `dayFirst` membaca "05/12/2026" sebagai 5 Desember.
  */
-export function readRange(text: string): string | null {
+export function readRange(text: string, dayFirst = false): string | null {
   const [first, second, ...rest] = text.split("→")
-  const start = readMoment(first)
+  const start = readMoment(first, dayFirst)
   if (!start || rest.length > 0) return null
   if (second === undefined) return start
-  const end = readMoment(second)
+  const end = readMoment(second, dayFirst)
   return end && joinRange({ start, end })
 }

@@ -7,7 +7,6 @@ import {
   HashIcon,
   SettingsIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react"
 import {
   AlertDialog,
@@ -20,8 +19,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { LiveInput } from "@/components/live-input"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Option, Select } from "@/components/select"
 import { Popover, PopoverContent } from "@/components/ui/popover"
 import { REMINDER_DAYS } from "@/lib/automation"
@@ -37,17 +34,14 @@ import {
   useTables,
 } from "@/lib/databases"
 import {
-  OPTION_COLORS,
-  addOption,
   assignableColumns,
   changeColumn,
-  changeOption,
-  createOption,
   displayColumn,
   isChoice,
   isComputed,
-  removeOption,
   setDisplayColumn,
+  setStatus,
+  statusOf,
   valueType,
   type Column,
   type ColumnType,
@@ -58,16 +52,29 @@ import { reverseColumns } from "@/lib/tables"
 import { cn } from "@/lib/utils"
 import { ColumnIcon } from "./column-icon"
 import { Choice, MenuBack, MenuItem, MenuSeparator } from "./menu-parts"
-import { optionColors } from "./cell-class"
-import { InitialValue, NumberSettings } from "./column-settings"
-import { columnTypes, convertibleTypes } from "./column-types"
+import {
+  AppearanceSettings,
+  DateSettings,
+  InitialValue,
+  NumberSettings,
+  RelationSettings,
+  hasAppearance,
+} from "./column-settings"
+import { convertibleTypes, kindOf } from "./column-types"
 import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
+import { OptionList } from "./option-list"
 
 const settingNames: Partial<Record<ColumnType, string>> = {
   rollup: "Edit rollup",
   formula: "Edit formula",
   button: "Edit button",
 }
+
+/** Jenis yang bisa dipilih di menunya. Status adalah pilihan yang bertahap. */
+type Kind = Pick<Column, "type" | "status">
+const kinds = convertibleTypes.flatMap((type): Kind[] =>
+  type === "select" ? [{ type }, { type, status: true }] : [{ type }]
+)
 
 /** Bagian menu yang bisa membuka salah satu `panels`. */
 type Section = (show: (panel: string) => void) => React.ReactNode
@@ -147,7 +154,7 @@ export function ColumnMenu({
     try {
       await applyConversion(databaseId, column.id, conversion)
       toast.success(
-        `“${column.name}” is now a ${columnTypes[conversion.column.type].label} column.`,
+        `“${column.name}” is now a ${kindOf(conversion.column).label} column.`,
         {
           id,
           action: {
@@ -161,9 +168,17 @@ export function ColumnMenu({
       toast.error(errorMessage(error), { id })
     }
   }
-  const onConvert = async (type: ColumnType) => {
+  const onConvert = async ({
+    type,
+    status = false,
+  }: (typeof kinds)[number]) => {
+    // Status dan pilihan biasa berisi hal yang sama.
+    if (type === column.type) return update(setStatus(column.id, status))
     try {
       const conversion = await planConversion(databaseId, column, type)
+      if (status) {
+        Object.assign(conversion.column, statusOf(conversion.column, true))
+      }
       if (conversion.lost > 0) setRisky(conversion)
       else await convert(conversion)
     } catch (error) {
@@ -171,11 +186,17 @@ export function ColumnMenu({
     }
   }
 
+  const holds = valueType(column)
+  const dated = holds === "date"
+  const styled = hasAppearance(holds)
+  const linked = column.type === "relation" && !column.error
   const numeric = valueType(column) === "number" && column.type !== "serial"
   // Hasil hitungan hanya bisa diatur cara tampilnya.
   const formatOnly = isComputed(column) && column.type !== "serial"
   const editable =
-    column.type === "date" ||
+    dated ||
+    styled ||
+    linked ||
     column.type === "serial" ||
     numeric ||
     isChoice(column.type) ||
@@ -190,6 +211,17 @@ export function ColumnMenu({
         <>
           {numeric && (
             <NumberSettings databaseId={databaseId} column={column} />
+          )}
+          {dated && <DateSettings databaseId={databaseId} column={column} />}
+          {styled && (
+            <AppearanceSettings
+              databaseId={databaseId}
+              column={column}
+              type={holds}
+            />
+          )}
+          {linked && (
+            <RelationSettings databaseId={databaseId} column={column} />
           )}
           {column.type === "date" && (
             <ReminderSettings
@@ -218,7 +250,7 @@ export function ColumnMenu({
             </label>
           )}
           {isChoice(column.type) && (
-            <Options databaseId={databaseId} column={column} />
+            <OptionList databaseId={databaseId} column={column} />
           )}
           {assignableColumns([column]).length > 0 && (
             <InitialValue databaseId={databaseId} column={column} />
@@ -230,17 +262,18 @@ export function ColumnMenu({
       label: "Column type",
       content: (
         <div className="-mx-1">
-          {convertibleTypes.map((type) => {
-            const { label, icon: Icon } = columnTypes[type]
+          {kinds.map((kind) => {
+            const { label, icon: Icon } = kindOf(kind)
+            const active = label === kindOf(column).label
             return (
               <Choice
-                key={type}
+                key={label}
                 icon={<Icon />}
                 label={label}
-                active={type === column.type}
+                active={active}
                 onClick={() => {
                   close()
-                  if (type !== column.type) void onConvert(type)
+                  if (!active) void onConvert(kind)
                 }}
               />
             )
@@ -268,17 +301,17 @@ export function ColumnMenu({
         )}
         {all.settings && (
           <MenuItem more onClick={() => show("settings")}>
-            {formatOnly ? <HashIcon /> : <SettingsIcon />}
+            {numeric && formatOnly ? <HashIcon /> : <SettingsIcon />}
             {all.settings.label}
           </MenuItem>
         )}
         {convertible && (
           <MenuItem
             more
-            detail={columnTypes[column.type].label}
+            detail={kindOf(column).label}
             onClick={() => show("type")}
           >
-            <ColumnIcon type={column.type} /> Column type
+            <ColumnIcon type={column.type} status={column.status} /> Column type
           </MenuItem>
         )}
       </>
@@ -419,8 +452,8 @@ export function ColumnMenu({
                 ? "1 cell contains"
                 : `${risky?.lost} cells contain`}{" "}
               text that can’t be fully converted to{" "}
-              {risky && columnTypes[risky.column.type].label}, so they’ll be
-              emptied or shortened.
+              {risky && kindOf(risky.column).label}, so they’ll be emptied or
+              shortened.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -556,85 +589,4 @@ function DeleteWarning({
     return `The relation stays in the “${tables.title(column.relation.table)}” table.`
   }
   return `This column’s values in every row will be lost${reverse ? `, along with the “${reverse.column.name}” column in the “${tables.title(reverse.table)}” table` : ""}. This can’t be undone.`
-}
-
-function Options({
-  databaseId,
-  column,
-}: {
-  databaseId: string
-  column: Column
-}) {
-  const [name, setName] = useState("")
-  const options = column.options ?? []
-  return (
-    <div className="mb-1 flex flex-col gap-1 border-b pb-2">
-      <p className="px-1 text-muted-foreground">Options</p>
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {options.map((option) => (
-          <div key={option.id} className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label={`Change color of ${option.name}`}
-              data-tip="Change color"
-              className={cn("size-6 shrink-0", optionColors[option.color])}
-              onClick={() => {
-                const next =
-                  (OPTION_COLORS.indexOf(option.color) + 1) %
-                  OPTION_COLORS.length
-                updateDatabase(
-                  databaseId,
-                  changeOption(column.id, option.id, {
-                    color: OPTION_COLORS[next],
-                  })
-                )
-              }}
-            />
-            <LiveInput
-              aria-label={`Name of option ${option.name}`}
-              maxLength={100}
-              value={option.name}
-              onType={(name) =>
-                updateDatabase(
-                  databaseId,
-                  changeOption(column.id, option.id, { name })
-                )
-              }
-              className="h-6"
-            />
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Delete option ${option.name}`}
-              onClick={() =>
-                updateDatabase(databaseId, removeOption(column.id, option.id))
-              }
-            >
-              <XIcon />
-            </Button>
-          </div>
-        ))}
-      </div>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!name.trim()) return
-          updateDatabase(
-            databaseId,
-            addOption(column.id, createOption(name.trim(), options))
-          )
-          setName("")
-        }}
-      >
-        <Input
-          aria-label="New option"
-          placeholder="Add an option, then Enter"
-          maxLength={100}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className="h-6"
-        />
-      </form>
-    </div>
-  )
 }

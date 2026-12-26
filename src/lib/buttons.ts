@@ -37,7 +37,7 @@ import {
   filterTest,
   getValue,
   isComplete,
-  linkTarget,
+  cellLink,
   orderedColumns,
   valuesFromFilters,
   type ButtonLook,
@@ -402,7 +402,16 @@ async function openLink(place: Place, step: StepOf<"open">) {
     text =
       isRow(place) && cachedValues(place.table, place.page.id)?.[step.column]
   }
-  const url = typeof text === "string" ? linkTarget(text) : undefined
+  const column =
+    step.column && isRow(place)
+      ? columnsOf(place.table, "opens a link of").find(
+          (c) => c.id === step.column
+        )
+      : undefined
+  const url =
+    typeof text === "string"
+      ? cellLink(column ?? { type: "url" }, text)
+      : undefined
   if (!url) {
     throw new Error(
       isRow(place)

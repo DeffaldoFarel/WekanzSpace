@@ -1,6 +1,7 @@
 import { parseRange } from "./calendar"
 import {
   formatValue,
+  groupOf,
   isChoice,
   valueType,
   type Calculation,
@@ -26,6 +27,7 @@ const LABELS: Record<string, string> = {
   latest: "Latest date",
   checked: "Checked",
   percentChecked: "Percent checked",
+  percentDone: "Percent complete",
 }
 
 /** Pasangan [hitungan, namanya] yang masuk akal untuk kolom ini. */
@@ -42,10 +44,13 @@ export function calculationsFor(column: Column): [Calculation, string][] {
         ? named(["earliest", "latest"])
         : // Baris yang terhubung bisa ribuan, jadi tidak dihitung satu per satu.
           isChoice(type) && column.type !== "relation"
-          ? (column.options ?? []).flatMap(({ id, name }) => [
-              [`percentIs:${id}`, `Percent ${name}`] as [string, string],
-              [`countIs:${id}`, `Count ${name}`] as [string, string],
-            ])
+          ? [
+              ...(column.status ? named(["percentDone"]) : []),
+              ...(column.options ?? []).flatMap(({ id, name }) => [
+                [`percentIs:${id}`, `Percent ${name}`] as [string, string],
+                [`countIs:${id}`, `Count ${name}`] as [string, string],
+              ]),
+            ]
           : []
   return [
     ...special,
@@ -59,10 +64,10 @@ export const showCalculation: [Calculation, string] = ["show", LABELS.show]
 export function resultOf(
   calculation: Calculation,
   column: Column
-): Pick<Column, "result" | "format"> {
+): Pick<Column, "result" | "format" | "dates"> {
   if (calculation === "show") return { result: "text" }
   if (calculation === "earliest" || calculation === "latest") {
-    return { result: "date" }
+    return { result: "date", dates: column.dates }
   }
   if (calculation.startsWith("percent")) {
     return { result: "number", format: { style: "progress" } }
@@ -70,13 +75,22 @@ export function resultOf(
   const { format } = column
   const style = valueType(column) === "number" ? format?.style : undefined
   // Rata-rata bintang bisa pecahan, dan 10 / 3 tidak perlu ditulis utuh.
-  if (calculation === "average" && (!style || style === "rating")) {
+  if (
+    calculation === "average" &&
+    (!style ||
+      style === "rating" ||
+      ((style === "plain" || style === "slider") &&
+        format?.decimals === undefined))
+  ) {
     return { result: "number", format: { style: "average" } }
   }
   // Jumlah beberapa persen bukan persen.
   const kept =
     calculation === "sum"
-      ? style === "currency" || style === "duration" || style === "average"
+      ? style === "currency" ||
+        style === "duration" ||
+        style === "average" ||
+        style === "plain"
       : ["average", "min", "max"].includes(calculation)
   return { result: "number", format: kept ? format : undefined }
 }
@@ -123,6 +137,12 @@ export function summarize(
       return new Set(
         filled.flatMap((v) => (typeof v === "string" ? v.trim() : v))
       ).size
+    case "percentDone": {
+      const done = new Set(
+        column.options?.filter((o) => groupOf(o) === "done").map((o) => o.id)
+      )
+      return percent(filled.filter((v) => done.has(String(v))).length)
+    }
     case "countIs":
       return filled.filter(has).length
     case "percentIs":

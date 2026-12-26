@@ -48,6 +48,21 @@ export const tintColors: Record<OptionColor, string> = {
   pink: "[--tint:var(--color-pink-100)] dark:[--tint:var(--color-pink-950)]",
 }
 
+/** Warna penuh untuk batang, cincin, dan penggeser. */
+export const barColors: Record<OptionColor, string> = {
+  gray: "[--bar:var(--color-neutral-500)]",
+  blue: "[--bar:var(--color-blue-500)]",
+  green: "[--bar:var(--color-green-500)]",
+  yellow: "[--bar:var(--color-yellow-500)]",
+  red: "[--bar:var(--color-red-500)]",
+  purple: "[--bar:var(--color-purple-500)]",
+  orange: "[--bar:var(--color-orange-500)]",
+  pink: "[--bar:var(--color-pink-500)]",
+}
+
+export const colorName = (color: OptionColor) =>
+  color[0].toUpperCase() + color.slice(1)
+
 export const optionColors: Record<OptionColor, string> = {
   gray: "bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100",
   blue: "bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-100",

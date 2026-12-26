@@ -9,6 +9,7 @@ import {
   editableColumns,
   getValue,
   isStored,
+  LINK_TYPES,
   plainValue,
   sameValue,
   textReader,
@@ -137,7 +138,7 @@ export function planPaste(
     targets.forEach((target, x) => {
       if (!target) return
       const { column, reader } = target
-      const long = column.type === "text" || column.type === "url"
+      const long = column.type === "text" || LINK_TYPES.includes(column.type)
       const text = line[x]
         .replace(/\s*\n\s*/g, " ")
         .trim()

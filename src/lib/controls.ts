@@ -9,6 +9,7 @@ import {
   weekdayOf,
 } from "./calendar"
 import {
+  LINK_TYPES,
   formatValue,
   newFilter,
   operatorsFor,
@@ -379,7 +380,7 @@ export const writeTargets = (targets: ControlTarget[]) =>
   targets.length > 0 ? JSON.stringify(targets) : ""
 
 const NUMBERS: ControlKind[] = ["number", "slider", "progress", "scale"]
-const TEXTS: ColumnType[] = ["title", "text", "url"]
+const TEXTS: ColumnType[] = ["title", "text", ...LINK_TYPES]
 
 /**
  * Perbandingan yang mungkin antara kontrol ini dan sebuah kolom; yang pertama

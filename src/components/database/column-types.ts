@@ -6,9 +6,12 @@ import {
   ClockPlusIcon,
   FingerprintIcon,
   HashIcon,
+  CircleDashedIcon,
   LinkIcon,
+  MailIcon,
   MousePointerClickIcon,
   PaperclipIcon,
+  PhoneIcon,
   SigmaIcon,
   SquareArrowOutUpRightIcon,
   SquareCheckIcon,
@@ -16,7 +19,7 @@ import {
   TypeIcon,
   type LucideIcon,
 } from "lucide-react"
-import type { ColumnType } from "@/lib/table"
+import type { Column, ColumnType, StatusGroup } from "@/lib/table"
 import type { ConfiguredType } from "./computed-dialogs"
 
 export const columnTypes: Record<
@@ -31,6 +34,8 @@ export const columnTypes: Record<
   date: { label: "Date", icon: CalendarIcon },
   checkbox: { label: "Checkbox", icon: SquareCheckIcon },
   url: { label: "URL", icon: LinkIcon },
+  email: { label: "Email", icon: MailIcon },
+  phone: { label: "Phone", icon: PhoneIcon },
   file: { label: "File", icon: PaperclipIcon },
   relation: { label: "Relation", icon: SquareArrowOutUpRightIcon },
   rollup: { label: "Rollup", icon: ChartPieIcon },
@@ -39,6 +44,19 @@ export const columnTypes: Record<
   created: { label: "Created time", icon: ClockPlusIcon },
   updated: { label: "Last edited time", icon: ClockIcon },
   serial: { label: "ID", icon: FingerprintIcon },
+}
+
+const status = { label: "Status", icon: CircleDashedIcon }
+/** Sebutan dan ikon sebuah kolom. Status disimpan sebagai pilihan biasa. */
+export const kindOf = ({
+  type,
+  status: grouped,
+}: Pick<Column, "type" | "status">) =>
+  type === "select" && grouped ? status : columnTypes[type]
+export const groupNames: Record<StatusGroup, string> = {
+  todo: "To-do",
+  progress: "In progress",
+  done: "Complete",
 }
 
 /** Diatur lewat dialognya sendiri. */

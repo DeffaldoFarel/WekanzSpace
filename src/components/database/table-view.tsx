@@ -90,6 +90,8 @@ const defaultWidths: Record<ColumnType, number> = {
   rollup: 150,
   formula: 150,
   button: 150,
+  email: 200,
+  phone: 150,
   created: 180,
   updated: 180,
   serial: 100,
@@ -108,7 +110,8 @@ const widthOf = (column: Column) =>
 
 /** Angka rata kanan, supaya satuannya sejajar dari baris ke baris. */
 const isNumber = (column: Column) =>
-  column.format?.style !== "rating" && valueType(column) === "number"
+  !["rating", "slider"].includes(column.format?.style ?? "") &&
+  valueType(column) === "number"
 const totalWidth = (columns: Column[]) =>
   columns.reduce((sum, column) => sum + widthOf(column), 0)
 

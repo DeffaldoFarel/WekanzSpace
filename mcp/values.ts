@@ -69,7 +69,8 @@ export function readValue(column: Column, label: string, input: Input): Value {
       // Angka biasa apa adanya; titiknya bukan pemisah ribuan.
       const isPlain = typeof plain === "string" && /^-?\d+(\.\d+)?$/.test(plain)
       const number = isPlain ? Number(plain) : plain
-      if (column.format?.style !== "rating" && typeof number === "number") {
+      const bounded = ["rating", "slider"].includes(column.format?.style ?? "")
+      if (!bounded && typeof number === "number") {
         return number
       }
       const read =
@@ -103,9 +104,13 @@ export function readValue(column: Column, label: string, input: Input): Value {
     case "multi":
     case "relation": {
       const names = Array.isArray(input) ? input : splitNames(column, input)
-      return [
+      const ids = [
         ...new Set(names.map((name) => findOption(column, label, name).id)),
       ]
+      if (column.relation?.single && ids.length > 1) {
+        throw wrong("one row at most")
+      }
+      return ids
     }
     default: {
       if (Array.isArray(input)) throw wrong("text")

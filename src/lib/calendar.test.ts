@@ -10,6 +10,7 @@ import {
   shiftMonth,
   shiftRange,
   today,
+  type DateFormat,
 } from "./calendar"
 
 test("bulan disusun dalam minggu penuh mulai hari Minggu", () => {
@@ -78,4 +79,45 @@ test("tanggal yang diketik dibaca dengan bulan di depan", () => {
   expect(readRange("Dec 24, 2026 12:00 AM")).toBe("2026-12-24T00:00")
   // Yang ditampilkan bisa dibaca lagi.
   expect(readRange(formatRange("2026-12-24T14:30"))).toBe("2026-12-24T14:30")
+})
+
+test("tanggal ditulis menurut format kolomnya", () => {
+  const day = "2026-12-05"
+  const shown = (date?: DateFormat["date"], value = day) =>
+    formatRange(value, { date }, "2026-12-03")
+  expect(shown()).toBe("Dec 5, 2026")
+  expect(shown("long")).toBe("December 5, 2026")
+  expect(shown("weekday")).toBe("Sat, Dec 5, 2026")
+  expect(shown("day")).toBe("5 Dec 2026")
+  expect(shown("dayLong")).toBe("5 December 2026")
+  expect(shown("dmy")).toBe("05/12/2026")
+  expect(shown("mdy")).toBe("12/05/2026")
+  expect(shown("ymd")).toBe("2026-12-05")
+  expect(shown("short")).toBe("Dec 5")
+  expect(shown("relative")).toBe("In 2 days")
+  expect(shown("relative", "2026-12-03")).toBe("Today")
+  expect(shown("relative", "2026-12-02")).toBe("Yesterday")
+  expect(shown("relative", "2026-11-25")).toBe("8 days ago")
+  expect(shown("relative", "2027-12-03")).toBe("Dec 3, 2027")
+})
+
+test("jam ditulis 24 jam atau disembunyikan, juga di rentang", () => {
+  const meeting = "2026-12-05T14:30/2026-12-05T16:00"
+  expect(formatRange(meeting, { date: "dmy", time: "24" })).toBe(
+    "05/12/2026, 14:30 – 16:00"
+  )
+  expect(formatRange(meeting, { time: "none" })).toBe("Dec 5, 2026")
+  expect(formatRange("2026-12-05T14:30", { date: "day" })).toBe(
+    "5 Dec 2026, 2:30 PM"
+  )
+  expect(formatRange("2026-12-05/2026-12-07", { date: "short" })).toBe(
+    "Dec 5 – Dec 7"
+  )
+})
+
+test("tanggal angka dibaca hari dulu bila kolomnya menulis begitu", () => {
+  expect(readRange("05/12/2026")).toBe("2026-05-12")
+  expect(readRange("05/12/2026", true)).toBe("2026-12-05")
+  expect(readRange("31/12/2026", true)).toBe("2026-12-31")
+  expect(readRange("12/31/2026", true)).toBe("2026-12-31")
 })

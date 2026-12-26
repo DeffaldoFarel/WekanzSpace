@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Option, Select } from "@/components/select"
-import { Switch } from "@/components/ui/switch"
 import { addDependencies, addNesting, updateDatabase } from "@/lib/databases"
 import { dependencyColumn } from "@/lib/dependencies"
 import { INTERVALS, groupColumns, groupings, nestColumns } from "@/lib/groups"
@@ -37,7 +36,8 @@ import {
   type ViewPart,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { optionColors } from "./cell-class"
+import { colorName, optionColors } from "./cell-class"
+import { Toggle } from "./menu-parts"
 import {
   FormulaDialog,
   FormulaField,
@@ -353,8 +353,6 @@ function ColumnCondition({
   )
 }
 
-const colorName = (color: string) => color[0].toUpperCase() + color.slice(1)
-
 /** Aturan yang mewarnai baris atau satu selnya. */
 export function ColorPanel({ databaseId, view, columns }: Props) {
   const { colors = [] } = view
@@ -615,25 +613,6 @@ const HEADER_HEIGHTS: [lines: number, label: string][] = [
 
 const Heading = ({ children }: { children: React.ReactNode }) => (
   <h3 className="mt-1 font-medium">{children}</h3>
-)
-
-export const Toggle = ({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) => (
-  <label className="flex h-7 cursor-pointer items-center justify-between gap-2 text-muted-foreground">
-    {label}
-    <Switch
-      aria-label={label}
-      checked={checked}
-      onCheckedChange={(on) => onChange(on)}
-    />
-  </label>
 )
 
 /** Wujud tampilannya: ukuran, garis, dan tombol yang ditampilkan. */

@@ -314,6 +314,7 @@ export class Tables {
           ...column,
           ...result,
           format: column.format ?? result.format,
+          dates: column.dates ?? result.dates,
         },
         needs,
       }

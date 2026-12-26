@@ -18,6 +18,7 @@ import { useDatabaseIds, useTables } from "@/lib/databases"
 import { nameOf, buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import {
+  LINK_TYPES,
   OPTION_COLORS,
   allFilters,
   dataColumns,
@@ -1028,7 +1029,7 @@ function OpenStep({ home, own, step, onChange }: StepProps<"open">) {
   const tables = useTables()
   const links =
     "table" in home
-      ? tables.columns(home.table).filter((c) => c.type === "url")
+      ? tables.columns(home.table).filter((c) => LINK_TYPES.includes(c.type))
       : []
   const FORMULA = "formula"
   const isFormula = step.formula !== undefined

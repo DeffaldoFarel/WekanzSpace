@@ -2,8 +2,9 @@ import { useRef, useState } from "react"
 import {
   CheckIcon,
   ExternalLinkIcon,
+  MailIcon,
+  PhoneIcon,
   PlusIcon,
-  StarIcon,
   XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -11,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Command,
+  CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
@@ -20,13 +22,24 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { maxRating, readNumber } from "@/lib/number-format"
+import { Switch } from "@/components/ui/switch"
+import { useToday } from "@/lib/clock"
 import {
+  filledPart,
+  formatNumber,
+  maxRating,
+  readNumber,
+  sliderRange,
+} from "@/lib/number-format"
+import {
+  LINK_TYPES,
+  STATUS_GROUPS,
+  cellLink,
   createOption,
   editText,
   formatValue,
+  groupOf,
   isComputed,
-  linkTarget,
   numberName,
   selectedOptions,
   type Column,
@@ -39,12 +52,15 @@ import { DateCell } from "./date-cell"
 import { FileCell } from "./file-cell"
 import { OptionTag } from "./option-tag"
 import {
+  barColors,
   boxLines,
   cellClass,
   readOnlyClass,
   tagLines,
   textLines,
 } from "./cell-class"
+import { groupNames } from "./column-types"
+import { ratingIcons } from "./rating-icons"
 import { RelationCell } from "./relation-cell"
 import { useTableLock } from "./table-lock"
 
@@ -62,14 +78,15 @@ export type CellProps = {
 }
 
 export function Cell(props: CellProps) {
-  const { column, value, rowName, lines = 1, onChange } = props
+  const { column, value, rowName, onChange } = props
   const locked = useTableLock().rows
   if (isComputed(column)) return <ComputedCell {...props} />
   if (column.type === "relation") return <RelationCell {...props} />
   if (column.type === "checkbox") {
+    const Box = column.appearance === "toggle" ? Switch : Checkbox
     return (
       <div className="flex h-9 items-center px-2">
-        <Checkbox
+        <Box
           data-cell
           aria-label={`${column.name}, ${rowName}`}
           checked={value === true}
@@ -83,24 +100,40 @@ export function Cell(props: CellProps) {
     return locked ? <TagsCell {...props} /> : <SelectCell {...props} />
   }
   if (column.type === "date" && !locked) {
-    return (
-      <DateCell
-        name={`${column.name}, ${rowName}`}
-        text={formatValue(column, value)}
-        value={value}
-        className={cn(cellClass, boxLines(lines))}
-        textClass={textLines(lines)}
-        onChange={onChange}
-      />
-    )
+    const Field = column.dates?.date === "relative" ? DailyCell : ColumnDateCell
+    return <Field {...props} />
   }
-  if (column.format?.style === "rating" && column.type === "number") {
-    return <RatingCell {...props} />
+  if (column.type === "number") {
+    if (column.format?.style === "rating") return <RatingCell {...props} />
+    if (column.format?.style === "slider") return <SliderCell {...props} />
   }
-  if (column.type === "url") return <LinkCell {...props} />
+  if (LINK_TYPES.includes(column.type)) return <LinkCell {...props} />
   if (column.type === "file") return <FileCell {...props} />
   return <InputCell {...props} />
 }
+
+/** "Today" ikut berganti saat harinya berganti. */
+function DailyCell(props: CellProps) {
+  useToday()
+  return <ColumnDateCell {...props} />
+}
+
+const ColumnDateCell = ({
+  column,
+  value,
+  rowName,
+  lines = 1,
+  onChange,
+}: CellProps) => (
+  <DateCell
+    name={`${column.name}, ${rowName}`}
+    text={formatValue(column, value)}
+    value={value}
+    className={cn(cellClass, boxLines(lines))}
+    textClass={textLines(lines)}
+    onChange={onChange}
+  />
+)
 
 /** Pilihan di tabel yang dikunci: hanya untuk dibaca. */
 const TagsCell = ({ column, value, rowName, lines = 1 }: CellProps) => (
@@ -116,6 +149,11 @@ const TagsCell = ({ column, value, rowName, lines = 1 }: CellProps) => (
     ))}
   </div>
 )
+
+/** Papan ketik layar sentuh yang cocok untuk jenisnya. */
+export const inputModes: Partial<
+  Record<Column["type"], React.ComponentProps<"input">["inputMode"]>
+> = { url: "url", email: "email", phone: "tel" }
 
 export function InputCell({
   column,
@@ -161,11 +199,19 @@ export function InputCell({
           locked && "cursor-default",
           column.type === "title" && "font-medium",
           column.type === "number" && "gap-2 tabular-nums",
-          column.type === "url" && "underline underline-offset-2"
+          LINK_TYPES.includes(column.type) && "underline underline-offset-2"
         )}
       >
         <ProgressBar format={column.format} value={value} />
-        <span className={textLines(lines)}>{text}</span>
+        <span
+          className={cn(
+            textLines(lines),
+            (column.appearance === "icon" || column.format?.hideNumber) &&
+              "sr-only"
+          )}
+        >
+          {text}
+        </span>
       </button>
     )
   }
@@ -201,9 +247,7 @@ export function InputCell({
             column.format?.style === "duration"
             ? undefined
             : "decimal"
-          : column.type === "url"
-            ? "url"
-            : undefined
+          : inputModes[column.type]
       }
       aria-label={`${column.name}, ${rowName}`}
       maxLength={column.type === "title" ? 500 : 5000}
@@ -229,9 +273,71 @@ export function InputCell({
   )
 }
 
+/** Digeser langsung di selnya, atau diketik angkanya. */
+function SliderCell(props: CellProps) {
+  const { column, value, rowName, onChange } = props
+  const format = column.format!
+  const { min, max, step } = sliderRange(format)
+  const locked = useTableLock().rows
+  /** Selama digeser; baru disimpan setelah dilepas. */
+  const [dragged, setDragged] = useState<number | null>(null)
+  const shown = dragged ?? (typeof value === "number" ? value : null)
+  const save = () => {
+    if (dragged !== null && dragged !== value) onChange(dragged)
+    setDragged(null)
+  }
+  return (
+    <div className="flex h-full items-center gap-1 pl-2">
+      <input
+        type="range"
+        className={cn(
+          "control-range min-w-0 flex-1",
+          format.color && barColors[format.color],
+          shown === null && "opacity-50"
+        )}
+        style={
+          {
+            "--filled": `${shown === null ? 0 : filledPart(shown, format)}%`,
+          } as React.CSSProperties
+        }
+        tabIndex={-1}
+        aria-label={`Slide ${column.name}, ${rowName}`}
+        data-tip={
+          format.hideNumber && shown !== null
+            ? formatNumber(shown, format)
+            : undefined
+        }
+        disabled={locked}
+        min={min}
+        max={max}
+        step={step}
+        value={shown ?? min}
+        onChange={(event) => setDragged(Number(event.target.value))}
+        onPointerUp={save}
+        onKeyUp={save}
+        onBlur={save}
+      />
+      <div
+        className={cn(
+          "shrink-0 [&>*]:justify-end [&>*]:text-right",
+          format.hideNumber ? "w-7" : "w-14"
+        )}
+      >
+        <InputCell {...props} value={shown} />
+      </div>
+    </div>
+  )
+}
+
 /** Bintang: klik atau ketik angkanya. Bintang yang sama mengosongkannya. */
 function RatingCell({ column, value, rowName, onChange }: CellProps) {
   const max = maxRating(column.format!)
+  const {
+    icon: Icon,
+    on,
+    hover,
+    line,
+  } = ratingIcons[column.format!.icon ?? "star"]
   const stars = typeof value === "number" ? value : 0
   const locked = useTableLock().rows
   const rate = (next: number) => {
@@ -263,13 +369,14 @@ function RatingCell({ column, value, rowName, onChange }: CellProps) {
           onClick={() => rate(index + 1)}
           className={cn(
             "px-px py-1 outline-none",
-            index < stars
-              ? "text-amber-500"
-              : "text-muted-foreground/40 hover:text-amber-500/70"
+            index < stars ? on : cn("text-muted-foreground/40", hover)
           )}
         >
-          <StarIcon
-            className={cn("size-3.5", index < stars && "fill-current")}
+          <Icon
+            className={cn(
+              "size-3.5",
+              index < stars && (line ? "fill-current/25" : "fill-current")
+            )}
           />
         </button>
       ))}
@@ -277,9 +384,20 @@ function RatingCell({ column, value, rowName, onChange }: CellProps) {
   )
 }
 
+const opens = {
+  url: { icon: ExternalLinkIcon, tip: "Open link" },
+  email: { icon: MailIcon, tip: "Write to" },
+  phone: { icon: PhoneIcon, tip: "Call" },
+}
 /** Klik mengubah isinya, tombol di kanannya membuka tautannya. */
 function LinkCell(props: CellProps) {
-  const url = props.value === null ? undefined : linkTarget(String(props.value))
+  const { type, appearance } = props.column
+  const url =
+    props.value === null
+      ? undefined
+      : cellLink(props.column, String(props.value))
+  const { icon: Icon, tip } = opens[type as keyof typeof opens]
+  const iconOnly = appearance === "icon"
   return (
     <div className="group/link relative h-full">
       <InputCell {...props} />
@@ -288,14 +406,18 @@ function LinkCell(props: CellProps) {
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Open link ${props.value}`}
-          data-tip="Open link"
+          aria-label={`${tip} ${props.value}`}
+          data-tip={iconOnly ? String(props.value) : tip}
           className={cn(
             buttonVariants({ variant: "outline", size: "icon-xs" }),
-            "absolute top-1.5 right-1 bg-background opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 dark:bg-background pointer-coarse:opacity-100"
+            "absolute top-1.5 bg-background dark:bg-background",
+            iconOnly
+              ? // Selama isinya diketik, kotaknya yang terlihat.
+                "left-2 group-has-[input]/link:hidden"
+              : "right-1 opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 pointer-coarse:opacity-100"
           )}
         >
-          <ExternalLinkIcon />
+          <Icon />
         </a>
       )}
     </div>
@@ -334,6 +456,17 @@ function SelectCell({
     setOpen(false)
     if (id !== value) onChange(id)
   }
+  const item = (option: SelectOption) => (
+    <CommandItem
+      key={option.id}
+      value={option.id}
+      keywords={[option.name]}
+      onSelect={() => choose(option.id)}
+    >
+      <OptionTag option={option} />
+      {selected.includes(option) && <CheckIcon className="ml-auto" />}
+    </CommandItem>
+  )
 
   return (
     <Popover
@@ -376,17 +509,13 @@ function SelectCell({
             onValueChange={setSearch}
           />
           <CommandList className="p-1">
-            {options.map((option) => (
-              <CommandItem
-                key={option.id}
-                value={option.id}
-                keywords={[option.name]}
-                onSelect={() => choose(option.id)}
-              >
-                <OptionTag option={option} />
-                {selected.includes(option) && <CheckIcon className="ml-auto" />}
-              </CommandItem>
-            ))}
+            {column.status
+              ? STATUS_GROUPS.map((group) => (
+                  <CommandGroup key={group} heading={groupNames[group]}>
+                    {options.filter((o) => groupOf(o) === group).map(item)}
+                  </CommandGroup>
+                ))
+              : options.map(item)}
             {name && !exists && !lock.setup && (
               <CommandItem
                 forceMount

@@ -343,6 +343,146 @@ test("mengubah susunan tabel, lalu mengurungkannya", async ({ page }) => {
   expect(await ask("list_pages")).not.toContain("Lain")
 })
 
+test("cara kolom ditampilkan, status, dan relasi satu baris", async ({
+  page,
+}) => {
+  const key = await makeKey(await register(page), "write")
+  const { ask, refused } = await agent(key)
+  await ask("create_table", {
+    title: "Clients",
+    columns: [{ name: "City", type: "text" }],
+  })
+  await ask("add_rows", {
+    table: "Clients",
+    rows: [{ Name: "Andi" }, { Name: "Bela" }],
+  })
+  await ask("create_table", {
+    title: "Jobs",
+    columns: [
+      { name: "Due", type: "date", display: { date: "dmy", time: "24" } },
+      {
+        name: "Price",
+        ...money,
+        display: { symbol: "after", decimals: 2 },
+      },
+      {
+        name: "Chapters",
+        type: "number",
+        format: "progress",
+        max: 12,
+        display: { look: "ring", color: "green" },
+      },
+      { name: "Mood", type: "number", format: "slider", min: 1, max: 5 },
+      {
+        name: "Score",
+        type: "number",
+        format: "rating",
+        max: 7,
+        display: { icon: "heart" },
+      },
+      {
+        name: "Stage",
+        type: "status",
+        options: [
+          { name: "Dropped", group: "done" },
+          { name: "New", group: "todo" },
+          { name: "Working", group: "progress" },
+        ],
+      },
+      {
+        name: "Tags",
+        type: "multi",
+        options: ["Zebra", "Apple"],
+        sort_options: "asc",
+      },
+      { name: "Mail", type: "email" },
+      { name: "Phone", type: "phone" },
+      { name: "Active", type: "checkbox", display: { checkbox: "toggle" } },
+      {
+        name: "Client",
+        type: "relation",
+        relation: { table: "Clients" },
+        one_row: true,
+      },
+    ],
+  })
+  const table = await ask("read_table", { table: "Jobs" })
+  for (const line of [
+    "[Due]: date; dates shown as dmy, time 24",
+    "in IDR; 2 decimals; symbol after",
+    "shown as progress; max 12; ring; green",
+    "shown as slider; min 1; max 5",
+    "shown as rating; max 7; icon heart",
+    "status, one of New (todo) | Working (progress) | Dropped (done)",
+    "one or more of Apple | Zebra; options sorted asc",
+    "[Mail]: email",
+    "[Active]: checkbox; display toggle",
+    "rows of “Clients”",
+    "at most one row",
+  ]) {
+    expect(table).toContain(line)
+  }
+
+  const row = {
+    Name: "Site",
+    Due: "2026-12-05 14:30",
+    Price: 2500,
+    Chapters: 3,
+    Mood: 9,
+    Stage: "Working",
+    Mail: "budi@contoh.com",
+    Client: "Andi",
+  }
+  expect(
+    await refused("add_rows", {
+      table: "Jobs",
+      rows: [{ ...row, Client: ["Andi", "Bela"] }],
+    })
+  ).toContain("one row at most")
+  await ask("add_rows", { table: "Jobs", rows: [row] })
+  await openPage(page, "Jobs")
+  await expect(cell(page, "Due", "Site")).toHaveText("05/12/2026, 14:30")
+  await expect(cell(page, "Price", "Site")).toHaveText(/^2,500.00\sRp$/)
+  await expect(cell(page, "Chapters", "Site")).toHaveText("3/12")
+  await expect(cell(page, "Mood", "Site")).toHaveText("5")
+
+  // Yang tidak disebut tetap seperti sebelumnya.
+  await ask("update_table", {
+    table: "Jobs",
+    change: [
+      { column: "Price", display: { thousands_separator: false } },
+      { column: "Client", relation: { table: "Clients", reverse: "Jobs" } },
+      { column: "Tags", add_options: ["Mango"] },
+      { column: "Stage", type: "select" },
+    ],
+  })
+  const changed = await ask("read_table", { table: "Jobs" })
+  expect(changed).toContain(
+    "in IDR; 2 decimals; no thousands separator; symbol after"
+  )
+  expect(changed).toContain("Apple | Mango | Zebra")
+  expect(changed).toContain("[Stage]: one of New | Working | Dropped")
+  expect(await ask("read_table", { table: "Clients" })).toContain("[Jobs]")
+
+  for (const [change, reason] of [
+    [
+      { column: "Price", display: { icon: "heart" } },
+      "goes with format: rating",
+    ],
+    [{ column: "Mail", display: { date: "dmy" } }, "are for dates"],
+    [
+      { column: "Due", display: { checkbox: "toggle" } },
+      "is for checkbox columns",
+    ],
+    [{ column: "Score", max: 11 }, "1 to 10 icons"],
+    [{ column: "Mood", min: 8 }, "above its min"],
+  ] as const) {
+    expect(
+      await refused("update_table", { table: "Jobs", change: [change] })
+    ).toContain(reason)
+  }
+})
+
 test("yang salah ditolak sebelum ada yang tersimpan", async ({ page }) => {
   const email = await register(page)
   const { ask, refused } = await agent(await makeKey(email, "write"))

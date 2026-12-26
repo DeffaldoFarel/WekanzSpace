@@ -87,7 +87,9 @@ Sudah ada: kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang; m
 
 Tabel langsung jadi saat dipilih dari menu "/", namanya diketik di judulnya, dan barisnya terbuka di panel samping. Sel bisa dipindahi dengan panah, banyak baris bisa diubah atau dihapus sekaligus, dan kolom bisa disembunyikan, dibekukan, diduplikat, atau disisipkan.
 
-Angka bisa ditulis sebagai mata uang, persen, kemajuan, bintang, atau durasi, dan baris baru bisa mulai dengan nilai bawaan. Baris bisa dikelompokkan sampai dua tingkat dengan subtotal, diwarnai otomatis, disaring bertingkat, dan disusun sebagai sub-baris. Tinggi baris bisa diatur.
+Tiap jenis kolom punya pengaturannya sendiri: format tanggal dan jam, desimal dan letak lambang uang, warna dan urutan pilihan, status bertahap, serta relasi yang dibatasi satu baris. Ada juga kolom email dan telepon.
+
+Angka bisa ditulis sebagai mata uang, persen, kemajuan, penggeser, peringkat, atau durasi, dan baris baru bisa mulai dengan nilai bawaan. Baris bisa dikelompokkan sampai dua tingkat dengan subtotal, diwarnai otomatis, disaring bertingkat, dan disusun sebagai sub-baris. Tinggi baris bisa diatur.
 
 Blok sel bisa dipilih, disalin ke dan dari Excel, ditarik untuk mengisi, dan diurungkan. Ada kolom gambar dan file, kolom waktu dibuat, waktu diubah, dan nomor otomatis, serta tampilan formulir untuk mengisi tabel sendiri.
 

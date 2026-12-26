@@ -1,9 +1,11 @@
 import { expect, test } from "vitest"
 import {
   editNumber,
+  filledPart,
   formatNumber,
   plainNumber,
   readNumber,
+  sliderRange,
   type NumberFormat,
 } from "./number-format"
 
@@ -85,4 +87,59 @@ test("yang disalin dan yang diketik ulang terbaca sama", () => {
       expect(readNumber(editNumber(value, format), format)).toBe(value)
     }
   }
+})
+
+test("desimal, pemisah ribuan, dan letak lambang uangnya", () => {
+  expect(shown(1234.5, { style: "plain", decimals: 2 })).toBe("1,234.50")
+  expect(shown(2026, { style: "plain", ungrouped: true })).toBe("2026")
+  expect(shown(1234.5, { ...rupiah, decimals: 0 })).toBe("Rp 1,235")
+  expect(shown(15000, { ...rupiah, symbol: "after" })).toBe("15,000 Rp")
+  expect(shown(-2500, { ...rupiah, symbol: "after" })).toBe("-2,500 Rp")
+  expect(shown(15000, { ...rupiah, symbol: "code" })).toBe("IDR 15,000")
+  expect(shown(12.5, { ...percent, decimals: 0 })).toBe("13%")
+  for (const symbol of ["after", "code"] as const) {
+    const format = { ...rupiah, symbol }
+    expect(readNumber(formatNumber(-2500, format), format)).toBe(-2500)
+  }
+})
+
+test("kemajuan dari angka penuhnya sendiri", () => {
+  const books: NumberFormat = { style: "progress", max: 12 }
+  expect(shown(3, books)).toBe("3/12")
+  expect(filledPart(3, books)).toBe(25)
+  expect(filledPart(30, books)).toBe(100)
+  expect(filledPart(40, { style: "progress" })).toBe(40)
+  expect(readNumber("3", books)).toBe(3)
+  expect(readNumber("3/12", books)).toBe(3)
+  expect(readNumber("50%", books)).toBe(6)
+  expect(plainNumber(3, books)).toBe("3")
+})
+
+test("penggeser berhenti di kedua ujungnya", () => {
+  const slider: NumberFormat = { style: "slider", min: 10, max: 20 }
+  expect(readNumber("15", slider)).toBe(15)
+  expect(readNumber("99", slider)).toBe(20)
+  expect(readNumber("1", slider)).toBe(10)
+  expect(readNumber("banyak", slider)).toBeUndefined()
+  expect(filledPart(15, slider)).toBe(50)
+  // Ujung yang terbalik tidak membuat penggesernya rusak.
+  expect(sliderRange({ style: "slider", min: 5, max: 1, step: 0 })).toEqual({
+    min: 5,
+    max: 6,
+    step: 1,
+  })
+})
+
+test("ikon peringkat dan penulisan durasi", () => {
+  expect(shown(2, { style: "rating", max: 3, icon: "heart" })).toBe("♥♥♡")
+  expect(shown(2, { style: "rating", max: 7, icon: "fire" })).toBe("2/7")
+  expect(readNumber("♥♥♡", { ...rating, icon: "heart" })).toBe(2)
+  expect(readNumber("2/7", { style: "rating", max: 7 })).toBe(2)
+  const long = 26 * 60 + 30.5
+  expect(shown(long, { ...duration, units: "clock" })).toBe("26:30:30")
+  expect(shown(long, { ...duration, units: "days" })).toBe("1d 2h 30m 30s")
+  expect(shown(1590, { ...duration, units: "hours" })).toBe("26.5h")
+  expect(shown(long, { ...duration, round: "minute" })).toBe("26h 31m")
+  expect(shown(long, { ...duration, round: "hour" })).toBe("27h")
+  expect(shown(5, { ...duration, round: "hour" })).toBe("0h")
 })

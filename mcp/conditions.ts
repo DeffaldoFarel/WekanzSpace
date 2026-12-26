@@ -1,5 +1,6 @@
 import { parseRange } from "../src/lib/calendar"
 import {
+  LINK_TYPES,
   formulaFilter,
   isFilterGroup,
   newId,
@@ -147,7 +148,7 @@ function simple(list: Token[], columns: Column[]): Filter | undefined {
     list.length === 6
   ) {
     const type = valueType(searched)
-    const isText = type === "text" || type === "title" || type === "url"
+    const isText = ["text", "title", ...LINK_TYPES].includes(type)
     return isText ? make(searched, "contains", list[4].text) : undefined
   }
 
@@ -179,6 +180,8 @@ function simple(list: Token[], columns: Column[]): Filter | undefined {
     case "text":
     case "title":
     case "url":
+    case "email":
+    case "phone":
       return typeof value === "string"
         ? make(column, operator, value)
         : undefined

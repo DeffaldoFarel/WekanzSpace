@@ -1,5 +1,11 @@
 import { fileName, isFileUrl } from "./file-ref"
-import { dayOf, formatRange, parseRange, readRange } from "./calendar"
+import {
+  dayOf,
+  formatRange,
+  parseRange,
+  readRange,
+  type DateFormat,
+} from "./calendar"
 import {
   editNumber,
   formatNumber,
@@ -18,6 +24,8 @@ export type ColumnType =
   | "date"
   | "checkbox"
   | "url"
+  | "email"
+  | "phone"
   | "file"
   | "relation"
   | "rollup"
@@ -38,24 +46,51 @@ export const OPTION_COLORS = [
   "pink",
 ] as const
 export type OptionColor = (typeof OPTION_COLORS)[number]
-export type SelectOption = { id: string; name: string; color: OptionColor }
+/** Tahap sebuah status, berurutan. */
+export const STATUS_GROUPS = ["todo", "progress", "done"] as const
+export type StatusGroup = (typeof STATUS_GROUPS)[number]
+export type SelectOption = {
+  id: string
+  name: string
+  color: OptionColor
+  /** Hanya berarti di kolom status; kosong berarti "todo". */
+  group?: StatusGroup
+}
+export const groupOf = ({ group = "todo" }: SelectOption) => group
 
 export type OnPage = "always" | "filled" | "hidden"
+export type Appearance = "toggle" | "site" | "icon" | "medium" | "large"
 export type Column = {
   id: string
   name: string
   type: ColumnType
   width?: number
   options?: SelectOption[]
+  /** Pilihannya terbagi ke dalam tahap; hanya untuk "select". */
+  status?: boolean
+  /** Pilihannya selalu urut abjad; kosong berarti diurutkan sendiri. */
+  sorted?: "asc" | "desc"
   /** Untuk angka, juga yang berasal dari rumus atau ringkasan. */
   format?: NumberFormat
+  /** Untuk tanggal, juga yang berasal dari rumus atau ringkasan. */
+  dates?: DateFormat
+  /**
+   * Wujud selnya: kotak centang sebagai sakelar, tautan sebagai nama situs
+   * atau ikon saja, dan gambar yang lebih besar.
+   */
+  appearance?: Appearance
   /** Isi awal baris baru. */
   initial?: Content
   /**
    * Baris di tabel `table`. Dengan `column`, kolom ini sisi baliknya: isinya
    * dibaca dari kolom relasi itu di sana, dan tidak disimpan dua kali.
    */
-  relation?: { table: string; column?: string }
+  relation?: {
+    table: string
+    column?: string
+    /** Paling banyak satu baris. */
+    single?: boolean
+  }
   /** Hitungan atas kolom `column` milik baris yang terhubung. */
   rollup?: { relation: string; column: string; calculation: Calculation }
   /** Kolom lain ditulis sebagai {ID}, supaya bisa berganti nama. */
@@ -550,14 +585,15 @@ export function uniqueName(base: string, used: { name: string }[]): string {
   return name
 }
 
-const statusColumn = (): Column => ({
+export const statusColumn = (): Column => ({
   id: newId(),
   name: "Status",
   type: "select",
+  status: true,
   options: [
-    { id: newId(), name: "Not started", color: "gray" },
-    { id: newId(), name: "In progress", color: "blue" },
-    { id: newId(), name: "Done", color: "green" },
+    { id: newId(), name: "Not started", color: "gray", group: "todo" },
+    { id: newId(), name: "In progress", color: "blue", group: "progress" },
+    { id: newId(), name: "Done", color: "green", group: "done" },
   ],
 })
 const dateColumn = (): Column => ({
@@ -718,16 +754,27 @@ const optionNames = (column: Column, value: Value) =>
 const serialText = ({ prefix }: Column, value: number) =>
   prefix ? `${prefix}-${value}` : String(value)
 
+/** "https://www.example.com/page" menjadi "example.com". */
+function siteName(text: string): string {
+  const url = linkTarget(text)
+  return url?.startsWith("http")
+    ? new URL(url).hostname.replace(/^www\./, "")
+    : text
+}
+
 /** Isi sel seperti yang tampil di layar. */
 export function formatValue(column: Column, value: Value): string {
   if (value === null) return ""
   const type = valueType(column)
   if (column.type === "serial") return serialText(column, value as number)
   if (type === "number") return formatNumber(value as number, column.format)
-  if (type === "date") return formatRange(String(value))
+  if (type === "date") return formatRange(String(value), column.dates)
   if (isChoice(type)) return optionNames(column, value)
   if (type === "checkbox") return value ? "Yes" : "No"
   if (type === "file") return (value as string[]).map(fileName).join(", ")
+  if (type === "url" && column.appearance === "site") {
+    return siteName(String(value))
+  }
   return String(value)
 }
 
@@ -742,11 +789,28 @@ export function plainValue(column: Column, value: Value): string {
   if (isChoice(type)) return optionNames(column, value)
   if (column.type === "serial") return serialText(column, value as number)
   if (type === "number") return plainNumber(value as number, column.format)
+  if (type === "url") return String(value)
   return formatValue(column, value)
+}
+
+const EMAIL = /^[^\s@/:?]+@[^\s@/:?]+\.[^\s@/:?]+$/
+/** Kolom teks yang isinya bisa dibuka. */
+export const LINK_TYPES: ColumnType[] = ["url", "email", "phone"]
+
+/** Yang dibuka dari isi sebuah sel: situs, surat, atau panggilan. */
+export function cellLink(
+  { type }: Pick<Column, "type">,
+  text: string
+): string | undefined {
+  if (type === "email") return EMAIL.test(text) ? `mailto:${text}` : undefined
+  if (type !== "phone") return linkTarget(text)
+  const number = text.replace(/[\s().-]/g, "")
+  return /^\+?\d{3,}$/.test(number) ? `tel:${number}` : undefined
 }
 
 /** Alamat yang aman dibuka, atau undefined bila bukan tautan. */
 export function linkTarget(text: string): string | undefined {
+  if (EMAIL.test(text)) return `mailto:${text}`
   const url = /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`
   if (!/^(https?:\/\/|mailto:|tel:)/i.test(url)) return undefined
   return URL.canParse(url) ? url : undefined
@@ -773,6 +837,8 @@ const OPERATORS: Partial<Record<ColumnType, [Operator, string][]>> = {
   title: textOperators,
   text: textOperators,
   url: textOperators,
+  email: textOperators,
+  phone: textOperators,
   number: [
     ["is", "="],
     ["gt", ">"],
@@ -1379,12 +1445,84 @@ export const changeColumn =
     ),
   })
 
+/** Urut menurut tahapnya, lalu menurut abjad bila kolomnya diatur begitu. */
+export function arrangeOptions(
+  { status, sorted }: Pick<Column, "status" | "sorted">,
+  options: SelectOption[]
+): SelectOption[] {
+  if (!status && !sorted) return options
+  const direction = sorted === "desc" ? -1 : 1
+  const stage = (o: SelectOption) => STATUS_GROUPS.indexOf(groupOf(o))
+  return [...options].sort(
+    (a, b) =>
+      (status ? stage(a) - stage(b) : 0) ||
+      (sorted
+        ? direction *
+          a.name.localeCompare(b.name, "en", {
+            numeric: true,
+            sensitivity: "base",
+          })
+        : 0)
+  )
+}
+
 export const addOption = (id: string, option: SelectOption) =>
-  changeColumn(id, ({ options = [] }) => ({
+  changeColumn(id, ({ options = [], ...column }) => ({
     options: options.some((o) => o.id === option.id)
       ? options
-      : [...options, option],
+      : arrangeOptions(column, [...options, option]),
   }))
+
+/** Rapikan lagi setelah namanya selesai diketik. */
+export const settleOptions = (id: string) =>
+  changeColumn(id, ({ options = [], ...column }) => ({
+    options: arrangeOptions(column, options),
+  }))
+
+/** Urutkan menurut abjad, atau kosong untuk menyusunnya sendiri. */
+export const sortOptions = (id: string, sorted: Column["sorted"]) =>
+  changeColumn(id, ({ options = [], status }) => ({
+    sorted,
+    options: arrangeOptions({ status, sorted }, options),
+  }))
+
+/** Letakkan sebuah pilihan sebelum `before`, atau di akhir tahapnya. */
+export const placeOption = (
+  id: string,
+  optionId: string,
+  before: string | null,
+  group?: StatusGroup
+) =>
+  changeColumn(id, ({ options = [], status }) => {
+    const moved = options.find((o) => o.id === optionId)
+    if (!moved || before === optionId) return {}
+    const others = options.filter((o) => o.id !== optionId)
+    const at = others.findIndex((o) => o.id === before)
+    others.splice(at < 0 ? others.length : at, 0, {
+      ...moved,
+      ...(group && { group }),
+    })
+    // Yang disusun sendiri tidak lagi urut abjad.
+    return { sorted: undefined, options: arrangeOptions({ status }, others) }
+  })
+
+/** Bagi pilihannya ke dalam tahap, atau jadikan pilihan biasa lagi. */
+export const setStatus = (id: string, status: boolean) =>
+  changeColumn(id, (column) => statusOf(column, status))
+
+export function statusOf(
+  { options = [], sorted }: Column,
+  status: boolean
+): Partial<Column> {
+  if (!status) return { status: undefined }
+  // Tanpa keterangan lain, yang pertama belum mulai dan yang terakhir selesai.
+  const usual = (index: number): StatusGroup =>
+    index === 0 ? "todo" : index === options.length - 1 ? "done" : "progress"
+  const grouped = options.some((o) => o.group)
+    ? options
+    : options.map((option, index) => ({ ...option, group: usual(index) }))
+  return { status, options: arrangeOptions({ status, sorted }, grouped) }
+}
 
 export const changeOption = (
   id: string,
@@ -1905,7 +2043,9 @@ export function textReader(
     type,
     options: existing = [],
     format,
-  }: Pick<Column, "type" | "options" | "format">,
+    dates,
+    relation,
+  }: Pick<Column, "type" | "options" | "format" | "dates" | "relation">,
   known = false
 ) {
   const options = [...existing]
@@ -1938,7 +2078,7 @@ export function textReader(
       case "number":
         return { value: readNumber(text, format) ?? null }
       case "date":
-        return { value: readRange(text) }
+        return { value: readRange(text, dates?.date === "dmy") }
       case "checkbox":
         if (/^(ya|yes|true|1|x|✓|✅)$/i.test(text)) return { value: true }
         return { value: /^(tidak|no|false|0)$/i.test(text) ? false : null }
@@ -1952,10 +2092,11 @@ export function textReader(
           ? [text]
           : text.split(",").flatMap((name) => name.trim() || [])
         const ids = names.map(optionFor)
-        const found = [...new Set(ids.filter((id) => id !== null))]
+        const all = [...new Set(ids.filter((id) => id !== null))]
+        const found = relation?.single ? all.slice(0, 1) : all
         return {
           value: found.length > 0 ? found : null,
-          partial: ids.includes(null),
+          partial: ids.includes(null) || found.length < all.length,
         }
       }
       default:
@@ -1999,8 +2140,12 @@ export function convertColumn(
     if (result.value !== null) values[row] = result.value
   }
   const next: Column = { ...column, id: newId(), type }
-  // Keduanya hanya berarti untuk jenis yang lama.
+  // Semuanya hanya berarti untuk jenis yang lama.
   delete next.format
+  delete next.dates
+  delete next.appearance
+  delete next.reminder
+  delete next.status
   delete next.initial
   if (options.length > 0) next.options = options
   return { column: next, values, lost }

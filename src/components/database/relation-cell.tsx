@@ -65,9 +65,11 @@ export function RelationCell({
       !ids.includes(option.id) &&
       option.name.toLocaleLowerCase("en").includes(query)
   )
+  const { single } = column.relation!
   const link = (id: string) => {
-    onChange([...ids, id])
+    onChange(single ? [id] : [...ids, id])
     setSearch("")
+    if (single) setOpen(false)
   }
   const create = async () => {
     setCreating(true)

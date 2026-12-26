@@ -37,6 +37,11 @@ import {
   columnOrder,
   orderedColumns,
   changeColumn,
+  cellLink,
+  placeOption,
+  setStatus,
+  sortOptions,
+  textReader,
   placeInRows,
   rowColumns,
   type Column,
@@ -45,11 +50,13 @@ import {
   type Operator,
   type Row,
   type Sort,
+  type StatusGroup,
   type Value,
   type Values,
   type View,
 } from "./table"
 import { parseNumber } from "./number-format"
+import { calculationsFor, footerText } from "./summary"
 
 const columns: Column[] = [
   { id: "title", name: "Name", type: "title" },
@@ -718,6 +725,124 @@ describe("formulir", () => {
     expect(removeColumn("harga")(config).views[0].form).toEqual({
       description: "Isi",
       required: ["title"],
+    })
+  })
+})
+
+describe("pengaturan tiap jenis kolom", () => {
+  const tags: Column = {
+    id: "tag",
+    name: "Tag",
+    type: "select",
+    options: ["Beta", "alfa", "Citra"].map((name) => ({
+      id: name[0],
+      name,
+      color: "gray",
+    })),
+  }
+  const after = (...changes: ReturnType<typeof addOption>[]) =>
+    changes.reduce((config, change) => change(config), {
+      columns: [tags],
+      views: [],
+    } as DatabaseConfig).columns[0]
+  const names = ({ options }: Column) => options!.map((o) => o.name).join(" ")
+  const added = (name: string, group?: StatusGroup) =>
+    addOption("tag", { id: name, name, color: "red", ...(group && { group }) })
+
+  test("pilihan diurutkan menurut abjad, juga yang baru", () => {
+    const sorted = after(sortOptions("tag", "asc"), added("Bima"))
+    expect(names(sorted)).toBe("alfa Beta Bima Citra")
+    expect(names(after(sortOptions("tag", "desc")))).toBe("Citra Beta alfa")
+    // Menyusunnya sendiri melepas urutan abjadnya.
+    const placed = after(
+      sortOptions("tag", "asc"),
+      placeOption("tag", "C", "a")
+    )
+    expect(names(placed)).toBe("Citra alfa Beta")
+    expect(placed.sorted).toBeUndefined()
+    expect(names(after(placeOption("tag", "B", null)))).toBe("alfa Citra Beta")
+    expect(names(after(placeOption("tag", "B", "B")))).toBe("Beta alfa Citra")
+  })
+
+  test("status membagi pilihannya ke dalam tahap", () => {
+    const status = after(setStatus("tag", true))
+    expect(status.options!.map((o) => o.group)).toEqual([
+      "todo",
+      "progress",
+      "done",
+    ])
+    // Yang baru masuk ke tahap pertama, bukan setelah yang selesai.
+    expect(names(after(setStatus("tag", true), added("Dian")))).toBe(
+      "Beta Dian alfa Citra"
+    )
+    const moved = after(
+      setStatus("tag", true),
+      placeOption("tag", "B", null, "done")
+    )
+    expect(names(moved)).toBe("alfa Citra Beta")
+    expect(after(setStatus("tag", true), setStatus("tag", false)).status).toBe(
+      undefined
+    )
+  })
+
+  test("tahap yang selesai dihitung persennya", () => {
+    const status = after(setStatus("tag", true), added("Batal", "done"))
+    const values = ["C", "Batal", "a", null]
+    expect(calculationsFor(status)[0]).toEqual([
+      "percentDone",
+      "Percent complete",
+    ])
+    expect(footerText("percentDone", status, values)?.text).toBe("50%")
+  })
+
+  test("yang terawal memakai format tanggal kolomnya", () => {
+    const due: Column = {
+      id: "d",
+      name: "Due",
+      type: "date",
+      dates: { date: "dmy" },
+    }
+    const days = ["2026-12-31", "2026-12-05"]
+    expect(footerText("earliest", due, days)?.text).toBe("05/12/2026")
+    // Yang diekspor tetap bisa dibaca program lain.
+    expect(plainValue(due, days[0])).toBe("2026-12-31")
+    const text = convertColumn(due, "text", { a: { d: days[0] } })
+    expect(text.values).toEqual({ a: "2026-12-31" })
+    expect(text.column.dates).toBeUndefined()
+  })
+
+  test("tautan, email, dan telepon dibuka dengan cara masing-masing", () => {
+    expect(cellLink({ type: "url" }, "contoh.com")).toBe("https://contoh.com")
+    expect(cellLink({ type: "email" }, "budi@contoh.com")).toBe(
+      "mailto:budi@contoh.com"
+    )
+    expect(cellLink({ type: "email" }, "budi")).toBeUndefined()
+    expect(cellLink({ type: "phone" }, "+62 812-3456-789")).toBe(
+      "tel:+628123456789"
+    )
+    expect(cellLink({ type: "phone" }, "nanti")).toBeUndefined()
+    const site: Column = {
+      id: "u",
+      name: "Situs",
+      type: "url",
+      appearance: "site",
+    }
+    expect(formatValue(site, "https://www.contoh.com/a?b=1")).toBe("contoh.com")
+    expect(plainValue(site, "https://www.contoh.com/a")).toBe(
+      "https://www.contoh.com/a"
+    )
+  })
+
+  test("relasi satu baris hanya mengambil yang pertama", () => {
+    const options = tags.options
+    const one = {
+      type: "relation",
+      options,
+      relation: { table: "t", single: true },
+    } as const
+    expect(textReader(one, true).read("Beta, Citra")).toEqual({
+      value: ["B"],
+      partial: true,
     })
   })
 })

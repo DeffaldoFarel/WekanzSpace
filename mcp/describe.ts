@@ -6,12 +6,14 @@ import { chartOf } from "../src/lib/chart"
 import { controlColumn } from "../src/lib/controls"
 import type { Blocks } from "../src/lib/documents"
 import { groupings, INTERVALS } from "../src/lib/groups"
+import type { NumberFormat } from "../src/lib/number-format"
 import { controlsIn } from "../src/lib/page-formulas"
 import { pivotOf } from "../src/lib/pivot"
 import { calculationsFor, showCalculation } from "../src/lib/summary"
 import { builtInTemplates } from "../src/lib/templates"
 import {
   formatValue,
+  groupOf,
   isFilterGroup,
   orderedColumns,
   showsColumns,
@@ -36,6 +38,29 @@ import type { Spot, Workspace } from "./workspace"
 
 /** Pilihan sebanyak ini cukup untuk mengenali polanya. */
 const MAX_OPTIONS = 60
+
+/** Cara sebuah angka ditulis, dengan nama pengaturan yang diterima alatnya. */
+function formatParts({ style, currency = "USD", ...rest }: NumberFormat) {
+  const { decimals, ungrouped, symbol, max, min, step } = rest
+  const { look, color, hideNumber, icon, units, round } = rest
+  return [
+    style === "currency"
+      ? `in ${currency}`
+      : style !== "plain" && `shown as ${style}`,
+    decimals !== undefined && `${decimals} decimals`,
+    ungrouped && "no thousands separator",
+    symbol && `symbol ${symbol}`,
+    min !== undefined && `min ${min}`,
+    max !== undefined && `max ${max}`,
+    step !== undefined && `step ${step}`,
+    look,
+    color,
+    hideNumber && "number hidden",
+    icon && `icon ${icon}`,
+    units && `units ${units}`,
+    round && `rounded to the ${round}`,
+  ].filter((part): part is string => Boolean(part))
+}
 
 /** Hitungan menurut nama yang diterima alatnya. */
 const calculationName = (column: Column, id: string) =>
@@ -256,9 +281,17 @@ export class Describer {
   column(column: Column): string {
     const { type, format, error, reminder } = column
     const parts = [this.kind(column)]
-    if (format?.style === "currency")
-      parts.push(`in ${format.currency ?? "USD"}`)
-    else if (format?.style) parts.push(`shown as ${format.style}`)
+    if (format) parts.push(...formatParts(format))
+    const { dates, appearance, sorted, relation } = column
+    if (dates) {
+      const { date, time } = dates
+      parts.push(
+        `dates shown as ${[date ?? "medium", time && `time ${time === "24" ? time : "hidden"}`].filter(Boolean).join(", ")}`
+      )
+    }
+    if (appearance) parts.push(`display ${appearance}`)
+    if (sorted) parts.push(`options sorted ${sorted}`)
+    if (relation?.single) parts.push("at most one row")
     if (column.initial) {
       parts.push(`starts as ${this.content(column, column.initial)}`)
     }
@@ -287,9 +320,12 @@ export class Describer {
       case "multi": {
         const names = options
           .slice(0, MAX_OPTIONS)
-          .map((o) => o.name || "Untitled")
+          .map(
+            (o) =>
+              (o.name || "Untitled") + (column.status ? ` (${groupOf(o)})` : "")
+          )
         const more = options.length - names.length
-        return `${type === "multi" ? "one or more" : "one"} of ${names.join(" | ") || "no options yet"}${more > 0 ? ` | … ${more} more` : ""}`
+        return `${column.status ? "status, " : ""}${type === "multi" ? "one or more" : "one"} of ${names.join(" | ") || "no options yet"}${more > 0 ? ` | … ${more} more` : ""}`
       }
       case "relation": {
         if (!relation) return "relation"

@@ -267,7 +267,7 @@
   appearance: none;
   background: linear-gradient(
       to right,
-      var(--primary) var(--filled),
+      var(--bar, var(--primary)) var(--filled),
       var(--input) var(--filled)
     )
     center / 100% var(--track) no-repeat;
@@ -284,14 +284,14 @@
     appearance: none;
     border: 0;
     border-radius: 0;
-    background: var(--primary);
+    background: var(--bar, var(--primary));
   }
   &::-moz-range-thumb {
     width: 0.625rem;
     height: 1rem;
     border: 0;
     border-radius: 0;
-    background: var(--primary);
+    background: var(--bar, var(--primary));
   }
   &[data-bar] {
     --track: 0.75rem;

@@ -83,6 +83,13 @@ export function FileCell({
   const trigger = useRef<HTMLButtonElement>(null)
   const files = (value ?? []) as string[]
   const locked = useTableLock().rows
+  const { appearance } = column
+  const imageSize =
+    appearance === "large"
+      ? "size-24"
+      : appearance === "medium" || lines !== 1
+        ? "size-12"
+        : "size-6"
   /** Isi terbaru saat unggahannya selesai, bukan saat dimulai. */
   const latest = useRef(files)
   useEffect(() => {
@@ -152,16 +159,14 @@ export function FileCell({
           cellClass,
           "gap-1",
           tagLines(lines),
+          // Gambar yang lebih besar meninggikan barisnya.
+          appearance && "h-auto max-h-none min-h-9 py-1.5",
           over && "ring-2 ring-ring ring-inset"
         )}
       >
         {files.map((url) =>
           isImage(url) ? (
-            <Thumbnail
-              key={url}
-              url={url}
-              className={lines === 1 ? "size-6" : "size-12"}
-            />
+            <Thumbnail key={url} url={url} className={imageSize} />
           ) : (
             <span
               key={url}

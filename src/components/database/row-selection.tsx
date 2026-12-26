@@ -59,10 +59,12 @@ export function RowSelection({
       row.page.id,
       getValue(row, column),
     ])
-    const after = changeMany(
-      before.map(([, value]) => value),
-      next
-    )
+    const after = column.relation?.single
+      ? before.map(() => next)
+      : changeMany(
+          before.map(([, value]) => value),
+          next
+        )
     const saved = await save(
       column,
       before.map(([id], index) => [id, after[index]])

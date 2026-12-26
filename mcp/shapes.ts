@@ -1,5 +1,6 @@
 import { z } from "zod"
-import { OPTION_COLORS, VIEW_TYPES } from "../src/lib/table"
+import { MAX_DECIMALS, RATING_ICONS } from "../src/lib/number-format"
+import { OPTION_COLORS, STATUS_GROUPS, VIEW_TYPES } from "../src/lib/table"
 
 // Bentuk isian untuk alat yang membangun tabel. Keterangannya dibaca agen.
 
@@ -25,6 +26,10 @@ const option = z.union([
   z.object({
     name: z.string(),
     color: color.optional(),
+    group: z
+      .enum(STATUS_GROUPS)
+      .optional()
+      .describe("status: the stage it belongs to"),
     was: z.string().optional().describe("Its old name, to rename it"),
   }),
 ])
@@ -115,10 +120,13 @@ export const COLUMN_TYPES = [
   "text",
   "number",
   "select",
+  "status",
   "multi",
   "date",
   "checkbox",
   "url",
+  "email",
+  "phone",
   "file",
   "relation",
   "rollup",
@@ -129,19 +137,101 @@ export const COLUMN_TYPES = [
   "serial",
 ] as const
 
+/** Hanya cara isinya ditulis; isinya sendiri tidak berubah. */
+const display = z.object({
+  decimals: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_DECIMALS)
+    .nullable()
+    .optional()
+    .describe("plain, currency, percent: always this many; null for as needed"),
+  thousands_separator: z
+    .boolean()
+    .optional()
+    .describe("plain, currency, percent"),
+  symbol: z
+    .enum(["before", "after", "code"])
+    .optional()
+    .describe("currency: Rp 5, 5 Rp, or IDR 5"),
+  look: z.enum(["bar", "ring"]).optional().describe("progress"),
+  color: color.nullable().optional().describe("progress, slider"),
+  show_number: z.boolean().optional().describe("progress, slider"),
+  icon: z.enum(RATING_ICONS).optional().describe("rating"),
+  units: z
+    .enum(["hours_minutes", "days", "clock", "hours"])
+    .optional()
+    .describe("duration: 26h 30m, 1d 2h 30m, 26:30, or 26.5h"),
+  round: z
+    .enum(["second", "minute", "hour"])
+    .optional()
+    .describe("duration: smallest unit"),
+  date: z
+    .enum([
+      "medium",
+      "long",
+      "weekday",
+      "day",
+      "dayLong",
+      "dmy",
+      "mdy",
+      "ymd",
+      "short",
+      "relative",
+    ])
+    .optional()
+    .describe(
+      "Dates, also created, updated, and from a formula or rollup: Dec 31, 2026; December 31, 2026; Thu, Dec 31, 2026; 31 Dec 2026; 31 December 2026; 31/12/2026; 12/31/2026; 2026-12-31; Dec 31; In 3 days"
+    ),
+  time: z
+    .enum(["12", "24", "hidden"])
+    .optional()
+    .describe("The time of dates: 2:30 PM, 14:30, or left out"),
+  checkbox: z.enum(["checkbox", "toggle"]).optional(),
+  url: z.enum(["full", "site", "icon"]).optional(),
+  images: z
+    .enum(["small", "medium", "large"])
+    .optional()
+    .describe("file: size of the pictures"),
+})
+export type DisplayInput = z.infer<typeof display>
+
 const settings = {
   options: z
     .array(option)
     .optional()
-    .describe("select, multi: all options, in order"),
+    .describe("select, status, multi: all options, in order"),
+  sort_options: z
+    .enum(["manual", "asc", "desc"])
+    .optional()
+    .describe("select, status, multi: keep the options in alphabetical order"),
   format: z
-    .enum(["plain", "currency", "percent", "progress", "rating", "duration"])
+    .enum([
+      "plain",
+      "currency",
+      "percent",
+      "progress",
+      "slider",
+      "rating",
+      "duration",
+    ])
     .optional()
     .describe(
-      "Numbers, also from a formula or rollup. percent and progress count from 0 to 100, duration in minutes"
+      "Numbers, also from a formula or rollup, except slider. percent and progress count from 0 to 100, duration in minutes"
     ),
   currency: z.string().optional().describe("Three letters, such as IDR"),
-  max: z.number().optional().describe("rating: 3, 5, or 10 stars"),
+  max: z
+    .number()
+    .optional()
+    .describe(
+      "rating: 1 to 10 icons. progress: the number that is full, instead of 100. slider: its end"
+    ),
+  min: z.number().optional().describe("slider: its start"),
+  step: z.number().positive().optional().describe("slider"),
+  display: display
+    .optional()
+    .describe("How the cells look; what they hold stays the same"),
   initial: content
     .optional()
     .describe('What new rows start with: a value, or "= formula"'),
@@ -154,7 +244,13 @@ const settings = {
         .describe("Also add a column with this name to that table"),
     })
     .optional()
-    .describe("relation: links to rows of a table"),
+    .describe(
+      "relation: links to rows of a table. In change, only to add its reverse column"
+    ),
+  one_row: z
+    .boolean()
+    .optional()
+    .describe("relation: link at most one row in each cell"),
   rollup: z
     .object({
       through: z.string().describe("Relation column of this table"),
@@ -206,7 +302,7 @@ export const newColumn = z.object({
   type: z
     .enum(COLUMN_TYPES)
     .describe(
-      "title is the row's name: only in create_table, to give that column another name. select is one option, multi several. created, updated and serial fill themselves in"
+      "title is the row's name: only in create_table, to give that column another name. select is one option, multi several, status one option in the stages todo, progress, and done. created, updated and serial fill themselves in"
     ),
   ...settings,
   after: z.string().optional().describe("Column to place it right after"),
@@ -217,7 +313,18 @@ export const columnChange = z.object({
   column: z.string().min(1).describe("Its current name"),
   name: z.string().min(1).max(100).optional().describe("New name"),
   type: z
-    .enum(["text", "number", "select", "multi", "date", "checkbox", "url"])
+    .enum([
+      "text",
+      "number",
+      "select",
+      "status",
+      "multi",
+      "date",
+      "checkbox",
+      "url",
+      "email",
+      "phone",
+    ])
     .optional()
     .describe("Only between these types; cells are converted"),
   add_options: z

@@ -1,5 +1,6 @@
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
 export const MenuSeparator = () => <div className="-mx-2 my-0.5 border-t" />
@@ -80,4 +81,23 @@ export const Choice = ({
     </span>
     {active && <CheckIcon />}
   </Button>
+)
+
+export const Toggle = ({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) => (
+  <label className="flex h-7 cursor-pointer items-center justify-between gap-2 text-muted-foreground">
+    {label}
+    <Switch
+      aria-label={label}
+      checked={checked}
+      onCheckedChange={(on) => onChange(on)}
+    />
+  </label>
 )

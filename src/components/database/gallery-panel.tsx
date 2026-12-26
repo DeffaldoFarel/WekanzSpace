@@ -9,7 +9,8 @@ import {
   type View,
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
-import { LayoutChoice, Toggle } from "./view-controls"
+import { Toggle } from "./menu-parts"
+import { LayoutChoice } from "./view-controls"
 
 const SIZES: [NonNullable<CardSettings["size"]>, string][] = [
   ["small", "Small"],

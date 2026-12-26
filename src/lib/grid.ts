@@ -38,7 +38,7 @@ export function moveInGrid(event: React.KeyboardEvent<HTMLElement>) {
   const row = cell?.closest("tr")
   if (!cell || !row || !(typing || target.closest(CELL))) return
 
-  if (key === "Enter" && target.getAttribute("role") === "checkbox") {
+  if (key === "Enter" && target.matches("[role=checkbox], [role=switch]")) {
     event.preventDefault()
     target.click()
     return

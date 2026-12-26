@@ -37,6 +37,7 @@ import {
   newFilter,
   newId,
   placeColumn,
+  statusColumn,
   uniqueName,
   type Column,
   type ColumnType,
@@ -55,6 +56,7 @@ import { FilterPanel } from "./view-controls"
 import {
   automaticTypes,
   columnTypes,
+  kindOf,
   configuredTypes,
   isConfigured,
   simpleTypes,
@@ -63,17 +65,23 @@ import { ColumnDialog, type ConfiguredType } from "./computed-dialogs"
 import { isTouch } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
-type NewColumn = SearchItem & { type: ColumnType; style?: Style }
+type NewColumn = SearchItem & {
+  type: ColumnType
+  style?: Style
+  status?: boolean
+}
 
 /** Sebutan lain dan penjelasan jenis yang namanya belum tentu dikenal. */
 const about: Partial<Record<ColumnType, Pick<SearchItem, "also" | "hint">>> = {
   text: { also: "string note" },
   number: { also: "integer decimal" },
-  select: { also: "status option choice dropdown" },
+  select: { also: "option choice dropdown" },
   multi: { also: "tags labels options" },
   date: { also: "time day reminder deadline" },
   checkbox: { also: "yes no done tick" },
-  url: { also: "link website email phone" },
+  url: { also: "link website address" },
+  email: { also: "mail address contact" },
+  phone: { also: "telephone number mobile contact whatsapp" },
   file: { also: "image photo attachment pdf" },
   relation: { also: "link lookup table", hint: "Rows of a table" },
   rollup: { also: "lookup sum count total", hint: "From related rows" },
@@ -90,9 +98,22 @@ const ofType = (type: ColumnType): NewColumn => ({
   icon: <ColumnIcon type={type} />,
   ...about[type],
 })
+const ofStatus: NewColumn = {
+  id: "status",
+  type: "select",
+  status: true,
+  label: kindOf({ type: "select", status: true }).label,
+  icon: <ColumnIcon type="select" status />,
+  also: "stage progress todo done workflow",
+}
 /** Yang bisa ditambahkan: angka berformat ditawarkan seperti jenis sendiri. */
 const newColumns: { name: string; items: NewColumn[] }[] = [
-  { name: "Basic", items: simpleTypes.map(ofType) },
+  {
+    name: "Basic",
+    items: simpleTypes.flatMap((type) =>
+      type === "select" ? [ofType(type), ofStatus] : ofType(type)
+    ),
+  },
   {
     name: "Numbers",
     items: Object.entries(formatStyles).map(([key, { label }]) => {
@@ -133,7 +154,7 @@ export function AddColumnButton({
   const [open, setOpen] = useState(false)
   // Menu kolom barunya langsung terbuka; fokusnya jangan direbut lagi.
   const added = useRef(false)
-  const add = ({ type, label, style }: NewColumn) => {
+  const add = ({ type, label, style, status }: NewColumn) => {
     added.current = true
     setOpen(false)
     if (isConfigured(type)) {
@@ -145,6 +166,9 @@ export function AddColumnButton({
       name: uniqueName(label, columns),
       type,
       ...(style && { format: newFormat(style) }),
+      // Tempat untuk menggesernya, selain angkanya.
+      ...(style === "slider" && { width: 180 }),
+      ...(status && { status, options: statusColumn().options }),
     }
     updateDatabase(databaseId, addColumn(column))
     onAdded(column.id)

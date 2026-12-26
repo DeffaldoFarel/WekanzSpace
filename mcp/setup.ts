@@ -1,12 +1,14 @@
+import type { DateFormat } from "../src/lib/calendar"
 import {
   CURRENCIES,
   DEFAULT_CURRENCY,
-  RATINGS,
+  MAX_RATING,
   type NumberFormat,
 } from "../src/lib/number-format"
 import { calculationsFor, showCalculation } from "../src/lib/summary"
 import {
   addColumn,
+  arrangeOptions,
   assignableColumns,
   changeColumn,
   changeRules,
@@ -16,7 +18,9 @@ import {
   placeColumn,
   setDisplayColumn,
   showsColumns,
+  statusOf,
   valueType,
+  type Appearance,
   type Calculation,
   type Column,
   type ColumnType,
@@ -28,11 +32,13 @@ import { toSingle } from "./conditions"
 import type { Plan } from "./plan"
 import type {
   ColumnChange,
+  DisplayInput,
   NewColumn,
   OptionInput,
   RuleInput,
   Settings,
 } from "./shapes"
+import { reverseColumns } from "../src/lib/tables"
 import { StepBuilder, within } from "./steps"
 import { ToolError } from "./workspace"
 
@@ -42,16 +48,33 @@ import { ToolError } from "./workspace"
 const MAX_OPTIONS = 200
 
 const lower = (text: string) => text.trim().toLowerCase()
+/** Status adalah kolom pilihan yang bertahap. */
+export const storedType = (type: NewColumn["type"]): ColumnType =>
+  type === "status" ? "select" : type
 /** Pengaturan yang hanya berarti untuk jenis kolom tertentu. */
 const ONLY_FOR: Partial<Record<keyof Settings | "add_options", ColumnType[]>> =
   {
     options: ["select", "multi"],
     add_options: ["select", "multi"],
+    sort_options: ["select", "multi"],
     format: ["number", "formula", "rollup"],
     currency: ["number", "formula", "rollup"],
     max: ["number", "formula", "rollup"],
-    initial: ["text", "number", "select", "multi", "date", "checkbox", "url"],
+    min: ["number"],
+    step: ["number"],
+    initial: [
+      "text",
+      "number",
+      "select",
+      "multi",
+      "date",
+      "checkbox",
+      "url",
+      "email",
+      "phone",
+    ],
     relation: ["relation"],
+    one_row: ["relation"],
     rollup: ["rollup"],
     formula: ["formula"],
     steps: ["button"],
@@ -100,7 +123,7 @@ export function readOptions(
 ): SelectOption[] {
   const result: SelectOption[] = []
   for (const input of given) {
-    const { name, color, was } =
+    const { name, color, group, was } =
       typeof input === "string" ? { name: input } : input
     const wanted = name.trim().slice(0, 100)
     if (!wanted) throw new ToolError("An option needs a name.")
@@ -117,7 +140,12 @@ export function readOptions(
     if (result.some((o) => o.id === option.id)) {
       throw new ToolError(`The option “${option.name}” is used twice.`)
     }
-    result.push({ ...option, name: wanted, color: color ?? option.color })
+    result.push({
+      ...option,
+      name: wanted,
+      color: color ?? option.color,
+      ...(group && { group }),
+    })
   }
   if (result.length > MAX_OPTIONS) {
     throw new ToolError(`A column holds at most ${MAX_OPTIONS} options.`)
@@ -125,39 +153,121 @@ export function readOptions(
   return result
 }
 
+/** Bagian `display` yang hanya berarti untuk format angka tertentu. */
+const STYLES: Partial<Record<keyof DisplayInput, NumberFormat["style"][]>> = {
+  decimals: ["plain", "currency", "percent"],
+  thousands_separator: ["plain", "currency", "percent"],
+  symbol: ["currency"],
+  look: ["progress"],
+  color: ["progress", "slider"],
+  show_number: ["progress", "slider"],
+  icon: ["rating"],
+  units: ["duration"],
+  round: ["duration"],
+}
+const isNumeric = ({ display = {}, ...given }: Settings) =>
+  given.format !== undefined ||
+  given.currency !== undefined ||
+  given.max !== undefined ||
+  given.min !== undefined ||
+  given.step !== undefined ||
+  Object.keys(STYLES).some(
+    (key) => display[key as keyof DisplayInput] !== undefined
+  )
+
+/** Yang tidak disebut tetap seperti sebelumnya, selama formatnya sama. */
 function readFormat(
-  { format, currency, max }: Settings,
+  given: Settings,
   before?: NumberFormat
 ): NumberFormat | undefined {
-  const style = format ?? before?.style
-  if (style === "plain") return undefined
-  if (currency !== undefined && style !== "currency") {
-    throw new ToolError("“currency” goes with format: currency.")
+  const { currency, max, min, step, display = {} } = given
+  const style = given.format ?? before?.style ?? "plain"
+  const only = (name: string, value: unknown, styles: string[]) => {
+    if (value !== undefined && !styles.includes(style)) {
+      throw new ToolError(`“${name}” goes with format: ${styles.join(", ")}.`)
+    }
   }
-  if (max !== undefined && style !== "rating") {
-    throw new ToolError("“max” goes with format: rating.")
+  only("currency", currency, ["currency"])
+  only("max", max, ["rating", "progress", "slider"])
+  only("min", min, ["slider"])
+  only("step", step, ["slider"])
+  for (const [key, styles] of Object.entries(STYLES)) {
+    only(`display.${key}`, display[key as keyof DisplayInput], styles)
+  }
+  const next: NumberFormat = {
+    ...(before?.style === style && before),
+    style,
   }
   if (style === "currency") {
-    const code = (
-      currency ??
-      before?.currency ??
-      DEFAULT_CURRENCY
-    ).toUpperCase()
+    const code = (currency ?? next.currency ?? DEFAULT_CURRENCY).toUpperCase()
     if (!CURRENCIES.some(([known]) => known === code)) {
       throw new ToolError(
         `“${code}” isn’t available. Currencies: ${CURRENCIES.map(([c]) => c).join(", ")}`
       )
     }
-    return { style, currency: code }
+    next.currency = code
   }
-  if (style === "rating") {
-    const stars = max ?? before?.max ?? 5
-    if (!RATINGS.includes(stars)) {
-      throw new ToolError(`A rating has ${RATINGS.join(", ")} stars.`)
+  if (max !== undefined) {
+    if (
+      style === "rating" &&
+      !(Number.isInteger(max) && max >= 1 && max <= MAX_RATING)
+    ) {
+      throw new ToolError(`A rating has 1 to ${MAX_RATING} icons.`)
     }
-    return { style, max: stars }
+    if (style === "progress" && max <= 0) {
+      throw new ToolError("“max” needs to be above 0.")
+    }
+    next.max = max
   }
-  return style && { style }
+  if (min !== undefined) next.min = min
+  if (step !== undefined) next.step = step
+  if (style === "slider" && (next.max ?? 100) <= (next.min ?? 0)) {
+    throw new ToolError("A slider’s max needs to be above its min.")
+  }
+  const { decimals, thousands_separator: grouped, symbol, look } = display
+  const { color, show_number: number, icon, units, round } = display
+  if (decimals !== undefined) next.decimals = decimals ?? undefined
+  if (grouped !== undefined) next.ungrouped = grouped ? undefined : true
+  if (symbol) next.symbol = symbol === "before" ? undefined : symbol
+  if (look) next.look = look === "ring" ? look : undefined
+  if (color !== undefined) next.color = color ?? undefined
+  if (number !== undefined) next.hideNumber = number ? undefined : true
+  if (icon) next.icon = icon
+  if (units) next.units = units === "hours_minutes" ? undefined : units
+  if (round) next.round = round === "second" ? undefined : round
+  const isBare =
+    style === "plain" && next.decimals === undefined && !next.ungrouped
+  return isBare ? undefined : next
+}
+
+function readDates(
+  { date, time }: DisplayInput,
+  before: DateFormat = {}
+): DateFormat | undefined {
+  const next = { ...before }
+  if (date) next.date = date === "medium" ? undefined : date
+  if (time) {
+    next.time = time === "12" ? undefined : time === "24" ? time : "none"
+  }
+  return next.date || next.time ? next : undefined
+}
+
+/** Wujud selnya, dan jenis isi yang harus dimilikinya. */
+function readAppearance(display: DisplayInput) {
+  const given = (["checkbox", "url", "images"] as const).filter(
+    (key) => display[key] !== undefined
+  )
+  if (given.length === 0) return undefined
+  if (given.length > 1) {
+    throw new ToolError(`Give either ${given.join(" or ")}, not both.`)
+  }
+  const [key] = given
+  const wanted = display[key]!
+  const usual = ["checkbox", "full", "small"].includes(wanted)
+  return {
+    holds: key === "images" ? ("file" as const) : key,
+    appearance: usual ? undefined : (wanted as Appearance),
+  }
 }
 
 /** Yang diatur untuk satu kolom, baru maupun yang sudah ada. */
@@ -206,7 +316,8 @@ export class Setup {
   /** Tambahkan kolomnya, tanpa yang membaca kolom lain. */
   add(given: NewColumn): Promise<Entry> {
     return within(`[${given.name}]`, () => {
-      const { type, relation } = given
+      const { relation } = given
+      const type = storedType(given.type)
       const name = given.name.trim()
       if (!name) throw new ToolError("A column needs a name.")
       if (type === "title") {
@@ -221,19 +332,30 @@ export class Setup {
         throw new ToolError(`A ${type} column needs “${needed}”.`)
       }
       const id = newId()
-      const column: Column = {
+      const { sort_options: sort } = given
+      let column: Column = {
         id,
         name,
         type,
         ...(given.options && { options: readOptions(given.options) }),
+        ...(sort && sort !== "manual" && { sorted: sort }),
         ...(relation && {
-          relation: { table: this.builder.tableNamed(relation.table) },
+          relation: {
+            table: this.builder.tableNamed(relation.table),
+            ...(given.one_row && { single: true }),
+          },
         }),
         ...(given.prefix && { prefix: given.prefix.trim().slice(0, 20) }),
         ...(given.on_page && { onPage: given.on_page }),
       }
       const format = readFormat(given)
       if (format) column.format = format
+      if (given.type === "status") {
+        // Tahapnya boleh disebut hanya di sebagian pilihannya.
+        column = { ...column, ...statusOf(column, true) }
+      } else if (column.options) {
+        column.options = arrangeOptions(column, column.options)
+      }
       this.plan.change(this.table, addColumn(column))
       if (relation?.reverse) this.addReverse(column, relation.reverse)
       this.nameRows(id, given.names_rows)
@@ -271,12 +393,27 @@ export class Setup {
   change(id: string, given: ColumnChange): Promise<Entry> {
     return within(`[${given.column}]`, () => {
       const column = this.find(id)
-      const { type } = column
+      const { type, relation } = column
       refuseMisplaced(type, given)
       if (given.relation) {
-        throw new ToolError(
-          "A relation can’t be pointed somewhere else. Remove the column and add a new one."
-        )
+        const { table, reverse } = given.relation
+        if (
+          !reverse ||
+          !relation ||
+          relation.column ||
+          this.builder.tableNamed(table) !== relation.table
+        ) {
+          throw new ToolError(
+            "A relation can’t be pointed somewhere else. Remove the column and add a new one."
+          )
+        }
+        const [known] = reverseColumns(this.space.databases, this.table, id)
+        if (known) {
+          throw new ToolError(
+            `That table already shows it as [${known.column.name}].`
+          )
+        }
+        this.addReverse(column, reverse)
       }
       if (given.options && given.add_options) {
         throw new ToolError("Give either options or add_options.")
@@ -293,8 +430,21 @@ export class Setup {
         const { options = [] } = column
         patch.options = readOptions([...options, ...given.add_options], options)
       }
-      if (given.format || given.currency || given.max) {
-        patch.format = readFormat(given, column.format)
+      if (isNumeric(given)) patch.format = readFormat(given, column.format)
+      const { sort_options: sort } = given
+      if (sort) patch.sorted = sort === "manual" ? undefined : sort
+      if (given.one_row !== undefined && relation) {
+        patch.relation = { ...relation, single: given.one_row || undefined }
+      }
+      if (type === "select" && given.type) {
+        Object.assign(
+          patch,
+          statusOf({ ...column, ...patch }, given.type === "status")
+        )
+      }
+      if (patch.options ?? sort) {
+        const next = { ...column, ...patch }
+        patch.options = arrangeOptions(next, next.options ?? [])
       }
       if (given.prefix !== undefined) {
         patch.prefix = given.prefix.trim().slice(0, 20) || undefined
@@ -323,20 +473,44 @@ export class Setup {
       if (!given.rollup) continue
       await within(`[${name}]`, () => this.connectRollup(id, given.rollup!))
     }
+    /** Tanpa yang diikutinya dari kolom lain. */
+    const stored = (id: string) =>
+      this.plan.config(this.table).columns.find((c) => c.id === id)!
     for (const { id, name, type, given } of entries) {
       const { error } = this.find(id)
       if (error && (type === "formula" || type === "rollup")) {
         throw new ToolError(`[${name}]: ${error}`)
       }
-      if (
-        given.format &&
-        given.format !== "plain" &&
-        valueType(this.find(id)) !== "number"
-      ) {
+      const column = this.find(id)
+      const holds = valueType(column)
+      if (isNumeric(given) && given.format !== "plain" && holds !== "number") {
         throw new ToolError(
-          `[${name}]: only a number has a format, and this gives a ${valueType(this.find(id))}.`
+          `[${name}]: only a number has a format, and this gives a ${holds}.`
         )
       }
+      if (given.format === "slider" && type !== "number") {
+        throw new ToolError(
+          `[${name}]: a slider is for numbers that are filled in by hand.`
+        )
+      }
+      const { display } = given
+      if (!display) continue
+      if (display.date || display.time) {
+        if (holds !== "date") {
+          throw new ToolError(
+            `[${name}]: “display.date” and “display.time” are for dates, and this gives a ${holds}.`
+          )
+        }
+        this.set(id, { dates: readDates(display, stored(id).dates) })
+      }
+      const shown = await within(`[${name}]`, () => readAppearance(display))
+      if (!shown) continue
+      if (shown.holds !== holds) {
+        throw new ToolError(
+          `[${name}]: “display.${shown.holds === "file" ? "images" : shown.holds}” is for ${shown.holds} columns, and this gives a ${holds}.`
+        )
+      }
+      this.set(id, { appearance: shown.appearance })
     }
     for (const { id, name, type, given } of entries) {
       await within(`[${name}]`, () => {

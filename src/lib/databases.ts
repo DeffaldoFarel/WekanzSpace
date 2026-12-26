@@ -716,6 +716,9 @@ export function setCell(
   // Sisi baliknya disimpan di baris-baris tabel seberang.
   // Baris yang baru saja dibuat belum ada di pilihannya.
   const sources = new Set([...options.map((option) => option.id), ...chosen])
+  // Yang di seberang hanya boleh punya satu, jadi yang lama dilepas.
+  const single = columnsOf(relation.table).find((c) => c.id === relation.column)
+    ?.relation?.single
   for (const source of sources) {
     const linked = idList(
       cachedValues(relation.table, source)?.[relation.column]
@@ -726,7 +729,11 @@ export function setCell(
       relation.table,
       source,
       relation.column,
-      wanted ? [...linked, row] : linked.filter((other) => other !== row)
+      !wanted
+        ? linked.filter((other) => other !== row)
+        : single
+          ? [row]
+          : [...linked, row]
     )
   }
 }
@@ -928,7 +935,9 @@ export function linkRow(
   if (relation.column) {
     setValue(added.table, added.page.id, relation.column, [row])
   } else {
-    const linked = idList(cachedValues(database, row)?.[link])
+    const linked = relation.single
+      ? []
+      : idList(cachedValues(database, row)?.[link])
     setValue(database, row, link, [...linked, added.page.id])
   }
 }
@@ -983,30 +992,43 @@ export function swapColumn(database: string, id: string, column: Column) {
 // ── Relasi ───────────────────────────────────────────────────────────────────
 
 /** Hubungkan dua tabel. Mengembalikan ID kolomnya di `database`. */
+const columnsOf = (id: string) =>
+  cachedDatabases().find((d) => d.id === id)?.columns ?? []
+
 export function addRelation(
   database: string,
   target: string,
-  { name, reverseName }: { name: string; reverseName?: string }
+  {
+    name,
+    reverseName,
+    single,
+  }: { name: string; reverseName?: string; single?: boolean }
 ): string {
-  const columnsOf = (id: string) =>
-    cachedDatabases().find((d) => d.id === id)?.columns ?? []
   const column: Column = {
     id: newId(),
     name: uniqueName(name, columnsOf(database)),
     type: "relation",
-    relation: { table: target },
+    relation: { table: target, ...(single && { single }) },
   }
   updateDatabase(database, addColumn(column))
-  if (reverseName) {
-    const reverse: Column = {
-      id: newId(),
-      name: uniqueName(reverseName, columnsOf(target)),
-      type: "relation",
-      relation: { table: database, column: column.id },
-    }
-    updateDatabase(target, addColumn(reverse))
-  }
+  if (reverseName) addReverse(database, target, column.id, reverseName)
   return column.id
+}
+
+/** Tampilkan relasi `column` milik `database` di tabel `target` juga. */
+export function addReverse(
+  database: string,
+  target: string,
+  column: string,
+  name: string
+) {
+  const reverse: Column = {
+    id: newId(),
+    name: uniqueName(name, columnsOf(target)),
+    type: "relation",
+    relation: { table: database, column },
+  }
+  updateDatabase(target, addColumn(reverse))
 }
 
 /** Hapus kolom. Sisi balik sebuah relasi ikut terhapus. */
