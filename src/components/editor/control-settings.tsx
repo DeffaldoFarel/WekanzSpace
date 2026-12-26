@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { PlusIcon, RotateCcwIcon, XIcon } from "lucide-react"
+import { ChevronRightIcon, PlusIcon, RotateCcwIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import { OptionalFormula } from "@/components/database/formula-dialog"
 import { LiveInput } from "@/components/live-input"
@@ -16,7 +16,10 @@ import {
   controlName,
   controlPlace,
   controlTargets,
+  controlText,
+  currentSource,
   fillableControl,
+  initialSource,
   targetOperators,
   writeTargets,
   type Control,
@@ -26,8 +29,15 @@ import {
 import { useTables } from "@/lib/databases"
 import { valueType, type Column } from "@/lib/table"
 import type { Tables } from "@/lib/tables"
+import { cn, plural } from "@/lib/utils"
 import { ControlField } from "./control-field"
-import { controlsOf, setControl, tablesOn, useControls } from "./use-controls"
+import {
+  changeControl,
+  controlsOf,
+  setControl,
+  tablesOn,
+  useControls,
+} from "./use-controls"
 
 type Props = {
   control: Control
@@ -106,6 +116,47 @@ function NumberSetting({
   )
 }
 
+/**
+ * Beri tahu bila sebuah perubahan ikut membuang pengaturan lain, dan tawarkan
+ * mengembalikannya. `key` adalah pengaturan yang sengaja diubah.
+ */
+function announceLoss(
+  editor: unknown,
+  before: Control,
+  change: Partial<Control>,
+  key: "kind" | "table",
+  message: string
+) {
+  const after = { ...before, ...change }
+  const filters = controlTargets(before).length - controlTargets(after).length
+  const lost = [
+    before.formula && !after.formula && "the starting value formula",
+    before.initial && !after.initial && "the starting value",
+    before.value && !after.value && "the chosen rows",
+    filters > 0 && plural(filters, "table filter"),
+  ].filter(Boolean)
+  if (lost.length === 0) return
+  const undo = () => {
+    const undone = changeControl(editor, before.id, (now) =>
+      // Yang sudah diganti lagi setelahnya dibiarkan.
+      now[key] === after[key]
+        ? Object.fromEntries(
+            Object.keys(change).map((name) => [
+              name,
+              before[name as keyof Control],
+            ])
+          )
+        : {}
+    )
+    if (!undone) toast.error("This control is no longer on the open page.")
+  }
+  toast(message, {
+    description: `This removed ${lost.join(" and ")}.`,
+    duration: 10_000,
+    action: { label: "Undo", onClick: undo },
+  })
+}
+
 const hasOptions = (column: Column) =>
   !column.error &&
   column.type !== "relation" &&
@@ -123,6 +174,10 @@ const columnGroups = (
       ? [{ table, title: tables.title(table), columns }]
       : []
   })
+
+/** Nama kolom saja mudah dikira nama tabel. */
+const fullName = (table: string, { name }: Column) =>
+  `${table} · ${name || "Untitled"}`
 
 const columnOptions = (groups: ReturnType<typeof columnGroups>) =>
   groups.map(({ table, title, columns }) => (
@@ -245,9 +300,12 @@ function OptionSettings({ control, onChange }: Omit<Props, "editor">) {
   const tables = useTables()
   const { source } = control
   const groups = columnGroups(tables, tables.available(), hasOptions)
-  const known = groups.some(({ table, columns }) =>
-    columns.some((c) => `${table}/${c.id}` === source)
-  )
+  const followed = groups
+    .flatMap(({ table, title, columns }) =>
+      columns.map((c) => ({ id: `${table}/${c.id}`, name: fullName(title, c) }))
+    )
+    .find(({ id }) => id === source)?.name
+  const known = followed !== undefined
   return (
     <Section label="Options">
       {(groups.length > 0 || source) && (
@@ -255,6 +313,7 @@ function OptionSettings({ control, onChange }: Omit<Props, "editor">) {
           size="sm"
           aria-label="Options from"
           className="w-full"
+          shown={followed}
           value={source}
           onChange={(next) => onChange({ source: next })}
         >
@@ -331,46 +390,27 @@ function FilterSettings({ control, editor, onChange }: Props) {
         const column = find(target.table, target.column)
         const reference = `${target.table}/${column?.id ?? target.column}`
         const operators = column ? targetOperators(control, column) : []
+        const full = column && fullName(tables.title(target.table), column)
+        const [only] = operators
         return (
           <div
             key={index}
             role="group"
             aria-label={`Table filter ${index + 1}`}
-            className="flex items-center gap-1"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1"
           >
             <Select
               size="sm"
               aria-label="Filtered column"
-              title={column && `${tables.title(target.table)} · ${column.name}`}
-              className="min-w-0 flex-1"
+              title={full}
+              shown={full}
+              className="w-full"
               value={reference}
               onChange={(next) => point(index, next)}
             >
               {!column && <Option value={reference}>Not on this page</Option>}
               {columnOptions(groups)}
             </Select>
-            {operators.length > 1 && (
-              <Select
-                size="sm"
-                aria-label="Comparison"
-                className="max-w-28 shrink-0"
-                value={target.operator}
-                onChange={(next) =>
-                  save(
-                    targets.with(index, {
-                      ...target,
-                      operator: next,
-                    })
-                  )
-                }
-              >
-                {operators.map(([operator, label]) => (
-                  <Option key={operator} value={operator}>
-                    {label}
-                  </Option>
-                ))}
-              </Select>
-            )}
             <Button
               variant="ghost"
               size="icon-xs"
@@ -379,6 +419,33 @@ function FilterSettings({ control, editor, onChange }: Props) {
             >
               <XIcon />
             </Button>
+            {/* Dibaca sebagai satu kalimat: "Tasks · Name contains Search". */}
+            {only && (
+              <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+                {operators.length > 1 ? (
+                  <Select
+                    size="sm"
+                    aria-label="Comparison"
+                    className="shrink-0 text-foreground"
+                    value={target.operator}
+                    onChange={(next) =>
+                      save(targets.with(index, { ...target, operator: next }))
+                    }
+                  >
+                    {operators.map(([operator, label]) => (
+                      <Option key={operator} value={operator}>
+                        {label}
+                      </Option>
+                    ))}
+                  </Select>
+                ) : (
+                  <span className="shrink-0">{only[1]}</span>
+                )}
+                {kind !== "checkbox" && kind !== "toggle" && (
+                  <span className="truncate">[{controlName(control)}]</span>
+                )}
+              </span>
+            )}
           </div>
         )
       })}
@@ -404,7 +471,11 @@ function FilterSettings({ control, editor, onChange }: Props) {
   )
 }
 
+/** Jarang diperlukan, jadi terlipat selama belum diisi. */
 function StartingValue({ control, editor, onChange }: Props) {
+  const [open, setOpen] = useState(
+    () => control.initial !== "" || control.formula !== ""
+  )
   const controls = useControls(editor)
   const place = useMemo(() => {
     const { controls: columns, values } = controlPlace(controls)
@@ -414,10 +485,66 @@ function StartingValue({ control, editor, onChange }: Props) {
       hint: "Calculated when the control is reset. Can read any table and the controls on this page, such as max([Table.Price]).",
     }
   }, [controls])
-  const { formula, id } = control
+  const { formula } = control
+  const summary = formula
+    ? "Formula"
+    : control.initial &&
+      controlText({ ...control, value: control.initial }).slice(
+        controlName(control).length + 2
+      )
+  return (
+    <div
+      role="group"
+      aria-label="Starting value"
+      className="flex flex-col gap-1.5"
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex items-center gap-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronRightIcon
+          className={cn("size-3.5 shrink-0", open && "rotate-90")}
+        />
+        Starting value
+        {!open && <span className="ml-auto truncate pl-2">{summary}</span>}
+      </button>
+      {open && !formula && (
+        <span className="control-starting">
+          <ControlField
+            control={{
+              ...control,
+              name: "Starting value",
+              value: control.initial,
+            }}
+            placeholder="Starts empty"
+            disabled={false}
+            onSet={(initial) => onChange({ initial })}
+          />
+        </span>
+      )}
+      {open && canFill(control) && (
+        <OptionalFormula
+          label="Starting value formula"
+          place={place}
+          expected={fillableControl(control)}
+          source={formula || undefined}
+          onChange={(formula = "") => onChange({ formula })}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Mengubah isi di halamannya, jadi terpisah dari pengaturannya. */
+function ResetButton({ control, editor }: Omit<Props, "onChange">) {
+  const { id, formula } = control
+  // Hasil rumusnya baru diketahui setelah dihitung.
+  const same = !formula && currentSource(control) === initialSource(control)
   const reset = async () => {
     try {
-      await resetControl(
+      const { idle, undo } = await resetControl(
         {
           buttons: () => [],
           controls: () => controlsOf(editor),
@@ -425,49 +552,41 @@ function StartingValue({ control, editor, onChange }: Props) {
         },
         id
       )
+      if (idle) toast("Already at its starting value.")
+      else {
+        toast(`“${controlName(control)}” is back to its starting value.`, {
+          action: undo && { label: "Undo", onClick: () => void undo() },
+        })
+      }
     } catch (error) {
       toast.error(errorMessage(error))
     }
   }
   return (
-    <Section label="Starting value">
-      {!formula && (
-        <span className="flex items-center gap-2">
-          <ControlField
-            control={{
-              ...control,
-              name: "Starting value",
-              value: control.initial,
-            }}
-            disabled={false}
-            onSet={(initial) => onChange({ initial })}
-          />
-        </span>
-      )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {canFill(control) && (
-          <OptionalFormula
-            label="Starting value formula"
-            place={place}
-            expected={fillableControl(control)}
-            source={formula || undefined}
-            onChange={(formula = "") => onChange({ formula })}
-          />
-        )}
-        <Button variant="ghost" size="sm" onClick={() => void reset()}>
-          <RotateCcwIcon /> Reset now
-        </Button>
-      </div>
-    </Section>
+    <Button
+      variant="outline"
+      size="sm"
+      className="w-full"
+      disabled={same}
+      onClick={() => void reset()}
+    >
+      <RotateCcwIcon /> Reset to starting value
+    </Button>
   )
 }
 
-export function ControlSettings(props: Props) {
-  const { control, onChange } = props
+export function ControlSettings({
+  isNew,
+  ...props
+}: Props & {
+  /** Baru disisipkan, jadi namanya yang diketik lebih dulu. */
+  isNew: boolean
+}) {
+  const { control, editor, onChange } = props
   const tables = useTables()
   const { kind, min, max, step } = control
-  const changeKind = (kind: ControlKind) =>
-    onChange({
+  const changeKind = (kind: ControlKind) => {
+    const change: Partial<Control> = {
       kind,
       // Skala dan penggeser punya batas yang sama sekali berbeda.
       ...(kind === "scale"
@@ -487,17 +606,26 @@ export function ControlSettings(props: Props) {
         })
       ),
       formula: "",
-    })
+    }
+    onChange(change)
+    const message = `Type changed to ${CONTROL_KINDS[kind].toLowerCase()}.`
+    announceLoss(editor, control, change, "kind", message)
+  }
+  const changeTable = (table: string) => {
+    const change = { table, value: "", initial: "", targets: "" }
+    onChange(change)
+    announceLoss(editor, control, change, "table", "Table changed.")
+  }
   return (
     <div className="flex flex-col gap-2.5">
       <Setting label="Name">
         <LiveInput
-          autoFocus
+          autoFocus={isNew}
           maxLength={100}
           placeholder={CONTROL_KINDS[kind]}
           value={control.name}
           onType={(name) => onChange({ name })}
-          onFocus={(event) => event.target.select()}
+          onFocus={(event) => isNew && event.target.select()}
         />
       </Setting>
       <Check
@@ -506,7 +634,13 @@ export function ControlSettings(props: Props) {
         onChange={(shown) => onChange({ hideName: !shown })}
       />
       <Setting label="Type">
-        <Select size="sm" className="w-full" value={kind} onChange={changeKind}>
+        <Select
+          size="sm"
+          aria-label="Type"
+          className="w-full"
+          value={kind}
+          onChange={changeKind}
+        >
           {Object.entries(CONTROL_KINDS).map(([id, label]) => (
             <Option key={id} value={id}>
               {label}
@@ -524,14 +658,7 @@ export function ControlSettings(props: Props) {
             aria-label="Table"
             className="w-full"
             value={control.table}
-            onChange={(next) =>
-              onChange({
-                table: next,
-                value: "",
-                initial: "",
-                targets: "",
-              })
-            }
+            onChange={changeTable}
           >
             <Option value="">Choose a table…</Option>
             {tables.available().map((id) => (
@@ -588,6 +715,9 @@ export function ControlSettings(props: Props) {
       <p className="text-xs text-muted-foreground">
         Formulas on this page can read it as [{controlName(control)}].
       </p>
+      <div className="-mx-2.5 border-t px-2.5 pt-2.5">
+        <ResetButton control={control} editor={editor} />
+      </div>
     </div>
   )
 }

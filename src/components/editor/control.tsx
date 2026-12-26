@@ -28,8 +28,11 @@ function ControlView({
 }) {
   const editable = useEditable(editor)
   const { id, hideName } = control
-  const [open, setOpen] = useState(() => editable && isFresh(id))
+  // Namanya langsung diketik hanya untuk kontrol yang baru disisipkan.
+  const [isNew, setIsNew] = useState(() => editable && isFresh(id))
+  const [open, setOpen] = useState(isNew)
   const box = useRef<HTMLSpanElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   useEffect(() => void forgetFresh(id), [id])
   const name = controlName(control)
   return (
@@ -50,7 +53,13 @@ function ControlView({
       }}
     >
       {editable ? (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next)
+            if (!next) setIsNew(false)
+          }}
+        >
           <PopoverTrigger
             aria-label={`Edit control ${name}`}
             data-tip="Edit control"
@@ -60,6 +69,8 @@ function ControlView({
             {name}
           </PopoverTrigger>
           <PopoverContent
+            ref={panel}
+            initialFocus={isNew ? undefined : panel}
             align="start"
             anchor={box}
             className="max-h-(--available-height) w-72 overflow-y-auto"
@@ -67,6 +78,7 @@ function ControlView({
             <ControlSettings
               control={control}
               editor={editor}
+              isNew={isNew}
               onChange={onChange}
             />
           </PopoverContent>

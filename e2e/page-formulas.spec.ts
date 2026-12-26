@@ -381,7 +381,11 @@ test("kontrol menyaring tabel di halamannya", async ({ page }) => {
   await page.getByRole("button", { name: "Filter a table" }).click()
   const column = page.getByLabel("Filtered column")
   await pickOption(column, "Kategori")
-  await expect(page.getByLabel("Options from")).toHaveText("Kategori")
+  await expect(column).toHaveText("Tagihan · Kategori")
+  await expect(page.getByLabel("Options from")).toHaveText("Tagihan · Kategori")
+  await expect(page.getByRole("group", { name: "Table filter 1" })).toHaveText(
+    /is.*\[Kategori\]/
+  )
   await page.keyboard.press("Escape")
   await expect(column).toHaveCount(0)
   await expect(rows).toHaveCount(3)
@@ -407,15 +411,37 @@ test("kontrol menyaring tabel di halamannya", async ({ page }) => {
   await expect(cell(page, "Name", "Sewa")).toBeVisible()
   await slider.click({ button: "right" })
   await expect(page.getByLabel("Comparison")).toHaveText("≥")
+  // Namanya tidak langsung terpilih, jadi ketikan tidak menggantinya.
+  await page.keyboard.type("x")
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Minimal")
   await page.getByRole("checkbox", { name: "Show name" }).click()
+  const reset = page.getByRole("button", { name: "Reset to starting value" })
+  await expect(reset).toBeEnabled()
+  await page
+    .getByRole("button", { name: "Starting value", exact: true })
+    .click()
   await page.getByRole("button", { name: "Starting value formula" }).click()
   await page
     .getByRole("dialog", { name: /^Formula for/ })
     .getByLabel("Formula", { exact: true })
     .fill("min([Tagihan.Jumlah]) - 5")
   await page.getByRole("button", { name: "Save formula" }).click()
-  await page.getByRole("button", { name: "Reset now" }).click()
+  await reset.click()
+  await expect(slider).toHaveValue("5")
+  await expect(rows).toHaveCount(2)
+
+  // Ganti jenis membuang yang tidak cocok lagi, dan bisa diurungkan.
+  await pickOption(page.getByLabel("Type", { exact: true }), "Date")
+  await expect(slider).toHaveCount(0)
+  await expect(page.getByLabel("Filtered column")).toHaveCount(0)
   await page.keyboard.press("Escape")
+  await page
+    .getByRole("listitem")
+    .filter({
+      hasText: "This removed the starting value formula and 1 table filter.",
+    })
+    .getByRole("button", { name: "Undo" })
+    .click()
   await expect(slider).toHaveValue("5")
   await expect(rows).toHaveCount(2)
 

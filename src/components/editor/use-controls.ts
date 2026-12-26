@@ -52,6 +52,27 @@ export function setControl(editor: unknown, id: string, value: string) {
   view.dispatch(view.state.tr.setNodeAttribute(found.pos, "value", value))
 }
 
+/**
+ * Ubah pengaturan sebuah kontrol dari luar, misalnya untuk mengurungkannya
+ * setelah panelnya ditutup. False bila kontrolnya sudah tidak ada.
+ */
+export function changeControl(
+  editor: unknown,
+  id: string,
+  change: (now: Control) => Partial<Control>
+): boolean {
+  const { prosemirrorView: view } = editor as { prosemirrorView?: EditorView }
+  if (!view || view.isDestroyed) return false
+  const found = positions(view.state.doc).find((c) => c.control.id === id)
+  if (!found) return false
+  const { tr } = view.state
+  for (const [name, value] of Object.entries(change(found.control))) {
+    tr.setNodeAttribute(found.pos, name, value)
+  }
+  view.dispatch(tr)
+  return true
+}
+
 export const useControls = (editor: unknown) =>
   useSyncExternalStore(
     useCallback(

@@ -64,6 +64,7 @@ export function Select<Value extends string>({
   size,
   className,
   title,
+  shown,
   children,
   ...props
 }: {
@@ -74,6 +75,8 @@ export function Select<Value extends string>({
   className?: string
   /** Keterangan saat ditunjuk. */
   title?: string
+  /** Yang tampil di tombolnya, bila nama pilihannya saja belum jelas. */
+  shown?: ReactNode
   "aria-label"?: string
   children: ReactNode
 }) {
@@ -90,7 +93,7 @@ export function Select<Value extends string>({
         {...props}
       >
         <SelectValue className="block! min-w-0 truncate">
-          {labelOf(children, value)}
+          {shown ?? labelOf(children, value)}
         </SelectValue>
       </SelectTrigger>
       <SelectContent

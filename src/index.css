@@ -321,6 +321,24 @@
     clip-path: inset(50%);
   }
 }
+/* Nilai awal di panelnya selebar isian lain. */
+.control-starting {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  > :is(input, .control-date, .control-choice, [data-slot="select-trigger"]) {
+    min-width: 0;
+    max-width: none;
+    flex: 1;
+  }
+  > :is(.control-date, .control-choice) {
+    height: 1.75rem;
+    justify-content: space-between;
+    border: 1px solid var(--input);
+    padding-inline: 0.5rem;
+    text-align: start;
+  }
+}
 .control-choice {
   display: inline-flex;
   max-width: 16rem;

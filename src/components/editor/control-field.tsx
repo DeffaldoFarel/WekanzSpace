@@ -36,11 +36,22 @@ type FieldProps = {
   disabled: boolean
   /** Isi barunya, ditulis seperti disimpan. */
   onSet: (value: string) => void
+  /** Petunjuk di kotak yang masih kosong. */
+  placeholder?: string
 }
 type Choice = { id: string; name: string }
 
 /** Kontrol kosong tidak menyaring apa pun, jadi semuanya tampil. */
 const nothing = ({ targets }: Control) => (targets ? "All" : "None")
+
+const hintOf = ({ kind, targets }: Control) =>
+  kind === "text"
+    ? targets
+      ? "Type to search…"
+      : "Type text…"
+    : targets
+      ? "Any"
+      : "Number"
 
 /** Pilihan yang ditulis sendiri, atau milik kolom yang diikutinya. */
 function useOptions(control: Control): string[] {
@@ -315,7 +326,7 @@ function ScaleField({ control, disabled, onSet }: FieldProps) {
 
 /** Isian yang sesuai dengan jenis kontrolnya. */
 export function ControlField(props: FieldProps) {
-  const { control, disabled, onSet } = props
+  const { control, disabled, onSet, placeholder = hintOf(control) } = props
   const { kind } = control
   const name = controlName(control)
   switch (kind) {
@@ -351,7 +362,7 @@ export function ControlField(props: FieldProps) {
         <LiveInput
           aria-label={name}
           disabled={disabled}
-          placeholder="Empty"
+          placeholder={placeholder}
           maxLength={1000}
           value={control.value}
           {...(kind === "number" && { type: "number", step: "any" })}
