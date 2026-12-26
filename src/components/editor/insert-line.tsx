@@ -1,22 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { SuggestionMenu } from "@blocknote/core/extensions"
 import { PlusIcon } from "lucide-react"
-import { COLUMN, TAB } from "@/lib/blocks"
+import { COLUMN, TAB, WRITING_BLOCKS } from "@/lib/blocks"
 import type { Block } from "./block-actions"
 import type { Editor } from "./schema"
 
 /** Sejauh ini dari batas dua blok, garisnya muncul. */
 const REACH = 7
-/** Di sebelah blok ini, Enter sudah cukup untuk menambah baris. */
-const WRITING = [
-  "paragraph",
-  "heading",
-  "quote",
-  "bulletListItem",
-  "numberedListItem",
-  "checkListItem",
-  "toggleListItem",
-]
 
 type Side = "before" | "after"
 type Gap = {
@@ -83,14 +73,15 @@ function gapAt(
   if (!upper) {
     // Di atas blok pertama halaman tidak ada blok lain untuk ditekan Enter.
     const isFirst = at === 0 && editor.document[0]?.id === next.id
-    if (!isFirst || WRITING.includes(next.type)) return undefined
+    if (!isFirst || WRITING_BLOCKS.includes(next.type)) return undefined
     const { top, left, width } = lower.getBoundingClientRect()
     return { block: next.id, side: "before", x: left, y: top, width }
   }
   const block = editor.getBlock(upper.dataset.id!)
   if (!block || [COLUMN, TAB].includes(block.type)) return undefined
   if (isEmpty(block) || isEmpty(next)) return undefined
-  if (WRITING.includes(block.type) && WRITING.includes(next.type)) {
+  // Di antara dua tulisan, Enter sudah cukup untuk menambah baris.
+  if ([block, next].every(({ type }) => WRITING_BLOCKS.includes(type))) {
     return undefined
   }
   const [a, b] = [upper, lower].map((e) => e.getBoundingClientRect())

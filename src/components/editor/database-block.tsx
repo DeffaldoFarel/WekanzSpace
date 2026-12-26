@@ -34,7 +34,7 @@ import {
   VIEW_TYPES,
   type ViewType,
 } from "@/lib/table"
-import { keepDatabase } from "./keep-database"
+import { deleteKeys } from "./delete-keys"
 import { isCreating, takeUnnamed } from "./new-table"
 import { island } from "./island"
 import { useControls } from "./use-controls"
@@ -283,5 +283,5 @@ export const databaseBlock = createReactBlockSpec(
       )
     },
   },
-  [keepDatabase]
+  [deleteKeys]
 )

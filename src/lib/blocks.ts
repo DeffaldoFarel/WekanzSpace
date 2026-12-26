@@ -23,6 +23,16 @@ export const DASHBOARD = "dashboard"
 /** Kartu pratinjau sebuah tautan, dan isi tautan yang tampil langsung. */
 export const BOOKMARK = "bookmark"
 export const EMBED = "embed"
+/** Blok yang isinya tulisan biasa. */
+export const WRITING_BLOCKS = [
+  "paragraph",
+  "heading",
+  "quote",
+  "bulletListItem",
+  "numberedListItem",
+  "checkListItem",
+  "toggleListItem",
+]
 /** Kolom berdampingan: sebuah deret berisi dua kolom atau lebih. */
 export const COLUMNS = "columnList"
 export const COLUMN = "column"
