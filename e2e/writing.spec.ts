@@ -195,6 +195,16 @@ test("sorotan: isi di dalam kotak, ganti ikon, dan keluar dengan Enter", async (
   await createPage(page, "Notes")
   await titleBox(page).press("Enter")
   await slash(page, "callout", /Callout/)
+  // Teks petunjuk saat kosong tidak merebut tempat dari isinya.
+  const empty = editor(page).locator(".node-callout > .bn-block-content")
+  await expect
+    .poll(() =>
+      empty.evaluate((element) => [
+        getComputedStyle(element, "::after").content.length > 6,
+        element.firstElementChild!.clientWidth === element.clientWidth,
+      ])
+    )
+    .toEqual([true, true])
   await page.keyboard.type("Penting")
   await page.keyboard.press("Enter")
   await page.keyboard.type("baris kedua")

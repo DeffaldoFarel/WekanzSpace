@@ -478,6 +478,14 @@
   min-width: 0;
   flex: 1;
 }
+/* Isinya selebar kotak, jadi teks petunjuk saat kosong ditaruh di atasnya;
+   di sampingnya ia terdorong ke ujung kanan. */
+.node-callout > .bn-block-content {
+  position: relative;
+  &::after {
+    position: absolute;
+  }
+}
 /* Isi kotak sejajar dengan baris pertamanya, tidak menjorok. */
 .bn-editor .callout-body > .bn-block-group,
 .bn-editor .callout-body > * > .bn-block-group {
