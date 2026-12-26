@@ -3,12 +3,14 @@ import { groupColumns, nestColumns } from "../src/lib/groups"
 import { pivotSettings } from "../src/lib/pivot"
 import { calculationsFor } from "../src/lib/summary"
 import {
+  NEST_PAIR,
   addView,
   alwaysHidden,
   changeView,
   formColumns,
   dataColumns,
   formulaFilter,
+  hiddenPair,
   isFilterGroup,
   newId,
   newView,
@@ -18,6 +20,7 @@ import {
   viewColumns,
   type ChartSettings,
   type Column,
+  type DatabaseConfig,
   type Filter,
   type View,
   type ViewType,
@@ -109,7 +112,22 @@ export function buildView(
       `“${key}” is only for ${types.join(", ")} views, and this is a ${view.type}.`
     )
   }
-  const next = { ...view, ...new Settings(plan, table, view, given).patch() }
+  let nest: string | undefined
+  if (given.sub_items && isAuto(config, given.sub_items)) {
+    nest = parentColumn(plan, table)
+    if (!nest) {
+      const pair = hiddenPair(table, NEST_PAIR)
+      plan.change(table, pair.add)
+      view = { ...view, hidden: [...(view.hidden ?? []), ...pair.ids] }
+      nest = pair.ids[0]
+    }
+    given = { ...given, sub_items: undefined }
+  }
+  const next = {
+    ...view,
+    ...new Settings(plan, table, view, given).patch(),
+    ...(nest && { nest }),
+  }
   const tidy = Object.fromEntries(
     Object.entries(next).filter(([, value]) => value !== undefined)
   ) as View
@@ -118,6 +136,24 @@ export function buildView(
     id === undefined ? addView(tidy) : changeView(id, () => next)
   )
   return next.id
+}
+
+/**
+ * Sub-baris tanpa menyebut relasinya, seperti pilihan On di aplikasi. Kolom
+ * yang memang bernama "auto" tetap bisa dipilih.
+ */
+const isAuto = ({ columns }: DatabaseConfig, name: string) =>
+  name.trim().toLowerCase() === "auto" &&
+  !columns.some((c) => c.name.toLowerCase() === "auto")
+
+/** Relasi yang sudah mencatat induk barisnya di tabel ini. */
+function parentColumn(plan: Plan, table: string): string | undefined {
+  const fitting = nestColumns(plan.now.tables.columns(table), table)
+  const { views } = plan.config(table)
+  return (
+    fitting.find((c) => views.some((v) => v.nest === c.id)) ??
+    fitting.find((c) => c.name === NEST_PAIR[0])
+  )?.id
 }
 
 class Settings {

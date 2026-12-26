@@ -407,10 +407,15 @@ export async function setView(
   }
   plan.check()
   await plan.save(change)
-  const view = plan.config(table).views.find((v) => v.id === id)!
+  const { columns: after, views: arranged } = plan.config(table)
+  const view = arranged.find((v) => v.id === id)!
+  const before = new Set(space.config(table).columns.map((c) => c.id))
+  const added = after.filter((c) => !before.has(c.id))
   return lines(
     `${known ? "Changed" : "Added"} a view of ${title}:`,
     [new Describer(plan.now, table).view(view)],
+    added.length > 0 &&
+      `Added the hidden columns ${added.map((c) => `[${c.name}]`).join(" and ")}. To put a row under another, set its [${added[0].name}].`,
     !known &&
       `To show it on a page, put <database table="${table}" view="${id}"/> there with edit_page.`
   )

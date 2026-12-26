@@ -40,10 +40,13 @@ import {
 } from "./pages"
 import { lastPosition, lastSibling, type Page } from "./page-tree"
 import {
+  NEST_PAIR,
   addColumn,
   changeColumn,
+  changeView,
   convertColumn,
   defaultDatabase,
+  hiddenPair,
   insertColumn,
   newId,
   numberRows,
@@ -944,9 +947,7 @@ export function linkRow(
 
 /** Nyalakan sub-baris: pasangan relasi induk dan bagiannya. */
 export const addNesting = (database: string, view: string) =>
-  addHiddenPair(database, view, ["Parent item", "Sub-items"], (nest) => ({
-    nest,
-  }))
+  addHiddenPair(database, view, NEST_PAIR, (nest) => ({ nest }))
 
 /** Nyalakan ketergantungan di linimasa. */
 export const addDependencies = (database: string, view: string) =>
@@ -954,27 +955,16 @@ export const addDependencies = (database: string, view: string) =>
     dependency: { column },
   }))
 
-/** Relasi dua arah ke tabel yang sama, tersembunyi sampai ditampilkan. */
 function addHiddenPair(
   database: string,
   view: string,
-  [name, reverseName]: [string, string],
+  names: [string, string],
   use: (column: string) => Partial<View>
 ) {
-  const first = addRelation(database, database, { name, reverseName })
-  updateDatabase(database, (config) => {
-    const pair = config.columns
-      .filter((c) => c.id === first || c.relation?.column === first)
-      .map((c) => c.id)
-    return {
-      ...config,
-      views: config.views.map((v) => ({
-        ...v,
-        hidden: [...new Set([...(v.hidden ?? []), ...pair])],
-        ...(v.id === view && use(first)),
-      })),
-    }
-  })
+  const { ids, add } = hiddenPair(database, names)
+  updateDatabase(database, (config) =>
+    changeView(view, () => use(ids[0]))(add(config))
+  )
 }
 
 /** Ganti kolom `id`, juga di rumus dan tombol mana pun yang memakainya. */

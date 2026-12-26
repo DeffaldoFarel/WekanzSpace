@@ -486,7 +486,7 @@ export const viewSettings = {
     .string()
     .optional()
     .describe(
-      "table: relation to this table that points to a row's parent; empty for none"
+      "table: show rows under their parent. auto uses the table's hidden columns [Parent item] and [Sub-items], and adds them when missing; or name another relation to this table that points to the parent; empty for none"
     ),
   depends_on: z
     .string()

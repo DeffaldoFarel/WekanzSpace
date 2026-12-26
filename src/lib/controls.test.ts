@@ -1,4 +1,4 @@
-import { expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { rewriteBlocks } from "./blocks"
 import {
   controlFilters,
@@ -25,6 +25,12 @@ import {
 import type { Page } from "./page-tree"
 
 const NOW = "2026-12-26" // Sabtu
+
+// Rentang seperti "minggu depan" dihitung dari hari ini.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${NOW}T12:00`) })
+})
+afterEach(() => void vi.useRealTimers())
 
 const option = (id: string, name: string) => ({
   id,

@@ -1404,6 +1404,43 @@ export const addColumn =
       ? config
       : { ...config, columns: [...config.columns, column] }
 
+/** Nama pasangan kolom yang mencatat induk dan bagian sebuah baris. */
+export const NEST_PAIR: [string, string] = ["Parent item", "Sub-items"]
+
+/**
+ * Relasi dua arah ke tabel yang sama, tersembunyi sampai ditampilkan. Yang
+ * pertama menunjuk ke atas.
+ */
+export function hiddenPair(
+  table: string,
+  [name, reverseName]: [string, string]
+): { ids: [string, string]; add: Change } {
+  const [id, reverse] = [newId(), newId()]
+  return {
+    ids: [id, reverse],
+    add: (config) => {
+      const column = (own: string, wanted: string, back?: string): Column => ({
+        id: own,
+        name: uniqueName(wanted, config.columns),
+        type: "relation",
+        relation: { table, ...(back && { column: back }) },
+      })
+      return {
+        ...config,
+        columns: [
+          ...config.columns,
+          column(id, name),
+          column(reverse, reverseName, id),
+        ],
+        views: config.views.map((v) => ({
+          ...v,
+          hidden: [...(v.hidden ?? []), id, reverse],
+        })),
+      }
+    },
+  }
+}
+
 /** Tambahkan kolom tepat di sebelah kolom `beside`. */
 export const insertColumn =
   (column: Column, side: "left" | "right", beside: string): Change =>
