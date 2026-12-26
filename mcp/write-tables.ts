@@ -1,4 +1,8 @@
+import { controlPlace } from "../src/lib/controls"
 import { planConversion } from "../src/lib/databases"
+import { loadContent } from "../src/lib/documents"
+import { functionNamed } from "../src/lib/formula-typing"
+import { controlsIn } from "../src/lib/page-formulas"
 import type { Page } from "../src/lib/page-tree"
 import {
   TITLE_COLUMN,
@@ -21,7 +25,7 @@ import type { Change } from "./changes"
 import { Describer } from "./describe"
 import { readPageIcon } from "./look"
 import { Plan, refuseLockedSetup } from "./plan"
-import { findView, lines, section, titleOf } from "./read"
+import { FUNCTION_LIST, findView, lines, section, titleOf } from "./read"
 import { Setup, readOptions, type Entry } from "./setup"
 import type { ColumnChange, NewColumn, RuleInput, ViewInput } from "./shapes"
 import { ToolError, Workspace, bare } from "./workspace"
@@ -412,19 +416,55 @@ export async function setView(
 // ── Memeriksa rumus ──────────────────────────────────────────────────────────
 
 const MAX_EXAMPLES = 5
+const MAX_FUNCTIONS = 20
+
+/** Penjelasan dan contoh yang sama dengan di aplikasinya. */
+const explain = (names: string[]) =>
+  [...new Set(names.flatMap((name) => functionNamed(name) ?? []))].map(
+    ({ names: [name], usage, help, example }) =>
+      `- ${name}(${usage}): ${help}. Example: ${example}`
+  )
+const usedIn = (source: string) =>
+  [...source.replace(/"[^"]*"/g, "").matchAll(/([a-z]\w*)\s*\(/gi)].map(
+    ([, name]) => name
+  )
 
 export async function checkFormula({
   formula: source,
   table: reference,
+  page: host,
+  functions = [],
 }: {
-  formula: string
+  formula?: string
   table?: string
+  page?: string
+  functions?: string[]
 }): Promise<string> {
+  const names = functions.map((name) => name.trim().replace(/\(.*$/s, ""))
+  const unknown = names.filter((name) => !functionNamed(name))
+  if (unknown.length > 0) {
+    throw new ToolError(
+      `There’s no ${unknown.join(", ")} function. Functions: ${FUNCTION_LIST}`
+    )
+  }
+  const explained = explain(names)
+  if (source === undefined) {
+    if (explained.length > 0) return lines(explained)
+    throw new ToolError("Give a formula to check, or functions to explain.")
+  }
   const space = await Workspace.open()
   const table = reference === undefined ? undefined : space.table(reference).id
+  const controls =
+    host === undefined
+      ? []
+      : controlsIn((await loadContent(space.page(host).id)).value)
+  const place = controlPlace(controls)
   let compiled: ReturnType<Workspace["compile"]>
   try {
-    compiled = space.compile(source, { table })
+    compiled = space.compile(source, {
+      table,
+      ...(host !== undefined && { button: place.controls }),
+    })
   } catch (error) {
     if (!(error instanceof ToolError)) throw error
     const labels = table && space.labels(table)
@@ -435,7 +475,17 @@ export async function checkFormula({
           space.tables.columns(table)
         )
           .map((c) => `[${labels.get(c.id)}]`)
-          .join(", ")}`
+          .join(", ")}`,
+      host !== undefined &&
+        `Controls on the page: ${
+          place.controls
+            .map((c) => `[${table ? "Button page." : ""}${c.name}]`)
+            .join(", ") || "none"
+        }`,
+      section(
+        "Functions:",
+        explain([...names, ...usedIn(source)]).slice(0, MAX_FUNCTIONS)
+      )
     )
   }
   const { formula, needs } = compiled
@@ -445,17 +495,18 @@ export async function checkFormula({
     ...needs,
     ...(table ? space.tables.needs(table) : []),
   ])
+  const valid = [`Valid: ${bare(source)}`]
+  const help = section("Functions:", explained)
   if (table === undefined) {
-    const value = resultText(
-      formula,
-      reader.run(formula, () => null)
-    )
-    return `Valid: ${bare(source)}\nIt gives ${kind}, now: ${value || "(empty)"}`
+    const value = resultText(formula, reader.evaluate(place, formula))
+    return lines(valid, `It gives ${kind}, now: ${value || "(empty)"}`, help)
   }
   const rows = space.tables.rowPages(table)
-  const results = rows.map((page) => reader.evaluate({ table, page }, formula))
+  const results = rows.map((page) =>
+    reader.evaluate({ table, page }, formula, place)
+  )
   return lines(
-    `Valid: ${bare(source)}`,
+    valid,
     `It gives ${kind} for each row of “${space.title(table)}”.`,
     formula.type === "checkbox"
       ? `True for ${results.filter((value) => value === true).length} of ${plural(rows.length, "row")}.`
@@ -468,6 +519,7 @@ export async function checkFormula({
           (page, i) =>
             `- ${titleOf(page)}: ${resultText(formula, results[i]) || "(empty)"}`
         )
-    )
+    ),
+    help
   )
 }

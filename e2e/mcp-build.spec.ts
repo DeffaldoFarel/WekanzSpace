@@ -469,6 +469,42 @@ test("yang salah ditolak sebelum ada yang tersimpan", async ({ page }) => {
   )
   const wrong = await ask("check_formula", { table, formula: "[Prise]" })
   expect(wrong).toContain("Columns of “Items”: [Name], [Price]")
+  // Yang salah dijelaskan bersama fungsi yang dipakainya.
+  expect(
+    await ask("check_formula", { table, formula: "round([Name], 1)" })
+  ).toContain("- round(number, decimals): Round to a number of decimals")
+  const help = await ask("check_formula", { functions: ["AT", "filter()"] })
+  expect(help).toContain("-1 the last. Example: at(list(3, 1, 2), 2)")
+  expect(help).toContain("item > 10")
+  expect(await refused("check_formula", { functions: ["xlookup"] })).toContain(
+    "no xlookup function"
+  )
+  expect(await refused("check_formula")).toContain("Give a formula")
+  expect(
+    await ask("calculate", {
+      formula: 'join(filter(list(5, 12, 20), item > 10 and index < 3), "-")',
+    })
+  ).toBe("12")
+
+  // Kontrol di sebuah halaman ikut dikenali.
+  await ask("create_page", {
+    title: "Panel",
+    markdown: 'Batas <control kind="number" name="Limit" value="5"/>',
+  })
+  const panel = { page: "Panel" }
+  expect(
+    await ask("check_formula", { ...panel, formula: "[Limit] * 2" })
+  ).toContain("now: 10")
+  expect(
+    await ask("check_formula", {
+      ...panel,
+      table,
+      formula: "[Price] > [Button page.Limit]",
+    })
+  ).toContain("True for 1 of 1 row.")
+  expect(
+    await ask("check_formula", { ...panel, formula: "[Limid]" })
+  ).toContain("Controls on the page: [Limit]")
 
   // Kunci yang hanya bisa membaca boleh memeriksa, tidak boleh membangun.
   const reader = await agent(await makeKey(email, "read"))

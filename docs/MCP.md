@@ -196,7 +196,7 @@ Sudah diuji di komputer ini, dan terpasang di VPS sejak 25 Desember 2026. Aplika
 | `create_table` | Tabel baru beserta kolom, relasi, dan rumusnya |
 | `update_table` | Menambah, mengubah, dan menata kolom, tombol, dan aturan |
 | `set_view` | Membuat atau mengubah tampilan, termasuk grafik dan pivot |
-| `check_formula` | Memeriksa rumus dan menunjukkan salahnya sebelum disimpan |
+| `check_formula` | Memeriksa rumus sebelum disimpan, juga yang membaca kontrol di halaman, dan menjelaskan fungsinya beserta contoh |
 
 Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan biasa. Tahap ini juga yang membuat **migrasi ke akun asli** mudah diulang, karena agen bisa membaca dashboard lama dan menulis ke WekanzSpace tanpa skrip sementara.
 

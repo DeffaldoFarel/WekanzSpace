@@ -76,6 +76,8 @@ Columns of a table are written [Table.Column]:
 A select column is compared with the option's name, a checkbox with true or false.
 Operators: + (also joins text) - * / = != < > <= >= and or not. Text is in double quotes. Numbers use a dot for decimals.
 
+In map, filter, find, some and every, item is the value and index its place from 1: filter(split([Tags], ","), length(item) > 3). check_formula explains any function, with an example.
+
 Functions: ${FUNCTION_LIST}`
 
 /** ID, tautan, atau judul. */
@@ -340,12 +342,20 @@ export function createServer(account: Account) {
   read(
     "check_formula",
     "Check a formula",
-    "Check a WekanzSpace formula without saving anything: whether it is valid, what kind of value it gives, and its result in a few rows. Use it before create_table, update_table or set_view when a formula is not simple. With table, columns of that table are written [Column]; columns of other tables are always [Table.Column]. See calculate for the functions.",
+    "Check a WekanzSpace formula without saving anything: whether it is valid, what kind of value it gives, and its result in a few rows. Use it before create_table, update_table or set_view when a formula is not simple. With table, columns of that table are written [Column]; columns of other tables are always [Table.Column]. With page, its controls are written [Name], or [Button page.Name] when table is given too. See calculate for the functions; name some in functions to read what they do, with an example.",
     {
-      formula: z.string().min(1),
+      formula: z.string().min(1).optional(),
       table: table
         .optional()
         .describe("The table whose rows it is for: ID, link, or exact title"),
+      page: page
+        .optional()
+        .describe("The page whose controls it reads: ID, link, or exact title"),
+      functions: z
+        .array(z.string().min(1))
+        .max(20)
+        .optional()
+        .describe('Functions to explain, such as ["sort", "regexextract"]'),
     },
     checkFormula
   )
