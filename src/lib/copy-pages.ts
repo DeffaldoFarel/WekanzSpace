@@ -2,7 +2,6 @@ import type { BatchRequest } from "@wekanz/baseforge"
 import { bf, showError, inTransactions } from "./baseforge"
 import { PAGE_LINK, fileRefs, isBlank, rewriteBlocks } from "./blocks"
 import { copyFile, copyFileRefs } from "./copy-files"
-import { isCoverFile } from "./covers"
 import { fileName, isFileUrl, withName } from "./file-ref"
 import type { Database } from "./databases"
 import { newContent, saveContent, type Blocks } from "./documents"
@@ -21,17 +20,25 @@ import { copyFormulas, copyRelations } from "./tables"
 const copyTitle = (page: Page) =>
   `${(page.title || "Untitled").slice(0, 480)} (copy)`
 
-/** Sampul berupa file baru bisa disalin setelah halamannya ada. */
-async function copyCover(source: Page, page: string) {
-  if (!isCoverFile(source.cover)) return
-  const [{ url, name }] = fileRefs([{ props: { url: source.cover } }] as Blocks)
-  const cover = await copyFile(url, name, page)
-  if (cover) await bf.collection("pages").update(page, { cover })
+const lookFiles = ({ icon, cover }: Page) =>
+  Object.entries({ icon, cover }).filter(([, url]) => isFileUrl(url))
+
+/** Ikon dan sampul berupa file baru bisa disalin setelah halamannya ada. */
+async function copyLook(source: Page, page: string) {
+  const patch: Partial<Page> = {}
+  for (const [key, value] of lookFiles(source)) {
+    const [{ url, name }] = fileRefs([{ props: { url: value } }] as Blocks)
+    const copy = await copyFile(url, name, page)
+    if (copy) patch[key as "icon" | "cover"] = copy
+  }
+  if (Object.keys(patch).length > 0) {
+    await bf.collection("pages").update(page, patch)
+  }
 }
 /** Kuncinya tidak ikut, karena salinan biasanya dibuat untuk diubah. */
 const look = ({ icon, cover, layout }: Page) => ({
-  icon: icon ?? null,
-  cover: isCoverFile(cover) ? null : (cover ?? null),
+  icon: isFileUrl(icon) ? null : (icon ?? null),
+  cover: isFileUrl(cover) ? null : (cover ?? null),
   layout: layout ?? null,
 })
 
@@ -79,7 +86,7 @@ export async function createCopy(source: Page, blocks: Blocks) {
   if (!page) return null
   try {
     await copyContent(blocks, page.id)
-    await copyCover(source, page.id)
+    await copyLook(source, page.id)
     void queryClient.invalidateQueries({ queryKey: ["pages"] })
     return page
   } catch (error) {
@@ -226,7 +233,7 @@ async function copyTree(
         )
       }
     }
-    if (isCoverFile(node.cover)) withFiles.push(() => copyCover(node, page))
+    if (lookFiles(node).length > 0) withFiles.push(() => copyLook(node, page))
     if (isBlank(blocks)) continue
     if (fileRefs(blocks).length > 0) {
       withFiles.push(() => copyContent(blocks, page, { copies, text }))

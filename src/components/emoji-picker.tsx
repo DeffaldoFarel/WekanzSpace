@@ -1,5 +1,24 @@
-import { memo, useDeferredValue, useState, type ReactElement } from "react"
+import {
+  memo,
+  useDeferredValue,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  CarIcon,
+  ClockIcon,
+  FlagIcon,
+  HandIcon,
+  HashIcon,
+  LeafIcon,
+  LightbulbIcon,
+  ShuffleIcon,
+  SmileIcon,
+  TrophyIcon,
+  UtensilsIcon,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -8,12 +27,26 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { loadEmojis, searchEmojis, type Emoji } from "@/lib/emoji"
+import { cn } from "@/lib/utils"
 
 const emojisQuery = queryOptions({
   queryKey: ["emojis"],
   queryFn: loadEmojis,
   staleTime: Infinity,
 })
+
+const CATEGORIES: Record<string, typeof ClockIcon> = {
+  "Frequently used": ClockIcon,
+  "Smileys & emotion": SmileIcon,
+  People: HandIcon,
+  "Animals & nature": LeafIcon,
+  "Food & drink": UtensilsIcon,
+  "Travel & places": CarIcon,
+  Activities: TrophyIcon,
+  Objects: LightbulbIcon,
+  Symbols: HashIcon,
+  Flags: FlagIcon,
+}
 
 /** Tombol `trigger` yang membuka pilihan emoji. */
 export function EmojiPicker({
@@ -33,8 +66,8 @@ export function EmojiPicker({
       <PopoverTrigger render={trigger}>{children}</PopoverTrigger>
       <PopoverContent align="start" className="w-80 gap-0 p-0">
         <Emojis
-          onSelect={(emoji) => {
-            setOpen(false)
+          onSelect={(emoji, stay) => {
+            if (!stay) setOpen(false)
             onSelect(emoji)
           }}
           onRemove={
@@ -50,17 +83,29 @@ export function EmojiPicker({
   )
 }
 
-function Emojis({
+export function Emojis({
   onSelect,
   onRemove,
 }: {
-  onSelect: (emoji: string) => void
+  /** `stay`: pilihannya tetap terbuka. */
+  onSelect: (emoji: string, stay?: boolean) => void
   onRemove?: () => void
 }) {
   const [input, setInput] = useState("")
   const query = useDeferredValue(input.trim())
   const { data: groups, isError } = useQuery(emojisQuery)
   const found = groups && query ? searchEmojis(groups, query) : null
+
+  const list = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState(0)
+  const sections = () => [...(list.current?.children ?? [])] as HTMLElement[]
+  const pickRandom = () => {
+    // Simbol dan bendera jarang cocok sebagai ikon.
+    const all = groups!
+      .filter(({ label }) => label !== "Symbols" && label !== "Flags")
+      .flatMap((group) => group.emojis)
+    onSelect(all[Math.floor(Math.random() * all.length)].emoji, true)
+  }
 
   const client = useQueryClient()
   /** Pilih yang teratas; bila daftarnya belum dimuat, tunggu dulu. */
@@ -78,6 +123,7 @@ function Emojis({
       <div className="flex gap-1.5 border-b p-2">
         <Input
           autoFocus
+          data-autofocus
           aria-label="Search emoji"
           placeholder="Search, e.g. “house”"
           value={input}
@@ -88,13 +134,35 @@ function Emojis({
             void pickFirst(event.currentTarget)
           }}
         />
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Random emoji"
+          title="Random emoji"
+          disabled={!groups}
+          onClick={pickRandom}
+        >
+          <ShuffleIcon />
+        </Button>
         {onRemove && (
           <Button variant="outline" onClick={onRemove}>
             Remove icon
           </Button>
         )}
       </div>
-      <div className="h-64 overflow-y-auto p-2">
+      <div
+        ref={list}
+        onScroll={({ currentTarget: { scrollTop } }) =>
+          !found &&
+          setActive(
+            Math.max(
+              0,
+              sections().findLastIndex((s) => s.offsetTop <= scrollTop + 12)
+            )
+          )
+        }
+        className="relative h-64 overflow-y-auto p-2"
+      >
         {isError ? (
           <Message>Couldn’t load emoji. Try again later.</Message>
         ) : !groups ? (
@@ -111,7 +179,10 @@ function Emojis({
               key={group.label}
               aria-label={group.label}
               // Kelompok di luar layar tidak perlu digambar.
-              className="pb-2 [contain-intrinsic-size:auto_16rem] [content-visibility:auto]"
+              className="pb-2 [content-visibility:auto]"
+              style={{
+                containIntrinsicSize: `auto ${Math.ceil(group.emojis.length / 9) * 2.1 + 2.5}rem`,
+              }}
             >
               <p className="px-1 py-1.5 text-xs text-muted-foreground">
                 {group.label}
@@ -121,11 +192,37 @@ function Emojis({
           ))
         )}
       </div>
+      {groups && !found && (
+        <div className="flex justify-between border-t p-1">
+          {groups.map(({ label }, index) => {
+            const Icon = CATEGORIES[label] ?? HashIcon
+            return (
+              <Button
+                key={label}
+                variant="ghost"
+                size="icon-sm"
+                aria-label={label}
+                title={label}
+                aria-current={index === active || undefined}
+                className={cn(
+                  "text-muted-foreground",
+                  index === active && "bg-accent text-foreground"
+                )}
+                onClick={() =>
+                  list.current?.scrollTo({ top: sections()[index].offsetTop })
+                }
+              >
+                <Icon />
+              </Button>
+            )
+          })}
+        </div>
+      )}
     </>
   )
 }
 
-const Message = ({ children }: { children: string }) => (
+export const Message = ({ children }: { children: string }) => (
   <p className="p-4 text-center text-xs text-muted-foreground">{children}</p>
 )
 

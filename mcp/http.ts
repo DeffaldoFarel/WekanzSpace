@@ -6,6 +6,7 @@ import {
   type ServerResponse,
 } from "node:http"
 import { join } from "node:path"
+import { iconText } from "../src/lib/icons"
 import { EVERYTHING, type Access } from "../src/lib/agent-access"
 import { version } from "../package.json"
 import { byPosition } from "../src/lib/page-tree"
@@ -310,7 +311,7 @@ async function login(exchange: Exchange) {
       .sort(byPosition)
       .map(({ id, icon, title }) => ({
         id,
-        title: `${icon ? `${icon} ` : ""}${title || "Untitled"}`,
+        title: `${iconText(icon) && `${iconText(icon)} `}${title || "Untitled"}`,
       }))
     entry.login = { session, pages }
   } catch (error) {

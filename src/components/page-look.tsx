@@ -8,7 +8,8 @@ import {
   UploadIcon,
 } from "lucide-react"
 import { toast } from "sonner"
-import { EmojiPicker } from "@/components/emoji-picker"
+import { IconPicker } from "@/components/icon-picker"
+import { IconView } from "@/components/page-icon"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -24,6 +25,7 @@ import {
   isCoverFile,
 } from "@/lib/covers"
 import { resolveFileUrl, uploadFile } from "@/lib/documents"
+import { iconLabel } from "@/lib/icons"
 import type { Page } from "@/lib/page-tree"
 import { updatePage } from "@/lib/pages"
 import { cn } from "@/lib/utils"
@@ -111,11 +113,13 @@ export function PageLook({ page, editable }: Props) {
           )}
         >
           {editable ? (
-            <EmojiPicker
+            <IconPicker
+              pageId={page.id}
+              icon={page.icon}
               trigger={
                 <button
                   type="button"
-                  aria-label={`Change icon ${page.icon}`}
+                  aria-label={`Change icon ${iconLabel(page.icon)}`}
                   data-tip="Change icon"
                   className="p-1 outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring"
                 />
@@ -123,10 +127,12 @@ export function PageLook({ page, editable }: Props) {
               onSelect={setIcon}
               onRemove={() => setIcon(null)}
             >
-              {page.icon}
-            </EmojiPicker>
+              <IconView icon={page.icon} />
+            </IconPicker>
           ) : (
-            <span className="inline-block p-1">{page.icon}</span>
+            <span className="inline-block p-1">
+              <IconView icon={page.icon} />
+            </span>
           )}
         </div>
       )}
@@ -134,9 +140,13 @@ export function PageLook({ page, editable }: Props) {
         {canAdd && (
           <div className="-ml-2 flex opacity-0 transition-opacity group-focus-within/look:opacity-100 group-hover/head:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
             {!page.icon && (
-              <EmojiPicker trigger={<AddButton />} onSelect={setIcon}>
+              <IconPicker
+                pageId={page.id}
+                trigger={<AddButton />}
+                onSelect={setIcon}
+              >
                 <SmilePlusIcon /> Add icon
-              </EmojiPicker>
+              </IconPicker>
             )}
             {!page.cover && (
               <CoverPicker page={page} trigger={<AddButton />}>

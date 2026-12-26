@@ -2,6 +2,7 @@ import { useState } from "react"
 import { PlusIcon, SquareCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
+import { IconView } from "@/components/page-icon"
 import { restorePage, trashPage } from "@/lib/pages"
 import { nameOf, type Page } from "@/lib/page-tree"
 import {
@@ -73,7 +74,11 @@ export const rowName = (row: Row) => nameOf(row.page)
 /** Nama baris yang ditampilkan, dengan ikonnya bila ada. */
 export const RowTitle = ({ row }: { row: Row }) => (
   <>
-    {row.page.icon && <span aria-hidden>{row.page.icon} </span>}
+    {row.page.icon && (
+      <span aria-hidden>
+        <IconView icon={row.page.icon} />{" "}
+      </span>
+    )}
     {rowName(row)}
   </>
 )

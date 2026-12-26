@@ -46,20 +46,44 @@ export async function provision(url, adminToken) {
     const missing = def.fields.filter(
       (f) => !current.fields.some((c) => c.name === f.name)
     )
-    if (missing.length === 0) continue
+    // Batas panjang yang diperlonggar; isi yang ada tetap sah.
+    const longer = current.fields.filter((field) => {
+      const max = def.fields.find((f) => f.name === field.name)?.options?.max
+      return field.type === "text" && max > field.options?.max
+    })
+    if (missing.length === 0 && longer.length === 0) continue
     if (missing.some((f) => f.required)) {
       // Baris lama tidak punya isinya, jadi perlu keputusan sendiri.
       throw new Error(
         `Koleksi ${def.name} belum punya kolom wajib: ${missing.map((f) => f.name).join(", ")}`
       )
     }
-    // PATCH hanya menambah kolom kosong; kolom dan isi yang ada tidak disentuh.
+    // PATCH hanya menambah kolom kosong dan mengganti batasnya; isi yang ada
+    // tidak disentuh.
     await call("PATCH", `/${project.id}/collections/${def.name}`, {
-      fields: [...current.fields, ...missing],
+      fields: [
+        ...current.fields.map((field) =>
+          longer.includes(field)
+            ? {
+                ...field,
+                options: {
+                  ...field.options,
+                  max: def.fields.find((f) => f.name === field.name).options
+                    .max,
+                },
+              }
+            : field
+        ),
+        ...missing,
+      ],
     })
-    console.log(
-      `Kolom baru di ${def.name}: ${missing.map((f) => f.name).join(", ")}`
-    )
+    const names = (fields) => fields.map((f) => f.name).join(", ")
+    if (missing.length > 0) {
+      console.log(`Kolom baru di ${def.name}: ${names(missing)}`)
+    }
+    if (longer.length > 0) {
+      console.log(`Batas panjang baru di ${def.name}: ${names(longer)}`)
+    }
   }
   const { functions } = await call("GET", `/${project.id}/functions`)
   for (const def of [linkPreviewFunction]) {

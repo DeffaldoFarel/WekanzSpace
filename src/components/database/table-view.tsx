@@ -11,6 +11,7 @@ import { ChevronRightIcon, PanelRightOpenIcon, PlusIcon } from "lucide-react"
 import { RowLink } from "@/components/row-link"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { IconView } from "@/components/page-icon"
 import { today } from "@/lib/calendar"
 import { setCell, updateDatabase } from "@/lib/databases"
 import {
@@ -1069,7 +1070,7 @@ const TableRow = memo(function TableRow({
                     aria-hidden
                     className={cn("pl-2 text-sm", lines !== 1 && "pt-2")}
                   >
-                    {page.icon}
+                    <IconView icon={page.icon} />
                   </span>
                 )}
                 <InputCell

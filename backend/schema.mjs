@@ -42,7 +42,8 @@ export const collections = [
       { ...page, name: "parent", required: false },
       { name: "position", type: "text", required: true },
       { name: "trashedAt", type: "date" },
-      { name: "icon", type: "text", options: { max: 40 } },
+      // Emoji, ikon garis, atau alamat file di page_files; lihat icons.ts.
+      { name: "icon", type: "text", options: { max: 2000 } },
       // Nama warna siap pakai, atau alamat file di page_files.
       { name: "cover", type: "text", options: { max: 2000 } },
       { name: "template", type: "bool" },

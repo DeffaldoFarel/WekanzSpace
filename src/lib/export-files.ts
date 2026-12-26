@@ -1,5 +1,6 @@
 import { fileRefs, isBlank, plainBlocks, rewriteBlocks } from "./blocks"
 import { isCoverFile } from "./covers"
+import { iconText } from "./icons"
 import type { Blocks } from "./documents"
 import { withMath } from "./markdown-math"
 import { fileName } from "./file-ref"
@@ -211,7 +212,7 @@ export function exportFiles(
     const parts = [
       isCoverFile(node.cover) &&
         `![Cover](${relativeLink(path, attachments.get(node.cover)!)})`,
-      `# ${node.icon ? `${node.icon} ` : ""}${titleOf(node)}`,
+      `# ${iconText(node.icon) && `${iconText(node.icon)} `}${titleOf(node)}`,
       properties,
       isBlank(blocks) ? "" : withMath(blocks, toMarkdown).trim(),
     ]

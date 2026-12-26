@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from "react"
 import { EllipsisIcon } from "lucide-react"
-import { PageIcon } from "@/components/page-icon"
+import { IconView, PageIcon } from "@/components/page-icon"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import type { Page } from "@/lib/page-tree"
@@ -232,7 +232,7 @@ const Tile = memo(function Tile({
             ) : cover ? (
               <CardCover cover={cover} fit={fit} />
             ) : (
-              source === "cover" && icon
+              source === "cover" && icon && <IconView icon={icon} />
             )}
           </span>
         )}

@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog"
 import { Option, Select } from "@/components/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import { IconView } from "@/components/page-icon"
 import type { Access } from "@/lib/agent-access"
 import {
   disconnectApp,
@@ -333,7 +334,11 @@ function Choice({
         onCheckedChange={onToggle}
       />
       <label htmlFor={id} className="min-w-0 flex-1 truncate">
-        {page.icon && `${page.icon} `}
+        {page.icon && (
+          <>
+            <IconView icon={page.icon} />{" "}
+          </>
+        )}
         {nameOf(page)}
       </label>
     </div>

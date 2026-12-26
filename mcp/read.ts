@@ -1,3 +1,4 @@
+import { iconText } from "../src/lib/icons"
 import { hasCome } from "../src/lib/automation"
 import { findSyncedHosts, searchContents } from "../src/lib/backlinks"
 import { snippet } from "../src/lib/block-text"
@@ -63,7 +64,7 @@ const MAX_TEXT = 40_000
 const MAX_CELL = 500
 
 export const titleOf = nameOf
-const iconOf = ({ icon }: Page) => (icon ? `${icon} ` : "")
+const iconOf = ({ icon }: Page) => iconText(icon) && `${iconText(icon)} `
 export const lines = (...parts: (string | false | undefined | string[])[]) =>
   parts
     .flat()
