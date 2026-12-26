@@ -75,7 +75,7 @@ ${topic}
 1. Check with list_pages and search that I don’t have one already. If I do, tell me and ask before building another.
 2. Make the table with create_table: only columns that will really be filled in, with the right kinds, and a formula or button where it saves work.
 3. Add one or two views with set_view, such as what is coming up, or a chart per month.
-4. Make the page with create_page, full width, showing the table and one or two totals as inline formulas.
+4. Make the page with create_page, full width, with one or two totals as inline formulas at the top, side by side in columns, and the table under them. With several views, put them in tabs.
 
 Don’t invent data. If you add sample rows, mark them as samples and tell me. Finish with a short explanation of how to use it. Answer in the language I used.`,
   },
@@ -87,7 +87,7 @@ Don’t invent data. If you add sample rows, mark them as samples and tell me. F
     text: ({ page }) => `Help me tidy this page in WekanzSpace: ${page}
 
 1. Read it with read_page.
-2. Suggest what to change: headings, order, lists, repeated or outdated parts. Show me the suggestion and wait for my answer.
+2. Suggest what to change: headings, order, lists, what fits side by side in columns or in tabs, repeated or outdated parts. Show me the suggestion and wait for my answer.
 3. After I agree, apply it with edit_page in small steps. Keep my wording, dates, tables, and formulas, and remove nothing I didn’t agree to.
 
 ${OWN_WORDS}`,

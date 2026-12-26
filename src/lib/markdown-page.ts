@@ -540,6 +540,7 @@ class Reader {
         continue
       }
       const tag = lineTag(text)
+      if (!tag) this.refuseInline(text)
       if (tag?.closing) {
         if (tag.name === inside) return blocks
         this.fail(`</${tag.name}> has no matching opening tag.`)
@@ -682,6 +683,16 @@ class Reader {
           props: name === "button" ? { steps: "[]", ...given } : given,
         }
       }
+    }
+  }
+
+  /** Satu baris berisi tag dan isinya akan tampil sebagai tulisan biasa. */
+  private refuseInline(text: string) {
+    const name = text.startsWith("<") ? readTag(text)?.name : undefined
+    if (name && CONTAINERS.includes(name)) {
+      this.fail(
+        `Put <${name}>, what’s in it, and its closing tag on separate lines.`
+      )
     }
   }
 

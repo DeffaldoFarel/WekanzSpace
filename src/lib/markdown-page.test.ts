@@ -194,6 +194,8 @@ describe("membaca Markdown", () => {
       [["</tab>"], "Line 1: </tab> has no matching opening tag."],
       [["<columns>", "<column>", "</column>", "</columns>"], "at least two"],
       [["<tabs>", "halo", "</tabs>"], "Only <tab>"],
+      [["a", "<columns><column>b</column></columns>"], "Line 2: Put <columns>"],
+      [["<tabs>", '<tab title="A">isi</tab>', "</tabs>"], "separate lines"],
       [['<button label="x" id="tidak-ada"/>'], "no <button> with the ID"],
     ]
     for (const [lines, message] of wrong) {

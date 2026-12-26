@@ -104,12 +104,25 @@ export type Account = {
 }
 
 const MARKDOWN = `Markdown as read_page shows it: one block per line, and blocks inside another block indented with a tab. Also:
-- <callout icon="💡"> … </callout>, <details><summary>…</summary> … </details>
+- <callout icon="💡">, then what’s in it, then </callout>. Every opening and closing tag of a block has its own line; <details> starts with a line <summary>…</summary>
+- Side by side; width is the share of the space, 1 when left out:
+<columns>
+<column width="2">
+<database table="…" view="…"/>
+</column>
+<column>
+## Notes
+</column>
+</columns>
+- Tabs, one shown at a time: <tabs>, each <tab title="Bills"> … </tab> like a column, </tabs>. Columns and tabs can hold any block, also each other
 - <date value="2026-12-31"/>, with remind="1" to remind the day before (0 for on the day)
 - <formula value="sumif([Bills.Amount], [Bills.Status] = &quot;Unpaid&quot;)"/>
-- <page id="…"/> links a page, <database table="…"/> shows a table
+- <page id="…"/> links a page, <database table="…"/> shows a table, in one of its views when given
 - <button label="Add"/> is a button; then say what it does with set_button
 - <control kind="range" name="Period" value="this-month" filters="Bills.Due"/>, inside a line of text: a small input that formulas on the page read as [Period], and that filters the tables shown there. Kinds: text, number, checkbox, toggle, date, time; slider, progress, scale (min, max, step); range (such as last-30, next-month); select, multi (options="Food|Fun" or source="Bills.Category"); relation (table="Shops")`
+
+/** Agen tidak melihat halamannya, jadi yang biasanya rapi disebutkan. */
+const LAYOUT = `Layout: don’t stack everything. Start with what matters most, such as totals side by side; put what is compared in 2 or 3 columns, and long lists or tables of different topics in tabs. Give a wide table the full width, not a column.`
 
 const TABLES = `Nothing is saved unless all of it is right, and the answer says what to fix.
 - Money: {"name": "Amount", "type": "number", "format": "currency", "currency": "IDR"}
@@ -384,7 +397,7 @@ export function createServer(account: Account) {
   write(
     "create_page",
     "Create a page",
-    `Make a new page from Markdown or a template. For a new row in a table, use add_rows.\n\n${MARKDOWN}`,
+    `Make a new page from Markdown or a template. For a new row in a table, use add_rows.\n\n${LAYOUT}\n\n${MARKDOWN}`,
     false,
     {
       title: z.string().optional().describe("Needed without a template"),
