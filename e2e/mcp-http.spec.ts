@@ -214,6 +214,7 @@ test("menolak, mencabut dari aplikasinya, dan ganti kata sandi", async ({
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText("Dua")
 
+  await page.getByRole("button", { name: "Change password…" }).click()
   await page.getByLabel("Current password").fill(PASSWORD)
   await page.getByLabel("New password").fill("sandi-baru-456")
   await page.getByRole("button", { name: "Change password" }).click()

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { DownloadIcon } from "lucide-react"
 import { toast } from "sonner"
 import { ConnectedApps } from "@/components/connected-apps"
@@ -20,6 +20,18 @@ import { bf, useCurrentUser } from "@/lib/baseforge"
 import { useSubmit } from "@/lib/use-submit"
 import { VERSION } from "@/lib/version"
 
+const SECTIONS = [
+  "Profile",
+  "Password",
+  "Connected apps",
+  "Schedules",
+  "Export all content",
+  "Delete account",
+]
+const idOf = (title: string) =>
+  `settings-${title.toLowerCase().replaceAll(" ", "-")}`
+
+/** Judul dan penjelasan di kiri, pengaturannya di kanan. */
 function Section({
   title,
   description,
@@ -31,17 +43,84 @@ function Section({
 }) {
   return (
     <section
+      id={idOf(title)}
       aria-label={title}
-      className="flex flex-col items-start gap-4 border-t py-6"
+      className="grid scroll-mt-4 gap-3 border-b py-6 first:pt-0 last:border-b-0 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6"
     >
       <div>
         <h2 className="text-sm font-medium">{title}</h2>
         {description && (
-          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+          <p className="mt-1 text-xs wrap-anywhere text-muted-foreground">
+            {description}
+          </p>
         )}
       </div>
-      {children}
+      <div className="flex min-w-0 flex-col items-start gap-3">{children}</div>
     </section>
+  )
+}
+
+/**
+ * Bagian yang sedang dibaca ditandai. Yang dipilih dari daftar tetap ditandai
+ * sampai digulir sendiri, karena bagian paling bawah tidak bisa naik ke atas.
+ */
+function SectionNav() {
+  const [active, setActive] = useState(SECTIONS[0])
+  const picked = useRef(false)
+
+  useEffect(() => {
+    const follow = () => {
+      if (picked.current) return
+      const last = document.getElementById(idOf(SECTIONS.at(-1)!))
+      const bottom =
+        last && last.getBoundingClientRect().bottom <= window.innerHeight
+      const passed = SECTIONS.filter(
+        (title) =>
+          (document.getElementById(idOf(title))?.getBoundingClientRect().top ??
+            Infinity) < 120
+      )
+      const scrolled = passed.length > 1
+      setActive(
+        bottom && scrolled ? SECTIONS.at(-1)! : (passed.at(-1) ?? SECTIONS[0])
+      )
+    }
+    const release = () => (picked.current = false)
+    const events = ["wheel", "touchmove", "keydown"]
+    events.forEach((name) => window.addEventListener(name, release))
+    document.addEventListener("scroll", follow, true)
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, release))
+      document.removeEventListener("scroll", follow, true)
+    }
+  }, [])
+
+  return (
+    <nav aria-label="Settings sections">
+      <ul className="flex flex-wrap gap-0.5 lg:flex-col">
+        {SECTIONS.map((title) => (
+          <li key={title}>
+            <button
+              type="button"
+              aria-current={active === title || undefined}
+              className="w-full px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground aria-current:bg-muted aria-current:font-medium aria-current:text-foreground aria-current:shadow-[inset_2px_0_0] aria-current:shadow-foreground"
+              onClick={() => {
+                picked.current = true
+                setActive(title)
+                const still = matchMedia(
+                  "(prefers-reduced-motion: reduce)"
+                ).matches
+                document.getElementById(idOf(title))?.scrollIntoView({
+                  behavior: still ? "auto" : "smooth",
+                  block: "start",
+                })
+              }}
+            >
+              {title}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 
@@ -56,48 +135,52 @@ export function SettingsPage() {
   const user = useCurrentUser()
   if (!user) return null
   return (
-    <div className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <p className="mt-1 mb-6 text-xs text-muted-foreground">{user.email}</p>
-      <Section title="Profile">
-        <NameForm name={user.name ?? ""} />
-      </Section>
-      <Section
-        title="Password"
-        description="After a change, other devices have to log in again."
-      >
-        <PasswordForm />
-      </Section>
-      <Section
-        title="Connected apps"
-        description="Agents such as Claude that can use your workspace. Changing your password disconnects them all."
-      >
-        <ConnectedApps />
-      </Section>
-      <Section
-        title="Schedules"
-        description="Run scheduled actions and recurring rows on the server, also while WekanzSpace is closed. Add them from a table’s Options menu."
-      >
-        <SchedulerStatus settings />
-      </Section>
-      <Section
-        title="Export all content"
-        description="One ZIP with pages as Markdown, tables as CSV, and all attachments. Trash and history aren’t included."
-      >
-        <Button variant="outline" onClick={() => void runExport()}>
-          <DownloadIcon /> Export all
-        </Button>
-      </Section>
-      <Section
-        title="Delete account"
-        description="Your account and all your content are permanently deleted, including the Trash."
-      >
-        <DeleteAccount />
-      </Section>
-      <p className="flex items-center gap-2 border-t py-6 text-xs text-muted-foreground">
-        <img src="/logo.png" alt="" className="size-6" />
-        <span>WekanzSpace {VERSION}</span>
-      </p>
+    <div className="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-16 lg:flex-row lg:gap-10">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-16 lg:w-44 lg:shrink-0 lg:self-start">
+        <h1 className="px-2 text-xl font-semibold tracking-tight">Settings</h1>
+        <SectionNav />
+        <p className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+          <img src="/logo.png" alt="" className="size-5" />
+          <span>WekanzSpace {VERSION}</span>
+        </p>
+      </div>
+      <div className="min-w-0 flex-1">
+        <Section title="Profile" description={user.email}>
+          <NameForm name={user.name ?? ""} />
+        </Section>
+        <Section
+          title="Password"
+          description="After a change, other devices have to log in again."
+        >
+          <PasswordForm />
+        </Section>
+        <Section
+          title="Connected apps"
+          description="Agents such as Claude that can use your workspace. Changing your password disconnects them all."
+        >
+          <ConnectedApps />
+        </Section>
+        <Section
+          title="Schedules"
+          description="Run scheduled actions and recurring rows on the server, also while WekanzSpace is closed. Add them from a table’s Options menu."
+        >
+          <SchedulerStatus settings />
+        </Section>
+        <Section
+          title="Export all content"
+          description="One ZIP with pages as Markdown, tables as CSV, and all attachments. Trash and history aren’t included."
+        >
+          <Button variant="outline" onClick={() => void runExport()}>
+            <DownloadIcon /> Export all
+          </Button>
+        </Section>
+        <Section
+          title="Delete account"
+          description="Your account and all your content are permanently deleted, including the Trash."
+        >
+          <DeleteAccount />
+        </Section>
+      </div>
     </div>
   )
 }
@@ -133,14 +216,21 @@ function NameForm({ name }: { name: string }) {
   )
 }
 
+/** Formulirnya baru terbuka bila memang mau diganti. */
 function PasswordForm() {
-  const { busy, error, onSubmit } = useSubmit(
-    async ({ current, password }, form) => {
-      await bf.auth.changePassword(current, password)
-      form.reset()
-      toast.success("Password changed.")
-    }
-  )
+  const [open, setOpen] = useState(false)
+  const { busy, error, onSubmit } = useSubmit(async ({ current, password }) => {
+    await bf.auth.changePassword(current, password)
+    toast.success("Password changed.")
+    setOpen(false)
+  })
+  if (!open) {
+    return (
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Change password…
+      </Button>
+    )
+  }
   return (
     <form className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
       <Field
@@ -148,6 +238,7 @@ function PasswordForm() {
         name="current"
         type="password"
         autoComplete="current-password"
+        autoFocus
       />
       <Field
         label="New password"
@@ -158,9 +249,18 @@ function PasswordForm() {
         autoComplete="new-password"
       />
       <FormError>{error}</FormError>
-      <Button type="submit" className="self-start" disabled={busy}>
-        Change password
-      </Button>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={busy}>
+          Change password
+        </Button>
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => setOpen(false)}
+        >
+          Cancel
+        </Button>
+      </div>
     </form>
   )
 }

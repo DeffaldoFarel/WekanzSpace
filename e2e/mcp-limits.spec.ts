@@ -346,7 +346,10 @@ test("akun yang dihapus tidak meninggalkan batas maupun catatan agennya", async 
     )
   expect(await left()).toEqual([true, true, true])
   await page.goto("/settings")
-  await page.getByRole("button", { name: "Delete account" }).click()
+  await page
+    .getByRole("region", { name: "Delete account" })
+    .getByRole("button", { name: "Delete account" })
+    .click()
   const dialog = page.getByRole("alertdialog")
   await dialog.getByLabel("Password", { exact: true }).fill(PASSWORD)
   await dialog.getByRole("button", { name: "Delete permanently" }).click()

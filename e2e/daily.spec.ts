@@ -312,7 +312,7 @@ test("ekspor semua: halaman, tabel, lampiran, dan tautan antar file", async ({
   await page.getByRole("button", { name: "Account menu" }).click()
   await page.getByRole("menuitem", { name: "Settings" }).click()
   const { name, data } = await download(page, () =>
-    page.getByRole("button", { name: "Export all" }).click()
+    page.getByRole("button", { name: "Export all", exact: true }).click()
   )
   expect(name).toMatch(/^WekanzSpace \d{4}-\d\d-\d\d\.zip$/)
   const files = unzip(data)
@@ -352,6 +352,9 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
     "Budi Santoso"
   )
 
+  const open = page.getByRole("button", { name: "Change password…" })
+  await expect(page.getByLabel("Current password")).toHaveCount(0)
+  await open.click()
   const change = async (current: string, next: string) => {
     await page.getByLabel("Current password").fill(current)
     await page.getByLabel("New password").fill(next)
@@ -363,6 +366,14 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
   ).toHaveText("Your current password is incorrect.")
   await change(PASSWORD, "sandi-baru-456")
   await expect(page.getByText("Password changed.")).toBeVisible()
+  await expect(open).toBeVisible()
+
+  // Daftar di kiri membawa ke bagiannya dan menandainya.
+  const section = page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("button", { name: "Delete account" })
+  await section.click()
+  await expect(section).toHaveAttribute("aria-current", "true")
 
   // Perangkat ini tetap masuk dan bisa menulis.
   await createPage(page, "Setelah ganti", "aman")
@@ -386,7 +397,10 @@ test("hapus akun butuh kata sandi dan menghapus semuanya", async ({ page }) => {
   await createTable(page, "Tugas")
   await addRow(page, "Row")
   await page.goto("/settings")
-  await page.getByRole("button", { name: "Delete account" }).click()
+  await page
+    .getByRole("region", { name: "Delete account" })
+    .getByRole("button", { name: "Delete account" })
+    .click()
   const dialog = page.getByRole("alertdialog")
   await dialog.getByLabel("Password", { exact: true }).fill("salah-sekali")
   await dialog.getByRole("button", { name: "Delete permanently" }).click()
