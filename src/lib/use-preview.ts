@@ -20,6 +20,7 @@ async function load(list: Waiting[]) {
       .collection("page_contents")
       .getFullList(PER_REQUEST, {
         filter: list.map(({ page }) => `id = "${page}"`).join(" || "),
+        fields: "content",
       })
     const found = new Map(records.map((r) => [r.id, r.content as Blocks]))
     // Halaman yang belum pernah ditulisi tidak punya record isi.

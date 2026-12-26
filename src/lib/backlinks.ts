@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { bf } from "./baseforge"
+import { bf, loadAll } from "./baseforge"
 import { showsTable } from "./blocks"
 import { flushAll, type Blocks } from "./documents"
 import { allCachedPages } from "./pages"
@@ -14,9 +14,9 @@ const isSynced = (id: string) =>
  */
 async function findUses(id: string, seen = new Set([id])): Promise<string[]> {
   // ID halaman acak, jadi hanya muncul di isi halaman sebagai tautan.
-  const records = await bf.collection("page_contents").getFullList(50, {
+  const records = await loadAll<{ id: string }>("page_contents", {
     filter: `content ~ "${id}"`,
-    sort: "created",
+    fields: "id",
   })
   const found: string[] = []
   for (const { id: page } of records) {
@@ -33,6 +33,7 @@ export async function findTableHosts(id: string): Promise<string[]> {
   const records = await bf.collection("page_contents").getFullList(50, {
     filter: `content ~ "${id}"`,
     sort: "created",
+    fields: "content",
   })
   const hosts = await Promise.all(
     records
@@ -72,7 +73,7 @@ export type ContentMatch = { page: string; text: string }
 export async function searchContents(query: string): Promise<ContentMatch[]> {
   const { items } = await bf
     .collection("page_contents")
-    .getList<ContentMatch>(1, 20, { search: query })
+    .getList<ContentMatch>(1, 20, { search: query, fields: "page,text" })
   const matches = await Promise.all(
     items.map(async ({ page, text }) => {
       const pages = isSynced(page) ? await findUses(page) : [page]

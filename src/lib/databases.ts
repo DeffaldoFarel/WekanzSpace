@@ -256,10 +256,9 @@ const valuesQuery = (database: string) =>
     queryKey: ["values", userId(), database],
     staleTime: whileLive,
     queryFn: async (): Promise<RowValues> => {
-      const records = await loadAll<PropertiesRecord>(
-        "page_properties",
-        `database = "${database}"`
-      )
+      const records = await loadAll<PropertiesRecord>("page_properties", {
+        filter: `database = "${database}"`,
+      })
       return Object.fromEntries(
         records.map((record) => [
           record.id,

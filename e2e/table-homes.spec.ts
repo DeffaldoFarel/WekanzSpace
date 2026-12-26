@@ -212,3 +212,27 @@ test("memulihkan versi lama halaman ikut mengembalikan tabelnya", async ({
   await expect(cell(page, "Name", "Satu")).toBeVisible()
   await expectPage(page, "Tugas", true)
 })
+
+test("mencari pemakai sebuah halaman tidak mengunduh isi halamannya", async ({
+  page,
+}) => {
+  await signIn(page)
+  await pageWithTable(page)
+  const found: { items: object[] }[] = []
+  page.on("response", async (response) => {
+    const url = new URL(response.url())
+    if (!url.searchParams.get("filter")?.startsWith("content ~")) return
+    found.push(await response.json())
+  })
+  await page.reload()
+  await expect(cell(page, "Name", "Satu")).toBeVisible()
+  // Tabel yang tampil di halamannya sendiri tidak perlu dicari di server.
+  await page.waitForTimeout(2500)
+  expect(found).toHaveLength(1)
+
+  await page.getByRole("link", { name: "Open as full page" }).click()
+  const uses = page.getByRole("region", { name: "Backlinks" })
+  await expect(uses.getByRole("link", { name: "Rumah" })).toBeVisible()
+  expect(found).toHaveLength(2)
+  expect(found[1].items.map((item) => Object.keys(item))).toEqual([["id"]])
+})

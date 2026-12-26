@@ -123,7 +123,10 @@ export async function loadContents(
     )
   }
   const wanted = new Set(pages)
-  const records = await contents().getFullList(50, { sort: "created" })
+  const records = await contents().getFullList(50, {
+    sort: "created",
+    fields: "content",
+  })
   return new Map(
     records
       .filter((record) => wanted.has(record.id))

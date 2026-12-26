@@ -220,7 +220,7 @@ export class Guard {
             const filter = encodeURIComponent(`content ~ "${synced}"`)
             const uses = await this.list<Item>(
               "page_contents",
-              `&filter=${filter}`
+              `&fields=id&filter=${filter}`
             )
             return uses.map(({ id }) => id)
           })

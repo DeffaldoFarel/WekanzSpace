@@ -201,7 +201,11 @@ export async function removeUnusedSynced() {
   for (const { id } of candidates) {
     const uses = await Promise.all(
       ["page_contents", "page_snapshots"].map((collection) =>
-        bf.collection(collection).getList(1, 1, { filter: `content ~ "${id}"` })
+        bf.collection(collection).getList(1, 1, {
+          filter: `content ~ "${id}"`,
+          // Batas halaman untuk agen memeriksa kolom ini.
+          fields: "page",
+        })
       )
     )
     if (uses.every(({ items }) => items.length === 0)) await deletePage(id)

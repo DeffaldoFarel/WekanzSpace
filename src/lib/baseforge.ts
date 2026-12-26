@@ -5,6 +5,7 @@ import {
   LocalStorageAuthStore,
   type AuthUser,
   type BatchRequest,
+  type ListOptions,
 } from "@wekanz/baseforge"
 import { ConflictError } from "./auto-saver"
 import { device } from "./device"
@@ -58,12 +59,12 @@ const PER_REQUEST = 500
  */
 export async function loadAll<T>(
   collection: string,
-  filter?: string
+  options: Pick<ListOptions, "filter" | "fields"> = {}
 ): Promise<T[]> {
   const load = (page: number) =>
     bf
       .collection(collection)
-      .getList<T>(page, PER_REQUEST, { sort: "created", filter })
+      .getList<T>(page, PER_REQUEST, { sort: "created", ...options })
   const first = await load(1)
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) =>

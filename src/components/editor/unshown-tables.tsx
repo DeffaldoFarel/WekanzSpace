@@ -4,9 +4,9 @@ import { Link } from "@tanstack/react-router"
 import { PageIcon } from "@/components/page-icon"
 import { Button } from "@/components/ui/button"
 import { findTableHosts } from "@/lib/backlinks"
-import { DATABASE } from "@/lib/blocks"
+import { DATABASE, showsTable } from "@/lib/blocks"
 import { useDatabaseIds } from "@/lib/databases"
-import { flushAll } from "@/lib/documents"
+import { flushAll, type Blocks } from "@/lib/documents"
 import { byPosition } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 import type { Block } from "./block-actions"
@@ -40,9 +40,13 @@ export function UnshownTables({
     gcTime: 0,
     queryFn: async () => {
       await new Promise((resolve) => setTimeout(resolve, SETTLE))
+      // Kebanyakan tampil langsung di sini; sisanya mungkin lewat synced block.
+      const blocks = editor.document as Blocks
+      const others = ids.filter((id) => !showsTable(blocks, id))
+      if (others.length === 0) return []
       await flushAll()
-      const hosts = await Promise.all(ids.map((id) => findTableHosts(id)))
-      return ids.filter((_, index) => !hosts[index].includes(pageId))
+      const hosts = await Promise.all(others.map((id) => findTableHosts(id)))
+      return others.filter((_, index) => !hosts[index].includes(pageId))
     },
   })
   const unshown = tables.filter(
