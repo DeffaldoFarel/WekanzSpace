@@ -305,7 +305,12 @@ export const newColumn = z.object({
       "title is the row's name: only in create_table, to give that column another name. select is one option, multi several, status one option in the stages todo, progress, and done. created, updated and serial fill themselves in"
     ),
   ...settings,
-  after: z.string().optional().describe("Column to place it right after"),
+  after: z
+    .string()
+    .optional()
+    .describe(
+      "Column to place it right after. Empty text places it at the far left"
+    ),
 })
 export type NewColumn = z.infer<typeof newColumn>
 
@@ -335,7 +340,9 @@ export const columnChange = z.object({
   after: z
     .string()
     .optional()
-    .describe("Column to move it right after, in every view"),
+    .describe(
+      "Column to move it right after, in every view. Empty text moves it to the far left"
+    ),
 })
 export type ColumnChange = z.infer<typeof columnChange>
 export type Settings = Omit<NewColumn, "name" | "type" | "after">

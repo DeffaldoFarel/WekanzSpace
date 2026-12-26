@@ -1,4 +1,5 @@
 import {
+  Fragment,
   memo,
   useCallback,
   useContext,
@@ -76,6 +77,8 @@ import {
 } from "./row-drag"
 
 const MIN_WIDTH = 80
+/** Tempat yang cukup untuk judul sebuah kelompok. */
+const LABEL_WIDTH = 200
 const defaultWidths: Record<ColumnType, number> = {
   title: 280,
   text: 200,
@@ -748,22 +751,60 @@ function GroupRow({
 }) {
   const { label, options, rows, within } = group
   const name = within ? `${within.label}, ${label}` : label
+  const totals = columns.map(
+    (column) => column.type !== "title" && columnTotal(view, column, rows)
+  )
+  const totalAt = (index: number) => {
+    const total = totals[index]
+    return (
+      total && (
+        <p
+          aria-label={`${columns[index].name} in ${name}: ${total.label} ${total.text}`}
+          className="flex h-9 items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground"
+        >
+          <span className="truncate">{total.label}</span>
+          <span className="shrink-0 text-foreground tabular-nums">
+            {total.text}
+          </span>
+        </p>
+      )
+    )
+  }
+  // Kolom paling kiri bisa sempit, jadi judulnya memakai tempat sampai kolom
+  // nama atau batas kolom beku. Hitungan di antaranya menghentikannya bila
+  // judulnya sudah cukup lebar, dan selain itu ditulis di ujung kanannya.
+  const isPinned = (index: number) => pin(index).style !== undefined
+  const last = columns.findIndex((c) => c.type === "title")
+  let span = 1
+  while (
+    span <= last &&
+    isPinned(span) === isPinned(0) &&
+    (!totals[span] || totalWidth(columns.slice(0, span)) < LABEL_WIDTH)
+  ) {
+    span++
+  }
   return (
     <tr data-group className="group/group">
       {gutter}
       {columns.map((column, index) => {
-        const { style, className } = pin(index)
-        const total = column.type !== "title" && columnTotal(view, column, rows)
+        if (index > 0 && index < span) return null
         return (
           <td
             key={column.id}
-            style={style}
-            className={cn("border-b p-0", !group.within && "pt-3", className)}
+            colSpan={index === 0 ? span : undefined}
+            style={pin(index).style}
+            className={cn(
+              "border-b p-0",
+              !group.within && "pt-3",
+              pin(index === 0 ? span - 1 : index).className
+            )}
           >
-            {column.type === "title" ? (
+            {index === 0 ? (
               <div
                 className={cn(
-                  "flex h-9 items-center gap-1 pr-1",
+                  "flex h-9 items-center gap-1",
+                  // Hitungan di ujungnya sejajar dengan isi kolomnya.
+                  !totals.slice(0, span).some(Boolean) && "pr-1",
                   group.within && "pl-5"
                 )}
               >
@@ -803,19 +844,12 @@ function GroupRow({
                     <PlusIcon />
                   </Button>
                 )}
+                {columns.slice(0, span).map(({ id }, at) => (
+                  <Fragment key={id}>{totalAt(at)}</Fragment>
+                ))}
               </div>
             ) : (
-              total && (
-                <p
-                  aria-label={`${column.name} in ${name}: ${total.label} ${total.text}`}
-                  className="flex h-9 items-center justify-end gap-1.5 px-2 text-xs text-muted-foreground"
-                >
-                  <span className="truncate">{total.label}</span>
-                  <span className="shrink-0 text-foreground tabular-nums">
-                    {total.text}
-                  </span>
-                </p>
-              )
+              totalAt(index)
             )}
           </td>
         )
@@ -1049,7 +1083,7 @@ const TableRow = memo(function TableRow({
               tints?.[column.id] && tintColors[tints[column.id]],
               picked &&
                 "[--pick:color-mix(in_oklab,var(--color-blue-500)_16%,transparent)]",
-              index === handle && !pin.className && "relative",
+              (index === handle || index === 0) && !pin.className && "relative",
               index === handle && "group/fill"
             )}
           >
@@ -1064,15 +1098,9 @@ const TableRow = memo(function TableRow({
                 )}
               />
             )}
-            {column.type === "title" ? (
-              <div
-                className={cn(
-                  "relative flex",
-                  openButton ? "pr-7" : "pointer-coarse:pr-8",
-                  lines === 1 ? "items-center" : "h-full items-start"
-                )}
-                style={{ paddingLeft: depth * 20 || undefined }}
-              >
+            {index === 0 && (
+              // Tanpa kotak sendiri, supaya tidak ikut diredupkan bersama isinya.
+              <div className="contents">
                 <RowGrip
                   row={{ page, values }}
                   onSelect={
@@ -1087,6 +1115,17 @@ const TableRow = memo(function TableRow({
                     selecting && "pointer-coarse:hidden"
                   )}
                 />
+              </div>
+            )}
+            {column.type === "title" ? (
+              <div
+                className={cn(
+                  "relative flex",
+                  openButton ? "pr-7" : "pointer-coarse:pr-8",
+                  lines === 1 ? "items-center" : "h-full items-start"
+                )}
+                style={{ paddingLeft: depth * 20 || undefined }}
+              >
                 {nested && (
                   <button
                     type="button"

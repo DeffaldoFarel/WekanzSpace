@@ -179,7 +179,7 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await page.getByRole("button", { name: "Move left" }).click()
   await expect(headers).toHaveText(["Name", "Date", "Status"])
 
-  // Judul kolom juga bisa ditarik; nama baris selalu yang pertama.
+  // Judul kolom juga bisa ditarik, termasuk nama barisnya.
   const drag = async (column: string, to: string, part: number) => {
     const middle = async (name: string) =>
       (await page
@@ -193,7 +193,7 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
       steps: 8,
     })
   }
-  await drag("Status", "Name", 0.2)
+  await drag("Status", "Date", 0.2)
   await expect(page.locator("[data-drop-line]")).toBeVisible()
   await page.mouse.up()
   await expect(headers).toHaveText(["Name", "Status", "Date"])
@@ -204,6 +204,9 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await page.mouse.up()
   await expect(headers).toHaveText(["Name", "Status", "Date"])
   await drag("Name", "Date", 0.8)
+  await page.mouse.up()
+  await expect(headers).toHaveText(["Status", "Date", "Name"])
+  await drag("Name", "Status", 0.2)
   await page.mouse.up()
   await expect(headers).toHaveText(["Name", "Status", "Date"])
   await drag("Status", "Date", 0.8)

@@ -642,13 +642,14 @@ export class Setup {
   }
 
   private place(id: string, after: string) {
+    // Tanpa nama kolom: paling kiri.
     const beside = after.trim()
       ? this.space.column(this.table, after).id
-      : "title"
+      : undefined
     if (beside === id) return
     const next = (ids: string[]) => {
       const others = ids.filter((other) => other !== id)
-      return others[others.indexOf(beside) + 1] ?? null
+      return others[beside ? others.indexOf(beside) + 1 : 0] ?? null
     }
     this.plan.change(this.table, (config) => {
       const before = next(config.columns.map((c) => c.id))

@@ -375,7 +375,7 @@ export function ColumnHeader({
         moves={
           <>
             <MenuItem
-              disabled={index <= 1}
+              disabled={index === 0}
               onClick={() => place(columns[index - 1].id)}
             >
               <ArrowLeftIcon /> Move left
@@ -422,11 +422,9 @@ export function ColumnHeader({
         }
         insert={
           <>
-            {!isTitle && (
-              <MenuItem onClick={() => insert("left")}>
-                <BetweenVerticalEndIcon /> Insert left
-              </MenuItem>
-            )}
+            <MenuItem onClick={() => insert("left")}>
+              <BetweenVerticalEndIcon /> Insert left
+            </MenuItem>
             <MenuItem onClick={() => insert("right")}>
               <BetweenVerticalStartIcon /> Insert right
             </MenuItem>

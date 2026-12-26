@@ -326,7 +326,7 @@ export function ColumnMenu({
             <CopyIcon /> Duplicate
           </MenuItem>
         )}
-        {column.type !== "title" && moves}
+        {moves}
       </>
     ),
     <>

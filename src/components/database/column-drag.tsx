@@ -23,10 +23,7 @@ const ColumnOrderContext = createContext<{
   line: { id: string; side: Side } | null
 }>({ dragged: null, line: null })
 
-/**
- * Judul kolom yang berjajar di tabel, atau bertumpuk di halaman barisnya. Di
- * tabel, kolom pertama selalu nama barisnya, dan tetap di tempatnya.
- */
+/** Judul kolom yang berjajar di tabel, atau bertumpuk di halaman barisnya. */
 export function ColumnOrderArea({
   columns,
   stacked = false,
@@ -60,10 +57,7 @@ export function ColumnOrderArea({
       nearest = { index, distance, after: at > (from + to) / 2 }
     }
     if (!nearest) return []
-    const index = Math.max(
-      stacked ? 0 : 1,
-      nearest.index + (nearest.after ? 1 : 0)
-    )
+    const index = nearest.index + (nearest.after ? 1 : 0)
     return [{ id: "column", data: { before: columns[index]?.id ?? null } }]
   }
   const targetOf = ({ active, collisions }: DragMoveEvent): Target | null => {
@@ -135,12 +129,12 @@ export function ColumnOrderArea({
 }
 
 /** Judul kolom yang bisa ditarik, di dalam ColumnOrderArea. */
-export function useColumnDrag({ id, type }: Column) {
+export function useColumnDrag({ id }: Column) {
   const { dragged } = useContext(ColumnOrderContext)
   const lock = useTableLock()
   const { setNodeRef, listeners } = useDraggable({
     id,
-    disabled: type === "title" || lock.setup,
+    disabled: lock.setup,
   })
   return { setDragRef: setNodeRef, listeners, isDragging: dragged === id }
 }

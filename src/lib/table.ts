@@ -1301,12 +1301,15 @@ export const columnOrder = (views: View[], view?: View) =>
     ? view.order
     : (view?.order ?? views.find((v) => v.type === "table")?.order)
 
-/** Nama barisnya selalu pertama; kolom yang belum tercatat ada di akhir. */
+/**
+ * Kolom yang belum tercatat ada di akhir, kecuali nama barisnya: ia pertama
+ * sampai digeser.
+ */
 export function orderedColumns(columns: Column[], order?: string[]): Column[] {
   if (!order) return columns
   const places = new Map(order.map((id, index) => [id, index]))
   const placeOf = ({ id, type }: Column) =>
-    type === "title" ? -1 : (places.get(id) ?? order.length)
+    places.get(id) ?? (type === "title" ? -1 : order.length)
   return [...columns].sort((a, b) => placeOf(a) - placeOf(b))
 }
 const orderedIds = ({ columns }: DatabaseConfig, { order }: View) =>

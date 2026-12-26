@@ -268,6 +268,18 @@ describe("susunan kolom", () => {
     expect(shown(next, 1)).toEqual(ids(config))
     expect(shown(place("harga", null)(two)).at(-1)).toBe("harga")
     expect(place("hilang", "harga")(two)).toEqual(two)
+    // Nama barisnya ikut bisa digeser, dan kolom lain bisa di kirinya.
+    expect(shown(place("title", "tgl")(two)).slice(0, 3)).toEqual([
+      "harga",
+      "title",
+      "tgl",
+    ])
+    const left = place("lunas", "title")(two)
+    expect(shown(left).slice(0, 2)).toEqual(["lunas", "title"])
+    expect(shown(left, 1)).toEqual(ids(config))
+    expect(
+      ids({ ...two, columns: orderedColumns(config.columns, []) })[0]
+    ).toBe("title")
 
     // Tampilan selain tabel dan tabel baru mengikuti tabel yang pertama.
     const board = newView("board", next)
