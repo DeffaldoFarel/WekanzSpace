@@ -6,6 +6,7 @@ import {
   rowGroups,
   tableItems,
   limitItems,
+  withParents,
   type Grouping,
 } from "./groups"
 import type { Page } from "./page-tree"
@@ -350,4 +351,26 @@ test("sub-baris tersusun di bawah induknya, juga saat dikelompokkan", () => {
     "-6",
   ])
   expect(nesting.parentOf("3")).toBe("2")
+})
+
+test("induk dari baris yang cocok tetap tampil, terbuka, dan tidak dihitung", () => {
+  const family = [
+    row("a", { up: null }),
+    row("b", { up: ["a"] }),
+    row("c", { up: ["b"] }),
+    row("d", { up: null }),
+  ]
+  const tree = withParents([family[2]], family, "up")
+  expect(tree.rows.map((r) => r.page.id)).toEqual(["a", "b", "c"])
+  expect([...tree.context]).toEqual(["b", "a"])
+  // Induk yang dilipat tidak menyembunyikan baris yang dicari.
+  const items = tableItems(
+    nestRows(tree.rows, "up"),
+    view({ nest: "up", collapsed: ["row:a"] }),
+    columns,
+    tree.context
+  )
+  expect(items.map((i) => ("row" in i ? i.depth : -1))).toEqual([0, 1, 2])
+  expect(withParents(family, family, "up").context.size).toBe(0)
+  expect(withParents([family[2]], family, undefined).rows).toHaveLength(1)
 })

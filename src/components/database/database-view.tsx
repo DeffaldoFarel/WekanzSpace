@@ -215,10 +215,30 @@ export function DatabaseView({
       searchRows(
         applyView(rows, narrowed, columns, fresh.ids, formulaTest),
         query,
-        columns,
+        // Kolom induk dan bagian hanya mengulang nama baris lain.
+        view.nest
+          ? columns.filter(
+              (c) => c.id !== view.nest && c.relation?.column !== view.nest
+            )
+          : columns,
         fresh.ids
       ),
-    [rows, narrowed, columns, fresh, query, formulaTest]
+    [rows, narrowed, columns, view.nest, fresh, query, formulaTest]
+  )
+
+  // Untuk induk dari baris yang cocok: semua baris, dengan urutan tampilannya.
+  const unfiltered = useMemo(
+    () =>
+      view.nest
+        ? applyView(
+            rows,
+            { ...narrowed, filters: [] },
+            columns,
+            fresh.ids,
+            formulaTest
+          )
+        : shown,
+    [view.nest, rows, shown, narrowed, columns, fresh, formulaTest]
   )
 
   const listed = useMemo(
@@ -439,6 +459,7 @@ export function DatabaseView({
                 columns={visible}
                 allColumns={ordered}
                 rows={shown}
+                unfiltered={unfiltered}
                 count={bare ? undefined : count}
                 paint={paint}
                 selectable={!bare && lock !== "rows"}

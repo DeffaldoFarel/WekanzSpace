@@ -22,6 +22,7 @@ import {
   nestRows,
   rowKey,
   tableItems,
+  withParents,
   type Painter,
   type RowGroup,
   type TableItem,
@@ -64,6 +65,7 @@ import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
 import { RowMenu, isTouch, pointOf, type Point } from "./row-menu"
 import { isTyping, spotOf, useCellRange, type RowPick } from "./use-cell-range"
+import { SubItemsContext } from "./sub-items"
 import { useTableLock } from "./table-lock"
 import {
   RowDropLine,
@@ -132,6 +134,7 @@ export function TableView({
   columns,
   allColumns,
   rows,
+  unfiltered,
   count,
   paint,
   selectable,
@@ -149,6 +152,8 @@ export function TableView({
   allColumns: Column[]
   /** Semua yang lolos filter, juga yang kelompoknya sedang dilipat. */
   rows: Row[]
+  /** Semua baris tabelnya, dengan urutan yang sama. */
+  unfiltered: Row[]
   /** Jumlah barisnya, untuk kaki tabel. */
   count?: string
   paint: Painter
@@ -181,10 +186,14 @@ export function TableView({
   const openedRow = useOpenedRow()
 
   const nest = allColumns.find((c) => c.id === view.nest && !c.error)?.id
-  const nesting = useMemo(() => nestRows(rows, nest), [rows, nest])
+  const tree = useMemo(
+    () => withParents(rows, unfiltered, nest),
+    [rows, unfiltered, nest]
+  )
+  const nesting = useMemo(() => nestRows(tree.rows, nest), [tree, nest])
   const items = useMemo(
-    () => tableItems(nesting, view, allColumns),
-    [nesting, view, allColumns]
+    () => tableItems(nesting, view, allColumns, tree.context),
+    [nesting, view, allColumns, tree]
   )
   const visible = useMemo(() => rowsIn(items), [items])
   const listed = useMemo(() => visible.map((row) => row.page.id), [visible])
@@ -220,6 +229,28 @@ export function TableView({
     [nest]
   )
 
+  const canAdd = selectable && nest !== undefined
+  const subItems = useMemo(() => {
+    if (!nest) return null
+    const parents = tree.rows.filter(
+      (row) => nesting.parts(row.page.id).length > 0
+    )
+    const foldAll = (closed: boolean) =>
+      updateDatabase(
+        databaseId,
+        changeView(view.id, ({ collapsed = [] }) => ({
+          collapsed: [
+            ...collapsed.filter((key) => !key.startsWith(rowKey(""))),
+            ...(closed ? parents.map((row) => rowKey(row.page.id)) : []),
+          ],
+        }))
+      )
+    return {
+      add: canAdd ? addPart : undefined,
+      foldAll: parents.length > 0 ? foldAll : undefined,
+    }
+  }, [nest, tree, nesting, canAdd, addPart, databaseId, view.id])
+
   // Kelompok atau induk baris yang baru bisa sedang dilipat.
   let unfold: string | null = null
   if (naming && !visible.some((row) => row.page.id === naming)) {
@@ -252,7 +283,7 @@ export function TableView({
 
   /** Baris baru ikut induk dan kelompok baris di sebelahnya. */
   const insertRow = (id: string, after: boolean) => {
-    const near = rows.find((row) => row.page.id === id)
+    const near = tree.rows.find((row) => row.page.id === id)
     const spot = resolveDrop(pages, "", id, after ? "after" : "before")
     if (!near || !spot) return
     const parent = nesting.parentOf(id)
@@ -342,7 +373,7 @@ export function TableView({
   // Yang sudah tidak tampil tidak ikut diubah atau dihapus.
   const selected =
     selectable && marked.size > 0
-      ? rows.filter((r) => marked.has(r.page.id))
+      ? tree.rows.filter((r) => marked.has(r.page.id))
       : []
   const select = useCallback(
     (id: string, on: boolean) =>
@@ -395,7 +426,7 @@ export function TableView({
         )
       }
     }
-    const row = rows.find((r) => r.page.id === wanted.id)
+    const row = tree.rows.find((r) => r.page.id === wanted.id)
     if (!row) return { drop, moved }
     // Kelompok kedua baru sama bila kelompok yang memuatnya juga sama.
     for (const item of items) {
@@ -415,276 +446,279 @@ export function TableView({
   const addable = selectable && showsPart(view, "newRow")
 
   return (
-    <RowOrderArea
-      pages={pages}
-      rows={visible}
-      sorted={view.sorts.length > 0 || lock.rows}
-      onPlace={onPlace}
-      onInsert={selectable ? insertRow : undefined}
-    >
-      <div
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || event.defaultPrevented) return
-          if (!event.currentTarget.contains(event.target as Node)) return
-          if (selected.length === 0) return
-          event.preventDefault()
-          clear()
-        }}
+    <SubItemsContext value={subItems}>
+      <RowOrderArea
+        pages={pages}
+        rows={visible}
+        sorted={view.sorts.length > 0 || lock.rows}
+        onPlace={onPlace}
+        onInsert={selectable ? insertRow : undefined}
       >
-        {/* Pegangan dan kotak centang baris ada di ruang kosong di kiri tabel. */}
         <div
-          ref={area}
-          className={cn(
-            "-ml-5 overflow-x-auto pl-5",
-            selectable && "sm:-ml-12 pointer-coarse:pl-0"
-          )}
-          style={
-            frozen > 0
-              ? { scrollPaddingLeft: GRIP + GUTTER + frozenWidth }
-              : undefined
-          }
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented) return
+            if (!event.currentTarget.contains(event.target as Node)) return
+            if (selected.length === 0) return
+            event.preventDefault()
+            clear()
+          }}
         >
-          <table
-            ref={table}
-            style={{
-              width:
-                totalWidth(columns) +
-                (selectable ? GUTTER : 0) +
-                (growable ? 48 : 0),
-            }}
+          {/* Pegangan dan kotak centang baris ada di ruang kosong di kiri tabel. */}
+          <div
+            ref={area}
             className={cn(
-              "min-w-full table-fixed border-separate border-spacing-0 text-left",
-              // Garisnya tembus pandang, supaya ukuran selnya tidak berubah.
-              !showsPart(view, "rowLines") &&
-                "[&>tbody>tr>td]:border-b-transparent",
-              // Batas kolom yang dibekukan tetap terlihat.
-              !showsPart(view, "columnLines") &&
-                "[&_:is(td,th):not(.pin-edge)]:border-r-transparent",
-              cells.many && "select-none"
+              "-ml-5 overflow-x-auto pl-5",
+              selectable && "sm:-ml-12 pointer-coarse:pl-0"
             )}
+            style={
+              frozen > 0
+                ? { scrollPaddingLeft: GRIP + GUTTER + frozenWidth }
+                : undefined
+            }
           >
-            <colgroup>
-              {selectable && <col style={{ width: GUTTER }} />}
-              {columns.map((column) => (
-                <col key={column.id} style={{ width: widthOf(column) }} />
-              ))}
-              <col />
-            </colgroup>
-            <thead>
-              <ColumnOrderArea
-                columns={columns}
-                onPlace={(id, before) =>
-                  updateDatabase(databaseId, placeColumn(view.id, id, before))
-                }
-              >
-                <tr className="group/head">
-                  {selectable && (
-                    <th
-                      style={gutter.style}
-                      className={cn("p-0", gutter.className)}
-                    >
-                      <SelectBox
-                        label="Select all rows"
-                        checked={
-                          rows.length > 0 && selected.length === rows.length
-                        }
-                        shown={selected.length > 0}
-                        className="group-hover/head:opacity-100"
-                        onChange={(on) =>
-                          setMarked(
-                            on ? new Set(rows.map((r) => r.page.id)) : NONE
-                          )
-                        }
-                      />
-                    </th>
-                  )}
-                  {columns.map((column, index) => (
-                    <ColumnHead
-                      key={column.id}
-                      id={column.id}
-                      style={pin(index).style}
-                      className={cn(
-                        "group/column relative h-px border-r border-b p-0",
-                        pin(index).className
-                      )}
-                    >
-                      <ColumnHeader
-                        databaseId={databaseId}
-                        view={view}
-                        column={column}
-                        columns={columns}
-                        allColumns={allColumns}
-                        onInserted={setOpenColumn}
-                        picked={cells.isColumnPicked(index)}
-                        onSelect={(extend) =>
-                          cells.selectColumn(column.id, extend)
-                        }
-                        open={openColumn === column.id}
-                        onOpenChange={(open) =>
-                          setOpenColumn(open ? column.id : null)
-                        }
-                      />
-                      {!lock.setup && (
-                        <ResizeHandle
-                          index={index + (selectable ? 1 : 0)}
-                          onResize={(width) =>
-                            updateDatabase(
-                              databaseId,
-                              changeColumn(column.id, () => ({ width }))
+            <table
+              ref={table}
+              style={{
+                width:
+                  totalWidth(columns) +
+                  (selectable ? GUTTER : 0) +
+                  (growable ? 48 : 0),
+              }}
+              className={cn(
+                "min-w-full table-fixed border-separate border-spacing-0 text-left",
+                // Garisnya tembus pandang, supaya ukuran selnya tidak berubah.
+                !showsPart(view, "rowLines") &&
+                  "[&>tbody>tr>td]:border-b-transparent",
+                // Batas kolom yang dibekukan tetap terlihat.
+                !showsPart(view, "columnLines") &&
+                  "[&_:is(td,th):not(.pin-edge)]:border-r-transparent",
+                cells.many && "select-none"
+              )}
+            >
+              <colgroup>
+                {selectable && <col style={{ width: GUTTER }} />}
+                {columns.map((column) => (
+                  <col key={column.id} style={{ width: widthOf(column) }} />
+                ))}
+                <col />
+              </colgroup>
+              <thead>
+                <ColumnOrderArea
+                  columns={columns}
+                  onPlace={(id, before) =>
+                    updateDatabase(databaseId, placeColumn(view.id, id, before))
+                  }
+                >
+                  <tr className="group/head">
+                    {selectable && (
+                      <th
+                        style={gutter.style}
+                        className={cn("p-0", gutter.className)}
+                      >
+                        <SelectBox
+                          label="Select all rows"
+                          checked={
+                            rows.length > 0 && selected.length === rows.length
+                          }
+                          shown={selected.length > 0}
+                          className="group-hover/head:opacity-100"
+                          onChange={(on) =>
+                            setMarked(
+                              on ? new Set(rows.map((r) => r.page.id)) : NONE
                             )
                           }
                         />
-                      )}
-                    </ColumnHead>
-                  ))}
-                  <th className="border-b p-0 align-top">
-                    {growable && (
-                      <AddColumnButton
-                        databaseId={databaseId}
-                        columns={allColumns}
-                        onAdded={setOpenColumn}
-                      />
+                      </th>
                     )}
-                  </th>
-                </tr>
-              </ColumnOrderArea>
-            </thead>
-            <tbody
-              ref={body}
-              {...cells.handlers}
-              onContextMenu={openMenu}
-              onKeyDown={(event) => {
-                cells.onKeyDown(event)
-                moveInGrid(event)
-              }}
-            >
-              {loaded.map((item) => {
-                if ("group" in item) {
-                  const { group, open } = item
-                  const values = addable && groupValues(group, today())
-                  return (
-                    <GroupRow
-                      key={groupKey(group)}
-                      group={group}
-                      open={open}
-                      view={view}
-                      columns={columns}
-                      pin={pin}
-                      gutter={
-                        selectable && (
-                          <td
-                            style={gutter.style}
-                            className={gutter.className}
+                    {columns.map((column, index) => (
+                      <ColumnHead
+                        key={column.id}
+                        id={column.id}
+                        style={pin(index).style}
+                        className={cn(
+                          "group/column relative h-px border-r border-b p-0",
+                          pin(index).className
+                        )}
+                      >
+                        <ColumnHeader
+                          databaseId={databaseId}
+                          view={view}
+                          column={column}
+                          columns={columns}
+                          allColumns={allColumns}
+                          onInserted={setOpenColumn}
+                          picked={cells.isColumnPicked(index)}
+                          onSelect={(extend) =>
+                            cells.selectColumn(column.id, extend)
+                          }
+                          open={openColumn === column.id}
+                          onOpenChange={(open) =>
+                            setOpenColumn(open ? column.id : null)
+                          }
+                        />
+                        {!lock.setup && (
+                          <ResizeHandle
+                            index={index + (selectable ? 1 : 0)}
+                            onResize={(width) =>
+                              updateDatabase(
+                                databaseId,
+                                changeColumn(column.id, () => ({ width }))
+                              )
+                            }
                           />
-                        )
-                      }
-                      onFold={() => fold(groupKey(group), open)}
-                      onAdd={
-                        values && !lock.rows ? () => onAdd(values) : undefined
-                      }
+                        )}
+                      </ColumnHead>
+                    ))}
+                    <th className="border-b p-0 align-top">
+                      {growable && (
+                        <AddColumnButton
+                          databaseId={databaseId}
+                          columns={allColumns}
+                          onAdded={setOpenColumn}
+                        />
+                      )}
+                    </th>
+                  </tr>
+                </ColumnOrderArea>
+              </thead>
+              <tbody
+                ref={body}
+                {...cells.handlers}
+                onContextMenu={openMenu}
+                onKeyDown={(event) => {
+                  cells.onKeyDown(event)
+                  moveInGrid(event)
+                }}
+              >
+                {loaded.map((item) => {
+                  if ("group" in item) {
+                    const { group, open } = item
+                    const values = addable && groupValues(group, today())
+                    return (
+                      <GroupRow
+                        key={groupKey(group)}
+                        group={group}
+                        open={open}
+                        view={view}
+                        columns={columns}
+                        pin={pin}
+                        gutter={
+                          selectable && (
+                            <td
+                              style={gutter.style}
+                              className={gutter.className}
+                            />
+                          )
+                        }
+                        onFold={() => fold(groupKey(group), open)}
+                        onAdd={
+                          values && !lock.rows ? () => onAdd(values) : undefined
+                        }
+                      />
+                    )
+                  }
+                  const { row, depth, branch } = item
+                  const pick = cells.pickOf(shownRows)
+                  shownRows++
+                  return (
+                    <TableRow
+                      key={row.page.id}
+                      databaseId={databaseId}
+                      columns={columns}
+                      page={row.page}
+                      values={row.values}
+                      lines={view.lines ?? 1}
+                      openButton={view.openButton ?? false}
+                      frozen={frozen}
+                      selectable={selectable}
+                      selected={marked.has(row.page.id)}
+                      selecting={selected.length > 0}
+                      opened={openedRow === row.page.id}
+                      tints={paint(row)}
+                      {...pick}
+                      nested={nest !== undefined}
+                      context={tree.context.has(row.page.id)}
+                      depth={depth}
+                      branch={branch}
+                      onFold={fold}
+                      onAddPart={selectable && nest ? addPart : undefined}
+                      onSelect={select}
                     />
                   )
+                })}
+                {addable && (
+                  <tr>
+                    <td style={gutter.style} className={gutter.className} />
+                    <td colSpan={columns.length + 1} className="border-b p-0">
+                      <AddRowButton
+                        data-cell
+                        data-new-row
+                        // Bukan `disabled`, yang melepas fokusnya: menu sel yang
+                        // sedang menutup akan merebutnya dari nama baris baru.
+                        aria-disabled={adding}
+                        // Tetap terlihat walau tabelnya digulir ke samping.
+                        className="sticky w-fit min-w-40"
+                        style={{ left: GUTTER }}
+                        onClick={() => onAdd()}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+              <TableFooter
+                databaseId={databaseId}
+                view={view}
+                columns={columns}
+                rows={rows}
+                count={count}
+                pin={pin}
+                gutter={
+                  selectable && (
+                    <td style={gutter.style} className={gutter.className} />
+                  )
                 }
-                const { row, depth, branch } = item
-                const pick = cells.pickOf(shownRows)
-                shownRows++
-                return (
-                  <TableRow
-                    key={row.page.id}
-                    databaseId={databaseId}
-                    columns={columns}
-                    page={row.page}
-                    values={row.values}
-                    lines={view.lines ?? 1}
-                    openButton={view.openButton ?? false}
-                    frozen={frozen}
-                    selectable={selectable}
-                    selected={marked.has(row.page.id)}
-                    selecting={selected.length > 0}
-                    opened={openedRow === row.page.id}
-                    tints={paint(row)}
-                    {...pick}
-                    nested={nest !== undefined}
-                    depth={depth}
-                    branch={branch}
-                    onFold={fold}
-                    onAddPart={selectable && nest ? addPart : undefined}
-                    onSelect={select}
-                  />
-                )
-              })}
-              {addable && (
-                <tr>
-                  <td style={gutter.style} className={gutter.className} />
-                  <td colSpan={columns.length + 1} className="border-b p-0">
-                    <AddRowButton
-                      data-cell
-                      data-new-row
-                      // Bukan `disabled`, yang melepas fokusnya: menu sel yang
-                      // sedang menutup akan merebutnya dari nama baris baru.
-                      aria-disabled={adding}
-                      // Tetap terlihat walau tabelnya digulir ke samping.
-                      className="sticky w-fit min-w-40"
-                      style={{ left: GUTTER }}
-                      onClick={() => onAdd()}
-                    />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-            <TableFooter
-              databaseId={databaseId}
-              view={view}
-              columns={columns}
-              rows={rows}
-              count={count}
-              pin={pin}
-              gutter={
-                selectable && (
-                  <td style={gutter.style} className={gutter.className} />
-                )
+              />
+            </table>
+          </div>
+          {menu && (
+            <RowMenu
+              row={menu.row}
+              anchor={menu.point}
+              focusBack={menu.from}
+              onClose={() => setMenu(null)}
+              onSelect={
+                selectable ? () => select(menu.row.page.id, true) : undefined
               }
+              onInsert={
+                selectable && view.sorts.length === 0
+                  ? (after) => insertRow(menu.row.page.id, after)
+                  : undefined
+              }
+              cell={cellActions()}
             />
-          </table>
+          )}
+          {selected.length > 0 && (
+            <RowSelection
+              databaseId={databaseId}
+              columns={allColumns}
+              rows={selected}
+              onClear={clear}
+            />
+          )}
         </div>
-        {menu && (
-          <RowMenu
-            row={menu.row}
-            anchor={menu.point}
-            focusBack={menu.from}
-            onClose={() => setMenu(null)}
-            onSelect={
-              selectable ? () => select(menu.row.page.id, true) : undefined
-            }
-            onInsert={
-              selectable && view.sorts.length === 0
-                ? (after) => insertRow(menu.row.page.id, after)
-                : undefined
-            }
-            cell={cellActions()}
-          />
-        )}
-        {selected.length > 0 && (
-          <RowSelection
-            databaseId={databaseId}
-            columns={allColumns}
-            rows={selected}
-            onClear={clear}
-          />
-        )}
-      </div>
 
-      {rest > 0 && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2"
-          onClick={() => setShown({ ...shown, batches: shown.batches + 1 })}
-        >
-          Show {plural(Math.min(size, rest), "more row")}
-        </Button>
-      )}
-    </RowOrderArea>
+        {rest > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => setShown({ ...shown, batches: shown.batches + 1 })}
+          >
+            Show {plural(Math.min(size, rest), "more row")}
+          </Button>
+        )}
+      </RowOrderArea>
+    </SubItemsContext>
   )
 }
 
@@ -884,6 +918,7 @@ function sameRow(a: RowProps, b: RowProps) {
     a.pickTo === b.pickTo &&
     a.handle === b.handle &&
     a.nested === b.nested &&
+    a.context === b.context &&
     a.depth === b.depth &&
     a.branch === b.branch &&
     a.onAddPart === b.onAddPart &&
@@ -912,6 +947,8 @@ type RowProps = RowPick & {
   onSelect: (id: string, selected: boolean) => void
   /** Tampilannya menyusun baris menurut induknya. */
   nested: boolean
+  /** Hanya tampil sebagai induk dari baris yang cocok. */
+  context: boolean
   depth: number
   branch?: "open" | "closed"
   onFold: (key: string, closed: boolean) => void
@@ -947,6 +984,7 @@ const TableRow = memo(function TableRow({
   handle,
   onSelect,
   nested,
+  context,
   depth,
   branch,
   onFold,
@@ -959,6 +997,7 @@ const TableRow = memo(function TableRow({
       ref={setDropRef}
       data-row={page.id}
       data-tinted={tints?.[""]}
+      data-context={context || undefined}
       aria-selected={selectable ? selected : undefined}
       className={cn(
         "group/row relative",
@@ -966,7 +1005,8 @@ const TableRow = memo(function TableRow({
           ? "[--row:color-mix(in_oklab,var(--ring)_18%,transparent)]"
           : "hover:[--row:color-mix(in_oklab,var(--muted)_45%,transparent)]",
         tints?.[""] && tintColors[tints[""]],
-        isDragging && "opacity-40"
+        isDragging && "opacity-40",
+        context && "[&>td>*]:opacity-45"
       )}
     >
       {selectable && (

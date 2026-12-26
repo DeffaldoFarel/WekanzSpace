@@ -1,10 +1,13 @@
-import { useRef, useState } from "react"
+import { useContext, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
   ArrowDownToLineIcon,
   ArrowUpToLineIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
   ClipboardCopyIcon,
   CopyIcon,
+  CornerDownRightIcon,
   EraserIcon,
   LinkIcon,
   ListFilterIcon,
@@ -29,6 +32,7 @@ import { useOpenRow } from "@/lib/row-panel"
 import type { Row } from "@/lib/table"
 import { plural } from "@/lib/utils"
 import { trashRow } from "./cards"
+import { SubItemsContext } from "./sub-items"
 import { useTableLock } from "./table-lock"
 import { nameOf } from "@/lib/page-tree"
 
@@ -73,6 +77,7 @@ export function RowMenu({
   children?: React.ReactNode
 }) {
   const navigate = useNavigate()
+  const subItems = useContext(SubItemsContext)
   const openRow = useOpenRow("side")
   // Nama baris yang baru disisipkan langsung diketik; fokusnya jangan direbut.
   const inserted = useRef(false)
@@ -141,6 +146,16 @@ export function RowMenu({
             <DropdownMenuSeparator />
           </>
         )}
+        {subItems?.add && (
+          <DropdownMenuItem
+            onClick={() => {
+              inserted.current = true
+              subItems.add?.(page.id)
+            }}
+          >
+            <CornerDownRightIcon /> Add sub-item
+          </DropdownMenuItem>
+        )}
         {onInsert && (
           <>
             <DropdownMenuItem onClick={() => insert(false)}>
@@ -162,6 +177,17 @@ export function RowMenu({
         <DropdownMenuItem onClick={() => void copyLink(page.id)}>
           <LinkIcon /> Copy link
         </DropdownMenuItem>
+        {subItems?.foldAll && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => subItems.foldAll?.(false)}>
+              <ChevronsUpDownIcon /> Expand all sub-items
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => subItems.foldAll?.(true)}>
+              <ChevronsDownUpIcon /> Collapse all sub-items
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"

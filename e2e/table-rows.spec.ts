@@ -74,6 +74,32 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
     "Kantor",
   ])
 
+  // Yang dicari tetap berada di bawah induknya, yang tampil redup.
+  await page.getByRole("button", { name: "Search this table" }).click()
+  await page.getByRole("textbox", { name: "Search this table" }).fill("Keran")
+  await expect(rowNames(page)).toHaveText(["Rumah", "Dapur", "Keran"])
+  await expect(page.locator("tr[data-context]")).toHaveCount(2)
+  expect(await indent(page, "Keran")).toBe(base + 40)
+  await page.getByRole("button", { name: "Clear search" }).click()
+
+  // Dari menu baris: lipat dan buka semua, dan tambah sub-baris.
+  const choose = async (name: string, item: string) => {
+    await cell(page, "Name", name).click({ button: "right" })
+    await page.getByRole("menuitem", { name: item }).click()
+  }
+  await choose("Rumah", "Collapse all sub-items")
+  await expect(rowNames(page)).toHaveText(["Rumah", "Kantor"])
+  await choose("Rumah", "Expand all sub-items")
+  await expect(rowNames(page)).toHaveCount(5)
+  await choose("Kantor", "Add sub-item")
+  await expect(page.locator('input[aria-label="Name, Untitled"]')).toBeFocused()
+  await page.keyboard.type("Meja")
+  await page.keyboard.press("Enter")
+  await expect(cell(page, "Name", "Meja")).toBeVisible()
+  expect(await indent(page, "Meja")).toBe(base + 20)
+  await choose("Meja", "Move to Trash")
+  await expect(rowNames(page)).toHaveCount(5)
+
   // Tombol yang menambah baris di tabel ini membuat sub-baris.
   await page.getByRole("button", { name: "Add column" }).click()
   await page.getByRole("option", { name: "Button" }).click()

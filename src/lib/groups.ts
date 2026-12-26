@@ -291,18 +291,53 @@ export function nestRows(rows: Row[], nest: string | undefined): Nesting {
   }
 }
 
+/**
+ * Baris yang cocok beserta induk-induknya, dengan urutan `all`. Induk yang
+ * sendirinya tidak cocok ada di `context`: tampil hanya sebagai penunjuk tempat.
+ */
+export function withParents(
+  shown: Row[],
+  all: Row[],
+  nest: string | undefined
+): { rows: Row[]; context: ReadonlySet<string> } {
+  const context = new Set<string>()
+  if (nest && shown.length < all.length) {
+    const byId = new Map(all.map((row) => [row.page.id, row]))
+    const matched = new Set(shown.map((row) => row.page.id))
+    for (const row of shown) {
+      let next: Row | undefined = row
+      while (next) {
+        const linked: unknown = next.values[nest]
+        const own: string = next.page.id
+        const parent: string | undefined = Array.isArray(linked)
+          ? linked.find((id) => byId.has(id) && id !== own)
+          : undefined
+        // Yang sudah ada berarti induk di atasnya juga sudah dinaiki.
+        if (!parent || matched.has(parent) || context.has(parent)) break
+        context.add(parent)
+        next = byId.get(parent)
+      }
+    }
+  }
+  if (context.size === 0) return { rows: shown, context }
+  const kept = new Set([...shown.map((row) => row.page.id), ...context])
+  return { rows: all.filter((row) => kept.has(row.page.id)), context }
+}
+
 /** Urutan yang digambar di tabel: judul kelompok dan baris yang terlihat. */
 export function tableItems(
   { roots, parts, branch }: Nesting,
   view: View,
-  columns: Column[]
+  columns: Column[],
+  /** Lihat withParents: selalu terbuka, dan tidak ikut hitungan kelompok. */
+  context: ReadonlySet<string> = new Set()
 ): TableItem[] {
   const closed = new Set(view.collapsed)
   const place = (row: Row, depth: number): RowItem[] => {
     const { id } = row.page
     const own = parts(id)
     if (own.length === 0) return [{ row, depth }]
-    const open = !closed.has(rowKey(id))
+    const open = context.has(id) || !closed.has(rowKey(id))
     return [
       { row, depth, branch: open ? "open" : "closed" },
       ...(open ? own.flatMap((part) => place(part, depth + 1)) : []),
@@ -318,7 +353,15 @@ export function tableItems(
       const open = !closed.has(groupKey(group))
       return [
         // Bagian selalu ikut kelompok induknya, juga dalam hitungannya.
-        { group: { ...group, rows: group.rows.flatMap(branch) }, open },
+        {
+          group: {
+            ...group,
+            rows: group.rows
+              .flatMap(branch)
+              .filter((row) => !context.has(row.page.id)),
+          },
+          open,
+        },
         ...(open ? divide(group.rows, deeper, group) : []),
       ]
     })
