@@ -281,7 +281,7 @@ function PageView({
       <header
         className={cn(
           // Di atas gagang blok, yang ikut bergulir bersama tulisannya.
-          "sticky top-0 z-30 flex h-11 items-center gap-1.5 bg-background px-4 text-xs text-muted-foreground group-data-[sidebar=closed]/main:pl-12",
+          "sticky top-0 z-30 flex h-11 items-center gap-1.5 bg-background px-4 text-xs text-muted-foreground transition-[padding] duration-200 group-data-[sidebar=closed]/main:pl-12 motion-reduce:transition-none",
           isPanel && "px-2"
         )}
       >

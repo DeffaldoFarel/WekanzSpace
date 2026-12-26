@@ -48,29 +48,29 @@ export function useSidebarPeek(closed: boolean): boolean {
 
 export type SidebarMode = "docked" | "peek" | null
 
+type SidebarMove = "in" | "out" | "pin" | null
+
 /**
  * Menahan sidebar yang baru ditutup sampai animasi keluarnya selesai.
- * `view` adalah yang digambar, `move` geraknya (tidak ada saat pertama dibuka,
- * atau dari melayang ke menetap).
+ * `view` adalah yang digambar, `move` geraknya (tidak ada saat pertama dibuka).
+ * "pin" untuk yang sedang melayang lalu dibuat menetap.
  */
 export function useSidebarMotion(mode: SidebarMode) {
   const [state, setState] = useState<{
     mode: SidebarMode
     view: SidebarMode
-    move: "in" | "out" | null
+    move: SidebarMove
   }>({ mode, view: mode, move: null })
 
   if (state.mode !== mode) {
+    const hidden = state.view === null || state.move === "out"
     setState(
       mode === null
         ? { mode, view: state.view, move: "out" }
         : {
             mode,
             view: mode,
-            move:
-              state.view === null || state.move === "out" || mode === "peek"
-                ? "in"
-                : null,
+            move: hidden || mode === "peek" ? "in" : "pin",
           }
     )
   }

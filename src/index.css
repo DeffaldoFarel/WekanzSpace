@@ -592,6 +592,11 @@
 .sidebar-dock[data-move="out"] {
   animation: sidebar-push-out 200ms ease-in forwards;
 }
+/* Sudah terlihat karena melayang: tetap di tempat, memanjang ke atas dan bawah,
+   sementara halamannya terdorong pelan. */
+.sidebar-dock[data-move="pin"] {
+  animation: sidebar-pin 220ms ease-out;
+}
 .sidebar-float[data-move="in"] {
   animation: sidebar-slide-in 180ms ease-out;
 }
@@ -620,6 +625,13 @@
 @keyframes sidebar-push-out {
   to {
     margin-left: calc(-1 * var(--width));
+  }
+}
+@keyframes sidebar-pin {
+  from {
+    margin-block: 2.75rem;
+    margin-right: calc(-1 * var(--width));
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   }
 }
 @keyframes sidebar-slide-in {
