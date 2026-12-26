@@ -25,16 +25,11 @@ body {
   font: 14px/1.5 "Inter Variable", Inter, system-ui, sans-serif;
 }
 aside {
-  position: sticky; top: 0; height: 100svh; width: 53%; padding: 0 48px 64px;
-  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  position: sticky; top: 0; height: 100svh; width: 53%; padding: 0 48px;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
   text-align: center; border-right: 1px solid var(--border);
   background: linear-gradient(to bottom left, var(--muted), var(--background));
 }
-.tile {
-  display: flex; align-items: center; justify-content: center; width: 72px; height: 72px;
-  margin-bottom: 32px; background: color-mix(in oklab, var(--foreground) 6%, transparent);
-}
-.tile img { width: 40px; height: 40px; }
 .message { max-width: 420px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 16px; }
 .message + p { max-width: 384px; color: var(--quiet); }
 .side { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 28px; }
@@ -86,8 +81,7 @@ const layout = (nonce: string, title: string, body: string): Html => ({
 <style nonce="${nonce}">${CSS}</style>
 </head>
 <body>
-<aside><div class="tile"><img src="/logo.png" alt=""></div>
-<p class="message">Let your agent help</p>
+<aside><p class="message">Let your agent help</p>
 <p>Connect Claude to read and update your workspace. Every change can be undone.</p></aside>
 <div class="side">
 <p class="brand"><img src="/logo.png" alt="">WekanzSpace</p>

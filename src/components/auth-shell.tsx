@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { DotField } from "@/components/dot-field"
 import { cn } from "@/lib/utils"
 
@@ -21,21 +21,28 @@ const messages = [
 function Showcase() {
   const [at, setAt] = useState(0)
 
+  // Pesannya berganti sendiri, kecuali pengguna meminta gerak dikurangi.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const timer = setInterval(
+      () => setAt((index) => (index + 1) % messages.length),
+      6000
+    )
+    return () => clearInterval(timer)
+  }, [])
+
   return (
-    <aside className="relative isolate hidden flex-col items-center justify-end border-r bg-linear-to-bl from-muted to-background px-12 pb-10 text-center md:flex md:w-[53%]">
-      {/* Memudar di bawah supaya tulisannya tetap mudah dibaca. */}
-      <DotField className="absolute inset-0 -z-10 size-full mask-linear-180 mask-linear-from-45% mask-linear-to-90% text-foreground" />
-      <div className="mb-8 flex size-18 items-center justify-center bg-foreground/5">
-        <img src="/logo.png" alt="" className="size-10" />
-      </div>
+    <aside className="relative isolate hidden flex-col items-center justify-center border-r bg-linear-to-bl from-muted to-background px-12 text-center md:flex md:w-[53%]">
+      {/* Menipis di tengah supaya tulisannya tetap mudah dibaca. */}
+      <DotField className="absolute inset-0 -z-10 size-full mask-[radial-gradient(ellipse_65%_35%_at_center,transparent_40%,black)] text-foreground" />
       {/* Semua pesan ditumpuk di satu sel, jadi tingginya tidak berubah. */}
       <div className="grid">
         {messages.map(({ title, text }, index) => (
           <div
             key={title}
             className={cn(
-              "col-start-1 row-start-1 flex flex-col items-center gap-4",
-              index !== at && "invisible"
+              "col-start-1 row-start-1 flex flex-col items-center gap-4 transition-[opacity,visibility] duration-700",
+              index !== at && "invisible opacity-0"
             )}
           >
             <p className="max-w-md text-2xl font-semibold tracking-tight">
@@ -45,25 +52,6 @@ function Showcase() {
               {text}
             </p>
           </div>
-        ))}
-      </div>
-      <div className="mt-5 flex">
-        {messages.map(({ title }, index) => (
-          <button
-            key={title}
-            type="button"
-            aria-label={`Message ${index + 1}`}
-            aria-current={index === at || undefined}
-            className="flex size-5 items-center justify-center outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:size-8"
-            onClick={() => setAt(index)}
-          >
-            <span
-              className={cn(
-                "size-2",
-                index === at ? "bg-foreground" : "bg-foreground/25"
-              )}
-            />
-          </button>
         ))}
       </div>
     </aside>
