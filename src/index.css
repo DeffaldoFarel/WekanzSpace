@@ -583,3 +583,52 @@
     transform: translateX(100%);
   }
 }
+
+/* Sidebar menetap menggeser halaman bersamanya; yang melayang, dan yang di
+   layar sempit, hanya meluncur di atasnya. */
+.sidebar-dock[data-move="in"] {
+  animation: sidebar-push-in 220ms ease-out;
+}
+.sidebar-dock[data-move="out"] {
+  animation: sidebar-push-out 200ms ease-in forwards;
+}
+.sidebar-float[data-move="in"] {
+  animation: sidebar-slide-in 180ms ease-out;
+}
+.sidebar-float[data-move="out"] {
+  animation: sidebar-slide-out 160ms ease-in forwards;
+}
+@media (max-width: 767px) {
+  .sidebar-dock[data-move="in"] {
+    animation-name: sidebar-slide-in;
+  }
+  .sidebar-dock[data-move="out"] {
+    animation-name: sidebar-slide-out;
+  }
+}
+/* Tetap ada animasinya, sekejap, karena selesainya yang melepas sidebar. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.sidebar-dock, .sidebar-float)[data-move] {
+    animation-duration: 1ms;
+  }
+}
+@keyframes sidebar-push-in {
+  from {
+    margin-left: calc(-1 * var(--width));
+  }
+}
+@keyframes sidebar-push-out {
+  to {
+    margin-left: calc(-1 * var(--width));
+  }
+}
+@keyframes sidebar-slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes sidebar-slide-out {
+  to {
+    transform: translateX(-100%);
+  }
+}

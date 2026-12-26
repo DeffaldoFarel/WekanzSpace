@@ -298,6 +298,8 @@ test("menu kolom: sisipkan, duplikat, sembunyikan, dan bekukan", async ({
   // Kolom beku diam saat tabelnya digulir ke samping.
   await page.setViewportSize({ width: 800, height: 700 })
   await page.getByRole("button", { name: "Collapse sidebar" }).click()
+  // Ukur sesudah animasi tutupnya selesai.
+  await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0)
   await columnMenu(page, "Name", "Freeze up to here")
   const left = async (column: string) =>
     (await cell(page, column, "Beras").boundingBox())!.x

@@ -28,7 +28,7 @@ import { toast } from "sonner"
 import { Favorites } from "@/components/favorites"
 import { PageTree } from "@/components/page-tree"
 import { Reminders, useReminders } from "@/components/reminders"
-import { useSidebarPeek } from "@/components/sidebar-peek"
+import { useSidebarMotion, useSidebarPeek } from "@/components/sidebar-peek"
 import { SidebarResizer, useSidebarWidth } from "@/components/sidebar-width"
 import { MovePageDialog } from "@/components/move-page-dialog"
 import { SearchDialog } from "@/components/search-dialog"
@@ -82,6 +82,9 @@ function Workspace() {
   const covered = usePeek()?.centered ?? false
   const [sidebar, setSidebar] = useState(() => !narrow())
   const peek = useSidebarPeek(!sidebar)
+  const { view, move, done } = useSidebarMotion(
+    sidebar ? "docked" : peek ? "peek" : null
+  )
   const [width, setWidth] = useSidebarWidth()
   const [searching, setSearching] = useState(false)
   const [shortcuts, setShortcuts] = useState(false)
@@ -174,7 +177,7 @@ function Workspace() {
           className="fixed inset-y-0 left-0 z-40 w-2 pointer-coarse:hidden"
         />
       )}
-      {(sidebar || peek) && (
+      {view && (
         <>
           {sidebar && (
             <button
@@ -185,21 +188,25 @@ function Workspace() {
             />
           )}
           <aside
-            inert={covered}
-            data-peek={peek || undefined}
+            inert={covered || move === "out"}
+            data-peek={view === "peek" || undefined}
+            data-move={move ?? undefined}
             style={{ "--width": `${width}px` } as React.CSSProperties}
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) done()
+            }}
             className={cn(
               "fixed left-0 z-40 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:w-(--width)",
-              peek
+              view === "peek"
                 ? // Baris atas halaman, dengan tombol pembukanya, tetap terlihat.
-                  "top-11 bottom-11 animate-in border-y shadow-2xl duration-150 fade-in-0 slide-in-from-left-8 motion-reduce:animate-none"
-                : "inset-y-0 md:relative"
+                  "sidebar-float top-11 bottom-11 border-y shadow-2xl"
+                : "sidebar-dock inset-y-0 md:relative"
             )}
           >
             <SidebarResizer width={width} onResize={setWidth} />
             <div className="flex items-center gap-1 p-2">
               <AccountMenu onShortcuts={() => setShortcuts(true)} />
-              {sidebar && (
+              {view === "docked" && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
