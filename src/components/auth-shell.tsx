@@ -32,7 +32,7 @@ function Showcase() {
   }, [])
 
   return (
-    <aside className="relative isolate hidden flex-col items-center justify-center border-r bg-linear-to-bl from-muted to-background px-12 text-center md:flex md:w-[53%]">
+    <aside className="auth-left relative isolate hidden flex-col items-center justify-center border-r bg-linear-to-bl from-muted to-background px-12 text-center md:flex md:w-[53%]">
       {/* Menipis di tengah supaya tulisannya tetap mudah dibaca. */}
       <DotField className="absolute inset-0 -z-10 size-full mask-[radial-gradient(ellipse_65%_35%_at_center,transparent_40%,black)] text-foreground" />
       {/* Semua pesan ditumpuk di satu sel, jadi tingginya tidak berubah. */}
@@ -69,7 +69,7 @@ export function AuthShell({
   return (
     <div className="flex min-h-svh">
       <Showcase />
-      <main className="flex min-w-0 flex-1 flex-col p-7">
+      <main className="auth-right flex min-w-0 flex-1 flex-col bg-background p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <img src="/logo.png" alt="" className="size-6" />

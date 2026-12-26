@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Link, Navigate, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
@@ -93,10 +93,33 @@ const NewPasswordField = () => (
     placeholder="At least 8 characters"
   />
 )
+/**
+ * Halaman masuk dan daftar. Bila sesinya baru saja dibuat di sini, kedua
+ * kolomnya bergeser membuka aplikasi (lihat index.css). Hasilnya benar hanya
+ * bila sudah masuk sejak halaman ini dibuka, jadi tidak perlu animasi.
+ */
+function useEnterApp() {
+  const user = useCurrentUser()
+  const navigate = useNavigate()
+  const [already] = useState(() => user !== null)
+
+  useEffect(() => {
+    if (already || !user) return
+    void navigate({
+      to: "/",
+      replace: true,
+      viewTransition: !window.matchMedia("(prefers-reduced-motion: reduce)")
+        .matches,
+    })
+  }, [already, user, navigate])
+
+  return already
+}
+
 const linkClass = "text-foreground underline underline-offset-4"
 
 export function LoginPage() {
-  if (useCurrentUser()) return <Navigate to="/" replace />
+  if (useEnterApp()) return <Navigate to="/" replace />
   return (
     <AuthForm
       title="Welcome back!"
@@ -133,7 +156,7 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  if (useCurrentUser()) return <Navigate to="/" replace />
+  if (useEnterApp()) return <Navigate to="/" replace />
   return (
     <AuthForm
       title="Create your account"
