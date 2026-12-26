@@ -335,7 +335,7 @@ test("pengaturan: ganti nama dan kata sandi", async ({ page, browser }) => {
   const login = async (target: Page, password: string) => {
     await target.goto("/login")
     await target.getByLabel("Email").fill(email)
-    await target.getByLabel("Password").fill(password)
+    await target.getByLabel("Password", { exact: true }).fill(password)
     await target.getByRole("button", { name: "Log in" }).click()
   }
   await login(other, PASSWORD)
@@ -388,7 +388,7 @@ test("hapus akun butuh kata sandi dan menghapus semuanya", async ({ page }) => {
   await page.goto("/settings")
   await page.getByRole("button", { name: "Delete account" }).click()
   const dialog = page.getByRole("alertdialog")
-  await dialog.getByLabel("Password").fill("salah-sekali")
+  await dialog.getByLabel("Password", { exact: true }).fill("salah-sekali")
   await dialog.getByRole("button", { name: "Delete permanently" }).click()
   await expect(dialog.getByRole("alert")).toHaveText("Incorrect password.")
   // Kata sandi salah: belum ada yang dihapus. Dialog menutupi sidebar.
@@ -396,14 +396,14 @@ test("hapus akun butuh kata sandi dan menghapus semuanya", async ({ page }) => {
     page.getByRole("link", { name: "Rumah", includeHidden: true })
   ).toBeAttached()
 
-  await dialog.getByLabel("Password").fill(PASSWORD)
+  await dialog.getByLabel("Password", { exact: true }).fill(PASSWORD)
   await dialog.getByRole("button", { name: "Delete permanently" }).click()
   await expect(page).toHaveURL(/\/login$/)
   expect(await page.evaluate(() => Object.keys(localStorage))).not.toContain(
     "wekanzspace_auth"
   )
   await page.getByLabel("Email").fill(email)
-  await page.getByLabel("Password").fill(PASSWORD)
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD)
   await page.getByRole("button", { name: "Log in" }).click()
   await expect(page.getByRole("alert")).toHaveText(
     "Incorrect email or password."

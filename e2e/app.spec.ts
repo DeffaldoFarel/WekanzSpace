@@ -29,12 +29,12 @@ test("menulis, memuat ulang, keluar, lalu masuk lagi", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
 
   await page.getByLabel("Email").fill(email)
-  await page.getByLabel("Password").fill("salah-sekali")
+  await page.getByLabel("Password", { exact: true }).fill("salah-sekali")
   await page.getByRole("button", { name: "Log in" }).click()
   await expect(page.getByRole("alert")).toHaveText(
     "Incorrect email or password."
   )
-  await page.getByLabel("Password").fill(password)
+  await page.getByLabel("Password", { exact: true }).fill(password)
   await page.getByRole("button", { name: "Log in" }).click()
   await expect(editor(page)).toContainText("Anggaran disetujui")
   expect(errors).toEqual([])
@@ -272,11 +272,11 @@ test("lupa kata sandi lewat tautan email", async ({ page }) => {
 
   await page.goto(await emailLink(email, "confirm-password-reset"))
   await expect(page).toHaveURL(/\/reset-password/)
-  await page.getByLabel("Password").fill("sandi-baru-456")
+  await page.getByLabel("Password", { exact: true }).fill("sandi-baru-456")
   await page.getByRole("button", { name: "Save" }).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel("Email").fill(email)
-  await page.getByLabel("Password").fill("sandi-baru-456")
+  await page.getByLabel("Password", { exact: true }).fill("sandi-baru-456")
   await page.getByRole("button", { name: "Log in" }).click()
   await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible()
 })

@@ -20,14 +20,30 @@ const CSS = `
 }
 * { box-sizing: border-box; margin: 0; }
 body {
-  min-height: 100svh; display: flex; align-items: center;
-  justify-content: center; padding: 24px;
+  min-height: 100svh; display: flex;
   background: var(--background); color: var(--foreground);
   font: 14px/1.5 "Inter Variable", Inter, system-ui, sans-serif;
 }
+aside {
+  position: sticky; top: 0; height: 100svh; width: 53%; padding: 0 48px 64px;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  text-align: center; border-right: 1px solid var(--border);
+  background: linear-gradient(to bottom left, var(--muted), var(--background));
+}
+.tile {
+  display: flex; align-items: center; justify-content: center; width: 72px; height: 72px;
+  margin-bottom: 32px; background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+.tile img { width: 40px; height: 40px; }
+.message { max-width: 420px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 16px; }
+.message + p { max-width: 384px; color: var(--quiet); }
+.side { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 28px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.brand img { width: 24px; height: 24px; }
+.middle { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px 0; }
 main { width: 100%; max-width: 352px; display: grid; gap: 20px; }
-.logo { display: block; width: 48px; height: 48px; margin-bottom: 16px; }
-h1 { font-size: 20px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 767px) { aside { display: none; } }
+h1 { font-size: 24px; line-height: 1.3; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
 .quiet { color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .quiet strong { color: var(--foreground); font-weight: 500; }
 form { display: grid; gap: 20px; }
@@ -69,12 +85,19 @@ const layout = (nonce: string, title: string, body: string): Html => ({
 <title>${escape(title)} · WekanzSpace</title>
 <style nonce="${nonce}">${CSS}</style>
 </head>
-<body><main>${body}</main></body>
+<body>
+<aside><div class="tile"><img src="/logo.png" alt=""></div>
+<p class="message">Let your agent help</p>
+<p>Connect Claude to read and update your workspace. Every change can be undone.</p></aside>
+<div class="side">
+<p class="brand"><img src="/logo.png" alt="">WekanzSpace</p>
+<div class="middle"><main>${body}</main></div>
+</div>
+</body>
 </html>`,
 })
 
-const heading = (title: string) =>
-  `<div><img class="logo" src="/logo.png" alt=""><p class="quiet">WekanzSpace</p><h1>${escape(title)}</h1></div>`
+const heading = (title: string) => `<h1>${escape(title)}</h1>`
 
 /** Nama aplikasi bisa dipalsukan, sedangkan alamat kembalinya tidak. */
 const destination = (redirect: string) =>
