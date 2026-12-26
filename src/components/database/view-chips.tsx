@@ -2,10 +2,12 @@ import { useState } from "react"
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  EyeOffIcon,
   ListFilterIcon,
   PlusIcon,
   XIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -14,7 +16,13 @@ import {
 } from "@/components/ui/popover"
 import { updateDatabase } from "@/lib/databases"
 import { describeFilter, nameOfColumn } from "@/lib/filter-text"
-import { changeView, editFilters, type Column, type View } from "@/lib/table"
+import {
+  changeView,
+  editFilters,
+  showPart,
+  type Column,
+  type View,
+} from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { FilterPanel, SortPanel } from "./view-controls"
 
@@ -43,6 +51,17 @@ export function ViewChips({
     setOpen(true)
   }
   const props = { databaseId, view, columns }
+  const hide = () => {
+    updateDatabase(databaseId, showPart(view.id, "chips", false))
+    toast("Sorts and filters are hidden, but still apply.", {
+      description: "Show them again in Options, under Display.",
+      action: {
+        label: "Undo",
+        onClick: () =>
+          updateDatabase(databaseId, showPart(view.id, "chips", true)),
+      },
+    })
+  }
   return (
     <div
       role="group"
@@ -132,6 +151,18 @@ export function ViewChips({
             )}
           </PopoverContent>
         </Popover>
+      )}
+      {!locked && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Hide sorts and filters"
+          title="Hide sorts and filters"
+          className="text-muted-foreground opacity-0 group-hover/table:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          onClick={hide}
+        >
+          <EyeOffIcon />
+        </Button>
       )}
     </div>
   )

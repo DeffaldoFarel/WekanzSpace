@@ -173,7 +173,4 @@ test("jumlah per kelompok di papan, dan chip filter yang bisa dicabut", async ({
   await expect(cell(page, "Name", "Beras")).toBeVisible()
   await expect(chips).toHaveCount(0)
   await page.getByRole("button", { name: "Board", exact: true }).click()
-  await page.screenshot({
-    path: "C:/Users/USER/AppData/Local/Temp/claude/s/257534446338/scratchpad/board.png",
-  })
 })

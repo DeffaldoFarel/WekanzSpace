@@ -431,7 +431,7 @@ export function DatabaseView({
                 )}
               </div>
             )}
-            {!bare && readRow && !isForm && (
+            {!bare && readRow && !isForm && showsPart(view, "chips") && (
               <ViewChips
                 key={`chips-${view.id}`}
                 databaseId={database.id}

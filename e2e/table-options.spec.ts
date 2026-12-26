@@ -226,3 +226,41 @@ test("tabel yang dikunci menjaga susunannya, lalu juga isinya", async ({
   await expect(titleBox(page)).toBeEditable()
   await addRow(page, "Gula")
 })
+
+test("baris urutan dan filter bisa disembunyikan, filternya tetap berlaku", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createPage(page, "Rumah")
+  await insertTable(page, "Belanja")
+  await addRow(page, "Beras")
+  await addRow(page, "Telur")
+  await openOption(page, "Filter")
+  await page.getByRole("button", { name: "Add filter" }).click()
+  await page.getByLabel("Value").fill("telur")
+  await page.keyboard.press("Escape")
+
+  const chips = page.getByRole("group", { name: "Active sorts and filters" })
+  const hide = chips.getByRole("button", { name: "Hide sorts and filters" })
+  await expect(chips).toContainText("telur")
+  await chips.hover()
+  await hide.click()
+  await expect(chips).toHaveCount(0)
+  await expect(cell(page, "Name", "Telur")).toBeVisible()
+  await expect(cell(page, "Name", "Beras")).toHaveCount(0)
+  // Ikonnya tetap menunjukkan ada filter yang berlaku.
+  await expect(page.getByRole("button", { name: "Filter (1)" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(chips).toBeVisible()
+  await hide.click()
+  await expect(chips).toHaveCount(0)
+  await expectSaved(page)
+  await page.reload()
+  await expect(cell(page, "Name", "Telur")).toBeVisible()
+  await expect(chips).toHaveCount(0)
+
+  await openOption(page, "Display")
+  await toggle(page, "Active sorts and filters").click()
+  await expect(chips).toBeVisible()
+})

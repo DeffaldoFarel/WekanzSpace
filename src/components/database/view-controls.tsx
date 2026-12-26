@@ -696,6 +696,7 @@ export function DisplayPanel({
       <Heading>Toolbar</Heading>
       {embedded && part("title", "Table title")}
       {type !== "form" && part("search", "Search")}
+      {type !== "form" && part("chips", "Active sorts and filters")}
       {type !== "form" && part("new", "“New” button")}
     </>
   )

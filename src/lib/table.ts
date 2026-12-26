@@ -433,10 +433,14 @@ export type View = {
   openButton?: boolean
 }
 
-/** Bagian tampilan yang bisa disembunyikan. "new" ada di atas tabelnya. */
+/**
+ * Bagian tampilan yang bisa disembunyikan. "new" ada di atas tabelnya, dan
+ * "chips" adalah baris urutan dan filter yang sedang berlaku.
+ */
 export type ViewPart =
   | "title"
   | "search"
+  | "chips"
   | "new"
   | "newRow"
   | "newColumn"
