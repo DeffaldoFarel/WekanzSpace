@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { PageIcon } from "@/components/page-icon"
+import { SidebarLabel } from "@/components/sidebar-label"
 import { useFavorites } from "@/lib/favorites"
 import { nameOf, isInTrash, type Page } from "@/lib/page-tree"
 
@@ -12,7 +13,7 @@ export function Favorites({ pages }: { pages: Page[] }) {
   if (favorites.length === 0) return null
   return (
     <nav aria-label="Favorites" className="mb-2 border-b pb-2">
-      <p className="px-2 py-1.5 text-xs text-muted-foreground">Favorites</p>
+      <SidebarLabel>Favorites</SidebarLabel>
       <ul>
         {favorites.map((page) => (
           <li key={page.id}>

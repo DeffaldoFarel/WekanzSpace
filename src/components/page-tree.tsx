@@ -238,6 +238,19 @@ function TreeItem({
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: node.id })
   const droppable = useDroppable({ id: node.id })
   const open = expanded.has(node.id)
+  const hasChildren = node.children.length > 0
+  const indent = 2 + depth * 20
+  const icon = (
+    <span
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center",
+        hasChildren &&
+          "group-focus-within:invisible group-hover:invisible pointer-coarse:invisible"
+      )}
+    >
+      <PageIcon page={node} />
+    </span>
+  )
   const active = activeId === node.id
   const zone = drop?.id === node.id ? drop.zone : null
   const title = nameOf(node)
@@ -256,7 +269,7 @@ function TreeItem({
           row.current = element
           droppable.setNodeRef(element)
         }}
-        style={{ paddingLeft: depth * 14 }}
+        style={{ paddingLeft: indent }}
         className={cn(
           "group relative flex h-7 items-center pr-1 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10",
           active && "active-page",
@@ -268,23 +281,28 @@ function TreeItem({
             "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-ring"
         )}
       >
-        <button
-          type="button"
-          aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
-          aria-expanded={open}
-          onClick={() => onToggle(node.id)}
-          className={cn(
-            "flex size-6 shrink-0 items-center justify-center text-muted-foreground",
-            node.children.length === 0 && "invisible"
-          )}
-        >
-          <ChevronRightIcon
-            className={cn("size-3.5 transition-transform", open && "rotate-90")}
-          />
-        </button>
+        {/* Panahnya menimpa ikon: muncul saat barisnya disorot, dan selalu
+            tampak di layar sentuh. */}
+        {hasChildren && (
+          <button
+            type="button"
+            aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
+            aria-expanded={open}
+            onClick={() => onToggle(node.id)}
+            style={{ left: indent }}
+            className="absolute z-10 flex size-6 items-center justify-center text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+          >
+            <ChevronRightIcon
+              className={cn(
+                "size-3.5 transition-transform",
+                open && "rotate-90"
+              )}
+            />
+          </button>
+        )}
         {renaming ? (
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <PageIcon page={node} />
+          <div className="flex min-w-0 flex-1 items-center gap-0.5">
+            {icon}
             <RenameInput
               page={node}
               onDone={(byKey) => {
@@ -306,9 +324,9 @@ function TreeItem({
             draggable={false}
             onDoubleClick={rename}
             onKeyDown={(event) => event.key === "F2" && rename()}
-            className="flex h-full min-w-0 flex-1 items-center gap-1.5 outline-none focus-visible:underline"
+            className="flex h-full min-w-0 flex-1 items-center gap-0.5 outline-none focus-visible:underline"
           >
-            <PageIcon page={node} />
+            {icon}
             <span className="truncate">{title}</span>
           </Link>
         )}

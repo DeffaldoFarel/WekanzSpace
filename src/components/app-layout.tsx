@@ -19,6 +19,7 @@ import {
   MoonIcon,
   PanelLeftIcon,
   PlusIcon,
+  SquarePenIcon,
   SearchIcon,
   SettingsIcon,
   SunIcon,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { Favorites } from "@/components/favorites"
+import { SidebarLabel } from "@/components/sidebar-label"
 import { PageTree } from "@/components/page-tree"
 import { Reminders, useReminders } from "@/components/reminders"
 import { useSidebarMotion, useSidebarPeek } from "@/components/sidebar-peek"
@@ -206,11 +208,22 @@ function Workspace() {
             <SidebarResizer width={width} onResize={setWidth} />
             <div className="flex items-center gap-1 p-2">
               <AccountMenu onShortcuts={() => setShortcuts(true)} />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="New page"
+                title="New page"
+                className="text-muted-foreground"
+                onClick={() => void create(null)}
+              >
+                <SquarePenIcon />
+              </Button>
               {view === "docked" && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Collapse sidebar"
+                  className="text-muted-foreground"
                   title={`Collapse sidebar (${keysOf("Mod+\\").join(" ")})`}
                   onClick={() => setSidebar(false)}
                 >
@@ -225,12 +238,6 @@ function Workspace() {
                   {keysOf("Mod+K").join(" ")}
                 </kbd>
               </SidebarButton>
-              <SidebarButton onClick={() => void create(null)}>
-                <PlusIcon /> New page
-              </SidebarButton>
-              <SidebarButton onClick={() => setTemplate({ parent: null })}>
-                <LayoutTemplateIcon /> Templates
-              </SidebarButton>
               <Reminders items={reminders} trigger={<SidebarButton />} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
@@ -244,9 +251,19 @@ function Workspace() {
                   </div>
                 ) : loaded ? (
                   <>
-                    <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                      Pages
-                    </p>
+                    <div className="flex items-center justify-between">
+                      <SidebarLabel>Pages</SidebarLabel>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Add page"
+                        title="Add page"
+                        className="mr-1 text-muted-foreground"
+                        onClick={() => void create(null)}
+                      >
+                        <PlusIcon />
+                      </Button>
+                    </div>
                     <PageTree
                       pages={pages.data}
                       databases={databaseIds}
@@ -260,6 +277,9 @@ function Workspace() {
               </nav>
             </div>
             <div className="border-t border-sidebar-border p-2">
+              <SidebarButton onClick={() => setTemplate({ parent: null })}>
+                <LayoutTemplateIcon /> Templates
+              </SidebarButton>
               <Link
                 to="/trash"
                 className="flex h-7 items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10"
