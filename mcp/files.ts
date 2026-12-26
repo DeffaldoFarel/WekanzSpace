@@ -12,11 +12,12 @@ import {
   isImage,
   withName,
 } from "../src/lib/file-ref"
-import { isInTrash } from "../src/lib/page-tree"
+import { isInTrash, type Page } from "../src/lib/page-tree"
+import { cachedPages, updatePage } from "../src/lib/pages"
 import type { Answer, Change, Image } from "./changes"
 import { download, DownloadError, isPublicUrl } from "./download"
 import { lines, partOf, titleOf } from "./read"
-import { shrinker } from "./shrink"
+import { shrinker, smallPng } from "./shrink"
 import { whyFixed } from "./values"
 import { ToolError, Workspace } from "./workspace"
 import { appendBlock, refuseLocked } from "./write-pages"
@@ -25,6 +26,9 @@ import { appendBlock, refuseLocked } from "./write-pages"
 
 /** Batas yang sama dengan aplikasinya. */
 const MAX_SIZE = 20 * 1024 * 1024
+/** Seperti di aplikasinya, lihat src/lib/icon-image.ts. */
+const ICON_SIZE = 192
+const MAX_ICON = 300_000
 const TOO_BIG = "Files can be at most 20 MB."
 
 const extensionOf = (name: string) =>
@@ -330,6 +334,7 @@ export async function addFile(
     url,
     text,
     path,
+    use,
   }: {
     page: string
     column?: string
@@ -337,6 +342,7 @@ export async function addFile(
     url?: string
     text?: string
     path?: string
+    use?: "cover" | "icon"
   },
   change: Change
 ): Promise<string> {
@@ -363,6 +369,9 @@ export async function addFile(
     )
   }
 
+  if (use && column) {
+    throw new ToolError("Give either column or use, not both.")
+  }
   if ([url, text, path].filter((given) => given !== undefined).length !== 1) {
     throw new ToolError(
       `Give one source: url${path === undefined ? "" : ", path"} or text.`
@@ -380,6 +389,8 @@ export async function addFile(
   const { bytes } = source
   if (bytes.length === 0) throw new ToolError("The file is empty.")
   if (bytes.length > MAX_SIZE) throw new ToolError(TOO_BIG)
+
+  if (use) return addLook(page, use, source, change)
 
   const full = cleanName(name ?? source.name, source.name)
   const uploaded = await uploadFile(
@@ -412,12 +423,57 @@ export async function addFile(
     })
     return `Added ${about} to [${column.name}] of “${titleOf(page)}” (${page.id}): ${file}`
   } catch (error) {
-    // Belum tampil di mana pun.
-    const id = uploaded.slice(FILE_SCHEME.length).split("/")[0]
-    await bf
-      .collection("page_files")
-      .delete(id)
-      .catch(() => {})
+    await discard(uploaded)
     throw error
   }
+}
+
+/** Buang file yang belum tampil di mana pun. */
+const discard = (url: string) =>
+  bf
+    .collection("page_files")
+    .delete(url.slice(FILE_SCHEME.length).split("/")[0])
+    .catch(() => {})
+
+/** Gambar sebagai sampul atau ikon halaman. */
+async function addLook(
+  page: Page,
+  use: "cover" | "icon",
+  { name, bytes }: Source,
+  change: Change
+): Promise<string> {
+  const type = imageType(bytes)
+  if (!type) {
+    throw new ToolError(`The ${use} needs a PNG, JPEG, GIF, or WebP image.`)
+  }
+  const image = use === "icon" ? await iconOf(bytes, type) : { bytes, type }
+  const base = name.replace(/\.[^.]*$/, "") || use
+  const file = `${base}.${image.type.slice("image/".length).replace("jpeg", "jpg")}`
+  const url = await uploadFile(
+    page.id,
+    new File([new Uint8Array(image.bytes)], cleanName(file, file), {
+      type: image.type,
+    })
+  )
+  const before = page[use] ?? null
+  if (!(await updatePage(page.id, { [use]: url }))) {
+    await discard(url)
+    return ""
+  }
+  change.undoWith(() => {
+    // Yang sudah diganti lagi setelahnya dibiarkan.
+    const now = cachedPages().find(({ id }) => id === page.id)
+    if (now?.[use] === url) return updatePage(page.id, { [use]: before })
+  })
+  return `“${titleOf(page)}” (${page.id}) now has “${file}” as its ${use}.`
+}
+
+/** Ikon ikut termuat di daftar halaman, jadi tidak boleh besar. */
+async function iconOf(bytes: Buffer, type: string) {
+  const small = await smallPng(bytes, type, ICON_SIZE)
+  if (small) return { bytes: small, type: "image/png" }
+  if (bytes.length <= MAX_ICON) return { bytes, type }
+  throw new ToolError(
+    "This image can’t be made smaller here. Use a PNG or JPEG, or an image under 300 KB."
+  )
 }

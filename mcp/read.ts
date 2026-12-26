@@ -53,7 +53,8 @@ import {
 } from "../src/lib/table"
 import { resultText, type PageFormula } from "../src/lib/tables"
 import { plural } from "../src/lib/utils"
-import { Describer } from "./describe"
+import { Describer, buttonsIn } from "./describe"
+import { lookOf } from "./look"
 import { ToolError, Workspace } from "./workspace"
 
 // Alat yang hanya membaca. Hasilnya tulisan yang ringkas, karena semuanya masuk
@@ -248,6 +249,7 @@ export async function readPage({
       page.locked && "locked",
       page.template && "template",
       width && `${width} width`,
+      ...lookOf(page),
     ]
       .filter(Boolean)
       .join(" · ")
@@ -260,9 +262,7 @@ export async function readPage({
   }
   const [{ value }, properties] = await Promise.all([
     loadContent(page.id),
-    space.isTable(page.parent) && !page.template
-      ? rowProperties(space, page)
-      : [],
+    space.isTable(page.parent) ? rowProperties(space, page) : [],
   ])
   const blocks = value ?? []
   const body = (await pageMarkdown(space, blocks)).split("\n")
@@ -278,6 +278,10 @@ export async function readPage({
     body.join("") === "" ? "(The page is empty.)" : part.lines,
     part.isLast && [
       ...shownTables(space, blocks),
+      ...section(
+        "Buttons on this page (press_button, or set_button to change them):",
+        Describer.ofPage(space, blocks).buttons(buttonsIn(blocks))
+      ),
       ...section(
         "Synced blocks on this page (read them with read_page):",
         syncedRefs(blocks).map((id) => `- ${id}`)
@@ -313,7 +317,7 @@ async function rowProperties(space: Workspace, page: Page): Promise<string[]> {
   // Nama barisnya sudah disebut, kecuali bila diambil dari kolom lain.
   const named = displayColumn(columns)?.type === "title"
   return [
-    `Row of the table “${space.title(table)}” (${table}):`,
+    `${page.template ? "Template" : "Row"} of the table “${space.title(table)}” (${table}):`,
     ...dataColumns(columns)
       .filter((column) => !named || column.type !== "title")
       .map((column) => {

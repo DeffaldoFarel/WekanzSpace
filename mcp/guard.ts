@@ -54,6 +54,13 @@ const TOP_LEVEL =
 const HIDDEN_INSIDE =
   "It contains pages this app has no access to, so it can’t go to the Trash. The user can do that in the app."
 
+/**
+ * Halaman yang punya sesuatu yang tersembunyi di dalamnya, atau di sebelahnya.
+ * Yang berjalan nanti dengan akses penuh tidak boleh menyalinnya: salinannya
+ * tidak lagi ikut tersembunyi.
+ */
+export type AgentPage = Page & { guarded?: "inside" | "beside" }
+
 /** Isi akun yang boleh dilihat, selama satu alat berjalan. */
 class Scope {
   readonly pages: Page[]
@@ -113,11 +120,21 @@ class Scope {
     )
 
   /** Record halaman, tanpa yang tidak boleh dilihat. */
-  async visible(): Promise<Page[]> {
-    const list: Page[] = []
+  async visible(): Promise<AgentPage[]> {
+    const list: AgentPage[] = []
+    const hiding = new Set(
+      this.pages
+        .filter(({ id, synced }) => !synced && !this.allowed.has(id))
+        .flatMap(({ id }) => ancestors(this.pages, id).map((p) => p.id))
+    )
     for (const page of this.pages) {
-      if (this.allowed.has(page.id)) list.push(page)
-      else if (this.synced.has(page.id)) {
+      if (this.allowed.has(page.id)) {
+        const isEdge = page.parent
+          ? !this.allowed.has(page.parent)
+          : this.access.mode === "only"
+        const guarded = hiding.has(page.id) ? "inside" : isEdge && "beside"
+        list.push(guarded ? { ...page, guarded } : page)
+      } else if (this.synced.has(page.id)) {
         // Pemakainya hanya dicari bila ada isinya yang ikut terbaca di sini.
         const open = !page.reminders || (await this.has(page.id))
         list.push(open ? page : { ...page, reminders: null })

@@ -40,3 +40,24 @@ export async function shrinker(bytes: Buffer, mimeType: string) {
     return
   }
 }
+
+/**
+ * Salinan PNG yang muat di `size` × `size`, tetap tembus pandang. Undefined
+ * untuk gambar yang tidak bisa dikecilkan dan GIF, yang mungkin bergerak.
+ */
+export async function smallPng(bytes: Buffer, mimeType: string, size: number) {
+  if (mimeType === "image/gif") return
+  try {
+    if (megapixels(bytes, mimeType) > MAX_MEGAPIXELS) return
+    const { Jimp } = await import("jimp")
+    const image = await Jimp.read(bytes, {
+      "image/jpeg": { maxResolutionInMP: MAX_MEGAPIXELS },
+    } as never)
+    if (Math.max(image.width, image.height) > size) {
+      image.scaleToFit({ w: size, h: size })
+    }
+    return await image.getBuffer("image/png")
+  } catch {
+    return
+  }
+}

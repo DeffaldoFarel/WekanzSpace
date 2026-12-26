@@ -164,3 +164,14 @@ export const shownLinks = (column: Column, value: Value): Value => {
   const ids = selectedOptions(column, value).map(({ id }) => id)
   return ids.length > 0 ? ids : null
 }
+
+const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v")
+export const isEmoji = (text: string) => EMOJI.test(text)
+/** Ikon tombol, yang selalu berupa emoji. */
+export function readIcon(icon: string) {
+  const text = icon.trim()
+  if (text && !isEmoji(text)) {
+    throw new ToolError(`The icon needs to be one emoji, not “${text}”.`)
+  }
+  return text || null
+}

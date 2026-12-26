@@ -56,7 +56,9 @@ const ONLY_FOR: Partial<Record<keyof ViewInput, ViewType[]>> = {
   colors: ["table", "board", "list", "gallery"],
   freeze: ["table"],
   row_height: ["table"],
-  limit: ["table"],
+  limit: ["table", "gallery"],
+  cards: ["gallery"],
+  open_in: ["gallery"],
   sub_items: ["table"],
   depends_on: ["timeline"],
   scale: ["timeline"],
@@ -178,6 +180,8 @@ class Settings {
       }),
       ...(given.row_height && { lines: HEIGHTS[given.row_height] }),
       ...(given.limit && { limit: given.limit }),
+      ...(given.cards && { cards: this.cards(given.cards) }),
+      ...(given.open_in && { openIn: given.open_in }),
       ...(given.sub_items !== undefined && {
         nest: given.sub_items.trim()
           ? this.among(
@@ -201,6 +205,28 @@ class Settings {
       }),
       ...(given.scale && { scale: given.scale }),
       ...this.form(),
+    }
+  }
+
+  private cards(given: NonNullable<ViewInput["cards"]>): View["cards"] {
+    const { image, size, fit, icon, wrap, layout } = given
+    const wanted = image?.trim()
+    const preview =
+      wanted === undefined || ["cover", "content", "none"].includes(wanted)
+        ? wanted
+        : this.among(
+            wanted,
+            this.columns.filter((c) => c.type === "file"),
+            "shown on cards: it needs a file column, or cover, content, or none"
+          ).id
+    return {
+      ...this.view.cards,
+      ...(preview && { preview }),
+      ...(size && { size }),
+      ...(fit !== undefined && { fit }),
+      ...(icon !== undefined && { noIcon: !icon }),
+      ...(wrap !== undefined && { wrap }),
+      ...(layout && { compact: layout === "compact" }),
     }
   }
 

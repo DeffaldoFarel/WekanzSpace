@@ -206,6 +206,17 @@ test("menambah file ke halaman dan ke kolom baris, lalu mengurungkannya", async 
   await ask("undo", { change: undoId(second) })
   expect(await ask("read_page", { page: row })).not.toContain("wekanz-file:")
 
+  // Sampul dan ikon dari gambar.
+  for (const use of ["cover", "icon"]) {
+    const answer = await ask("add_file", { page: home, path, use })
+    expect(answer).toContain(`as its ${use}`)
+    expect(await ask("read_page", { page: home })).toContain(
+      `${use} wekanz-file:`
+    )
+    await ask("undo", { change: undoId(answer) })
+    expect(await ask("read_page", { page: home })).not.toContain(`${use} wek`)
+  }
+
   const secret = join(folder, ".env")
   await writeFile(secret, "KUNCI=1")
   for (const [input, reason] of [
@@ -213,6 +224,8 @@ test("menambah file ke halaman dan ke kolom baris, lalu mengurungkannya", async 
     [{ page: home, text: "x", path }, "Give one source"],
     [{ page: home, text: "x" }, "Give a name"],
     [{ page: home, text: "", name: "a.txt" }, "is empty"],
+    [{ page: home, text: "x", name: "a.txt", use: "icon" }, "needs a PNG"],
+    [{ page: row, path, column: "Receipt", use: "icon" }, "not both"],
     [{ page: home, path: secret }, "Only documents"],
     [{ page: home, url: "https://localhost/a.png" }, "Only public"],
     [{ page: home, url: "http://contoh.id/a.png" }, "Only public"],

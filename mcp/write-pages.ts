@@ -30,15 +30,14 @@ import {
   trashPage,
   updatePage,
 } from "../src/lib/pages"
-import {
-  builtInTemplates,
-  createFromBuiltIn,
-  createFromPage,
-} from "../src/lib/templates"
+import { createFromBuiltIn, createFromPage } from "../src/lib/templates"
 import { mergeReminders } from "../src/lib/text-dates"
 import { plural } from "../src/lib/utils"
 import type { Change } from "./changes"
+import { storeControls } from "./controls"
+import { readCover, readPageIcon } from "./look"
 import { kindOf, pageMarkdown, titleOf } from "./read"
+import { findTemplate } from "./templates"
 import { ToolError, Workspace } from "./workspace"
 
 // Alat yang mengubah halaman dan isinya.
@@ -172,49 +171,15 @@ function checkLinks(space: Workspace, before: Blocks, after: Blocks) {
   }
 }
 
-function fromMarkdown(space: Workspace, before: Blocks, source: string) {
+export function fromMarkdown(space: Workspace, before: Blocks, source: string) {
   const next = applyMarkdown(before, source, (read) =>
-    storeFormulas(space, before, read)
+    storeFormulas(space, before, storeControls(space, before, read))
   )
   checkLinks(space, before, next)
   return next
 }
 
 // ── Alat ─────────────────────────────────────────────────────────────────────
-
-const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v")
-export function readIcon(icon: string) {
-  const text = icon.trim()
-  if (text && !EMOJI.test(text)) {
-    throw new ToolError(`The icon needs to be one emoji, not “${text}”.`)
-  }
-  return text || null
-}
-
-function findTemplate(space: Workspace, wanted: string) {
-  const name = wanted.trim().toLowerCase()
-  const builtIn = builtInTemplates.find(
-    (t) => t.id === name || t.name.toLowerCase() === name
-  )
-  if (builtIn) return builtIn
-  const own = space.pages.filter(
-    (page) =>
-      page.template &&
-      !space.isTable(page.parent) &&
-      !isInTrash(space.pages, page.id)
-  )
-  const page = own.find(
-    ({ id, title }) =>
-      id === wanted.trim() || (title ?? "").trim().toLowerCase() === name
-  )
-  if (page) return page
-  throw new ToolError(
-    `There’s no “${wanted}” template. Templates: ${[
-      ...builtInTemplates.map((t) => t.name),
-      ...own.map((p) => `${titleOf(p)} (${p.id})`),
-    ].join(", ")}`
-  )
-}
 
 export async function createNewPage(
   {
@@ -223,14 +188,18 @@ export async function createNewPage(
     parent: wantedParent,
     template: wantedTemplate,
     icon,
+    cover,
     width,
+    is_template: isTemplate = false,
   }: {
     title?: string
     markdown?: string
     parent?: string
     template?: string
     icon?: string
+    cover?: string
     width?: Width
+    is_template?: boolean
   },
   change: Change
 ): Promise<string> {
@@ -246,13 +215,15 @@ export async function createNewPage(
   const parent = wantedParent ? space.page(wantedParent) : null
   if (parent && space.isTable(parent.id)) {
     throw new ToolError(
-      `“${titleOf(parent)}” is a table. Add rows to it with add_rows.`
+      `“${titleOf(parent)}” is a table. Add rows to it with add_rows, and row templates with set_row_template.`
     )
   }
   if (parent?.synced) throw new ToolError("Choose a page, not a synced block.")
   const name = title?.trim().slice(0, MAX_TITLE)
   const look = {
-    ...(icon !== undefined && { icon: readIcon(icon) }),
+    ...(icon !== undefined && { icon: await readPageIcon(icon) }),
+    ...(cover !== undefined && { cover: readCover(cover) }),
+    ...(isTemplate && { template: true }),
     // Halaman dari template mempertahankan huruf templatenya.
     ...(width && !wantedTemplate && withWidth({}, readWidth(width))),
   }
@@ -293,7 +264,7 @@ export async function createNewPage(
       blocks
     )
   }
-  return `Created “${titleOf(newest(id)!)}” (${id})${parent ? ` in “${titleOf(parent)}”` : ""}.`
+  return `Created ${isTemplate ? "the template " : ""}“${titleOf(newest(id)!)}” (${id})${parent ? ` in “${titleOf(parent)}”` : ""}.`
 }
 
 const appended = (source: string, more: string) =>
@@ -380,7 +351,9 @@ export async function changePage(
     parent: wantedParent,
     after: wantedSibling,
     width,
+    cover,
     favorite,
+    is_template: isTemplate,
   }: {
     page: string
     title?: string
@@ -388,7 +361,9 @@ export async function changePage(
     parent?: string
     after?: string
     width?: Width
+    cover?: string
     favorite?: boolean
+    is_template?: boolean
   },
   change: Change
 ): Promise<string> {
@@ -403,7 +378,19 @@ export async function changePage(
       `“${titleOf(page)}” is a table, which always uses the full width. Set the width of the page that shows it.`
     )
   }
-  if (title !== undefined || icon !== undefined || width) {
+  if (isTemplate !== undefined && space.isTable(page.id)) {
+    throw new ToolError("A table can’t be a template.")
+  }
+  if (isTemplate !== undefined && space.isTable(page.parent)) {
+    throw new ToolError("A row can’t become a template. Use set_row_template.")
+  }
+  if (
+    title !== undefined ||
+    icon !== undefined ||
+    cover !== undefined ||
+    isTemplate !== undefined ||
+    width
+  ) {
     refuseLocked(space, page)
     if (space.isTable(page.id) && space.config(page.id).automations?.lock) {
       throw new ToolError(
@@ -417,8 +404,16 @@ export async function changePage(
     report.push(`titled “${patch.title}”`)
   }
   if (icon !== undefined) {
-    patch.icon = readIcon(icon)
-    report.push(patch.icon ? `icon ${patch.icon}` : "icon removed")
+    patch.icon = await readPageIcon(icon)
+    report.push(patch.icon ? `icon ${icon.trim()}` : "icon removed")
+  }
+  if (cover !== undefined) {
+    patch.cover = readCover(cover)
+    report.push(patch.cover ? `cover ${cover.trim()}` : "cover removed")
+  }
+  if (isTemplate !== undefined) {
+    patch.template = isTemplate
+    report.push(isTemplate ? "now a template" : "no longer a template")
   }
   if (wantedParent !== undefined || wantedSibling !== undefined) {
     const target = findPlace(space, page, wantedParent, wantedSibling)
@@ -467,7 +462,7 @@ export async function changePage(
   }
   if (report.length === 0) {
     throw new ToolError(
-      "Say what to change: title, icon, place, width, or favorite."
+      "Say what to change: title, icon, cover, place, width, favorite, or is_template."
     )
   }
   return `“${titleOf(page)}” (${page.id}): ${report.join(", ")}.`

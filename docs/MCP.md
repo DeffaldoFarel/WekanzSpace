@@ -209,7 +209,7 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 - Syarat sederhana disimpan sebagai filter biasa, jadi masih bisa diubah lewat pilihan di aplikasi. Selebihnya menjadi filter rumus.
 - Tabel yang dikunci tidak bisa diubah susunannya, juga lewat kolom balik dari tabel lain.
 
-**Yang masih lewat aplikasi:** baris yang berulang otomatis, tombol di tengah halaman, template baris, mengarahkan relasi ke tabel lain, dan mengganti jenis kolom yang isinya lebih dari 200 baris. Seperti di aplikasi, rumus di tengah tulisan yang memakai kolom yang dibuang tidak diperiksa lebih dulu.
+**Yang masih lewat aplikasi:** mengarahkan relasi ke tabel lain, dan mengganti jenis kolom yang isinya lebih dari 200 baris. Seperti di aplikasi, rumus di tengah tulisan yang memakai kolom yang dibuang tidak diperiksa lebih dulu.
 
 **Yang sudah diuji** (`e2e/mcp-build.spec.ts`, `e2e/mcp-limits.spec.ts`, dan `mcp/*.test.ts`)
 
@@ -242,7 +242,7 @@ Perintah siap pakai yang dipilih penggunanya sendiri: `morning_brief`, `weekly_r
 - Gambar yang ditempel dari internet hanya tersimpan alamatnya. `read_file` membukanya hanya bila alamat itu memang tampil di halaman yang boleh dilihat agennya, lalu mengecilkannya sendiri (`mcp/shrink.ts`).
 - Memulihkan versi menyimpan isi yang sekarang ke riwayat dulu, dan bisa diurungkan. Tabel yang tampil di versi itu tetapi ada di Trash hanya disebutkan, tidak ikut dikembalikan.
 
-**Yang masih lewat aplikasi:** file yang dilampirkan di percakapan, karena Claude baru meneruskannya ke konektor yang terdaftar di direktorinya; menghapus file dari kolomnya selain dengan `undo`; dan sampul halaman. PDF hasil pindai, dokumen Word, dan Excel belum bisa dibaca.
+**Yang masih lewat aplikasi:** file yang dilampirkan di percakapan, karena Claude baru meneruskannya ke konektor yang terdaftar di direktorinya; dan menghapus file dari kolomnya selain dengan `undo`. PDF hasil pindai, dokumen Word, dan Excel belum bisa dibaca.
 
 **Yang sudah diuji** (`e2e/mcp-files.spec.ts`, `e2e/mcp-limits.spec.ts`, dan `mcp/*.test.ts`)
 
@@ -250,9 +250,37 @@ Perintah siap pakai yang dipilih penggunanya sendiri: `morning_brief`, `weekly_r
 - Halaman yang dikunci, kunci yang hanya bisa membaca, akun lain, dan halaman di luar batas agennya ditolak.
 - Foto struk yang ditempel dari internet terbaca lewat claude.ai di akun uji.
 
+### 7. Otomasi, template, tombol, dan kontrol
+
+Sudah diuji di komputer ini, belum terpasang di VPS. Setelah dipasang, aplikasi yang sudah tersambung perlu memuat ulang daftar alatnya.
+
+| Alat | Kegunaan |
+| --- | --- |
+| `set_row_template` | Template baris, dan baris yang berulang darinya |
+| `set_schedule` | Langkah yang berjalan pada waktunya, juga saat aplikasinya tertutup |
+| `set_button` | Yang dikerjakan sebuah tombol di halaman |
+
+Alat yang sudah ada juga bertambah kemampuannya:
+
+- `create_page` dan `update_page`: sampul, ikon garis seperti `wallet blue`, dan menjadikan halaman sebagai template.
+- `create_page` dan `edit_page`: kontrol di tengah tulisan, dengan nama tabel, kolom, dan baris di tempat ID-nya (`mcp/controls.ts`).
+- `create_table` dan `update_table`: `names_rows`, yaitu Set as display column.
+- `set_view`: susunan kartu, tempat membuka baris, dan jumlah yang dimuat di galeri.
+- `add_file`: gambar sebagai sampul atau ikon halaman.
+- `read_page`: tombol di halaman beserta langkahnya.
+
+**Cara kerjanya**
+
+- Langkah tombol di kolom, di halaman, dan di jadwal dibaca oleh kode yang sama (`mcp/steps.ts`). Yang tidak bisa dipakai di suatu tempat ditolak dengan alasannya.
+- Izin Run in the background tetap hanya bisa diberikan penggunanya. Agen diminta memberi tahu bila belum menyala.
+- Jadwal berjalan dengan akses penuh, juga bila agen yang membuatnya dibatasi. Karena itu agen yang dibatasi tidak bisa menjadwalkan tombol yang memakai tabel di luar batasnya, atau menyalin halaman yang di dalamnya ada halaman tersembunyi. Pemeriksaannya saat jadwal disimpan, bukan saat berjalan.
+
+**Yang sudah diuji:** `e2e/mcp-automate.spec.ts`, `e2e/mcp-limits.spec.ts`, dan `e2e/mcp-files.spec.ts`.
+
 ## Yang sengaja tidak dibuat
 
 - Hapus permanen, mengganti kata sandi, dan mengubah akun.
+- Membuka kunci halaman atau tabel, dan menyalakan Run in the background.
 - Komentar, tim, dan agen bawaan seperti di Notion. Notion punya lebih dari 60 alat, dan banyak di antaranya untuk hal itu.
 - Alat khusus per jenis data, seperti "tambah tagihan". Tabel dan tombol sudah mencukupi.
 
@@ -278,4 +306,4 @@ Gerbang MCP juga menjalankan jadwal, karena di sana mesin tombol, rumus, dan atu
 - **Sekali untuk tiap waktu:** jadwal ditandai sebelum dijalankan. Bila server sempat mati, yang terlewat dijalankan sekali saja. Yang terlewat selama jadwal dimatikan tidak disusul.
 - **Yang tidak bisa dijadwalkan:** aksi yang butuh layar, yaitu membuka tautan atau baris, menyalin teks, mengekspor, dan mengisi kontrol.
 
-Jadwalnya disimpan di `automations.schedules` pada tabelnya, jadi tidak ada koleksi baru. Agen bisa membacanya lewat `read_table`, tetapi belum bisa membuatnya. Ujinya di `e2e/schedules.spec.ts`.
+Jadwalnya disimpan di `automations.schedules` pada tabelnya, jadi tidak ada koleksi baru. Agen membacanya lewat `read_table` dan menulisnya lewat `set_schedule`. Ujinya di `e2e/schedules.spec.ts`.

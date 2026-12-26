@@ -25,6 +25,7 @@ import {
   updatePage,
 } from "../src/lib/pages"
 import { createSynced } from "../src/lib/synced"
+import { TITLE_COLUMN, type Step } from "../src/lib/table"
 import { agent, closeAgents, column, type Key } from "./agent"
 import { PASSWORD, PNG, makeKey, register, test } from "./helpers"
 import { project } from "./server"
@@ -81,6 +82,23 @@ async function fillAccount(key: Key) {
     tasks,
     column("total", "Total", "formula", { formula: `sum({${bills}.amount})` })
   )
+  const fill = (id: string, name: string, steps: Step[]) =>
+    updateDatabase(tasks, column(id, name, "button", { steps }))
+  const done = { column: "done", kind: "set", value: true } as const
+  fill("safe", "Aman", [{ kind: "fill", values: [done] }])
+  fill("steal", "Curi", [
+    {
+      kind: "fill",
+      values: [
+        {
+          column: TITLE_COLUMN,
+          kind: "formula",
+          value: `text(sum({${bills}.amount}))`,
+        },
+      ],
+    },
+  ])
+  fill("through", "Lewat", [{ kind: "push", button: "steal" }])
   const rent = (await createRow(
     bills,
     { amount: 777_001, due: shiftDay(today(), 1) },
@@ -278,6 +296,62 @@ test("semua kecuali: isinya tidak terbaca dan tidak bisa diubah lewat alat mana 
   expect(properties).toMatchObject({ bill: [ids.rent], done: true })
 })
 
+test("jadwal dan tombolnya tidak bisa menyalin yang tersembunyi", async ({
+  page,
+}) => {
+  const key = await makeKey(await register(page), "write")
+  const ids = await fillAccount(key)
+  await limit(key, { mode: "except", pages: [ids.finance, ids.nested] })
+  const { ask, refused } = await agent(key)
+  // Jadwal berjalan dengan akses penuh, jadi tidak boleh menyentuh, menekan,
+  // atau menyalin yang tidak terlihat.
+  const steal = (step: object) =>
+    refused("set_schedule", {
+      table: ids.tasks,
+      name: "x",
+      every: "hour",
+      steps: [step],
+    })
+  for (const [step, reason] of [
+    [{ do: "add", table: ids.bills, values: { Name: "x" } }, "no table"],
+    [
+      { do: "add", table: "Tugas", values: { Name: "= text([Total])" } },
+      "Formula error",
+    ],
+    [
+      { do: "press", table: "Tugas", where: "true", button: "Curi" },
+      "[Curi] uses something",
+    ],
+    [
+      { do: "press", table: "Tugas", where: "true", button: "Lewat" },
+      "[Curi] uses something",
+    ],
+    [{ do: "copy_page", page: ids.mixed }, "can’t be copied"],
+    [{ do: "create_page", template: "Campuran" }, "no “Campuran” template"],
+    [{ do: "create_page", template: ids.mixed }, "template"],
+    [{ do: "create_page", parent: ids.finance }, "no page"],
+  ] as const) {
+    const answer = await steal(step)
+    expect(answer).not.toContain(SECRET)
+    expect(answer).toContain(reason)
+  }
+  const button = {
+    page: ids.home,
+    label: "x",
+    steps: [{ do: "copy_page", page: ids.mixed }],
+  }
+  expect(await refused("set_button", button)).toContain("no access to")
+  await ask("set_schedule", {
+    table: ids.tasks,
+    name: "Boleh",
+    every: "hour",
+    steps: [
+      { do: "copy_page", page: ids.home },
+      { do: "press", table: "Tugas", where: "true", button: "Aman" },
+    ],
+  })
+})
+
 test("hanya yang dipilih: selain itu tidak ada, dan tidak ada yang bisa keluar", async ({
   page,
 }) => {
@@ -295,6 +369,15 @@ test("hanya yang dipilih: selain itu tidak ada, dan tidak ada yang bisa keluar",
   await refused("read_page", { page: ids.home })
 
   const inside = "only add pages inside"
+  for (const step of [
+    { do: "create_page" },
+    { do: "copy_page", page: ids.mixed },
+  ]) {
+    const schedule = { name: "x", every: "hour", steps: [step] }
+    expect(
+      await refused("set_schedule", { table: ids.tasks, ...schedule })
+    ).toContain(inside)
+  }
   expect(await refused("create_page", { title: "Baru" })).toContain(inside)
   expect(
     await refused("create_table", { title: "Baru", columns: [] })

@@ -676,7 +676,11 @@ class Reader {
         if (id || name === "block") {
           this.fail(`There is no <${name}> with the ID “${id ?? ""}”.`, line)
         }
-        return { type, props: given }
+        // Tanpa langkah, supaya tidak dikira tombol lama yang membuat halaman.
+        return {
+          type,
+          props: name === "button" ? { steps: "[]", ...given } : given,
+        }
       }
     }
   }

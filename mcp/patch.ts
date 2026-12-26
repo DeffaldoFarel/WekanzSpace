@@ -11,7 +11,7 @@ const isList = (value: unknown): value is Item[] =>
   value.every((item) => isFields(item) && typeof item.id === "string")
 
 /** Diisi sendiri oleh aplikasinya, jadi bukan tanda bahwa pengguna mengubahnya. */
-const OWN = new Set(["next", "width"])
+const OWN = new Set(["next", "width", "last", "result"])
 
 /** Isinya sama; yang undefined sama dengan tidak ada. */
 export function same(a: unknown, b: unknown, ignore?: Set<string>): boolean {

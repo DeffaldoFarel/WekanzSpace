@@ -42,16 +42,20 @@ const step = z.object({
       "press",
       "open_link",
       "copy",
+      "create_page",
+      "copy_page",
+      "set_control",
+      "reset_controls",
     ])
     .describe(
-      "fill: set values in the button's own row. add: new row in table with values. change: set values in every row of table that matches where. duplicate, delete, show, export: the matching rows of table, or the button's own row when table is left out. press: another button. open_link: a url or a column. copy: text"
+      "fill: set values in the button's own row. add: new row in table with values. change: set values in every row of table that matches where. duplicate, delete, show, export: the matching rows of table, or the button's own row when table is left out. press: another button. open_link: a url or a column. copy: text. create_page: from a page template, inside parent. copy_page: duplicate page. set_control, reset_controls: controls on the same page. Buttons on a page and schedules have no row of their own, so they use add and change, and always name the table"
     ),
   table: z
     .string()
     .optional()
     .describe('Name or ID; "this table" for the button\'s own'),
   where: formula(
-    "Condition for rows of table. [Name] is a column of that row, [Button row.Name] one of the row whose button is pressed"
+    "Condition for rows of table. [Name] is a column of that row, [Button row.Name] one of the row whose button is pressed, [Button page.Name] a control on the button's page"
   ).optional(),
   values: values.optional(),
   link: z
@@ -60,8 +64,14 @@ const step = z.object({
     .describe(
       "add: relation column of the button's table that connects the new row to the button's row"
     ),
-  template: z.string().optional().describe("add: a row template"),
-  open: z.boolean().optional().describe("add: open the new row"),
+  template: z
+    .string()
+    .optional()
+    .describe("add: a row template. create_page: a page template"),
+  open: z
+    .boolean()
+    .optional()
+    .describe("add, create_page, copy_page: open the new one"),
   or_add: z
     .boolean()
     .optional()
@@ -70,9 +80,17 @@ const step = z.object({
   column: z.string().optional().describe("open_link: column with the link"),
   url: z.string().optional().describe('open_link: address, or "= formula"'),
   text: z.string().optional().describe('copy: text, or "= formula"'),
+  parent: z
+    .string()
+    .optional()
+    .describe("create_page: page to put it in; the top level when left out"),
+  page: z.string().optional().describe("copy_page: ID or title"),
+  control: z.string().optional().describe("Name of a control on the page"),
+  value: content.optional().describe('set_control: value, or "= formula"'),
 })
+export const steps = z.array(step).max(10)
 
-const look = z.object({
+export const look = z.object({
   icon: z.string().nullable().optional().describe("One emoji"),
   color: color.nullable().optional(),
   size: z.enum(["small", "medium", "large"]).optional(),
@@ -167,6 +185,12 @@ const settings = {
     .optional()
     .describe("date: remind the user"),
   prefix: z.string().optional().describe("serial: TASK gives TASK-1"),
+  names_rows: z
+    .boolean()
+    .optional()
+    .describe(
+      "Name the rows with this column everywhere they are shown, instead of with their title"
+    ),
   on_page: z
     .enum(["always", "filled", "hidden"])
     .optional()
@@ -219,6 +243,42 @@ export const rule = z.object({
   set: values,
 })
 export type RuleInput = z.infer<typeof rule>
+
+const weekday = z.enum([
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+])
+export type Weekday = z.infer<typeof weekday>
+export const weekdays = z.array(weekday).min(1)
+export const repeat = z.object({
+  every: z.enum(["day", "week", "month", "year"]).optional(),
+  interval: z
+    .number()
+    .int()
+    .min(1)
+    .max(99)
+    .optional()
+    .describe("2 with every: month is every two months"),
+  on: weekdays.optional().describe("every: week"),
+  from: z
+    .string()
+    .optional()
+    .describe(
+      "First day, such as 2027-01-05; today when left out. Its day is used for every: month, its day and month for every: year"
+    ),
+  date_column: z
+    .string()
+    .optional()
+    .describe(
+      "Date column that gets the day; the first one when left out, empty for none"
+    ),
+})
+export type RepeatInput = z.infer<typeof repeat>
 
 const per = z.enum(["day", "week", "month", "year"])
 export const viewSettings = {
@@ -294,7 +354,27 @@ export const viewSettings = {
   limit: z
     .union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)])
     .optional()
-    .describe("table: rows to load at a time"),
+    .describe("table, gallery: rows to load at a time"),
+  cards: z
+    .object({
+      image: z
+        .string()
+        .optional()
+        .describe(
+          "cover (of the row's page), content (what the page says), none, or the name of a file column"
+        ),
+      size: z.enum(["small", "medium", "large"]).optional(),
+      fit: z.boolean().optional().describe("Show the whole image, uncropped"),
+      icon: z.boolean().optional().describe("Show the page icon"),
+      wrap: z.boolean().optional().describe("Wrap long text"),
+      layout: z.enum(["compact", "list"]).optional(),
+    })
+    .optional()
+    .describe("gallery: how the cards look"),
+  open_in: z
+    .enum(["side", "center", "full"])
+    .optional()
+    .describe("gallery: where a row opens"),
   sub_items: z
     .string()
     .optional()

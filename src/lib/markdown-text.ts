@@ -590,13 +590,19 @@ export function readText(source: string): Node[] {
         value === undefined ? undefined : Number(value)
       const props = readControl({
         ...attributes,
+        // Agen menulisnya sebagai "Tabel.Kolom"; lihat mcp/controls.ts.
+        targets: attributes.filters ?? attributes.targets,
         min: number(attributes.min),
         max: number(attributes.max),
         step: number(attributes.step),
       })
       push({
         type: CONTROL,
-        props: { ...props, id: props.id || crypto.randomUUID() },
+        props: {
+          ...props,
+          kind: attributes.kind ?? props.kind,
+          id: props.id || crypto.randomUUID(),
+        },
       })
       return length
     }

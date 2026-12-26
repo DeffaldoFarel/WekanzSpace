@@ -1,5 +1,3 @@
-import { BUTTON, visitNodes } from "../src/lib/blocks"
-import { readPageButton, type PageButton } from "../src/lib/button-steps"
 import { pressButton, type PageHost } from "../src/lib/buttons"
 import {
   cachedValues,
@@ -9,7 +7,7 @@ import {
   setCell,
   setValues,
 } from "../src/lib/databases"
-import { loadContent, type Blocks } from "../src/lib/documents"
+import { loadContent } from "../src/lib/documents"
 import { controlsIn } from "../src/lib/page-formulas"
 import type { Page } from "../src/lib/page-tree"
 import {
@@ -33,6 +31,8 @@ import { createRowFromTemplate } from "../src/lib/templates"
 import { plural } from "../src/lib/utils"
 import { inParts, settle, takeNotes, type Change } from "./changes"
 import { cellText, exactText, lines, titleOf } from "./read"
+import { buttonsIn } from "./describe"
+import { findRowTemplate } from "./templates"
 import { readInputs, shownLinks, type Cell, type Inputs } from "./values"
 import { ToolError, Workspace } from "./workspace"
 import {
@@ -97,10 +97,10 @@ const listed = (items: string[]) => [
 // ── Mengubah sel ─────────────────────────────────────────────────────────────
 
 /** Tabel yang isinya ikut dibaca atau diubah saat kolom-kolom ini diisi. */
-const linkedTables = (columns: Column[]) =>
+export const linkedTables = (columns: Column[]) =>
   columns.flatMap(({ relation }) => relation?.table ?? [])
 
-function refuseLockedLinks(space: Workspace, cells: Cell[]) {
+export function refuseLockedLinks(space: Workspace, cells: Cell[]) {
   for (const { column } of cells) {
     // Sisi balik sebuah relasi disimpan di baris-baris tabel seberang.
     if (column.relation?.column) refuseLockedRows(space, column.relation.table)
@@ -108,7 +108,12 @@ function refuseLockedLinks(space: Workspace, cells: Cell[]) {
 }
 
 /** Isi sel-sel sebuah baris; aturan tabelnya ikut berjalan. */
-function changeRow(table: string, row: Page, cells: Cell[], change: Change) {
+export function changeRow(
+  table: string,
+  row: Page,
+  cells: Cell[],
+  change: Change
+) {
   const values: Values = {}
   for (const { column, value } of cells) {
     if (column.type === "title") {
@@ -159,25 +164,6 @@ function changeLinks(
 
 // ── Menambah ─────────────────────────────────────────────────────────────────
 
-export function findRowTemplate(
-  space: Workspace,
-  table: string,
-  wanted: string
-) {
-  const templates = space.pages.filter(
-    (page) => page.parent === table && page.template && !page.trashedAt
-  )
-  const name = wanted.trim().toLowerCase()
-  const found = templates.find(
-    ({ id, title }) =>
-      id === wanted.trim() || (title ?? "").trim().toLowerCase() === name
-  )
-  if (found) return found.id
-  throw new ToolError(
-    `There’s no “${wanted}” row template. Templates: ${templates.map((p) => `${titleOf(p)} (${p.id})`).join(", ") || "none"}`
-  )
-}
-
 export async function addRows(
   {
     table: reference,
@@ -194,7 +180,7 @@ export async function addRows(
   const template =
     wantedTemplate === undefined
       ? undefined
-      : findRowTemplate(space, table, wantedTemplate)
+      : findRowTemplate(space, table, wantedTemplate).id
   const columns = space.tables.columns(table)
   await loadTables([...new Set([table, ...linkedTables(columns)])])
 
@@ -382,19 +368,9 @@ export async function updateRows(
 
 // ── Menekan tombol ───────────────────────────────────────────────────────────
 
-const buttonsIn = (blocks: Blocks) => {
-  const found: { id: string; button: PageButton }[] = []
-  visitNodes(blocks, ({ id, type, props }) => {
-    if (type === BUTTON) {
-      found.push({ id: String(id), button: readPageButton(props) })
-    }
-  })
-  return found
-}
-
 type Button = { id: string; name: string; steps: Step[]; look?: ButtonLook }
 
-function choose(buttons: Button[], wanted: string, page: Page): Button {
+export function choose(buttons: Button[], wanted: string, page: Page): Button {
   const name = wanted
     .trim()
     .replace(/^\[(.*)\]$/, "$1")

@@ -19,12 +19,12 @@ import { plural } from "../src/lib/utils"
 import { buildView } from "./build-view"
 import type { Change } from "./changes"
 import { Describer } from "./describe"
+import { readPageIcon } from "./look"
 import { Plan, refuseLockedSetup } from "./plan"
 import { findView, lines, section, titleOf } from "./read"
 import { Setup, readOptions, type Entry } from "./setup"
 import type { ColumnChange, NewColumn, RuleInput, ViewInput } from "./shapes"
 import { ToolError, Workspace, bare } from "./workspace"
-import { readIcon } from "./write-pages"
 
 // Alat yang membangun tabel: kolom, tombol, aturan, dan tampilannya.
 
@@ -105,7 +105,7 @@ export async function createNewTable(
   const page: Page = {
     id: crypto.randomUUID(),
     title: name,
-    icon: icon === undefined ? null : readIcon(icon),
+    icon: icon === undefined ? null : await readPageIcon(icon),
     parent: parent?.id ?? null,
     position: "",
     trashedAt: null,

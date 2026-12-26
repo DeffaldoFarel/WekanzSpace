@@ -1,9 +1,15 @@
 import { describeRepeat, REMINDER_DAYS } from "../src/lib/automation"
 import { describeSchedule } from "../src/lib/schedule"
+import { BUTTON, visitNodes } from "../src/lib/blocks"
+import { readPageButton, type PageButton } from "../src/lib/button-steps"
 import { chartOf } from "../src/lib/chart"
+import { controlColumn } from "../src/lib/controls"
+import type { Blocks } from "../src/lib/documents"
 import { groupings, INTERVALS } from "../src/lib/groups"
+import { controlsIn } from "../src/lib/page-formulas"
 import { pivotOf } from "../src/lib/pivot"
 import { calculationsFor, showCalculation } from "../src/lib/summary"
+import { builtInTemplates } from "../src/lib/templates"
 import {
   formatValue,
   isFilterGroup,
@@ -18,6 +24,7 @@ import {
   type FilterItem,
   type Picked,
   type Rule,
+  type Schedule,
   type Step,
   type View,
 } from "../src/lib/table"
@@ -36,17 +43,39 @@ const calculationName = (column: Column, id: string) =>
     .find(([known]) => known === id)?.[1]
     .toLowerCase()
 
+/** Tombol-tombol di isi sebuah halaman. */
+export const buttonsIn = (blocks: Blocks) => {
+  const found: { id: string; button: PageButton }[] = []
+  visitNodes(blocks, ({ id, type, props }) => {
+    if (type === BUTTON) {
+      found.push({ id: String(id), button: readPageButton(props) })
+    }
+  })
+  return found
+}
+
+/** Kontrol dan tombol lain di tempat tombolnya. */
+export type PageScope = {
+  controls: Column[]
+  buttons?: { id: string; name: string }[]
+}
+
 export class Describer {
   private readonly space: Workspace
   private readonly table: string
   private readonly labels: Map<string, string>
   readonly columns: Column[]
+  private readonly onPage?: PageScope
 
-  constructor(space: Workspace, table: string) {
+  /** Dengan `onPage`, langkahnya tidak berdiri di sebuah baris. */
+  constructor(space: Workspace, table: string, onPage?: PageScope) {
     this.space = space
     this.table = table
-    this.labels = space.labels(table)
-    this.columns = space.tables.columns(table)
+    this.onPage = onPage
+    this.labels = onPage
+      ? space.labels(undefined, onPage.controls)
+      : space.labels(table)
+    this.columns = onPage ? [] : space.tables.columns(table)
   }
 
   name = (id: string) => `[${this.labels.get(id) ?? "deleted column"}]`
@@ -112,13 +141,21 @@ export class Describer {
       .join(", ")
   }
 
+  /** Tempat rumus di baris `table`, yang bisa membaca tempat tombolnya. */
+  private rowOf = (table: string): Spot => ({
+    table,
+    button: this.onPage?.controls ?? this.table,
+  })
+
+  steps = (steps: Step[]) => steps.map(this.step).join(", then ")
+
   private step = (step: Step): string => {
     const rows = ({ table, filters = [], match }: Picked) => {
       if (!table) return "this row"
       const place = table === this.table ? "this table" : this.tableName(table)
       const which =
         filters.length > 0
-          ? ` where ${this.filters({ filters, match }, { table, button: this.table })}`
+          ? ` where ${this.filters({ filters, match }, this.rowOf(table))}`
           : ""
       return `${which ? "rows" : "all rows"} of ${place}${which}`
     }
@@ -145,12 +182,16 @@ export class Describer {
           .join(" ")
       }
       case "change":
-        return `change ${rows(step)}: set ${this.fill(step.values, { table: step.table, button: this.table })}${step.orAdd ? ", or add a row when none matches" : ""}`
+        return `change ${rows(step)}: set ${this.fill(step.values, this.rowOf(step.table))}${step.orAdd ? ", or add a row when none matches" : ""}`
       case "duplicate":
         return `duplicate ${rows(step)}`
       case "delete":
         return `move ${rows(step)} to the Trash`
       case "push": {
+        if (this.onPage && !step.table) {
+          const found = this.onPage.buttons?.find((b) => b.id === step.button)
+          return `press “${found?.name ?? "deleted button"}” on this page`
+        }
         const button = this.space.tables
           .columns(step.table ?? this.table)
           .find((c) => c.id === step.button)
@@ -164,12 +205,42 @@ export class Describer {
         return `open the link ${step.column ? `in ${this.name(step.column)}` : step.formula ? `= ${this.formula(step.formula)}` : step.url}`
       case "copy":
         return `copy ${this.content(undefined, step.content)}`
-      default:
-        return step.kind
+      case "page": {
+        const source = builtInTemplates.find((t) => t.id === step.template)
+        const template =
+          step.template &&
+          (source?.name ?? this.space.title(step.template) ?? "deleted")
+        return `create a page${template ? ` from the template “${template}”` : ""}${step.parent ? ` in “${this.space.title(step.parent) ?? "deleted page"}”` : ""}`
+      }
+      case "copyPage":
+        return `duplicate the page “${this.space.title(step.page) ?? "deleted page"}”`
+      case "control": {
+        const control = this.control(step.control)
+        return `set “${control?.name ?? "deleted control"}” to ${this.content(control, step.content)}`
+      }
+      case "reset":
+        return step.control === undefined
+          ? "reset all controls on this page"
+          : `reset “${this.control(step.control)?.name ?? "deleted control"}”`
     }
   }
+  private control = (id: string) =>
+    this.onPage?.controls.find((c) => c.id === id)
 
-  private look({ look }: Column): string[] {
+  /** Langkah tombol dan kontrol di sebuah halaman. */
+  static ofPage(space: Workspace, blocks: Blocks) {
+    const buttons = buttonsIn(blocks)
+    return new Describer(space, "", {
+      controls: controlsIn(blocks).map(controlColumn),
+      buttons: buttons.map(({ id, button }) => ({ id, name: button.label })),
+    })
+  }
+  button = (id: string, { label, steps, look }: PageButton) =>
+    `- “${label || "Untitled"}” (${id}): ${[this.steps(steps) || "not set up yet", ...this.look({ look })].join("; ")}`
+  buttons = (list: { id: string; button: PageButton }[]) =>
+    list.map(({ id, button }) => this.button(id, button))
+
+  look({ look }: Pick<Column, "look">): string[] {
     if (!look) return []
     const { icon, color, size, label, confirm, disabled, message } = look
     return [
@@ -239,7 +310,7 @@ export class Describer {
       case "formula":
         return `${valueType(column)} formula = ${this.formula(column.formula ?? "")}`
       case "button":
-        return `button: ${column.steps?.map(this.step).join(", then ") || "no actions"}`
+        return `button: ${this.steps(column.steps ?? []) || "no actions"}`
       case "created":
         return "date the row was created"
       case "updated":
@@ -296,6 +367,24 @@ export class Describer {
         `${color}${column ? ` ${this.name(column)}` : ""} when ${this.filter(when)}`
       )
     }
+    if (view.type === "gallery") {
+      const { preview, size, fit, noIcon, wrap, compact } = view.cards ?? {}
+      const file = this.find(preview)
+      parts.push(
+        [
+          `cards with ${file ? this.name(file.id) : (preview ?? "cover")}`,
+          size,
+          fit && "whole image",
+          noIcon && "no icon",
+          wrap && "wrapped text",
+          compact === false && "list layout",
+        ]
+          .filter(Boolean)
+          .join(", ")
+      )
+      if (view.openIn) parts.push(`opens rows in ${view.openIn}`)
+    }
+    if (view.limit) parts.push(`loads ${view.limit} at a time`)
     if (form?.required?.length) {
       parts.push(`required: ${form.required.map(this.name).join(", ")}`)
     }
@@ -319,6 +408,10 @@ export class Describer {
   rule = ({ when, then }: Rule) =>
     `- When ${this.filter(when)}, set ${this.fill(then)}`
 
+  /** Langkahnya tidak berdiri di baris mana pun, walau milik tabel ini. */
+  schedule = ({ name, off, steps, ...timing }: Schedule) =>
+    `- Schedule “${name}”${off ? " (off)" : ""}, ${describeSchedule(timing)}: ${new Describer(this.space, this.table, { controls: [] }).steps(steps)}`
+
   /** Jadwal, aturan, dan kunci tabel ini. */
   automations(): string[] {
     const { automations } = this.space.config(this.table)
@@ -329,10 +422,7 @@ export class Describer {
         (repeat) =>
           `- ${describeRepeat(repeat)}, a row is added from the template “${this.space.title(repeat.template) ?? "deleted"}”`
       ),
-      ...schedules.map(
-        (schedule) =>
-          `- Schedule “${schedule.name}”${schedule.off ? " (off)" : ""}, ${describeSchedule(schedule)}: ${schedule.steps.map(this.step).join(", then ")}`
-      ),
+      ...schedules.map(this.schedule),
       ...(lock === "rows" ? ["- Locked: nothing can be changed"] : []),
       ...(lock === "setup" ? ["- Its columns and views are locked"] : []),
     ]

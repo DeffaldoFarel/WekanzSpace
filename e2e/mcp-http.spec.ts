@@ -76,7 +76,7 @@ test("login, memilih izin dan halaman, lalu agen menulis; Settings mencatatnya d
   const tools = await app.use(answer)
 
   const { tools: known } = await tools.client.listTools()
-  expect(known).toHaveLength(24)
+  expect(known).toHaveLength(27)
   // Komputer yang menjalankannya bukan milik pengguna.
   const { properties } = known.find(({ name }) => name === "add_file")!
     .inputSchema as { properties: object }

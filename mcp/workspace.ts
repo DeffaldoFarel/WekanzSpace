@@ -26,6 +26,7 @@ import {
 import { allCachedPages, cachedPages, fetchAllPages } from "../src/lib/pages"
 import { BUTTON_ROW, type Column } from "../src/lib/table"
 import type { PageFormula, Reader, Tables } from "../src/lib/tables"
+import type { AgentPage } from "./guard"
 
 /** Kesalahan yang bisa diperbaiki agen, jadi pesannya dibaca olehnya. */
 export class ToolError extends Error {}
@@ -34,10 +35,10 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /**
  * Tempat sebuah rumus berdiri: di baris `table`, atau di halaman bila kosong.
- * `button` adalah tabel tombolnya, bila rumusnya berdiri di baris yang diubah
- * tombol itu.
+ * `button` adalah tabel tombolnya, atau kontrol di halamannya, bila rumusnya
+ * berdiri di baris yang diubah tombol itu.
  */
-export type Spot = { table?: string; button?: string }
+export type Spot = { table?: string; button?: string | Column[] }
 
 /** Agen kadang menyertakan tanda "=" seperti yang dibacanya. */
 export const bare = (source: string) => source.trim().replace(/^=(?!=)\s*/, "")
@@ -94,6 +95,13 @@ export class Workspace {
       .map(nameOf)
       .join(" / ")
   }
+
+  /** Menyalinnya akan ikut menyalin yang tidak boleh dilihat agennya. */
+  hidesInside = (id: string) =>
+    (this.byId.get(id) as AgentPage | undefined)?.guarded === "inside"
+  /** Ada halaman yang tidak boleh dilihat agennya di sebelahnya. */
+  isEdge = (id: string) =>
+    (this.byId.get(id) as AgentPage | undefined)?.guarded === "beside"
 
   isTable = (id: string | null) => this.databases.some((d) => d.id === id)
   config = (id: string) => this.databases.find((d) => d.id === id)!
@@ -201,11 +209,14 @@ export class Workspace {
 
   /** Nama kolom untuk rumus di `spot`, seperti yang dipakai aplikasinya. */
   labelsAt({ table, button }: Spot) {
-    if (!table || !button) return this.labels(table)
-    const outside = this.tables.columns(button).map((c) => ({
+    const onPage = Array.isArray(button)
+    if (!table) return this.labels(undefined, onPage ? button : [])
+    if (!button) return this.labels(table)
+    const columns = onPage ? button : this.tables.columns(button)
+    const outside = columns.map((c) => ({
       ...c,
       id: BUTTON_ROW + c.id,
-      name: `Button row.${c.name || "Untitled"}`,
+      name: `Button ${onPage ? "page" : "row"}.${c.name || "Untitled"}`,
     }))
     return this.labels(undefined, [...this.tables.columns(table), ...outside])
   }
@@ -229,12 +240,16 @@ export class Workspace {
   }
 
   /** Rumus yang memilih baris. */
-  condition(source: string, table: string, what = "“where”", button?: string) {
-    const compiled = this.compile(source, { table, button })
+  condition = (source: string, table: string, what = "“where”") =>
+    this.test(source, { table }, what)
+
+  /** Rumus yang hasilnya benar atau salah. */
+  test(source: string, spot: Spot, what: string) {
+    const compiled = this.compile(source, spot)
     const { type } = compiled.formula
     if (type === "checkbox") return compiled
     throw new ToolError(
-      `${what} needs to be true or false for each row, such as [Status] = "Done". This gives a ${type}.`
+      `${what} needs to be true or false${spot.table ? ' for each row, such as [Status] = "Done"' : ""}. This gives a ${type}.`
     )
   }
 
