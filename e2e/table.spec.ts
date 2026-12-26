@@ -17,6 +17,7 @@ import {
   openOption,
   withoutLive,
   trashRow,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -81,8 +82,8 @@ test("filter, urutan, dan baris baru yang mengikuti filter", async ({
 
   await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
-  await page.getByLabel("Columns", { exact: true }).selectOption("Status")
-  await page.getByLabel("Value").selectOption("Done")
+  await pickOption(page.getByLabel("Columns", { exact: true }), "Status")
+  await pickOption(page.getByLabel("Value"), "Done")
   await page.keyboard.press("Escape")
   await expect(rowNames(page)).toHaveText(["Dua"])
   await expect(page.getByText("1 of 3 rows")).toBeVisible()

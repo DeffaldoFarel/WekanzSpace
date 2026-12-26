@@ -20,7 +20,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Access } from "@/lib/agent-access"
 import {
@@ -226,18 +226,18 @@ function PagesDialog({ app, onClose }: { app: App; onClose: () => void }) {
           for it: not in search, formulas, or relations.
         </DialogDescription>
       </div>
-      <NativeSelect
+      <Select
         className="w-full"
         aria-label="Access"
         value={mode}
-        onChange={(event) => setMode(event.target.value as Access["mode"])}
+        onChange={setMode}
       >
         {MODES.map(({ value, label }) => (
-          <NativeSelectOption key={value} value={value}>
+          <Option key={value} value={value}>
             {label}
-          </NativeSelectOption>
+          </Option>
         ))}
-      </NativeSelect>
+      </Select>
       {mode !== "all" && (
         <div className="min-h-24 flex-1 overflow-y-auto border p-2">
           <Choices

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { today } from "@/lib/calendar"
 import {
   addRelation,
@@ -109,19 +109,15 @@ function RelationForm({ databaseId, onClose, onSaved }: Props) {
         Projects.
       </Heading>
       <Field label="Relate to">
-        <NativeSelect
-          className="w-full"
-          value={target}
-          onChange={(event) => setTarget(event.target.value)}
-        >
-          <NativeSelectOption value="">Select a table…</NativeSelectOption>
+        <Select className="w-full" value={target} onChange={setTarget}>
+          <Option value="">Select a table…</Option>
           {tables.available().map((id) => (
-            <NativeSelectOption key={id} value={id}>
+            <Option key={id} value={id}>
               {tables.title(id)}
               {id === databaseId && " (this table)"}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       <label className="flex items-center gap-2 text-xs">
         <Checkbox checked={both} onCheckedChange={setBoth} />
@@ -195,26 +191,24 @@ function RollupForm(props: Props) {
         project.
       </Heading>
       <Field label="Relation">
-        <NativeSelect
+        <Select
           className="w-full"
           value={relation.id}
-          onChange={(event) =>
-            setChosen({ ...rollup, relation: event.target.value })
-          }
+          onChange={(next) => setChosen({ ...rollup, relation: next })}
         >
           {relations.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
+            <Option key={c.id} value={c.id}>
               {c.name || "Untitled"} ({tables.title(c.relation!.table)})
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       <Field label="Column to calculate">
-        <NativeSelect
+        <Select
           className="w-full"
           value={source.id}
-          onChange={(event) => {
-            const next = sources.find((c) => c.id === event.target.value)!
+          onChange={(id) => {
+            const next = sources.find((c) => c.id === id)!
             setChosen({
               ...rollup,
               column: next.id,
@@ -223,26 +217,24 @@ function RollupForm(props: Props) {
           }}
         >
           {sources.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
+            <Option key={c.id} value={c.id}>
               {c.name || "Untitled"}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       <Field label="Calculate">
-        <NativeSelect
+        <Select
           className="w-full"
           value={calculation}
-          onChange={(event) =>
-            setChosen({ ...rollup, calculation: event.target.value })
-          }
+          onChange={(next) => setChosen({ ...rollup, calculation: next })}
         >
           {calculations.map(([id, label]) => (
-            <NativeSelectOption key={id} value={id}>
+            <Option key={id} value={id}>
               {label}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <Actions

@@ -3,7 +3,7 @@ import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { Switch } from "@/components/ui/switch"
 import { addDependencies, addNesting, updateDatabase } from "@/lib/databases"
 import { dependencyColumn } from "@/lib/dependencies"
@@ -32,8 +32,6 @@ import {
   type Filter,
   type FilterGroup,
   type FilterItem,
-  type Operator,
-  type OptionColor,
   type Sort,
   type View,
   type ViewPart,
@@ -68,27 +66,24 @@ const ColumnSelect = ({
   onFormula?: () => void
   onChange: (column: Column) => void
 }) => (
-  <NativeSelect
+  <Select
     size="sm"
     aria-label="Columns"
     title={columns.find((c) => c.id === value)?.name}
     className="w-32 shrink-0 sm:w-44"
     value={value}
-    onChange={(event) => {
-      const { value } = event.target
+    onChange={(value) => {
       if (value === FORMULA) onFormula?.()
       else onChange(columns.find((c) => c.id === value)!)
     }}
   >
     {columns.map((column) => (
-      <NativeSelectOption key={column.id} value={column.id}>
+      <Option key={column.id} value={column.id}>
         {column.name || "Untitled"}
-      </NativeSelectOption>
+      </Option>
     ))}
-    {onFormula && (
-      <NativeSelectOption value={FORMULA}>Formula…</NativeSelectOption>
-    )}
-  </NativeSelect>
+    {onFormula && <Option value={FORMULA}>Formula…</Option>}
+  </Select>
 )
 
 const RemoveButton = (props: { label: string; onClick: () => void }) => (
@@ -175,18 +170,16 @@ export function FilterList({
       {(filters.length > 1 || group !== null) && (
         <label className="flex items-center gap-2 text-muted-foreground">
           {group === null ? label : "Match"}
-          <NativeSelect
+          <Select
             size="sm"
             aria-label={group === null ? "Filter matching" : "Group matching"}
             className="text-foreground"
             value={match}
-            onChange={(event) =>
-              onMatch(event.target.value as FilterGroup["match"])
-            }
+            onChange={onMatch}
           >
-            <NativeSelectOption value="all">all conditions</NativeSelectOption>
-            <NativeSelectOption value="any">any condition</NativeSelectOption>
-          </NativeSelect>
+            <Option value="all">all conditions</Option>
+            <Option value="any">any condition</Option>
+          </Select>
           {group !== null && (
             <RemoveButton
               label="Remove filter group"
@@ -336,21 +329,19 @@ function ColumnCondition({
 }) {
   return (
     <>
-      <NativeSelect
+      <Select
         size="sm"
         aria-label="Condition"
         className="shrink-0"
         value={filter.operator}
-        onChange={(event) =>
-          onChange({ ...filter, operator: event.target.value as Operator })
-        }
+        onChange={(next) => onChange({ ...filter, operator: next })}
       >
         {operatorsFor(column).map(([operator, label]) => (
-          <NativeSelectOption key={operator} value={operator}>
+          <Option key={operator} value={operator}>
             {label}
-          </NativeSelectOption>
+          </Option>
         ))}
-      </NativeSelect>
+      </Select>
       {needsValue(filter.operator) && (
         <FilterValue
           column={column}
@@ -411,38 +402,36 @@ export function ColorPanel({ databaseId, view, columns }: Props) {
                 aria-hidden
                 className={cn("size-5 shrink-0", optionColors[rule.color])}
               />
-              <NativeSelect
+              <Select
                 size="sm"
                 aria-label="Color"
                 className="w-26 text-foreground"
                 value={rule.color}
-                onChange={(event) =>
-                  patch(rule.id, { color: event.target.value as OptionColor })
-                }
+                onChange={(next) => patch(rule.id, { color: next })}
               >
                 {OPTION_COLORS.map((color) => (
-                  <NativeSelectOption key={color} value={color}>
+                  <Option key={color} value={color}>
                     {colorName(color)}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
               on
-              <NativeSelect
+              <Select
                 size="sm"
                 aria-label="Apply to"
                 className="w-36 text-foreground"
                 value={rule.column ?? ""}
-                onChange={(event) =>
-                  patch(rule.id, { column: event.target.value || undefined })
+                onChange={(next) =>
+                  patch(rule.id, { column: next || undefined })
                 }
               >
-                <NativeSelectOption value="">the whole row</NativeSelectOption>
+                <Option value="">the whole row</Option>
                 {data.map((c) => (
-                  <NativeSelectOption key={c.id} value={c.id}>
+                  <Option key={c.id} value={c.id}>
                     {c.name || "Untitled"}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
             </div>
           </section>
         )
@@ -489,25 +478,22 @@ export function FilterValue({
             ["false", "unchecked"],
           ]
     return (
-      <NativeSelect
+      <Select
         size="sm"
         aria-label="Value"
         className="min-w-0 flex-1"
         value={filter.value === null ? "" : String(filter.value)}
-        onChange={(event) => {
-          const value = event.target.value
+        onChange={(value) => {
           onChange(type === "checkbox" ? value === "true" : value)
         }}
       >
-        {type !== "checkbox" && (
-          <NativeSelectOption value="">Select…</NativeSelectOption>
-        )}
+        {type !== "checkbox" && <Option value="">Select…</Option>}
         {choices.map(([value, label]) => (
-          <NativeSelectOption key={value} value={value}>
+          <Option key={value} value={value}>
             {label}
-          </NativeSelectOption>
+          </Option>
         ))}
-      </NativeSelect>
+      </Select>
     )
   }
   return (
@@ -568,12 +554,11 @@ export function SortPanel({ databaseId, view, columns }: Props) {
                 )
               }
             />
-            <NativeSelect
+            <Select
               size="sm"
               aria-label="Direction"
               value={sort.direction}
-              onChange={(event) => {
-                const direction = event.target.value as Sort["direction"]
+              onChange={(direction) => {
                 update((sorts) =>
                   sorts.map((s) =>
                     s.column === column.id ? { ...s, direction } : s
@@ -581,9 +566,9 @@ export function SortPanel({ databaseId, view, columns }: Props) {
                 )
               }}
             >
-              <NativeSelectOption value="asc">Ascending</NativeSelectOption>
-              <NativeSelectOption value="desc">Descending</NativeSelectOption>
-            </NativeSelect>
+              <Option value="asc">Ascending</Option>
+              <Option value="desc">Descending</Option>
+            </Select>
             <RemoveButton
               label={`Remove ${column.name} sort`}
               onClick={() =>
@@ -885,19 +870,19 @@ export const LayoutChoice = ({
 }) => (
   <label className="flex items-center justify-between gap-2 text-muted-foreground">
     {label}
-    <NativeSelect
+    <Select
       size="sm"
       aria-label={label}
       className="w-40 text-foreground"
       value={value}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={onChange}
     >
       {options.map(([id, name]) => (
-        <NativeSelectOption key={id} value={id}>
+        <Option key={id} value={id}>
           {name}
-        </NativeSelectOption>
+        </Option>
       ))}
-    </NativeSelect>
+    </Select>
   </label>
 )
 

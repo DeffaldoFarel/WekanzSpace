@@ -12,6 +12,7 @@ import {
   signIn,
   test,
   titleBox,
+  pickOption,
 } from "./helpers"
 
 /** Sisipkan item menu "/" di baris yang sedang ditulis. */
@@ -53,12 +54,14 @@ test("kontrol di tulisan menggerakkan rumus", async ({ page }) => {
   await insert(page, "formula", "Formula")
   await writeFormula(page, "[Guests] * 25")
   await expect(dialog(page).getByRole("status")).toHaveText("Result: 100")
-  await dialog(page)
-    .getByRole("combobox", { name: "Format" })
-    .selectOption("Currency")
-  await dialog(page)
-    .getByRole("combobox", { name: "Currency" })
-    .selectOption("USD")
+  await pickOption(
+    dialog(page).getByRole("combobox", { name: "Format" }),
+    "Currency"
+  )
+  await pickOption(
+    dialog(page).getByRole("combobox", { name: "Currency" }),
+    /^USD/
+  )
   await saveFormula(page)
   await expect(result(page)).toHaveText("$100")
 
@@ -265,9 +268,7 @@ test("semua jenis kontrol terbaca oleh rumus", async ({ page }) => {
   await saveFormula(page)
   await expect(result(page)).toHaveText("off")
   await page.getByRole("checkbox", { name: "Checkbox" }).click()
-  await page
-    .getByRole("combobox", { name: "Select" })
-    .selectOption({ label: "Large" })
+  await pickOption(page.getByRole("combobox", { name: "Select" }), "Large")
   // Ketikan cepat tidak kehilangan huruf, dan kursornya tetap di sana.
   await page.getByRole("textbox", { name: "Text" }).click()
   await page.keyboard.type("banana split")
@@ -371,14 +372,15 @@ test("kontrol menyaring tabel di halamannya", async ({ page }) => {
   await page.keyboard.type("Kategori")
   await page.getByRole("button", { name: "Filter a table" }).click()
   const column = page.getByLabel("Filtered column")
-  await column.selectOption({ label: "Kategori" })
-  await expect(page.getByLabel("Options from")).not.toHaveValue("")
+  await pickOption(column, "Kategori")
+  await expect(page.getByLabel("Options from")).toHaveText("Kategori")
   await page.keyboard.press("Escape")
   await expect(column).toHaveCount(0)
   await expect(rows).toHaveCount(3)
-  await page
-    .getByRole("combobox", { name: "Kategori", exact: true })
-    .selectOption({ label: "Belum" })
+  await pickOption(
+    page.getByRole("combobox", { name: "Kategori", exact: true }),
+    "Belum"
+  )
   await expect(rows).toHaveCount(2)
   await expect(
     page.getByText("2 of 3 rows, filtered by Kategori")
@@ -389,14 +391,14 @@ test("kontrol menyaring tabel di halamannya", async ({ page }) => {
   await insert(page, "slider", "Slider control")
   await page.keyboard.type("Minimal")
   await page.getByRole("button", { name: "Filter a table" }).click()
-  await expect(page.getByLabel("Comparison")).toHaveValue("gte")
+  await expect(page.getByLabel("Comparison")).toHaveText("≥")
   await page.keyboard.press("Escape")
   const slider = page.getByRole("slider", { name: "Minimal" })
   await slider.fill("50")
   await expect(rows).toHaveCount(1)
   await expect(cell(page, "Name", "Sewa")).toBeVisible()
   await slider.click({ button: "right" })
-  await expect(page.getByLabel("Comparison")).toHaveValue("gte")
+  await expect(page.getByLabel("Comparison")).toHaveText("≥")
   await page.getByRole("checkbox", { name: "Show name" }).click()
   await page.getByRole("button", { name: "Starting value formula" }).click()
   await page
@@ -444,9 +446,7 @@ test("jenis kontrol lainnya diisi dan dibaca rumus", async ({ page }) => {
   await page.keyboard.type("B")
   await page.keyboard.press("Escape")
   await add("relation", "Relation control")
-  await page.getByLabel("Table", { exact: true }).selectOption({
-    label: "Orang",
-  })
+  await pickOption(page.getByLabel("Table", { exact: true }), "Orang")
   await page.keyboard.press("Escape")
   for (const [query, option] of [
     ["toggle", "Toggle control"],
@@ -478,12 +478,12 @@ test("jenis kontrol lainnya diisi dan dibaca rumus", async ({ page }) => {
   await page.getByLabel("Time", { exact: true }).fill("14:30")
   await expect(result(page)).toHaveText("A+B Budi on 4 30 14:30")
   const range = page.getByRole("combobox", { name: "Date range" })
-  await range.selectOption({ label: "Last 7 days" })
+  await pickOption(range, "Last 7 days")
   await expectSaved(page)
   await page.reload()
-  await expect(range).toHaveValue("last-7")
+  await expect(range).toHaveText("Last 7 days")
   await expect(result(page)).toHaveText("A+B Budi on 4 30 14:30")
-  await range.selectOption({ label: "Fixed dates" })
+  await pickOption(range, "Fixed dates")
   await expect(
     page.getByRole("button", { name: /^Date range dates: / })
   ).toBeVisible()

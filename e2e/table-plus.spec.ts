@@ -20,6 +20,7 @@ import {
   trashRow,
   columnMenuItem,
   openColumnMenu,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -205,7 +206,7 @@ test("filter salah satu syarat, dan menelusuri isi sel", async ({ page }) => {
     await page.getByLabel("Value").last().fill(value)
   }
   await expect(rowNames(page)).toHaveCount(0)
-  await page.getByLabel("Filter matching").selectOption("any condition")
+  await pickOption(page.getByLabel("Filter matching"), "any condition")
   await expect(rowNames(page)).toHaveText(["Kopi", "Teh"])
   await expectSaved(page)
   await page.reload()

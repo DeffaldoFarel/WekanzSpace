@@ -2,7 +2,7 @@ import { useState } from "react"
 import { PlusIcon, SquareFunctionIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { newAssignment } from "@/lib/automation"
 import { isChoice, type Assignment, type Column } from "@/lib/table"
 import {
@@ -44,27 +44,25 @@ export function AssignmentList({
             aria-label={`${column.name} value`}
             className="flex flex-wrap items-center gap-1.5"
           >
-            <NativeSelect
+            <Select
               size="sm"
               aria-label="Column to fill"
               title={column.name}
               className="w-36 shrink-0 sm:w-48"
               value={column.id}
-              onChange={(event) =>
+              onChange={(next) =>
                 replace(
                   index,
-                  newAssignment(
-                    available.find((c) => c.id === event.target.value)!
-                  )
+                  newAssignment(available.find((c) => c.id === next)!)
                 )
               }
             >
               {[column, ...unused].map((c) => (
-                <NativeSelectOption key={c.id} value={c.id}>
+                <Option key={c.id} value={c.id}>
                   {c.name || "Untitled"}
-                </NativeSelectOption>
+                </Option>
               ))}
-            </NativeSelect>
+            </Select>
             <AssignmentValue
               key={column.id}
               place={place}
@@ -187,13 +185,12 @@ function PlainValue({
       : [["", "(clear)"], ...(column.options ?? []).map((o) => [o.id, o.name])]
     const current = Array.isArray(value) ? value[0] : value
     return (
-      <NativeSelect
+      <Select
         size="sm"
         aria-label="Value"
         className="min-w-0 flex-1"
         value={current === null ? "" : String(current)}
-        onChange={(event) => {
-          const next = event.target.value
+        onChange={(next) => {
           onChange({
             value: checkbox
               ? next === "true"
@@ -206,23 +203,22 @@ function PlainValue({
         }}
       >
         {choices.map(([id, label]) => (
-          <NativeSelectOption key={id} value={id}>
+          <Option key={id} value={id}>
             {label}
-          </NativeSelectOption>
+          </Option>
         ))}
-      </NativeSelect>
+      </Select>
     )
   }
   if (column.type === "date") {
     const mode = kind === "today" ? "today" : value === null ? "clear" : "date"
     return (
       <>
-        <NativeSelect
+        <Select
           size="sm"
           aria-label="Value"
           value={mode}
-          onChange={(event) => {
-            const next = event.target.value
+          onChange={(next) => {
             onChange(
               next === "today"
                 ? { kind: "today", value: 0 }
@@ -230,10 +226,10 @@ function PlainValue({
             )
           }}
         >
-          <NativeSelectOption value="today">today</NativeSelectOption>
-          <NativeSelectOption value="date">a specific date</NativeSelectOption>
-          <NativeSelectOption value="clear">(clear)</NativeSelectOption>
-        </NativeSelect>
+          <Option value="today">today</Option>
+          <Option value="date">a specific date</Option>
+          <Option value="clear">(clear)</Option>
+        </Select>
         {mode === "today" && (
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             +
@@ -264,17 +260,15 @@ function PlainValue({
   return (
     <>
       {column.type === "number" && additive && (
-        <NativeSelect
+        <Select
           size="sm"
           aria-label="How to fill"
           value={kind}
-          onChange={(event) =>
-            onChange({ kind: event.target.value as Assignment["kind"] })
-          }
+          onChange={(next) => onChange({ kind: next })}
         >
-          <NativeSelectOption value="set">set to</NativeSelectOption>
-          <NativeSelectOption value="add">add</NativeSelectOption>
-        </NativeSelect>
+          <Option value="set">set to</Option>
+          <Option value="add">add</Option>
+        </Select>
       )}
       <Input
         // Isian angka dan teks tidak boleh saling meneruskan ketikan.

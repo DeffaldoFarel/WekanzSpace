@@ -13,6 +13,7 @@ import {
   test,
   openOption,
   openColumnMenu,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -85,8 +86,8 @@ test("baris dikelompokkan dua tingkat", async ({ page }) => {
     await page.getByRole("option", { name: status }).click()
   }
   await openOption(page, "Group and sub-items")
-  await page.getByRole("combobox", { name: "Group by" }).selectOption("Status")
-  await page.getByRole("combobox", { name: "Then by" }).selectOption("Kota")
+  await pickOption(page.getByRole("combobox", { name: "Group by" }), "Status")
+  await pickOption(page.getByRole("combobox", { name: "Then by" }), "Kota")
   await page.keyboard.press("Escape")
   await expect(rowNames(page)).toHaveText(["C", "B", "A", "D"])
 
@@ -124,12 +125,11 @@ test("tugas di linimasa menunggu tugas lain", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Timeline" }).click()
   await page.getByRole("button", { name: "Month", exact: true }).click()
   await openOption(page, "Dependencies")
-  await page
-    .getByRole("combobox", { name: "Dependencies" })
-    .selectOption({ label: "On" })
-  await page
-    .getByRole("combobox", { name: "When rows overlap" })
-    .selectOption({ label: "Move the later rows" })
+  await pickOption(page.getByRole("combobox", { name: "Dependencies" }), "On")
+  await pickOption(
+    page.getByRole("combobox", { name: "When rows overlap" }),
+    "Move the later rows"
+  )
   await page.keyboard.press("Escape")
 
   const bar = (name: string) => page.locator(`[data-bar="${name}"]`)

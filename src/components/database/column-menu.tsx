@@ -22,7 +22,7 @@ import {
 import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { Popover, PopoverContent } from "@/components/ui/popover"
 import { REMINDER_DAYS } from "@/lib/automation"
 import { errorMessage } from "@/lib/baseforge"
@@ -482,50 +482,48 @@ function ReminderSettings({
         <span className="flex items-center gap-1.5">
           <BellIcon className="size-3.5" /> Remind
         </span>
-        <NativeSelect
+        <Select
           size="sm"
           aria-label="Remind"
           className="w-36 text-foreground"
           value={reminder ? String(reminder.days) : ""}
-          onChange={(event) => {
-            const { value } = event.target
+          onChange={(value) => {
             change(
               value === "" ? undefined : { ...reminder, days: Number(value) }
             )
           }}
         >
-          <NativeSelectOption value="">Never</NativeSelectOption>
+          <Option value="">Never</Option>
           {REMINDER_DAYS.map(([days, label]) => (
-            <NativeSelectOption key={days} value={String(days)}>
+            <Option key={days} value={String(days)}>
               {label}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </label>
       {reminder && endings.length > 0 && (
         <label className="flex items-center justify-between gap-2">
           Except
-          <NativeSelect
+          <Select
             size="sm"
             aria-label="Except when"
             className="w-36 text-foreground"
             value={key(reminder.unless)}
-            onChange={(event) =>
+            onChange={(next) =>
               change({
                 days: reminder.days,
-                unless: endings.find(
-                  ({ unless }) => key(unless) === event.target.value
-                )?.unless,
+                unless: endings.find(({ unless }) => key(unless) === next)
+                  ?.unless,
               })
             }
           >
-            <NativeSelectOption value="">–</NativeSelectOption>
+            <Option value="">–</Option>
             {endings.map(({ unless, label }) => (
-              <NativeSelectOption key={key(unless)} value={key(unless)}>
+              <Option key={key(unless)} value={key(unless)}>
                 {label}
-              </NativeSelectOption>
+              </Option>
             ))}
-          </NativeSelect>
+          </Select>
         </label>
       )}
     </div>

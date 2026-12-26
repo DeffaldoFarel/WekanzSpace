@@ -17,7 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import {
   Popover,
   PopoverContent,
@@ -297,38 +297,38 @@ function ViewSettings({
               {choices.length > 0 && (
                 <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
                   {view.type === "board" ? "Group by" : "Date by"}
-                  <NativeSelect
+                  <Select
                     size="sm"
                     className="w-28 text-foreground"
                     value={viewColumn(view, database.columns)!.id}
-                    onChange={(event) => update({ column: event.target.value })}
+                    onChange={(next) => update({ column: next })}
                   >
                     {choices.map((column) => (
-                      <NativeSelectOption key={column.id} value={column.id}>
+                      <Option key={column.id} value={column.id}>
                         {column.name || "Untitled"}
-                      </NativeSelectOption>
+                      </Option>
                     ))}
-                  </NativeSelect>
+                  </Select>
                 </label>
               )}
               {view.type === "timeline" && (
                 <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
                   Color by
-                  <NativeSelect
+                  <Select
                     size="sm"
                     className="w-28 text-foreground"
                     value={colorColumn(view, database.columns)?.id ?? ""}
-                    onChange={(event) => update({ color: event.target.value })}
+                    onChange={(next) => update({ color: next })}
                   >
-                    <NativeSelectOption value="">No color</NativeSelectOption>
+                    <Option value="">No color</Option>
                     {database.columns
                       .filter((c) => c.type === "select")
                       .map((column) => (
-                        <NativeSelectOption key={column.id} value={column.id}>
+                        <Option key={column.id} value={column.id}>
                           {column.name || "Untitled"}
-                        </NativeSelectOption>
+                        </Option>
                       ))}
-                  </NativeSelect>
+                  </Select>
                 </label>
               )}
             </div>

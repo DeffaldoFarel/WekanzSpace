@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { nextDay } from "@/lib/automation"
 import { formatRange, shiftDay, today, weekdayOf } from "@/lib/calendar"
 import { updateDatabase, type Database } from "@/lib/databases"
@@ -97,16 +97,12 @@ function RepeatForm({
       </div>
       <label className="flex flex-col gap-1.5 text-xs">
         <span className="text-muted-foreground">Schedule</span>
-        <NativeSelect
-          className="w-full"
-          value={every}
-          onChange={(event) => setEvery(event.target.value as Repeat["every"])}
-        >
-          <NativeSelectOption value="">Doesn’t repeat</NativeSelectOption>
-          <NativeSelectOption value="day">Every day</NativeSelectOption>
-          <NativeSelectOption value="week">Every week</NativeSelectOption>
-          <NativeSelectOption value="month">Every month</NativeSelectOption>
-        </NativeSelect>
+        <Select className="w-full" value={every} onChange={setEvery}>
+          <Option value="">Doesn’t repeat</Option>
+          <Option value="day">Every day</Option>
+          <Option value="week">Every week</Option>
+          <Option value="month">Every month</Option>
+        </Select>
       </label>
       {every === "week" && (
         <WeekdayPicker value={weekdays} onChange={setWeekdays} />
@@ -115,18 +111,14 @@ function RepeatForm({
       {every && dates.length > 0 && (
         <label className="flex flex-col gap-1.5 text-xs">
           <span className="text-muted-foreground">Put the date in</span>
-          <NativeSelect
-            className="w-full"
-            value={column}
-            onChange={(event) => setColumn(event.target.value)}
-          >
+          <Select className="w-full" value={column} onChange={setColumn}>
             {dates.map((c) => (
-              <NativeSelectOption key={c.id} value={c.id}>
+              <Option key={c.id} value={c.id}>
                 {c.name || "Untitled"}
-              </NativeSelectOption>
+              </Option>
             ))}
-            <NativeSelectOption value="">Don’t fill</NativeSelectOption>
-          </NativeSelect>
+            <Option value="">Don’t fill</Option>
+          </Select>
         </label>
       )}
       <DialogFooter className="items-center">

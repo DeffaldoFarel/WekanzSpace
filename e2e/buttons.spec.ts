@@ -13,6 +13,7 @@ import {
   panel,
   signIn,
   test,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -42,19 +43,18 @@ async function formula(
 }
 
 async function chooseTable(step: Locator, name: string) {
-  await step.getByLabel(/^(Table|Which rows)/).selectOption({ label: name })
+  await pickOption(step.getByLabel(/^(Table|Which rows)/), name)
 }
 
 /** Syarat "kolom adalah nilai" di sebuah langkah. */
 async function where(step: Locator, column: string, value: string) {
   await step.getByRole("button", { name: "Add filter" }).click()
-  await step
-    .getByLabel("Columns", { exact: true })
-    .selectOption({ label: column })
+  await pickOption(step.getByLabel("Columns", { exact: true }), column)
   const filter = step.getByRole("group", { name: `${column} filter` })
-  await filter
-    .getByLabel("Condition", { exact: true })
-    .selectOption({ label: column === "Name" ? "is" : "=" })
+  await pickOption(
+    filter.getByLabel("Condition", { exact: true }),
+    column === "Name" ? "is" : "="
+  )
   await filter.getByLabel("Value", { exact: true }).fill(value)
 }
 
@@ -120,7 +120,7 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   await chooseTable(first, "Barang")
   await where(first, "Name", "Kopi")
   await first.getByRole("button", { name: "Fill a column" }).click()
-  await first.getByLabel("Column to fill").selectOption({ label: "Stok" })
+  await pickOption(first.getByLabel("Column to fill"), "Stok")
   await formula(
     page,
     first.getByRole("button", { name: "Use a formula" }),
@@ -140,7 +140,7 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   await more.click()
   const third = action(page, 3)
   await chooseAction(third.getByLabel("Then"), "Set a control on this page")
-  await third.getByLabel(/^Control/).selectOption({ label: "Jumlah" })
+  await pickOption(third.getByLabel(/^Control/), "Jumlah")
   await third.getByLabel("Value", { exact: true }).fill("0")
 
   // Tulisan dan matinya mengikuti kontrolnya.
@@ -229,7 +229,7 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
       .getByRole("checkbox", { name: "Ask for confirmation first" })
       .check()
     await page.getByLabel("Question").fill("Buang yang habis?")
-    await page.getByLabel(/^Color/).selectOption("red")
+    await pickOption(page.getByLabel(/^Color/), "Red")
     await formula(
       page,
       page.getByRole("button", { name: "Label formula" }),
@@ -247,8 +247,8 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
     await chooseTable(step, "Stok (this table)")
     await where(step, "Name", "Susu")
     await step.getByRole("button", { name: "Fill a column" }).click()
-    await step.getByLabel("Column to fill").selectOption({ label: "Sisa" })
-    await step.getByLabel("How to fill").selectOption("add")
+    await pickOption(step.getByLabel("Column to fill"), "Sisa")
+    await pickOption(step.getByLabel("How to fill"), "add")
     await step.getByRole("spinbutton", { name: "Value" }).fill("4")
     await step
       .getByRole("checkbox", { name: "If no row matches, add one" })
@@ -315,8 +315,8 @@ test("tombol menekan tombol lain dan mengekspor baris", async ({ page }) => {
     "Fill columns in this row",
     async (step) => {
       await step.getByRole("button", { name: "Fill a column" }).click()
-      await step.getByLabel("Column to fill").selectOption({ label: "Sisa" })
-      await step.getByLabel("How to fill").selectOption("add")
+      await pickOption(step.getByLabel("Column to fill"), "Sisa")
+      await pickOption(step.getByLabel("How to fill"), "add")
       await step.getByRole("spinbutton", { name: "Value" }).fill("-1")
       await page.getByRole("button", { name: /^Advanced/ }).click()
       await formula(
@@ -328,10 +328,11 @@ test("tombol menekan tombol lain dan mengekspor baris", async ({ page }) => {
     }
   )
   await addButtonColumn(page, "Semua", "Press other buttons", async (step) => {
-    await step
-      .getByLabel(/^Where the button is/)
-      .selectOption({ label: "Rows in Gudang (this table)" })
-    await step.getByLabel(/^Button to press/).selectOption({ label: "Kurangi" })
+    await pickOption(
+      step.getByLabel(/^Where the button is/),
+      "Rows in Gudang (this table)"
+    )
+    await pickOption(step.getByLabel(/^Button to press/), "Kurangi")
   })
   await addButtonColumn(page, "Unduh", "Export rows to CSV", async (step) => {
     await where(step, "Sisa", "4")
@@ -427,12 +428,12 @@ test("tombol halaman mengembalikan kontrol dan menyalin halaman", async ({
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
   const pushes = (name: string) => (step: Locator) =>
-    step.getByLabel(/^Button to press/).selectOption({ label: name })
+    pickOption(step.getByLabel(/^Button to press/), name)
 
   await addButton("Awal", "Reset controls on this page", async () => {
     await page.getByRole("button", { name: /^Appearance/ }).click()
     await page.getByRole("button", { name: /^Messages/ }).click()
-    await page.getByLabel(/^Size/).selectOption("large")
+    await pickOption(page.getByLabel(/^Size/), "Large")
     const message = page.getByRole("group", { name: "Message when it’s done" })
     await formula(
       page,

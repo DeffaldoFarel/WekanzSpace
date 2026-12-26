@@ -11,6 +11,7 @@ import {
   openOption,
   signIn,
   test,
+  pickOption,
 } from "./helpers"
 
 const grid = async (page: Page) =>
@@ -45,7 +46,7 @@ test("pivot dan rumus yang membaca tabel lain", async ({ page }) => {
   await addView(page, "Pivot table")
   await openOption(page, "Pivot settings")
   const choose = (label: string, option: string) =>
-    page.getByLabel(label, { exact: true }).selectOption({ label: option })
+    pickOption(page.getByLabel(label, { exact: true }), option)
   await choose("Rows", "Pos")
   await choose("Columns", "Status")
   await choose("What to measure", "Harga")

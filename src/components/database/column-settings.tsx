@@ -6,7 +6,7 @@ import {
   TimerIcon,
   type LucideIcon,
 } from "lucide-react"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { newAssignment } from "@/lib/automation"
 import { updateDatabase } from "@/lib/databases"
 import {
@@ -48,10 +48,10 @@ export const newFormat = (style: Style): NumberFormat =>
 const Setting = ({
   label,
   ...props
-}: { label: string } & React.ComponentProps<typeof NativeSelect>) => (
+}: { label: string } & React.ComponentProps<typeof Select<string>>) => (
   <label className="mb-1 flex items-center justify-between gap-2 px-1 text-muted-foreground">
     {label}
-    <NativeSelect
+    <Select
       size="sm"
       aria-label={label}
       className="w-36 text-foreground"
@@ -96,31 +96,30 @@ export function FormatSettings({
       <Setting
         label="Format"
         value={format?.style ?? ""}
-        onChange={(event) => {
-          const { value } = event.target
+        onChange={(value) => {
           change(value ? newFormat(value as Style) : undefined)
         }}
       >
-        <NativeSelectOption value="">{usual}</NativeSelectOption>
+        <Option value="">{usual}</Option>
         {Object.entries(formatStyles).map(([style, { label }]) => (
-          <NativeSelectOption key={style} value={style}>
+          <Option key={style} value={style}>
             {label}
-          </NativeSelectOption>
+          </Option>
         ))}
       </Setting>
       {format?.style === "currency" && (
         <Setting
           label="Currency"
-          value={format.currency}
-          onChange={(event) => {
-            localStorage.setItem(CURRENCY_KEY, event.target.value)
-            change({ ...format, currency: event.target.value })
+          value={format.currency ?? DEFAULT_CURRENCY}
+          onChange={(currency) => {
+            localStorage.setItem(CURRENCY_KEY, currency)
+            change({ ...format, currency })
           }}
         >
           {CURRENCIES.map(([code, name]) => (
-            <NativeSelectOption key={code} value={code}>
+            <Option key={code} value={code}>
               {code} – {name}
-            </NativeSelectOption>
+            </Option>
           ))}
         </Setting>
       )}
@@ -128,14 +127,12 @@ export function FormatSettings({
         <Setting
           label="Stars"
           value={String(maxRating(format))}
-          onChange={(event) =>
-            change({ ...format, max: Number(event.target.value) })
-          }
+          onChange={(max) => change({ ...format, max: Number(max) })}
         >
           {RATINGS.map((max) => (
-            <NativeSelectOption key={max} value={String(max)}>
+            <Option key={max} value={String(max)}>
               {max}
-            </NativeSelectOption>
+            </Option>
           ))}
         </Setting>
       )}
@@ -165,19 +162,19 @@ export function InitialValue({
     >
       <label className="flex items-center justify-between gap-2">
         New rows
-        <NativeSelect
+        <Select
           size="sm"
           aria-label="New rows"
           className="w-36 text-foreground"
           value={initial ? "filled" : ""}
-          onChange={(event) => {
+          onChange={(next) => {
             const { kind, value } = newAssignment(column)
-            change(event.target.value ? { kind, value } : undefined)
+            change(next ? { kind, value } : undefined)
           }}
         >
-          <NativeSelectOption value="">Start empty</NativeSelectOption>
-          <NativeSelectOption value="filled">Start with…</NativeSelectOption>
-        </NativeSelect>
+          <Option value="">Start empty</Option>
+          <Option value="filled">Start with…</Option>
+        </Select>
       </label>
       {initial && (
         <div className="flex flex-wrap items-center gap-1.5 text-foreground">

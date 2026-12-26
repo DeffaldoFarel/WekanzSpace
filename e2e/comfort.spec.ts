@@ -8,6 +8,7 @@ import {
   titleBox,
   signIn,
   test,
+  pickOption,
 } from "./helpers"
 
 const blockWith = (page: Page | Locator, text: string) =>
@@ -114,7 +115,7 @@ test("tanggal dan pengingat di tengah tulisan", async ({ page }) => {
   await day.fill(
     `${past.getFullYear()}-${pad(past.getMonth() + 1)}-${pad(past.getDate())}`
   )
-  await page.getByLabel("Remind").selectOption("0")
+  await pickOption(page.getByLabel("Remind"), "On the day")
   await page.getByRole("button", { name: "Save" }).click()
   await expect(editor(page).getByLabel("With reminder")).toBeVisible()
   await expectSaved(page)

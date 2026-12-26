@@ -17,6 +17,7 @@ import {
   openOption,
   trashRow,
   openColumnMenu,
+  pickOption,
 } from "./helpers"
 
 async function openDialog(page: Page, type: "Relasi" | "Ringkasan" | "Rumus") {
@@ -34,7 +35,7 @@ async function nameColumn(page: Page, name: string) {
 
 async function addRelation(page: Page, table: string, name: string) {
   const dialog = await openDialog(page, "Relation")
-  await dialog.getByLabel("Relate to").selectOption({ label: table })
+  await pickOption(dialog.getByLabel("Relate to"), table)
   await dialog.getByRole("button", { name: "Create relation" }).click()
   await nameColumn(page, name)
 }
@@ -46,8 +47,8 @@ async function addRollup(
   calculation: string
 ) {
   const dialog = await openDialog(page, "Rollup")
-  await dialog.getByLabel("Column to calculate").selectOption({ label: column })
-  await dialog.getByLabel(/^Calculate/).selectOption({ label: calculation })
+  await pickOption(dialog.getByLabel("Column to calculate"), column)
+  await pickOption(dialog.getByLabel(/^Calculate/), calculation)
   await dialog.getByRole("button", { name: "Save" }).click()
   await nameColumn(page, name)
 }
@@ -216,12 +217,8 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
 
   await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
-  await page
-    .getByLabel("Columns", { exact: true })
-    .selectOption({ label: "Bayar" })
-  await page
-    .getByLabel("Condition", { exact: true })
-    .selectOption({ label: ">" })
+  await pickOption(page.getByLabel("Columns", { exact: true }), "Bayar")
+  await pickOption(page.getByLabel("Condition", { exact: true }), ">")
   await page.getByLabel("Value").fill("35000")
   await page.keyboard.press("Escape")
   await expect(cell(page, "Name", "Beras")).toHaveCount(0)

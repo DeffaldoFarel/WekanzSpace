@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { isRuleActive, newRule } from "@/lib/automation"
 import { updateDatabase, type Database } from "@/lib/databases"
 import {
@@ -10,7 +10,6 @@ import {
   needsValue,
   newId,
   operatorsFor,
-  type Operator,
   type Rule,
 } from "@/lib/table"
 import { AssignmentList } from "./assignment-list"
@@ -73,43 +72,43 @@ function RulesForm({
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="w-10 text-muted-foreground">When</span>
-              <NativeSelect
+              <Select
                 size="sm"
                 aria-label="Trigger column"
                 title={column.name}
                 className="w-32 sm:w-40"
                 value={column.id}
-                onChange={(event) =>
+                onChange={(next) =>
                   change(rule.id, {
                     when: newRule(
                       rule.id,
-                      triggers.find((c) => c.id === event.target.value)!
+                      triggers.find((c) => c.id === next)!
                     ).when,
                   })
                 }
               >
                 {triggers.map((c) => (
-                  <NativeSelectOption key={c.id} value={c.id}>
+                  <Option key={c.id} value={c.id}>
                     {c.name || "Untitled"}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
-              <NativeSelect
+              </Select>
+              <Select
                 size="sm"
                 aria-label="Trigger condition"
                 value={when.operator}
-                onChange={(event) =>
+                onChange={(next) =>
                   change(rule.id, {
-                    when: { ...when, operator: event.target.value as Operator },
+                    when: { ...when, operator: next },
                   })
                 }
               >
                 {operatorsFor(column).map(([operator, label]) => (
-                  <NativeSelectOption key={operator} value={operator}>
+                  <Option key={operator} value={operator}>
                     {label}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
               {needsValue(when.operator) && (
                 <FilterValue
                   column={column}

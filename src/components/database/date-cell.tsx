@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import {
   Popover,
   PopoverContent,
@@ -188,20 +188,20 @@ export function DateCell({
               <span className="flex items-center gap-1.5">
                 <BellIcon className="size-3.5" /> Remind
               </span>
-              <NativeSelect
+              <Select
                 size="sm"
                 aria-label="Remind"
                 className="w-36"
                 value={draft.remind}
-                onChange={(event) => patch({ remind: event.target.value })}
+                onChange={(next) => patch({ remind: next })}
               >
-                <NativeSelectOption value="">Never</NativeSelectOption>
+                <Option value="">Never</Option>
                 {REMINDER_DAYS.map(([days, label]) => (
-                  <NativeSelectOption key={days} value={String(days)}>
+                  <Option key={days} value={String(days)}>
                     {label}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
             </label>
           )}
           <div className="flex justify-between">

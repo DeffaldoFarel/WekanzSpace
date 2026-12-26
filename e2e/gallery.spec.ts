@@ -10,6 +10,7 @@ import {
   signIn,
   test,
   uploadImage,
+  pickOption,
 } from "./helpers"
 
 const closePanel = (page: Page) =>
@@ -31,7 +32,7 @@ test("kartu galeri ditampilkan sesuai pengaturannya", async ({ page }) => {
   // Isi halamannya menjadi pratinjau, dan ikut berubah saat ditulis.
   await openOption(page, "Cards")
   const options = page.getByRole("dialog", { name: "Cards" })
-  await options.getByLabel("Card preview").selectOption("Page content")
+  await pickOption(options.getByLabel("Card preview"), "Page content")
   await page.keyboard.press("Escape")
   await card("Tulisan").getByRole("link").click()
   await editor(page).last().click()
@@ -55,7 +56,7 @@ test("kartu galeri ditampilkan sesuai pengaturannya", async ({ page }) => {
   await openOption(page, "Cards")
   await options.getByRole("switch", { name: "Fit image" }).click()
   await expect(image).toHaveCSS("object-fit", "contain")
-  await options.getByLabel("Card size").selectOption("Large")
+  await pickOption(options.getByLabel("Card size"), "Large")
   await expect
     .poll(async () => (await card("Kosong").boundingBox())!.width)
     .toBeGreaterThan(plain.width)
@@ -75,7 +76,7 @@ test("kartu galeri ditampilkan sesuai pengaturannya", async ({ page }) => {
   )
 
   await openOption(page, "Cards")
-  await options.getByLabel("Card preview").selectOption("None")
+  await pickOption(options.getByLabel("Card preview"), "None")
   await expect(image).toHaveCount(0)
   await expect(page.locator("[data-preview]")).toHaveCount(0)
 })
@@ -92,8 +93,8 @@ test("galeri membuka kartu di tempat pilihannya dan memuat sebagian", async ({
 
   await openOption(page, "Cards")
   const options = page.getByRole("dialog", { name: "Cards" })
-  await options.getByLabel("Load limit").selectOption("10 cards")
-  await options.getByLabel("Open pages in").selectOption("Center peek")
+  await pickOption(options.getByLabel("Load limit"), "10 cards")
+  await pickOption(options.getByLabel("Open pages in"), "Center peek")
   await page.keyboard.press("Escape")
   await expect(cards).toHaveCount(10)
 
@@ -138,7 +139,7 @@ test("galeri membuka kartu di tempat pilihannya dan memuat sebagian", async ({
   await expect(cards).toHaveCount(13)
 
   await openOption(page, "Cards")
-  await options.getByLabel("Open pages in").selectOption("Full page")
+  await pickOption(options.getByLabel("Open pages in"), "Full page")
   await page.keyboard.press("Escape")
   await first.click()
   await expect(page.getByLabel("Page title")).toHaveValue("Buku 1")

@@ -9,7 +9,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { PopoverTrigger } from "@/components/ui/popover"
 import { errorMessage } from "@/lib/baseforge"
 import {
@@ -276,13 +276,12 @@ function ColumnName({
             <span className="flex shrink-0 items-center gap-1.5">
               <EyeIcon className="size-3.5" /> On page
             </span>
-            <NativeSelect
+            <Select
               size="sm"
               aria-label="On page"
               className="w-34 text-foreground"
               value={onPage(column, database.views)}
-              onChange={(event) => {
-                const next = event.target.value as OnPage
+              onChange={(next) => {
                 // Kolomnya bisa langsung terlipat, beserta menunya.
                 onOpenChange(false)
                 updateDatabase(
@@ -292,11 +291,11 @@ function ColumnName({
               }}
             >
               {ON_PAGE.map(([value, label]) => (
-                <NativeSelectOption key={value} value={value}>
+                <Option key={value} value={value}>
                   {label}
-                </NativeSelectOption>
+                </Option>
               ))}
-            </NativeSelect>
+            </Select>
           </label>
         )
       }

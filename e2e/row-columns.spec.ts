@@ -10,6 +10,7 @@ import {
   panel,
   signIn,
   test,
+  pickOption,
 } from "./helpers"
 
 const headers = (page: Page) =>
@@ -31,7 +32,7 @@ const choose = async (page: Page, column: string, item: string) => {
 const onPage = async (page: Page, column: string, when: string) => {
   await expect(page.getByLabel("Column name")).toHaveCount(0)
   await name(page, column).click()
-  await page.getByLabel("On page").selectOption(when)
+  await pickOption(page.getByLabel("On page"), when)
 }
 
 test("kolom diatur langsung dari panel barisnya", async ({ page }) => {

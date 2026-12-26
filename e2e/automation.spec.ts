@@ -15,6 +15,7 @@ import {
   test,
   openOption,
   openColumnMenu,
+  pickOption,
 } from "./helpers"
 
 const setStatus = async (page: Page, row: string, name: string) => {
@@ -35,16 +36,12 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Add automation" }).click()
   const rule = dialog.getByRole("region", { name: "Automation 1" })
-  await rule.getByLabel("Trigger column").selectOption({ label: "Status" })
+  await pickOption(rule.getByLabel("Trigger column"), "Status")
   const save = dialog.getByRole("button", { name: "Save" })
   await expect(save).toBeDisabled()
-  await rule
-    .getByLabel("Value", { exact: true })
-    .selectOption({ label: "Done" })
+  await pickOption(rule.getByLabel("Value", { exact: true }), "Done")
   await rule.getByRole("button", { name: "Fill a column" }).click()
-  await rule
-    .getByLabel("Column to fill")
-    .selectOption({ label: "Selesai pada" })
+  await pickOption(rule.getByLabel("Column to fill"), "Selesai pada")
   await save.click()
   await expect(dialog).toHaveCount(0)
 
@@ -53,17 +50,12 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await page.getByRole("option", { name: "Button", exact: true }).click()
   await dialog.getByRole("button", { name: "Fill a column" }).click()
   const first = dialog.getByRole("group").first()
-  await first.getByLabel("Column to fill").selectOption({ label: "Status" })
-  await dialog
-    .getByLabel("Value", { exact: true })
-    .selectOption({ label: "Done" })
+  await pickOption(first.getByLabel("Column to fill"), "Status")
+  await pickOption(dialog.getByLabel("Value", { exact: true }), "Done")
   await dialog.getByRole("button", { name: "Fill a column" }).click()
   const second = dialog.getByRole("group", { name: "Kali value" })
-  await dialog
-    .getByLabel("Column to fill")
-    .nth(1)
-    .selectOption({ label: "Kali" })
-  await second.getByLabel("How to fill").selectOption({ label: "add" })
+  await pickOption(dialog.getByLabel("Column to fill").nth(1), "Kali")
+  await pickOption(second.getByLabel("How to fill"), "add")
   await second.getByLabel("Value", { exact: true }).fill("1")
   await dialog.getByRole("button", { name: "Save" }).click()
   await page.getByLabel("Column name").fill("Beres")
@@ -163,8 +155,8 @@ test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {
     .getByRole("button", { name: "Repeat template Siram tanaman" })
     .click()
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("Schedule").selectOption({ label: "Every day" })
-  await dialog.getByLabel("Put the date in").selectOption({ label: "Tenggat" })
+  await pickOption(dialog.getByLabel("Schedule"), "Every day")
+  await pickOption(dialog.getByLabel("Put the date in"), "Tenggat")
   await expect(dialog.getByRole("status")).toHaveText("Next: today")
   await dialog.getByRole("button", { name: "Save" }).click()
 
@@ -219,11 +211,11 @@ test("pengingat muncul di sidebar sampai selesai", async ({ page }) => {
   await setDate("Air", day(1))
 
   await openColumnMenu(page, "Tenggat", "Edit column")
-  await page.getByLabel("Remind").selectOption({ label: "On the day" })
-  await page.getByLabel("Except when").selectOption({ label: "Status: Done" })
+  await pickOption(page.getByLabel("Remind"), "On the day")
+  await pickOption(page.getByLabel("Except when"), "Status: Done")
   const bell = page.getByRole("button", { name: /^Reminders/ })
   await expect(bell).toHaveText("Reminders1")
-  await page.getByLabel("Remind").selectOption({ label: "1 day before" })
+  await pickOption(page.getByLabel("Remind"), "1 day before")
   await expect(bell).toHaveText("Reminders2")
   await page.keyboard.press("Escape")
   await expect(page.getByLabel("Remind")).toHaveCount(0)
@@ -270,7 +262,10 @@ test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
   }
   await insert()
   await page.getByLabel("Button label").fill("Catatan hari ini")
-  await page.getByRole("combobox", { name: "Template" }).selectOption("jurnal")
+  await pickOption(
+    page.getByRole("combobox", { name: "Template" }),
+    "Daily journal"
+  )
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expectSaved(page)
   await page.reload()
@@ -309,9 +304,7 @@ test("tombol di halaman membuat catatan dan baris", async ({ page }) => {
   await page.getByRole("button", { name: "New button" }).click()
   await page.getByLabel("Button label").fill("Ide baru")
   await chooseAction(page.getByLabel("When pressed"), "Add a row to a table")
-  await page
-    .getByRole("combobox", { name: "Table" })
-    .selectOption({ label: "Ide" })
+  await pickOption(page.getByRole("combobox", { name: "Table" }), "Ide")
   await page.getByRole("checkbox", { name: "Open the new row" }).check()
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expectSaved(page)

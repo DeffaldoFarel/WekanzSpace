@@ -17,6 +17,7 @@ import {
   test,
   openOption,
   trashRow,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -30,10 +31,10 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
   await addColumn(page, "Number", "Jam")
   for (const name of ["Rumah", "Kantor"]) await addRow(page, name)
   await openOption(page, "Group and sub-items")
-  await page.getByRole("combobox", { name: "Sub-items" }).selectOption("new")
+  await pickOption(page.getByRole("combobox", { name: "Sub-items" }), "On")
   await expect(
     page.getByRole("combobox", { name: "Sub-items" })
-  ).not.toHaveValue("")
+  ).not.toHaveText("Off")
   await page.keyboard.press("Escape")
   // Kolom relasinya ada, tetapi tidak memenuhi tabel.
   await page.getByRole("button", { name: "Options", exact: true }).click()
@@ -78,12 +79,10 @@ test("sub-baris: tambah, lipat, pindahkan, dan hitung", async ({ page }) => {
   await page.getByRole("option", { name: "Button" }).click()
   const dialog = page.getByRole("dialog")
   await chooseAction(dialog.getByLabel("When pressed"), "Add a row to a table")
-  await dialog
-    .getByLabel(/^Table/)
-    .selectOption({ label: "Proyek (this table)" })
-  await expect(
-    dialog.getByLabel("Link the new row to this one").locator(":checked")
-  ).toHaveText("In “Sub-items”")
+  await pickOption(dialog.getByLabel(/^Table/), "Proyek (this table)")
+  await expect(dialog.getByLabel("Link the new row to this one")).toHaveText(
+    "In “Sub-items”"
+  )
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Discard" }).click()
 
@@ -182,7 +181,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
   await addColumn(page, "File", "Bukti")
   await page.getByRole("button", { name: "Add column" }).click()
   await page.getByRole("option", { name: "Relation" }).click()
-  await page.getByLabel("Relate to").selectOption({ label: "Tugas" })
+  await pickOption(page.getByLabel("Relate to"), "Tugas")
   await page.getByRole("button", { name: "Create relation" }).click()
   await page.keyboard.press("Escape")
   await addRow(page, "Dapur")
@@ -199,13 +198,10 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
   const action = page.getByLabel("When pressed")
   await addButton("Tambah", async () => {
     await chooseAction(action, "Add a row to a table")
-    await page
-      .getByRole("dialog")
-      .getByLabel(/^Table/)
-      .selectOption({ label: "Tugas" })
+    await pickOption(page.getByRole("dialog").getByLabel(/^Table/), "Tugas")
     await expect(
       page.getByLabel("Link the new row to this one")
-    ).not.toHaveValue("")
+    ).not.toHaveText("Don’t link")
     await page.getByRole("button", { name: "Fill a column" }).click()
   })
   await addButton("Salin", async () => {
@@ -216,9 +212,7 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
   })
   await addButton("Buka", async () => {
     await chooseAction(action, "Open a link")
-    await page.getByLabel(/^Link/).selectOption({
-      label: "From “Situs”",
-    })
+    await pickOption(page.getByLabel(/^Link/), "From “Situs”")
   })
 
   // Langkah kedua gagal; isian langkah pertamanya masih bisa diurungkan.
@@ -226,13 +220,11 @@ test("tombol menambah, menduplikat, membuang baris, dan membuka tautan", async (
   await addButton("Tandai", async () => {
     const dialog = page.getByRole("dialog")
     await dialog.getByRole("button", { name: "Fill a column" }).click()
-    await dialog.getByLabel("Column to fill").selectOption({ label: "Status" })
-    await dialog
-      .getByLabel("Value", { exact: true })
-      .selectOption({ label: "Done" })
+    await pickOption(dialog.getByLabel("Column to fill"), "Status")
+    await pickOption(dialog.getByLabel("Value", { exact: true }), "Done")
     await dialog.getByRole("button", { name: "Add another action" }).click()
     await chooseAction(dialog.getByLabel("Then"), "Open a link")
-    await dialog.getByLabel(/^Link/).selectOption({ label: "From “Situs”" })
+    await pickOption(dialog.getByLabel(/^Link/), "From “Situs”")
   })
   await cell(page, "Tandai", "Kosong").click()
   await expect(cell(page, "Status", "Kosong")).toHaveText("Done")

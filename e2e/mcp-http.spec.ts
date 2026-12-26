@@ -16,6 +16,7 @@ import {
   openPage,
   register,
   test,
+  pickOption,
 } from "./helpers"
 
 // Agen dari luar komputer ini: login dan izin di browser, lalu MCP lewat HTTP.
@@ -122,7 +123,7 @@ test("login, memilih izin dan halaman, lalu agen menulis; Settings mencatatnya d
   await row.getByRole("button", { name: "Pages" }).click()
   const dialog = page.getByRole("dialog")
   await expect(dialog.getByRole("checkbox", { name: "Keuangan" })).toBeChecked()
-  await dialog.getByLabel("Access").selectOption("only")
+  await pickOption(dialog.getByLabel("Access"), "Only the pages I choose")
   await dialog.getByRole("button", { name: "Save" }).click()
   await expect(row).toContainText("Only 1 page")
   expect(await tools.ask("read_page", { page: "Keuangan" })).toContain(

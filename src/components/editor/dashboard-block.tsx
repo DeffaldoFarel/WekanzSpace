@@ -21,7 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import {
   Popover,
   PopoverContent,
@@ -299,42 +299,42 @@ function AddCard({
           <>
             <label className="flex flex-col gap-1 text-xs">
               <span className="text-muted-foreground">Source table</span>
-              <NativeSelect
+              <Select
                 size="sm"
                 className="w-full"
                 value={table}
-                onChange={(event) => {
-                  setChosen(event.target.value)
+                onChange={(next) => {
+                  setChosen(next)
                   setChoice(`${NEW}bar`)
                 }}
               >
                 {available.map((id) => (
-                  <NativeSelectOption key={id} value={id}>
+                  <Option key={id} value={id}>
                     {tables.title(id)}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
             </label>
             <label className="flex flex-col gap-1 text-xs">
               <span className="text-muted-foreground">What to show</span>
-              <NativeSelect
+              <Select
                 size="sm"
                 className="w-full"
                 value={choice}
-                onChange={(event) => setChoice(event.target.value)}
+                onChange={setChoice}
               >
                 {!locked &&
                   Object.entries(NEW_CHARTS).map(([kind, label]) => (
-                    <NativeSelectOption key={kind} value={NEW + kind}>
+                    <Option key={kind} value={NEW + kind}>
                       New {label.toLowerCase()}
-                    </NativeSelectOption>
+                    </Option>
                   ))}
                 {database?.views.map((view) => (
-                  <NativeSelectOption key={view.id} value={view.id}>
+                  <Option key={view.id} value={view.id}>
                     View “{view.name || viewTypes[view.type].label}”
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
             </label>
             <Button size="sm" className="w-fit" onClick={add}>
               Add

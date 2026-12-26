@@ -15,6 +15,7 @@ import {
   titleBox,
   signIn,
   test,
+  pickOption,
 } from "./helpers"
 
 const pad = (n: number) => String(n).padStart(2, "0")
@@ -133,7 +134,7 @@ test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
   ])
 
   await configure(page)
-  await page.getByLabel("What to measure").selectOption({ label: "Harga" })
+  await pickOption(page.getByLabel("What to measure"), "Harga")
   const total = page.getByRole("region", { name: "Sum Harga by Status" })
   await expect(total.getByRole("listitem")).toHaveText([
     "Not started10",
@@ -145,8 +146,8 @@ test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
     "Done9090%",
   ])
   await page.getByRole("button", { name: "Line" }).click()
-  await page.getByLabel("Group by").selectOption({ label: "Date" })
-  await page.getByLabel("By", { exact: true }).selectOption({ label: "day" })
+  await pickOption(page.getByLabel("Group by"), "Date")
+  await pickOption(page.getByLabel("By", { exact: true }), "day")
   await page.keyboard.press("Escape")
   await expect(page.getByText("1 row without Date.")).toBeVisible()
 
@@ -163,7 +164,7 @@ test("grafik mengikuti isi dan pengaturannya", async ({ page }) => {
   // Filter tampilan ikut berlaku.
   await configure(page)
   await page.getByRole("button", { name: "Number", exact: true }).click()
-  await page.getByLabel("Calculation").selectOption({ label: "Average" })
+  await pickOption(page.getByLabel("Calculation"), "Average")
   await page.keyboard.press("Escape")
   const average = page.getByRole("region", { name: "Average Harga" })
   await expect(average).toContainText(/33\.33(?!\d)/)
@@ -182,7 +183,7 @@ test("halaman ringkasan menggabungkan grafik dan tabel", async ({ page }) => {
   await expect(titleBox(page)).toHaveValue("Dashboard")
   const add = async (what: string) => {
     await page.getByRole("button", { name: "Add card" }).click()
-    await page.getByLabel("What to show").selectOption({ label: what })
+    await pickOption(page.getByLabel("What to show"), what)
     await page.getByRole("button", { name: "Add", exact: true }).click()
   }
   const cards = editor(page).locator("ul.grid > li")
@@ -252,7 +253,7 @@ test("blok ringkasan ikut saat halamannya diduplikat", async ({ page }) => {
   await page.keyboard.type("/dashboard")
   await page.getByRole("option", { name: /^Dashboard/ }).click()
   await page.getByRole("button", { name: "Add card" }).click()
-  await page.getByLabel("What to show").selectOption({ label: "New number" })
+  await pickOption(page.getByLabel("What to show"), "New number")
   await page.getByRole("button", { name: "Add", exact: true }).click()
   await expectSaved(page)
   await page.getByRole("button", { name: "Page menu" }).click()

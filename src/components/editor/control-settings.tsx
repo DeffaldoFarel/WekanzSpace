@@ -6,11 +6,7 @@ import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import {
-  NativeSelect,
-  NativeSelectOptGroup,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
+import { Option, OptionGroup, Select } from "@/components/select"
 import { errorMessage } from "@/lib/baseforge"
 import { resetControl } from "@/lib/buttons"
 import {
@@ -28,7 +24,7 @@ import {
   type ControlTarget,
 } from "@/lib/controls"
 import { useTables } from "@/lib/databases"
-import { valueType, type Column, type Operator } from "@/lib/table"
+import { valueType, type Column } from "@/lib/table"
 import type { Tables } from "@/lib/tables"
 import { ControlField } from "./control-field"
 import { controlsOf, setControl, tablesOn, useControls } from "./use-controls"
@@ -128,24 +124,16 @@ const columnGroups = (
       : []
   })
 
-const ColumnOptions = ({
-  groups,
-}: {
-  groups: ReturnType<typeof columnGroups>
-}) =>
+const columnOptions = (groups: ReturnType<typeof columnGroups>) =>
   groups.map(({ table, title, columns }) => (
-    <NativeSelectOptGroup key={table} label={title}>
+    <OptionGroup key={table} label={title}>
       {columns.map((column) => (
-        <NativeSelectOption key={column.id} value={`${table}/${column.id}`}>
+        <Option key={column.id} value={`${table}/${column.id}`}>
           {column.name || "Untitled"}
-        </NativeSelectOption>
+        </Option>
       ))}
-    </NativeSelectOptGroup>
+    </OptionGroup>
   ))
-
-const Missing = ({ value }: { value: string }) => (
-  <NativeSelectOption value={value}>Deleted column</NativeSelectOption>
-)
 
 /** Pilihan satu per baris. Enter menambah, dan tempelan dipecah per baris. */
 function OwnOptions({ control, onChange }: Omit<Props, "editor">) {
@@ -263,17 +251,17 @@ function OptionSettings({ control, onChange }: Omit<Props, "editor">) {
   return (
     <Section label="Options">
       {(groups.length > 0 || source) && (
-        <NativeSelect
+        <Select
           size="sm"
           aria-label="Options from"
           className="w-full"
           value={source}
-          onChange={(event) => onChange({ source: event.target.value })}
+          onChange={(next) => onChange({ source: next })}
         >
-          <NativeSelectOption value="">Your own list</NativeSelectOption>
-          {source && !known && <Missing value={source} />}
-          <ColumnOptions groups={groups} />
-        </NativeSelect>
+          <Option value="">Your own list</Option>
+          {source && !known && <Option value={source}>Deleted column</Option>}
+          {columnOptions(groups)}
+        </Select>
       )}
       {!source && <OwnOptions control={control} onChange={onChange} />}
     </Section>
@@ -350,42 +338,38 @@ function FilterSettings({ control, editor, onChange }: Props) {
             aria-label={`Table filter ${index + 1}`}
             className="flex items-center gap-1"
           >
-            <NativeSelect
+            <Select
               size="sm"
               aria-label="Filtered column"
               title={column && `${tables.title(target.table)} · ${column.name}`}
               className="min-w-0 flex-1"
               value={reference}
-              onChange={(event) => point(index, event.target.value)}
+              onChange={(next) => point(index, next)}
             >
-              {!column && (
-                <NativeSelectOption value={reference}>
-                  Not on this page
-                </NativeSelectOption>
-              )}
-              <ColumnOptions groups={groups} />
-            </NativeSelect>
+              {!column && <Option value={reference}>Not on this page</Option>}
+              {columnOptions(groups)}
+            </Select>
             {operators.length > 1 && (
-              <NativeSelect
+              <Select
                 size="sm"
                 aria-label="Comparison"
                 className="max-w-28 shrink-0"
                 value={target.operator}
-                onChange={(event) =>
+                onChange={(next) =>
                   save(
                     targets.with(index, {
                       ...target,
-                      operator: event.target.value as Operator,
+                      operator: next,
                     })
                   )
                 }
               >
                 {operators.map(([operator, label]) => (
-                  <NativeSelectOption key={operator} value={operator}>
+                  <Option key={operator} value={operator}>
                     {label}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
             )}
             <Button
               variant="ghost"
@@ -522,45 +506,40 @@ export function ControlSettings(props: Props) {
         onChange={(shown) => onChange({ hideName: !shown })}
       />
       <Setting label="Type">
-        <NativeSelect
-          size="sm"
-          className="w-full"
-          value={kind}
-          onChange={(event) => changeKind(event.target.value as ControlKind)}
-        >
+        <Select size="sm" className="w-full" value={kind} onChange={changeKind}>
           {Object.entries(CONTROL_KINDS).map(([id, label]) => (
-            <NativeSelectOption key={id} value={id}>
+            <Option key={id} value={id}>
               {label}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Setting>
       {(kind === "select" || kind === "multi") && (
         <OptionSettings control={control} onChange={onChange} />
       )}
       {kind === "relation" && (
         <Setting label="Table">
-          <NativeSelect
+          <Select
             size="sm"
             aria-label="Table"
             className="w-full"
             value={control.table}
-            onChange={(event) =>
+            onChange={(next) =>
               onChange({
-                table: event.target.value,
+                table: next,
                 value: "",
                 initial: "",
                 targets: "",
               })
             }
           >
-            <NativeSelectOption value="">Choose a table…</NativeSelectOption>
+            <Option value="">Choose a table…</Option>
             {tables.available().map((id) => (
-              <NativeSelectOption key={id} value={id}>
+              <Option key={id} value={id}>
                 {tables.title(id)}
-              </NativeSelectOption>
+              </Option>
             ))}
-          </NativeSelect>
+          </Select>
         </Setting>
       )}
       {(kind === "slider" || kind === "progress") && (
@@ -591,17 +570,17 @@ export function ControlSettings(props: Props) {
       )}
       {kind === "scale" && (
         <Setting label="Stars">
-          <NativeSelect
+          <Select
             size="sm"
             value={String(max)}
-            onChange={(event) => onChange({ max: Number(event.target.value) })}
+            onChange={(next) => onChange({ max: Number(next) })}
           >
             {[...new Set([...SCALE_SIZES, max])].map((size) => (
-              <NativeSelectOption key={size} value={String(size)}>
+              <Option key={size} value={String(size)}>
                 {size}
-              </NativeSelectOption>
+              </Option>
             ))}
-          </NativeSelect>
+          </Select>
         </Setting>
       )}
       <FilterSettings {...props} />

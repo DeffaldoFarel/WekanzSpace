@@ -7,6 +7,7 @@ import {
   test,
   titleBox,
   withoutLive,
+  pickOption,
 } from "./helpers"
 
 const synced = (page: Page) =>
@@ -272,7 +273,7 @@ test("pengingat di synced block membuka halaman yang menampilkannya", async ({
     .click()
   await inside(page).getByRole("button", { name: "Date: Tomorrow" }).click()
   await page.getByRole("textbox", { name: "Date", exact: true }).fill(yesterday)
-  await page.getByLabel("Remind").selectOption("0")
+  await pickOption(page.getByLabel("Remind"), "On the day")
   await page.getByRole("button", { name: "Save" }).click()
   await expectSaved(page)
   const bell = page.getByRole("button", { name: /^Reminders/ })

@@ -12,6 +12,7 @@ import {
   openOption,
   columnMenuItem,
   openColumnMenu,
+  pickOption,
 } from "./helpers"
 
 test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
@@ -23,9 +24,10 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
   await page.getByRole("option", { name: "Currency" }).click()
   await page.getByLabel("Column name").fill("Harga")
   await columnMenuItem(page, "Edit column").click()
-  await page
-    .getByRole("combobox", { name: "Currency", exact: true })
-    .selectOption("IDR")
+  await pickOption(
+    page.getByRole("combobox", { name: "Currency", exact: true }),
+    /^IDR/
+  )
   await page.keyboard.press("Escape")
   await addColumn(page, "Progress", "Selesai")
   await addColumn(page, "Rating", "Nilai")
@@ -75,9 +77,10 @@ test("angka berformat: mata uang, kemajuan, bintang, dan durasi", async ({
   await page.getByRole("textbox", { name: "Formula" }).fill("[Harga] * 2")
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await columnMenuItem(page, "Format").click()
-  await page
-    .getByRole("combobox", { name: "Format", exact: true })
-    .selectOption("currency")
+  await pickOption(
+    page.getByRole("combobox", { name: "Format", exact: true }),
+    "Currency"
+  )
   await page.keyboard.press("Escape")
   await expect(cell(page, "Formula", "Beras")).toHaveText(/30,000$/)
   await expectSaved(page)
@@ -93,14 +96,12 @@ test("baris baru mulai dengan isi awal kolomnya", async ({ page }) => {
   const settings = page.getByRole("group", { name: "Value for new rows" })
   const start = page.getByRole("combobox", { name: "New rows" })
   await openColumnMenu(page, "Status", "Edit column")
-  await start.selectOption("filled")
-  await settings.getByLabel("Value", { exact: true }).selectOption({
-    label: "Not started",
-  })
+  await pickOption(start, "Start with…")
+  await pickOption(settings.getByLabel("Value", { exact: true }), "Not started")
   await page.keyboard.press("Escape")
   await expect(start).toHaveCount(0)
   await openColumnMenu(page, "Jumlah", "Edit column")
-  await start.selectOption("filled")
+  await pickOption(start, "Start with…")
   await settings.getByLabel("Value", { exact: true }).fill("5")
   await page.keyboard.press("Escape")
   await expect(start).toHaveCount(0)
@@ -143,10 +144,10 @@ test("tinggi baris menampilkan tulisan yang panjang", async ({ page }) => {
   const short = await height()
   await openOption(page, "Display")
   const choice = page.getByRole("combobox", { name: "Row height" })
-  await choice.selectOption({ label: "Medium" })
+  await pickOption(choice, "Medium")
   await expect.poll(height).toBeGreaterThan(short)
   const medium = await height()
-  await choice.selectOption({ label: "Fit content" })
+  await pickOption(choice, "Fit content")
   await expect.poll(height).toBeGreaterThan(medium)
 
   // Seluruh selnya bisa diklik, juga yang isinya pendek.
@@ -178,9 +179,7 @@ test("batas baris berlaku per tampilan dan tidak menyembunyikan baris baru", asy
 
   const limit = async (label: string) => {
     await openOption(page, "Display")
-    await page
-      .getByRole("combobox", { name: "Load limit" })
-      .selectOption({ label })
+    await pickOption(page.getByRole("combobox", { name: "Load limit" }), label)
     await page.keyboard.press("Escape")
   }
   await limit("10 rows")

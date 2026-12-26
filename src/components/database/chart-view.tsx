@@ -8,7 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import {
   Popover,
   PopoverContent,
@@ -223,19 +223,19 @@ export const Choice = ({
 }) => (
   <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
     {label}
-    <NativeSelect
+    <Select
       size="sm"
       aria-label={label}
       className="w-36 text-foreground"
       value={value}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={onChange}
     >
       {options.map(([id, name]) => (
-        <NativeSelectOption key={id} value={id}>
+        <Option key={id} value={id}>
           {name || "Untitled"}
-        </NativeSelectOption>
+        </Option>
       ))}
-    </NativeSelect>
+    </Select>
   </label>
 )
 

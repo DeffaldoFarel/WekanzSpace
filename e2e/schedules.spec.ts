@@ -10,6 +10,7 @@ import {
   openOption,
   register,
   test,
+  pickOption,
 } from "./helpers"
 
 // Jadwal berjalan di gerbang yang sama dengan agen, juga saat aplikasinya
@@ -72,7 +73,7 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
   const first = dialog.getByRole("region", { name: "Action 1" })
   await dialog.getByLabel("Name", { exact: true }).fill("Tagihan rutin")
   await first.getByRole("button", { name: "Fill a column" }).click()
-  await first.getByLabel("Column to fill").selectOption({ label: "Name" })
+  await pickOption(first.getByLabel("Column to fill"), "Name")
   await first.getByLabel("Value", { exact: true }).fill("Listrik")
   await dialog.getByRole("button", { name: "Add another action" }).click()
   const second = dialog.getByRole("region", { name: "Action 2" })
@@ -81,10 +82,8 @@ test("jadwal berjalan di server saat aplikasinya tertutup", async ({
     "Change rows in a table"
   )
   await second.getByRole("button", { name: "Fill a column" }).click()
-  await second.getByLabel("Column to fill").selectOption({ label: "Status" })
-  await second
-    .getByLabel("Value", { exact: true })
-    .selectOption({ label: "In progress" })
+  await pickOption(second.getByLabel("Column to fill"), "Status")
+  await pickOption(second.getByLabel("Value", { exact: true }), "In progress")
   await dialog.getByLabel("Time").fill(soon())
   await save.click()
   const item = dialog.getByRole("listitem")

@@ -69,6 +69,17 @@ export async function chooseAction(field: Locator, name: string) {
   await expect(field).toContainText(name)
 }
 
+/** Pilih satu isi `Select` menurut tulisannya. */
+export async function pickOption(field: Locator, name: string | RegExp) {
+  const page = field.page()
+  await field.click()
+  await page.getByRole("option", { name, exact: true }).click()
+  // Daftarnya tetap terpasang setelah tertutup.
+  await expect(
+    page.locator('[data-slot="select-content"]').filter({ visible: true })
+  ).toHaveCount(0)
+}
+
 export const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Pages" })
 /** Hasil pencarian yang judulnya `name`. Pencariannya harus sudah terbuka. */

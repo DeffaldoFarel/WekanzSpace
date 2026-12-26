@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { SchedulerStatus } from "@/components/scheduler-status"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { Switch } from "@/components/ui/switch"
 import { isStepReady } from "@/lib/button-steps"
 import { formatRange, thisMinute, today, weekdayOf } from "@/lib/calendar"
@@ -282,18 +282,13 @@ function ScheduleForm({
           </Field>
           <div className="flex gap-3">
             <Field label="Repeats">
-              <NativeSelect
-                value={every}
-                onChange={(event) =>
-                  setEvery(event.target.value as Schedule["every"])
-                }
-              >
+              <Select value={every} onChange={setEvery}>
                 {EVERY.map(([value, label]) => (
-                  <NativeSelectOption key={value} value={value}>
+                  <Option key={value} value={value}>
                     {label}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
             </Field>
             {every !== "hour" && (
               <Field label="Time">

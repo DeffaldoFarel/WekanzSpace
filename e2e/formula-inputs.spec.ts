@@ -13,6 +13,7 @@ import {
   test,
   openOption,
   openColumnMenu,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -39,7 +40,7 @@ async function fillWith(
 ) {
   await list.getByRole("button", { name: "Fill a column" }).click()
   const last = list.getByLabel("Column to fill").last()
-  await last.selectOption({ label: column })
+  await pickOption(last, column)
   await list
     .getByRole("group", { name: `${column} value` })
     .getByRole("button", { name: "Use a formula" })
@@ -65,7 +66,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   await openOption(page, "Conditional colors")
   await page.getByRole("button", { name: "Add color" }).click()
   const rule = page.getByRole("region", { name: "Color rule 1" })
-  await rule.getByLabel("Columns").selectOption({ label: "Formula…" })
+  await pickOption(rule.getByLabel("Columns"), "Formula…")
   await writeFormula(page, "[Stok] < [Minimal]", "Matches 1 of 2 rows.")
   await expect(
     rule.getByRole("button", { name: "Formula condition" })
@@ -82,9 +83,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   // mengubah apa pun.
   await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
-  await page
-    .getByLabel("Columns", { exact: true })
-    .selectOption({ label: "Formula…" })
+  await pickOption(page.getByLabel("Columns", { exact: true }), "Formula…")
   const editor = page.getByLabel("Formula", { exact: true })
   await editor.fill("[Stok] + 1")
   await expect(page.getByText("A condition needs to be true")).toBeVisible()
@@ -93,9 +92,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   ).toBeDisabled()
   await page.getByRole("button", { name: "Cancel" }).click()
   await expect(page.getByRole("group", { name: "Name filter" })).toBeVisible()
-  await page
-    .getByLabel("Columns", { exact: true })
-    .selectOption({ label: "Formula…" })
+  await pickOption(page.getByLabel("Columns", { exact: true }), "Formula…")
   await writeFormula(page, "[Stok] * 2 > [Minimal]")
   await expect(rowNames(page)).toHaveText(["Kopi"])
   // Diubah lewat kotaknya.
@@ -108,9 +105,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
 
   // Nilai bawaan.
   await openColumnMenu(page, "Minimal", "Edit column")
-  await page
-    .getByLabel("New rows", { exact: true })
-    .selectOption({ label: "Start with…" })
+  await pickOption(page.getByLabel("New rows", { exact: true }), "Start with…")
   await page.getByRole("button", { name: "Use a formula" }).click()
   await writeFormula(page, "max([Barang.Stok]) / 2", "For “Kopi”: 5")
   await page.keyboard.press("Escape")
@@ -174,16 +169,12 @@ test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({
     action(1).getByLabel("When pressed"),
     "Change rows in a table"
   )
-  await action(1)
-    .getByLabel(/^Table/)
-    .selectOption({ label: "Barang" })
+  await pickOption(action(1).getByLabel(/^Table/), "Barang")
   await expect(action(1)).toContainText("Every row in the table is changed")
   await action(1).getByRole("button", { name: "Add filter" }).click()
   // Syarat yang belum lengkap tidak bisa disimpan.
   await expect(save).toBeDisabled()
-  await action(1)
-    .getByLabel("Columns", { exact: true })
-    .selectOption({ label: "Formula…" })
+  await pickOption(action(1).getByLabel("Columns", { exact: true }), "Formula…")
   await writeFormula(
     page,
     "[Name] = [Button row.Barang]",
@@ -199,9 +190,7 @@ test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({
 
   await more.click()
   await chooseAction(action(2).getByLabel("Then"), "Add a row to a table")
-  await action(2)
-    .getByLabel(/^Table/)
-    .selectOption({ label: "Catatan" })
+  await pickOption(action(2).getByLabel(/^Table/), "Catatan")
   await fillWith(page, action(2), "Name", '[Barang] + " terjual"')
   // Langkah kedua sudah membaca hasil langkah pertama.
   await fillWith(
@@ -287,9 +276,7 @@ test("tombol mengubah semua baris tabelnya sendiri", async ({
     action.getByLabel("When pressed"),
     "Change rows in a table"
   )
-  await action
-    .getByLabel(/^Table/)
-    .selectOption({ label: "Nilai (this table)" })
+  await pickOption(action.getByLabel(/^Table/), "Nilai (this table)")
   await fillWith(
     page,
     action,

@@ -9,11 +9,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import {
-  NativeSelect,
-  NativeSelectOptGroup,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
+import { Option, OptionGroup, Select } from "@/components/select"
 import {
   Popover,
   PopoverContent,
@@ -61,23 +57,23 @@ function SelectField({ control, disabled, onSet }: FieldProps) {
   const options = useOptions(control)
   const value = String(controlValue(control) ?? "")
   return (
-    <NativeSelect
+    <Select
       size="sm"
       aria-label={controlName(control)}
       disabled={disabled}
       value={value}
-      onChange={(event) => onSet(event.target.value)}
+      onChange={onSet}
     >
-      <NativeSelectOption value="">{nothing(control)}</NativeSelectOption>
+      <Option value="">{nothing(control)}</Option>
       {/* Yang sudah tidak ada di kolomnya tetap terlihat. */}
       {(value && !options.includes(value) ? [...options, value] : options).map(
         (option) => (
-          <NativeSelectOption key={option} value={option}>
+          <Option key={option} value={option}>
             {option}
-          </NativeSelectOption>
+          </Option>
         )
       )}
-    </NativeSelect>
+    </Select>
   )
 }
 
@@ -223,30 +219,29 @@ function RangeField(props: FieldProps) {
   const fixed = resolved !== null && resolved === value
   return (
     <>
-      <NativeSelect
+      <Select
         size="sm"
         aria-label={controlName(control)}
         title={resolved ? formatRange(resolved) : undefined}
         disabled={disabled}
         value={fixed ? CUSTOM : resolved ? value : ""}
-        onChange={(event) => {
-          const next = event.target.value
+        onChange={(next) => {
           // Tanggalnya mulai dari rentang yang baru saja tampil.
           onSet(next === CUSTOM ? (resolved ?? today()) : next)
         }}
       >
-        <NativeSelectOption value="">All dates</NativeSelectOption>
+        <Option value="">All dates</Option>
         {DATE_RANGES.map(([group, presets]) => (
-          <NativeSelectOptGroup key={group} label={group}>
+          <OptionGroup key={group} label={group}>
             {presets.map(([id]) => (
-              <NativeSelectOption key={id} value={id}>
+              <Option key={id} value={id}>
                 {rangeLabel(id)}
-              </NativeSelectOption>
+              </Option>
             ))}
-          </NativeSelectOptGroup>
+          </OptionGroup>
         ))}
-        <NativeSelectOption value={CUSTOM}>Fixed dates</NativeSelectOption>
-      </NativeSelect>
+        <Option value={CUSTOM}>Fixed dates</Option>
+      </Select>
       {fixed && (
         <DateField
           {...props}

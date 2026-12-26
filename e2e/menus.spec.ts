@@ -11,6 +11,7 @@ import {
   panel,
   signIn,
   test,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -114,7 +115,7 @@ test("menu baris ikut kelompoknya, dan tertutup di tabel yang dikunci", async ({
   await cell(page, "Status", "Satu").dblclick()
   await page.getByRole("option", { name: "Done" }).click()
   await openOption(page, "Group and sub-items")
-  await page.getByRole("combobox", { name: "Group by" }).selectOption("Status")
+  await pickOption(page.getByRole("combobox", { name: "Group by" }), "Status")
   await page.keyboard.press("Escape")
 
   await page.getByRole("button", { name: "Move Satu" }).click()
@@ -283,7 +284,7 @@ test("dialog tombol dan rumus bertanya sebelum membuang perubahan", async ({
   await add("Button")
   await page.getByRole("button", { name: "Fill a column" }).click()
   await page.getByRole("button", { name: /^Appearance/ }).click()
-  await page.getByLabel(/^Color/).selectOption("green")
+  await pickOption(page.getByLabel(/^Color/), "Green")
   // Bagian yang ditutup meringkas isinya.
   await page.getByRole("button", { name: /^Appearance/ }).click()
   await expect(

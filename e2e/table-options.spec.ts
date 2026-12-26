@@ -9,6 +9,7 @@ import {
   signIn,
   test,
   titleBox,
+  pickOption,
 } from "./helpers"
 
 const toggle = (page: Page, name: string) =>
@@ -104,14 +105,12 @@ test("Options mengatur nama kolom, kolom beku, dan membuka filter dari toolbar",
 
   await openOption(page, "Display")
   const names = page.getByRole("combobox", { name: "Name height" })
-  await names.selectOption({ label: "Two lines" })
+  await pickOption(names, "Two lines")
   await expect.poll(height).toBeGreaterThan(short)
   const two = await height()
-  await names.selectOption({ label: "Whole name" })
+  await pickOption(names, "Whole name")
   await expect.poll(height).toBeGreaterThan(two)
-  await page
-    .getByRole("combobox", { name: "Freeze up to" })
-    .selectOption({ label: "Name" })
+  await pickOption(page.getByRole("combobox", { name: "Freeze up to" }), "Name")
   await expect(page.locator("tbody tr[data-row] td[data-name]")).toHaveCSS(
     "position",
     "sticky"

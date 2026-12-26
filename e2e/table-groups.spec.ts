@@ -10,6 +10,7 @@ import {
   signIn,
   test,
   openOption,
+  pickOption,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -20,7 +21,7 @@ const setStatus = async (page: Page, row: string, status: string) => {
 }
 const groupBy = async (page: Page, column: string) => {
   await openOption(page, "Group and sub-items")
-  await page.getByRole("combobox", { name: "Group by" }).selectOption(column)
+  await pickOption(page.getByRole("combobox", { name: "Group by" }), column)
   await page.keyboard.press("Escape")
 }
 
@@ -112,16 +113,17 @@ test("warna otomatis untuk baris dan sel", async ({ page }) => {
   await openOption(page, "Conditional colors")
   await page.getByRole("button", { name: "Add color" }).click()
   const first = page.getByRole("region", { name: "Color rule 1" })
-  await first.getByRole("combobox", { name: "Columns" }).selectOption("Sisa")
-  await first.getByRole("combobox", { name: "Condition" }).selectOption("lt")
+  await pickOption(first.getByRole("combobox", { name: "Columns" }), "Sisa")
+  await pickOption(first.getByRole("combobox", { name: "Condition" }), "<")
   await first.getByRole("spinbutton", { name: "Value" }).fill("10")
-  await first
-    .getByRole("combobox", { name: "Color", exact: true })
-    .selectOption("red")
+  await pickOption(
+    first.getByRole("combobox", { name: "Color", exact: true }),
+    "Red"
+  )
   await expect.poll(() => tint("Beras", "Name")).not.toBe("")
   expect(await tint("Gula", "Name")).toBe("")
 
-  await first.getByRole("combobox", { name: "Apply to" }).selectOption("Sisa")
+  await pickOption(first.getByRole("combobox", { name: "Apply to" }), "Sisa")
   await expect.poll(() => tint("Beras", "Name")).toBe("")
   expect(await tint("Beras", "Sisa")).not.toBe("")
   await page.keyboard.press("Escape")
@@ -147,21 +149,23 @@ test("filter di dalam kelompok", async ({ page }) => {
   await openOption(page, "Filter")
   await page.getByRole("button", { name: "Add filter" }).click()
   const status = page.getByRole("group", { name: "Name filter" }).first()
-  await status.getByLabel("Columns").selectOption("Status")
-  await page
-    .getByRole("group", { name: "Status filter" })
-    .getByLabel("Value")
-    .selectOption("Done")
+  await pickOption(status.getByLabel("Columns"), "Status")
+  await pickOption(
+    page.getByRole("group", { name: "Status filter" }).getByLabel("Value"),
+    "Done"
+  )
   await page.getByRole("button", { name: "Add group" }).click()
   const group = page.getByRole("group", { name: "Filter group" })
-  await expect(group.getByLabel("Group matching")).toHaveValue("any")
+  await expect(group.getByLabel("Group matching")).toHaveText("any condition")
   await group.getByRole("button", { name: "Add filter" }).click()
   for (const value of ["1", "3"]) {
-    await group
-      .getByRole("group", { name: "Name filter" })
-      .first()
-      .getByLabel("Columns")
-      .selectOption("Nilai")
+    await pickOption(
+      group
+        .getByRole("group", { name: "Name filter" })
+        .first()
+        .getByLabel("Columns"),
+      "Nilai"
+    )
     await group
       .getByRole("group", { name: "Nilai filter" })
       .getByLabel("Value")
@@ -169,7 +173,7 @@ test("filter di dalam kelompok", async ({ page }) => {
       .fill(value)
   }
   await expect(rowNames(page)).toHaveText(["Satu", "Tiga"])
-  await group.getByLabel("Group matching").selectOption("all")
+  await pickOption(group.getByLabel("Group matching"), "all conditions")
   await expect(rowNames(page)).toHaveCount(0)
   await page.getByRole("button", { name: "Remove filter group" }).click()
   await expect(rowNames(page)).toHaveText(["Satu", "Dua", "Tiga"])

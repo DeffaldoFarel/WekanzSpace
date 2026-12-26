@@ -4,7 +4,7 @@ import { EmojiPicker } from "@/components/emoji-picker"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Option, Select } from "@/components/select"
 import { fillableColumns, newAssignment } from "@/lib/automation"
 import { isStepReady, type PageButton } from "@/lib/button-steps"
 import {
@@ -25,7 +25,6 @@ import {
   type ButtonLook,
   type Column,
   type FilterItem,
-  type OptionColor,
   type Step,
 } from "@/lib/table"
 import { relatedColumns, type Tables } from "@/lib/tables"
@@ -442,22 +441,21 @@ function LookSettings({
           </div>
           <Field label="Color">
             <span className="flex items-center gap-1.5">
-              <NativeSelect
+              <Select
                 value={look.color ?? ""}
-                onChange={(event) =>
+                onChange={(next) =>
                   patch({
-                    color: (event.target.value || undefined) as
-                      OptionColor | undefined,
+                    color: next || undefined,
                   })
                 }
               >
-                <NativeSelectOption value="">Default</NativeSelectOption>
+                <Option value="">Default</Option>
                 {OPTION_COLORS.map((color) => (
-                  <NativeSelectOption key={color} value={color}>
+                  <Option key={color} value={color}>
                     {capital(color)}
-                  </NativeSelectOption>
+                  </Option>
                 ))}
-              </NativeSelect>
+              </Select>
               {look.color && (
                 <span
                   aria-hidden
@@ -467,18 +465,18 @@ function LookSettings({
             </span>
           </Field>
           <Field label="Size">
-            <NativeSelect
+            <Select
               value={look.size ?? ""}
-              onChange={(event) =>
+              onChange={(next) =>
                 patch({
-                  size: (event.target.value || undefined) as ButtonLook["size"],
+                  size: next || undefined,
                 })
               }
             >
-              <NativeSelectOption value="small">Small</NativeSelectOption>
-              <NativeSelectOption value="">Medium</NativeSelectOption>
-              <NativeSelectOption value="large">Large</NativeSelectOption>
-            </NativeSelect>
+              <Option value="small">Small</Option>
+              <Option value="">Medium</Option>
+              <Option value="large">Large</Option>
+            </Select>
           </Field>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -630,27 +628,26 @@ function TableSelect({
   const SELF = "self"
   return (
     <Field label={label ?? (self ? "Which rows" : "Table")}>
-      <NativeSelect
+      <Select
         className="w-full"
         value={value ?? (self ? SELF : "")}
-        onChange={(event) => {
-          const next = event.target.value
+        onChange={(next) => {
           onChange(next === SELF ? undefined : next)
         }}
       >
         {self ? (
-          <NativeSelectOption value={SELF}>{self}</NativeSelectOption>
+          <Option value={SELF}>{self}</Option>
         ) : (
-          <NativeSelectOption value="">Select a table…</NativeSelectOption>
+          <Option value="">Select a table…</Option>
         )}
         {tables.available().map((id) => (
-          <NativeSelectOption key={id} value={id}>
+          <Option key={id} value={id}>
             {self ? `Rows in ${tables.title(id)}` : tables.title(id)}
             {id === ("table" in home ? home.table : home.schedule) &&
               " (this table)"}
-          </NativeSelectOption>
+          </Option>
         ))}
-      </NativeSelect>
+      </Select>
     </Field>
   )
 }
@@ -681,28 +678,24 @@ function TemplateSelect({
   const known = [...builtIn, ...templates].some(({ id }) => id === value)
   return (
     <Field label="Template">
-      <NativeSelect
+      <Select
         className="w-full"
         value={value ?? ""}
-        onChange={(event) => onChange(event.target.value || undefined)}
+        onChange={(next) => onChange(next || undefined)}
       >
-        <NativeSelectOption value="">No template</NativeSelectOption>
-        {value && !known && (
-          <NativeSelectOption value={value}>
-            Deleted template
-          </NativeSelectOption>
-        )}
+        <Option value="">No template</Option>
+        {value && !known && <Option value={value}>Deleted template</Option>}
         {builtIn.map(({ id, name }) => (
-          <NativeSelectOption key={id} value={id}>
+          <Option key={id} value={id}>
             {name}
-          </NativeSelectOption>
+          </Option>
         ))}
         {templates.map((page) => (
-          <NativeSelectOption key={page.id} value={page.id}>
+          <Option key={page.id} value={page.id}>
             {nameOf(page)}
-          </NativeSelectOption>
+          </Option>
         ))}
-      </NativeSelect>
+      </Select>
     </Field>
   )
 }
@@ -754,20 +747,18 @@ function AddStep({ home, own, step, onChange }: StepProps<"add">) {
       />
       {relations.length > 0 && (
         <Field label="Link the new row to this one">
-          <NativeSelect
+          <Select
             className="w-full"
             value={step.link ?? ""}
-            onChange={(event) =>
-              onChange({ ...step, link: event.target.value || undefined })
-            }
+            onChange={(next) => onChange({ ...step, link: next || undefined })}
           >
-            <NativeSelectOption value="">Don’t link</NativeSelectOption>
+            <Option value="">Don’t link</Option>
             {relations.map((c) => (
-              <NativeSelectOption key={c.id} value={c.id}>
+              <Option key={c.id} value={c.id}>
                 In “{c.name || "Untitled"}”
-              </NativeSelectOption>
+              </Option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
       )}
       {step.table && (
@@ -999,25 +990,19 @@ function PushStep({ home, own, step, onChange }: StepProps<"push">) {
         </p>
       ) : (
         <Field label="Button to press">
-          <NativeSelect
+          <Select
             className="w-full"
             value={button}
-            onChange={(event) =>
-              onChange({ ...step, button: event.target.value })
-            }
+            onChange={(next) => onChange({ ...step, button: next })}
           >
-            <NativeSelectOption value="">Select a button…</NativeSelectOption>
-            {button && !known && (
-              <NativeSelectOption value={button}>
-                Deleted button
-              </NativeSelectOption>
-            )}
+            <Option value="">Select a button…</Option>
+            {button && !known && <Option value={button}>Deleted button</Option>}
             {buttons.map(({ id, name }) => (
-              <NativeSelectOption key={id} value={id}>
+              <Option key={id} value={id}>
                 {name}
-              </NativeSelectOption>
+              </Option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
       )}
       {table && (
@@ -1050,26 +1035,23 @@ function OpenStep({ home, own, step, onChange }: StepProps<"open">) {
   return (
     <>
       <Field label="Link">
-        <NativeSelect
+        <Select
           className="w-full"
           value={isFormula ? FORMULA : (step.column ?? "")}
-          onChange={(event) => {
-            const { value } = event.target
+          onChange={(value) => {
             const { kind, url } = step
             if (value === FORMULA) return onChange({ kind, formula: "" })
             onChange(value ? { kind, column: value } : { kind, url })
           }}
         >
-          <NativeSelectOption value="">Always the same</NativeSelectOption>
+          <Option value="">Always the same</Option>
           {links.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
+            <Option key={c.id} value={c.id}>
               From “{c.name || "Untitled"}”
-            </NativeSelectOption>
+            </Option>
           ))}
-          <NativeSelectOption value={FORMULA}>
-            From a formula
-          </NativeSelectOption>
-        </NativeSelect>
+          <Option value={FORMULA}>From a formula</Option>
+        </Select>
       </Field>
       {isFormula && (
         <OptionalFormula
@@ -1127,31 +1109,23 @@ function PageStep({ home, step, onChange }: StepProps<"page">) {
   return (
     <>
       <Field label="Where to put the page">
-        <NativeSelect
+        <Select
           className="w-full"
           value={step.parent}
-          onChange={(event) =>
-            onChange({ ...step, parent: event.target.value })
-          }
+          onChange={(next) => onChange({ ...step, parent: next })}
         >
-          {!scheduled && (
-            <NativeSelectOption value={here}>
-              Under this page
-            </NativeSelectOption>
-          )}
+          {!scheduled && <Option value={here}>Under this page</Option>}
           {step.parent !== here && parent && !known && (
-            <NativeSelectOption value={parent.id}>
-              Under {nameOf(parent)}
-            </NativeSelectOption>
+            <Option value={parent.id}>Under {nameOf(parent)}</Option>
           )}
-          <NativeSelectOption value="">At the top level</NativeSelectOption>
+          <Option value="">At the top level</Option>
           {parents.map(({ page, depth }) => (
-            <NativeSelectOption key={page.id} value={page.id}>
+            <Option key={page.id} value={page.id}>
               {"\u00a0\u00a0".repeat(depth)}
               Under {nameOf(page)}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       <TemplateSelect
         value={step.template}
@@ -1196,28 +1170,26 @@ function CopyPageStep({ home, step, onChange }: StepProps<"copyPage">) {
   return (
     <>
       <Field label="Page to duplicate">
-        <NativeSelect
+        <Select
           className="w-full"
           value={step.page}
-          onChange={(event) => onChange({ ...step, page: event.target.value })}
+          onChange={(next) => onChange({ ...step, page: next })}
         >
           {here !== undefined ? (
-            <NativeSelectOption value={here}>This page</NativeSelectOption>
+            <Option value={here}>This page</Option>
           ) : (
-            <NativeSelectOption value="">Select a page…</NativeSelectOption>
+            <Option value="">Select a page…</Option>
           )}
           {step.page && !known && (
-            <NativeSelectOption value={step.page}>
-              Deleted page
-            </NativeSelectOption>
+            <Option value={step.page}>Deleted page</Option>
           )}
           {choices.map(({ page, depth }) => (
-            <NativeSelectOption key={page.id} value={page.id}>
+            <Option key={page.id} value={page.id}>
               {"\u00a0\u00a0".repeat(depth)}
               {nameOf(page)}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       <p className="text-xs text-muted-foreground">
         The copy goes right below the page, with its subpages, tables, and
@@ -1248,27 +1220,21 @@ function ResetStep({ home, step, onChange }: StepProps<"reset">) {
   return (
     <>
       <Field label="Control">
-        <NativeSelect
+        <Select
           className="w-full"
           value={control ?? ""}
-          onChange={(event) =>
-            onChange({ kind, control: event.target.value || undefined })
-          }
+          onChange={(next) => onChange({ kind, control: next || undefined })}
         >
-          <NativeSelectOption value="">
-            All controls on this page
-          </NativeSelectOption>
+          <Option value="">All controls on this page</Option>
           {control && !controls.some((c) => c.id === control) && (
-            <NativeSelectOption value={control}>
-              Deleted control
-            </NativeSelectOption>
+            <Option value={control}>Deleted control</Option>
           )}
           {controls.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
+            <Option key={c.id} value={c.id}>
               {controlName(c)}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       <p className="text-xs text-muted-foreground">
         Goes back to the starting value. Click a control’s name to set it.
@@ -1285,11 +1251,11 @@ function ControlStep({ home, own, step, onChange }: StepProps<"control">) {
   return (
     <>
       <Field label="Control">
-        <NativeSelect
+        <Select
           className="w-full"
           value={column?.id ?? ""}
-          onChange={(event) => {
-            const next = columns.find((c) => c.id === event.target.value)
+          onChange={(id) => {
+            const next = columns.find((c) => c.id === id)
             if (!next) return
             const { kind, value } = newAssignment(next)
             onChange({
@@ -1299,13 +1265,13 @@ function ControlStep({ home, own, step, onChange }: StepProps<"control">) {
             })
           }}
         >
-          <NativeSelectOption value="">Select a control…</NativeSelectOption>
+          <Option value="">Select a control…</Option>
           {columns.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
+            <Option key={c.id} value={c.id}>
               {c.name}
-            </NativeSelectOption>
+            </Option>
           ))}
-        </NativeSelect>
+        </Select>
       </Field>
       {column && (
         <div
