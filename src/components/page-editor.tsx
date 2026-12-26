@@ -9,6 +9,7 @@ import { BlockNoteView } from "@blocknote/shadcn"
 import { syntaxHighlighter } from "@/components/editor/code-colors"
 import { useNavigate } from "@tanstack/react-router"
 import { BlockMenu } from "@/components/editor/block-menu"
+import { InsertLine } from "@/components/editor/insert-line"
 import { LinkedBlock } from "@/components/editor/linked-block"
 import { MentionMenu } from "@/components/editor/mention-menu"
 import { EmptyPage } from "@/components/editor/empty-page"
@@ -222,6 +223,7 @@ function LoadedEditor({
         <TextToolbar editor={editor} />
         <MentionMenu editor={editor} pageId={page.id} />
         <BlockMenu editor={editor} moving={moving} onMove={setMoving} />
+        <InsertLine editor={editor} />
         <PastedLinkMenu
           editor={editor}
           pasted={pasted}

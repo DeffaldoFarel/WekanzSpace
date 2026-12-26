@@ -10,6 +10,7 @@ import { useCurrentPage } from "@/lib/row-panel"
 import { synced } from "@/lib/synced"
 import type { Block } from "./block-actions"
 import { BlockMenu } from "./block-menu"
+import { InsertLine } from "./insert-line"
 import { MentionMenu } from "./mention-menu"
 import { SlashMenu, TextToolbar } from "./menus"
 import { takeUnfocused } from "./new-synced"
@@ -171,6 +172,7 @@ export default function SyncedEditor({
         <TextToolbar editor={editor} />
         <MentionMenu editor={editor} pageId={pageId} />
         <BlockMenu editor={editor} moving={moving} onMove={setMoving} />
+        <InsertLine editor={editor} />
         <PastedLinkMenu
           editor={editor}
           pasted={pasted}

@@ -17,6 +17,7 @@ import {
 import { useNavigate, useParams } from "@tanstack/react-router"
 import {
   AppWindowIcon,
+  ArrowUpIcon,
   CheckIcon,
   Columns2Icon,
   Columns3Icon,
@@ -46,6 +47,7 @@ import {
   turnIntoItems,
   type Block,
 } from "./block-actions"
+import { addBlock } from "./insert-line"
 import { onlyLink, showLink } from "./link-actions"
 import { turnIntoSynced } from "./new-synced"
 import { PagePickerDialog } from "./page-picker"
@@ -96,6 +98,13 @@ function BlockMenuItems() {
 
   return (
     <DragHandleMenu>
+      {/* Tombol + di sebelahnya selalu menambah di bawah. */}
+      <Item
+        className="bn-menu-item"
+        onClick={() => addBlock(editor, targets()[0].id, "before")}
+      >
+        <ArrowUpIcon /> Add block above
+      </Item>
       <TurnInto editor={editor} block={block} targets={targets} />
       <BlockColorsItem>
         <PaletteIcon /> {labels.colors_menuitem}

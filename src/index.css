@@ -379,6 +379,42 @@
 .bn-editor [data-content-type="codeBlock"] > div > select > option {
   color: CanvasText;
 }
+/* Celah di antara dua blok; garisnya muncul saat disorot. */
+.insert-line {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  height: 0.875rem;
+  align-items: center;
+  justify-content: center;
+  translate: 0 -50%;
+  cursor: pointer;
+  /* Sekilas lewat tidak menampilkannya. */
+  animation: insert-line 0.12s 0.08s ease-out backwards;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: 2px;
+    background: var(--ring);
+  }
+  > span {
+    position: relative;
+    display: flex;
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  /* Lebih kuat dari ukuran ikon bawaan editor. */
+  > span > svg {
+    width: 1rem !important;
+    height: 1rem !important;
+  }
+}
+@keyframes insert-line {
+  from {
+    opacity: 0;
+  }
+}
 /* Kolom berdampingan. Yang tidak muat turun ke baris berikutnya. */
 .columns,
 .columns-body {
