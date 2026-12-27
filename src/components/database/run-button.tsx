@@ -78,6 +78,7 @@ export function RunButton({
   onEdit,
   onPress,
   inRow = false,
+  solid = false,
   ...props
 }: {
   /** Pengenal tombolnya, lihat pressButton. */
@@ -96,6 +97,8 @@ export function RunButton({
   onPress?: () => void
   /** Di sel tabel, tempatnya lebih sempit. */
   inRow?: boolean
+  /** Selama warnanya belum dipilih, seperti tombol utama aplikasi. */
+  solid?: boolean
 } & Pick<React.ComponentProps<typeof Button>, "disabled" | "aria-label">) {
   const navigate = useNavigate()
   const openRow = useOpenRow()
@@ -133,7 +136,7 @@ export function RunButton({
         }}
       >
         <Button
-          variant="outline"
+          variant={solid && !look.color ? "default" : "outline"}
           size={size}
           aria-busy={busy}
           {...props}

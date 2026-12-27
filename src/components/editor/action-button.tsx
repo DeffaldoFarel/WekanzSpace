@@ -102,6 +102,7 @@ function ActionButton({
         })}
         steps={steps}
         look={look}
+        solid
         label={state.label || label || "New button"}
         icon={<MousePointerClickIcon />}
         disabled={!(configured ? usable : editable) || state.disabled}

@@ -162,7 +162,10 @@ test("tombol di halaman mengubah tabel dan mengisi kontrol", async ({
   await expectSaved(page)
   await page.reload()
 
-  await page.getByRole("button", { name: "Jual 3", exact: true }).click()
+  // Tanpa warna pilihan, tampilannya seperti tombol utama aplikasi.
+  const sell = page.getByRole("button", { name: "Jual 3", exact: true })
+  await expect(sell).toHaveClass(/bg-primary/)
+  await sell.click()
   const done = toast(page, "1 row changed in “Barang”. Copied to clipboard.")
   await expect(done).toBeVisible()
   await expect(slider).toHaveValue("0")
