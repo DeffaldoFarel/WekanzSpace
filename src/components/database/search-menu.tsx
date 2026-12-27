@@ -80,7 +80,7 @@ export function SearchMenu<T extends SearchItem>({
           </CommandGroup>
         ))}
         {found.length === 0 && (
-          <p className="py-6 text-center text-xs text-muted-foreground">
+          <p className="py-6 text-center text-sm text-muted-foreground">
             {empty}
           </p>
         )}

@@ -116,7 +116,7 @@ export function ColumnOrderArea({
       {createPortal(
         <DragOverlay dropAnimation={null}>
           {dragged && (
-            <div className="flex w-fit max-w-64 items-center gap-1.5 border bg-popover px-2 py-1 text-xs shadow-md">
+            <div className="flex w-fit max-w-64 items-center gap-1.5 border bg-popover px-2 py-1 text-sm shadow-md">
               <ColumnIcon {...dragged} />
               <span className="truncate">{dragged.name || "Untitled"}</span>
             </div>

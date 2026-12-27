@@ -286,7 +286,7 @@ function ConflictNotice({
   return (
     <div
       role="alert"
-      className="mx-5 mb-4 flex flex-col gap-2 border border-destructive/40 bg-destructive/5 p-3 text-xs sm:mx-14"
+      className="mx-5 mb-4 flex flex-col gap-2 border border-destructive/40 bg-destructive/5 p-3 text-sm sm:mx-14"
     >
       <p>
         This page was also changed in another tab or device, so your changes

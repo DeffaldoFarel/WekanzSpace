@@ -146,7 +146,7 @@ function RepeatItem({
     })
   }
   return (
-    <li className="flex flex-col gap-2 p-3 text-xs">
+    <li className="flex flex-col gap-2 p-3 text-sm">
       <div>
         <p className="truncate font-medium">{name}</p>
         <p className="text-muted-foreground">{describeRepeat(repeat)}</p>

@@ -331,7 +331,7 @@ function Choice({
 }) {
   const id = useId()
   return (
-    <div className="flex items-center gap-2 py-1 text-xs">
+    <div className="flex items-center gap-2 py-1 text-sm">
       <Checkbox
         id={id}
         checked={checked}
@@ -378,7 +378,7 @@ function Activity({ app, onLeave }: { app: App | null; onLeave: () => void }) {
           <ul className="divide-y border" aria-label="Changes">
             {list.data.items.map(
               ({ id, app: name, action, summary, created }) => (
-                <li key={id} className="flex flex-col gap-1 p-3 text-xs">
+                <li key={id} className="flex flex-col gap-1 p-3 text-sm">
                   <p className="text-muted-foreground">
                     {!app && `${name} · `}
                     {action} · {moment(created)}

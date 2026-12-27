@@ -128,7 +128,7 @@ function FormulaForm({
         onSubmit={submit}
       />
       {result.type === "number" && (
-        <div className="text-xs">
+        <div className="text-sm">
           <FormatSettings format={format} onChange={setFormat} />
         </div>
       )}

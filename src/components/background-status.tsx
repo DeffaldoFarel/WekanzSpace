@@ -37,7 +37,7 @@ export function BackgroundStatus({ settings }: { settings?: boolean }) {
         <BackgroundForm onClose={() => setAsking(false)} />
       </div>
     ) : (
-      <div className="flex w-full flex-wrap items-center gap-3 border p-3 text-xs">
+      <div className="flex w-full flex-wrap items-center gap-3 border p-3 text-sm">
         <p className="min-w-0 flex-1 basis-56">
           {settings
             ? "Off. Nothing runs while WekanzSpace is closed."

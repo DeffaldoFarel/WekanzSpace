@@ -301,7 +301,7 @@ function AddCard({
           </p>
         ) : (
           <>
-            <label className="flex flex-col gap-1 text-xs">
+            <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted-foreground">Source table</span>
               <Select
                 size="sm"
@@ -319,7 +319,7 @@ function AddCard({
                 ))}
               </Select>
             </label>
-            <label className="flex flex-col gap-1 text-xs">
+            <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted-foreground">What to show</span>
               <Select
                 size="sm"

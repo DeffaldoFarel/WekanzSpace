@@ -95,7 +95,7 @@ export function HiddenTables({
               <Link
                 to="/p/$pageId"
                 params={{ pageId: table.id }}
-                className="-ml-2 flex h-7 min-w-0 flex-1 items-center gap-1.5 px-2 text-xs hover:bg-muted"
+                className="-ml-2 flex h-7 min-w-0 flex-1 items-center gap-1.5 px-2 text-sm hover:bg-muted"
               >
                 <PageIcon page={table} />
                 <span className="truncate">{nameOf(table)}</span>

@@ -25,7 +25,7 @@ export function EmptyPage({ editor, page }: { editor: Editor; page: Page }) {
       aria-labelledby="empty-page"
       className="mt-6 px-5 text-muted-foreground sm:px-14"
     >
-      <h2 id="empty-page" className="mb-1.5 text-xs">
+      <h2 id="empty-page" className="mb-1.5 text-sm">
         Get started with
       </h2>
       <div className="flex flex-wrap gap-1.5">

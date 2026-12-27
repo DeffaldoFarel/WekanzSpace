@@ -83,7 +83,7 @@ export function PivotView({
           <table
             aria-label={title}
             // Garis di antara sel ikut diam bersama judul yang menempel.
-            className="border-separate border-spacing-0 text-xs [&_td]:border-t [&_td]:border-l [&_td]:px-2.5 [&_td]:py-1.5 [&_td]:text-right [&_td]:whitespace-nowrap [&_td]:tabular-nums [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:font-medium"
+            className="border-separate border-spacing-0 text-sm [&_td]:border-t [&_td]:border-l [&_td]:px-2.5 [&_td]:py-1.5 [&_td]:text-right [&_td]:whitespace-nowrap [&_td]:tabular-nums [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:font-medium"
           >
             <thead className="sticky top-0 z-20 bg-background">
               <tr>

@@ -86,7 +86,7 @@ export function RowSelection({
       <div
         role="toolbar"
         aria-label="Selected rows"
-        className="pointer-events-auto flex items-center gap-1 border bg-popover p-1 text-xs shadow-md"
+        className="pointer-events-auto flex items-center gap-1 border bg-popover p-1 text-sm shadow-md"
       >
         <span role="status" className="px-2 tabular-nums">
           {rows.length} selected

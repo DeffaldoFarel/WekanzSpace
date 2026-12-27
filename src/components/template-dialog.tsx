@@ -154,7 +154,7 @@ const Choice = ({
 } & React.ComponentProps<"button">) => (
   <button
     type="button"
-    className="flex min-w-0 items-start gap-2 border p-2.5 text-left text-xs outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+    className="flex min-w-0 items-start gap-2 border p-2.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
     {...props}
   >
     <span className="flex h-4 items-center">{icon}</span>

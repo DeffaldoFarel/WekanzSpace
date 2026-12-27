@@ -240,7 +240,7 @@ function ColumnName({
           {...listeners}
           aria-label={`Edit column ${column.name || "Untitled"}`}
           className={cn(
-            "-ml-1.5 flex min-h-8 w-37.5 shrink-0 items-center gap-1.5 px-1.5 text-left text-xs text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
+            "-ml-1.5 flex min-h-8 w-37.5 shrink-0 items-center gap-1.5 px-1.5 text-left text-sm text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
             open && "bg-muted",
             isDragging && "bg-muted opacity-50"
           )}

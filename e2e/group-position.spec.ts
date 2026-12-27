@@ -231,6 +231,11 @@ test("kiri dan atas bersama menjadi kisi, juga lewat MCP", async ({ page }) => {
     "grouped by [Tujuan] (top), then [Jenis] (left)"
   )
   // Sekolom untuk tujuan yang sama, sederet untuk jenis yang sama.
+  // Halaman yang baru dibuka masih bergerak sebentar.
+  await expect(page.getByText("Dompet", { exact: true }).first()).toBeVisible()
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations().map((a) => a.finished))
+  )
   const [kas, dana, koin, emas] = await Promise.all(
     ["Dompet", "Reksa A", "Koin", "Emas"].map((row) => place(page, row))
   )

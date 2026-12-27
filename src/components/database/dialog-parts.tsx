@@ -29,7 +29,7 @@ export const Field = ({
   label: string
   children: React.ReactNode
 }) => (
-  <label className="flex flex-col gap-1.5 text-xs">
+  <label className="flex flex-col gap-1.5 text-sm">
     <span className="text-muted-foreground">{label}</span>
     {children}
   </label>

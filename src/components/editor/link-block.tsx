@@ -73,7 +73,7 @@ function AddressForm({
   const [busy, setBusy] = useState(false)
   return (
     <form
-      className="flex w-full flex-wrap items-center gap-2 border bg-background p-2 text-xs"
+      className="flex w-full flex-wrap items-center gap-2 border bg-background p-2 text-sm"
       onSubmit={async (event) => {
         event.preventDefault()
         const link = linkOf(input)

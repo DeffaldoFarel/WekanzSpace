@@ -26,7 +26,7 @@ import {
 import { cn } from "@/lib/utils"
 import { FilterPanel, SortPanel } from "./view-controls"
 
-const chip = "flex h-6 max-w-64 items-center bg-muted text-xs"
+const chip = "flex h-6 max-w-64 items-center bg-muted text-sm"
 
 /**
  * Urutan dan filter yang sedang berlaku, di bawah toolbar. Diklik untuk

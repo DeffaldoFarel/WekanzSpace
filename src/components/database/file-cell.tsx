@@ -170,7 +170,7 @@ export function FileCell({
           ) : (
             <span
               key={url}
-              className="flex max-w-40 min-w-0 shrink-0 items-center gap-1 bg-muted px-1.5 py-0.5 text-xs"
+              className="flex max-w-40 min-w-0 shrink-0 items-center gap-1 bg-muted px-1.5 py-0.5 text-sm"
             >
               <PaperclipIcon className="size-3 shrink-0 text-muted-foreground" />
               <span className="truncate">{fileName(url)}</span>

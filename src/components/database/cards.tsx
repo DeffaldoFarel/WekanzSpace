@@ -127,7 +127,11 @@ export function CardValues({
           <dd className="flex min-w-0 flex-wrap items-center gap-1">
             {isChoice(valueType(column)) ? (
               selectedOptions(column, value).map((option) => (
-                <OptionTag key={option.id} option={option} />
+                <OptionTag
+                  key={option.id}
+                  option={option}
+                  className="text-xs"
+                />
               ))
             ) : valueType(column) === "checkbox" ? (
               <>

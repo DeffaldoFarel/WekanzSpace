@@ -89,7 +89,7 @@ export function Outline({
         </div>
         <ul
           className={cn(
-            "invisible absolute top-0 right-2 max-h-[70svh] w-52 overflow-y-auto border bg-popover p-1.5 text-xs opacity-0 shadow-md transition-opacity group-focus-within/outline:visible group-focus-within/outline:opacity-100 group-hover/outline:visible group-hover/outline:opacity-100",
+            "invisible absolute top-0 right-2 max-h-[70svh] w-52 overflow-y-auto border bg-popover p-1.5 text-sm opacity-0 shadow-md transition-opacity group-focus-within/outline:visible group-focus-within/outline:opacity-100 group-hover/outline:visible group-hover/outline:opacity-100",
             "pointer-events-auto",
             list
           )}

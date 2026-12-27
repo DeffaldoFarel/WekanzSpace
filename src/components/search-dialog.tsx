@@ -121,7 +121,7 @@ function SearchResults({
           </CommandGroup>
         )}
         {byTitle.length + byContent.length === 0 && (
-          <p className="py-6 text-center text-xs text-muted-foreground">
+          <p className="py-6 text-center text-sm text-muted-foreground">
             {waiting
               ? "Searching…"
               : content.isError

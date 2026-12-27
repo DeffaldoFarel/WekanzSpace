@@ -54,7 +54,7 @@ export function RuleForm({
         For example, when Status becomes Done, set its date to today.
       </Heading>
       {trigger}
-      <div className="flex flex-col gap-2 text-xs">
+      <div className="flex flex-col gap-2 text-sm">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="w-10 text-muted-foreground">When</span>
           <Select

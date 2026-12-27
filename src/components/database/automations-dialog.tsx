@@ -186,7 +186,7 @@ function RuleItem({
     return found ? [nameOfColumn(found)] : []
   })
   return (
-    <li className="flex flex-col gap-2 p-3 text-xs">
+    <li className="flex flex-col gap-2 p-3 text-sm">
       <div>
         <p className="font-medium wrap-anywhere">{name}</p>
         <p className="wrap-anywhere text-muted-foreground">
@@ -244,7 +244,7 @@ function ScheduleItem({
       updateDatabase(table, changeSchedules(next))
     )
   return (
-    <li className="flex flex-col gap-2 p-3 text-xs">
+    <li className="flex flex-col gap-2 p-3 text-sm">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{name}</p>

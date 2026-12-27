@@ -567,7 +567,7 @@ function Bar({
         aria-label={text}
         data-tip={option ? `${text}, ${option.name}` : text}
         className={cn(
-          "block h-full truncate text-xs leading-6 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "block h-full truncate text-sm leading-6 outline-none focus-visible:ring-1 focus-visible:ring-ring",
           // Batangnya mengikuti penunjuk, jadi melepasnya bisa membuka tautan.
           edge && "pointer-events-none"
         )}

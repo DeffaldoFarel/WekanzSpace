@@ -182,7 +182,7 @@ export function StepPicker({
   }))
   const groups = all.filter(({ items }) => items.length > 0)
   return (
-    <div className="flex flex-col gap-1.5 text-xs">
+    <div className="flex flex-col gap-1.5 text-sm">
       <span id={`${id}-label`} className="text-muted-foreground">
         {label}
       </span>

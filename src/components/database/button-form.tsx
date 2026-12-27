@@ -377,7 +377,7 @@ function Section({
       <button
         type="button"
         aria-expanded={open}
-        className="flex h-10 w-full items-center gap-2 px-4 text-xs outline-none hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-11"
+        className="flex h-10 w-full items-center gap-2 px-4 text-sm outline-none hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-11"
         onClick={() => setOpen(!open)}
       >
         <ChevronRightIcon
@@ -391,7 +391,7 @@ function Section({
         )}
       </button>
       {open && (
-        <div className="flex flex-col gap-3 px-4 pt-1 pb-4 text-xs">
+        <div className="flex flex-col gap-3 px-4 pt-1 pb-4 text-sm">
           {children}
         </div>
       )}
@@ -710,7 +710,7 @@ const Check = ({
   checked?: boolean
   onChange: (checked: true | undefined) => void
 }) => (
-  <label className="flex items-center gap-2 text-xs">
+  <label className="flex items-center gap-2 text-sm">
     <Checkbox
       checked={checked}
       onCheckedChange={(next) => onChange(next || undefined)}
@@ -815,7 +815,7 @@ function RowFilter({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-col gap-2 text-xs"
+      className="flex flex-col gap-2 text-sm"
     >
       <p className="text-muted-foreground">
         {filters.length === 0 ? every : some}

@@ -119,7 +119,7 @@ function RelationForm({ databaseId, onClose, onSaved }: Props) {
           ))}
         </Select>
       </Field>
-      <label className="flex items-center gap-2 text-xs">
+      <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={both} onCheckedChange={setBoth} />
         {itself || !target
           ? "Show on the other side too"

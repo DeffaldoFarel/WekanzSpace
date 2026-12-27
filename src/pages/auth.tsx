@@ -207,7 +207,7 @@ export function ForgotPasswordPage() {
           If {sentTo} is registered, a link to create a new password has been
           sent.
         </AuthHeading>
-        <p className="text-center text-xs">{back}</p>
+        <p className="text-center text-sm">{back}</p>
       </AuthShell>
     )
   }

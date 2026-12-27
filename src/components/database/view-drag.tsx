@@ -120,7 +120,7 @@ export function ViewOrderArea({
 function Lifted({ view }: { view: View }) {
   const { label, icon: Icon } = viewTypes[view.type]
   return (
-    <div className="flex w-fit max-w-48 items-center gap-1.5 border bg-popover px-2 py-1 text-xs shadow-md">
+    <div className="flex w-fit max-w-48 items-center gap-1.5 border bg-popover px-2 py-1 text-sm shadow-md">
       <Icon className="size-3.5 shrink-0" />
       <span className="truncate">{view.name || label}</span>
     </div>

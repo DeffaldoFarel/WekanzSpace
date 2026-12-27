@@ -229,7 +229,7 @@ export function FormulaEditor({
     <div className="flex flex-col gap-2">
       <div
         data-invalid={wrong !== undefined || undefined}
-        className="grid max-h-48 overflow-y-auto border border-input font-mono text-xs leading-5 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50 data-invalid:border-destructive dark:bg-input/30"
+        className="grid max-h-48 overflow-y-auto border border-input font-mono text-sm leading-5 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50 data-invalid:border-destructive dark:bg-input/30"
       >
         <Colored
           text={text}
@@ -323,7 +323,7 @@ export function FormulaEditor({
         </Button>
       </div>
       {tips && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border bg-muted/30 p-2 text-xs">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border bg-muted/30 p-2 text-sm">
           {TIPS.map(([example, help]) => (
             <Fragment key={example}>
               <dt className="font-mono">{example}</dt>
@@ -333,7 +333,7 @@ export function FormulaEditor({
         </dl>
       )}
       {listed && (
-        <div className="grid h-[clamp(11rem,34svh,17rem)] grid-cols-2 border text-xs">
+        <div className="grid h-[clamp(11rem,34svh,17rem)] grid-cols-2 border text-sm">
           <div
             ref={list}
             id={`${id}-list`}

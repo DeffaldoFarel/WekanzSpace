@@ -342,7 +342,7 @@ export function ColumnHeader({
             aria-label={`${column.name} column`}
             aria-haspopup={lock.setup ? undefined : "dialog"}
             className={cn(
-              "flex h-full min-h-8 w-full items-center gap-1.5 px-2 text-left text-xs font-normal text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
+              "flex h-full min-h-8 w-full items-center gap-1.5 px-2 text-left text-sm font-normal text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
               open && "bg-muted",
               picked &&
                 "bg-[color-mix(in_oklab,var(--color-blue-500)_30%,transparent)] text-foreground enabled:hover:bg-[color-mix(in_oklab,var(--color-blue-500)_30%,transparent)]",

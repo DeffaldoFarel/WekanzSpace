@@ -263,7 +263,7 @@ function Group({
         drop && "ring-1 ring-ring ring-inset"
       )}
     >
-      <h2 className="flex h-6 items-center gap-2 px-0.5 text-xs">
+      <h2 className="flex h-6 items-center gap-2 px-0.5 text-sm">
         {option ? (
           <OptionTag option={option} />
         ) : (

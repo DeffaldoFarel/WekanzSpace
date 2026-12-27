@@ -75,7 +75,7 @@ export function AuthShell({
             <img src="/logo.png" alt="" className="size-6" />
             WekanzSpace
           </p>
-          {corner && <p className="text-xs text-muted-foreground">{corner}</p>}
+          {corner && <p className="text-sm text-muted-foreground">{corner}</p>}
         </div>
         <div className="flex flex-1 items-center justify-center py-8">
           <div className="flex w-full max-w-xs flex-col gap-4">{children}</div>
@@ -95,7 +95,7 @@ export function AuthHeading({
   return (
     <div className="flex flex-col gap-1 text-center">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {children && <p className="text-xs text-muted-foreground">{children}</p>}
+      {children && <p className="text-sm text-muted-foreground">{children}</p>}
     </div>
   )
 }

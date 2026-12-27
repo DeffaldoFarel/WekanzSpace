@@ -285,7 +285,7 @@ function Workspace() {
               </SidebarButton>
               <Link
                 to="/trash"
-                className="flex h-7 items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10"
+                className="flex h-7 items-center gap-2 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10"
                 activeProps={{ className: "active-page" }}
               >
                 <Trash2Icon className="size-4" /> Trash
@@ -358,7 +358,7 @@ function Workspace() {
 const SidebarButton = (props: React.ComponentProps<"button">) => (
   <button
     type="button"
-    className="flex h-7 w-full items-center gap-2 px-2 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10 [&_svg]:size-4"
+    className="flex h-7 w-full items-center gap-2 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10 [&_svg]:size-4"
     {...props}
   />
 )
@@ -384,13 +384,13 @@ function AccountMenu({ onShortcuts }: { onShortcuts: () => void }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-left text-xs font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring"
       >
         <span className="truncate">{user.name || user.email}</span>
         <ChevronsUpDownIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56">
-        <p className="truncate px-2 py-2 text-xs text-muted-foreground">
+        <p className="truncate px-2 py-2 text-sm text-muted-foreground">
           {user.email}
         </p>
         {me.data?.verified === false && (

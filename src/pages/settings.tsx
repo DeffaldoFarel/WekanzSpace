@@ -104,7 +104,7 @@ function SectionNav() {
             <button
               type="button"
               aria-current={active === title || undefined}
-              className="w-full px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground aria-current:bg-muted aria-current:font-medium aria-current:text-foreground aria-current:shadow-[inset_2px_0_0] aria-current:shadow-foreground"
+              className="w-full px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground aria-current:bg-muted aria-current:font-medium aria-current:text-foreground aria-current:shadow-[inset_2px_0_0] aria-current:shadow-foreground"
               onClick={() => {
                 picked.current = true
                 setActive(title)

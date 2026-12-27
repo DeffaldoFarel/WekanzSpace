@@ -52,7 +52,7 @@ const Setting = ({
   label: string
   children: React.ReactNode
 }) => (
-  <label className="flex flex-col gap-1 text-xs">
+  <label className="flex flex-col gap-1 text-sm">
     <span className="text-muted-foreground">{label}</span>
     {children}
   </label>
@@ -80,7 +80,7 @@ const Check = ({
   checked: boolean
   onChange: (checked: boolean) => void
 }) => (
-  <label className="flex items-center gap-2 text-xs">
+  <label className="flex items-center gap-2 text-sm">
     <Checkbox checked={checked} onCheckedChange={onChange} />
     {label}
   </label>

@@ -121,7 +121,7 @@ function Matches({
       id="bn-suggestion-menu"
       role="listbox"
       aria-label="Mention a date or page"
-      className="max-h-80 w-72 overflow-y-auto bg-popover p-1 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10"
+      className="max-h-80 w-72 overflow-y-auto bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10"
     >
       {items.map((item, index) => (
         <Fragment key={item.key}>

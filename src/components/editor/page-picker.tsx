@@ -76,7 +76,7 @@ function Choices({ label, placeholder, allowed, onSelect, top }: Props) {
           </CommandItem>
         ))}
         {found.length === 0 && !(top && !query.trim()) && (
-          <p className="py-6 text-center text-xs text-muted-foreground">
+          <p className="py-6 text-center text-sm text-muted-foreground">
             No matching pages.
           </p>
         )}

@@ -161,7 +161,7 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
                 aria-current={version === selected}
                 onClick={() => setSelectedId(version.id)}
                 className={cn(
-                  "h-8 w-full px-2 text-left text-xs hover:bg-muted",
+                  "h-8 w-full px-2 text-left text-sm hover:bg-muted",
                   version === selected && "bg-muted font-medium"
                 )}
               >

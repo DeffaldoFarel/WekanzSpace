@@ -194,7 +194,7 @@ export function OptionList({
         {createPortal(
           <DragOverlay dropAnimation={null}>
             {lifted && (
-              <div className="flex h-7 w-fit items-center gap-1.5 border bg-popover px-1.5 text-xs shadow-md">
+              <div className="flex h-7 w-fit items-center gap-1.5 border bg-popover px-1.5 text-sm shadow-md">
                 <GripVerticalIcon className="size-3.5 text-muted-foreground" />
                 <OptionTag option={lifted} />
               </div>

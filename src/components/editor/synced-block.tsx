@@ -115,7 +115,7 @@ function Conflict({ id }: { id: string }) {
   return (
     <div
       role="alert"
-      className="synced-ui mb-2 flex flex-wrap items-center gap-2 border border-destructive/40 bg-destructive/5 p-2 text-xs"
+      className="synced-ui mb-2 flex flex-wrap items-center gap-2 border border-destructive/40 bg-destructive/5 p-2 text-sm"
     >
       <span className="flex-1">
         This synced block was also changed in another tab or device.
@@ -196,7 +196,7 @@ function SyncedContent({
           >
             <RefreshCwIcon className="size-3" /> Synced
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 gap-1 p-2 text-xs">
+          <PopoverContent align="start" className="w-64 gap-1 p-2 text-sm">
             <Places id={id} />
           </PopoverContent>
         </Popover>

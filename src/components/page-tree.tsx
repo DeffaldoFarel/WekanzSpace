@@ -165,7 +165,7 @@ export function PageTree({
       </ul>
       <DragOverlay dropAnimation={null}>
         {dragged && (
-          <div className="flex h-7 w-fit max-w-56 items-center gap-1.5 bg-popover px-2 text-xs shadow-md ring-1 ring-foreground/10">
+          <div className="flex h-7 w-fit max-w-56 items-center gap-1.5 bg-popover px-2 text-sm shadow-md ring-1 ring-foreground/10">
             <PageIcon page={dragged} />
             <span className="truncate">{nameOf(dragged)}</span>
           </div>
@@ -208,7 +208,7 @@ function RenameInput({
         save()
         onDone(false)
       }}
-      className="h-6 min-w-0 flex-1 border border-ring bg-background px-1 text-xs font-normal text-foreground outline-none"
+      className="h-6 min-w-0 flex-1 border border-ring bg-background px-1 text-sm font-normal text-foreground outline-none"
     />
   )
 }
@@ -271,7 +271,7 @@ function TreeItem({
         }}
         style={{ paddingLeft: indent }}
         className={cn(
-          "group relative flex h-7 items-center pr-1 text-xs text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10",
+          "group relative flex h-7 items-center pr-1 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10",
           active && "active-page",
           isDragging && "opacity-40",
           zone === "inside" && "bg-sidebar-accent ring-1 ring-ring ring-inset",

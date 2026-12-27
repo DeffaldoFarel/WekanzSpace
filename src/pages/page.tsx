@@ -282,7 +282,7 @@ function PageView({
       <header
         className={cn(
           // Di atas gagang blok, yang ikut bergulir bersama tulisannya.
-          "sticky top-0 z-30 flex h-11 items-center gap-1.5 bg-background px-4 text-xs text-muted-foreground transition-[padding] duration-200 group-data-[sidebar=closed]/main:pl-12 motion-reduce:transition-none",
+          "sticky top-0 z-30 flex h-11 items-center gap-1.5 bg-background px-4 text-sm text-muted-foreground transition-[padding] duration-200 group-data-[sidebar=closed]/main:pl-12 motion-reduce:transition-none",
           isPanel && "px-2"
         )}
       >
@@ -350,7 +350,7 @@ function PageView({
         {rowLocked && !page.locked && !trashed && (
           <span
             data-tip="This row’s table is locked. Unlock it from Options in the table."
-            className="flex items-center gap-1.5 px-2 text-xs"
+            className="flex items-center gap-1.5 px-2 text-sm"
           >
             <LockIcon className="size-3.5" /> Table locked
           </span>
@@ -409,7 +409,7 @@ function PageView({
         )}
       </header>
       {trashed && (
-        <div className="flex items-center justify-center gap-3 bg-muted p-2 text-xs">
+        <div className="flex items-center justify-center gap-3 bg-muted p-2 text-sm">
           This page is in the Trash.
           {page.trashedAt ? (
             <Button
