@@ -7,6 +7,7 @@ import {
   weekdayOf,
 } from "./calendar"
 import {
+  changeView,
   compareRows,
   groupableColumns,
   formatValue,
@@ -19,7 +20,9 @@ import {
   valueType,
   type ChartSettings,
   type Column,
+  type Change,
   type FormulaTest,
+  type GroupOrder,
   type GroupSide,
   type OptionColor,
   type Row,
@@ -148,7 +151,13 @@ export type Grouping = {
   column: Column
   interval: Interval
   side?: GroupSide
+  order?: GroupOrder
+  /** Hanya di tingkat kedua. */
+  level?: 1
 }
+
+export const groupName = ({ label, within }: RowGroup) =>
+  within ? `${within.label}, ${label}` : label
 
 /** Kosong, satu, atau dua tingkat. */
 export function groupings(view: View, columns: Column[]): Grouping[] {
@@ -160,13 +169,20 @@ export function groupings(view: View, columns: Column[]): Grouping[] {
   // Kolom yang sama hanya berguna untuk tanggal, misalnya tahun lalu bulan.
   const useful = second && (second !== first || valueType(second) === "date")
   return [
-    { column: first, interval: view.interval ?? "month", side: view.side },
+    {
+      column: first,
+      interval: view.interval ?? "month",
+      side: view.side,
+      order: view.groupOrder,
+    },
     ...(useful
       ? [
           {
             column: second,
             interval: subgroup!.interval ?? "month",
             side: subgroup!.side,
+            order: subgroup!.order,
+            level: 1 as const,
           },
         ]
       : []),
@@ -185,13 +201,21 @@ export function drawnGroupings(view: View, columns: Column[]): Grouping[] {
     : list
 }
 
+/** Urutan yang berlaku; kosong berarti seperti baris-barisnya. */
+export const orderOf = (
+  { sorts }: Pick<View, "sorts">,
+  { column, order }: Grouping
+): GroupOrder =>
+  order ?? sorts.find((s) => s.column === column.id)?.direction ?? "asc"
+
 /**
  * Tiap baris hanya masuk ke satu kelompok, jadi beberapa pilihan sekaligus
- * menjadi kelompok sendiri. Urutannya mengikuti isi kolomnya.
+ * menjadi kelompok sendiri. Kelompok yang belum ada saat urutannya disusun
+ * sendiri berada di akhir, menurut isinya.
  */
 export function rowGroups(
   rows: Row[],
-  { sorts }: Pick<View, "sorts">,
+  view: Pick<View, "sorts">,
   by: Grouping,
   within?: RowGroup
 ): RowGroup[] {
@@ -215,14 +239,65 @@ export function rowGroups(
       })
     }
   }
-  const direction =
-    sorts.find((s) => s.column === column.id)?.direction ?? "asc"
-  return [...groups.values()].sort((a, b) =>
-    compareRows(a.rows[0], b.rows[0], { column: column.id, direction }, [
-      column,
-    ])
+  const order = orderOf(view, by)
+  const direction = typeof order === "string" ? order : "asc"
+  const places = new Map(
+    typeof order === "string" ? [] : order.map((key, index) => [key, index])
+  )
+  const placeOf = ({ key }: RowGroup) => places.get(key) ?? places.size
+  return [...groups.values()].sort(
+    (a, b) =>
+      placeOf(a) - placeOf(b) ||
+      compareRows(a.rows[0], b.rows[0], { column: column.id, direction }, [
+        column,
+      ])
   )
 }
+
+/** Mengurutkan kelompok di salah satu tingkatnya. */
+export const orderGroups = (
+  view: string,
+  { level }: Grouping,
+  order: GroupOrder
+): Change =>
+  changeView(view, ({ subgroup }) =>
+    level
+      ? { subgroup: subgroup && { ...subgroup, order } }
+      : { groupOrder: order }
+  )
+
+/**
+ * Urutan setelah kelompok `key` dipindah ke sebelah `beside`. Yang sedang
+ * tersaring tetap diingat tempatnya.
+ */
+export function movedGroup(
+  rows: Row[],
+  view: Pick<View, "sorts">,
+  by: Grouping,
+  key: string,
+  beside: string,
+  after: boolean
+): string[] {
+  const { order } = by
+  const kept = Array.isArray(order) ? order : []
+  const shown = rowGroups(rows, view, by).map((group) => group.key)
+  const keys = [...new Set([...kept, ...shown])].filter((k) => k !== key)
+  keys.splice(keys.indexOf(beside) + (after ? 1 : 0), 0, key)
+  return keys
+}
+
+/** Tanpa kelompok di tingkat ini; tingkat di bawahnya naik menggantikannya. */
+export const ungroup = (view: string, { level }: Grouping): Change =>
+  changeView(view, ({ subgroup }) => ({
+    ...(!level && {
+      column: subgroup?.column ?? "",
+      interval: subgroup?.interval,
+      side: subgroup?.side,
+      groupOrder: subgroup?.order,
+    }),
+    subgroup: undefined,
+    collapsed: [],
+  }))
 
 /**
  * Isi kolom untuk baris baru di kelompok ini, juga di kelompok yang memuatnya;

@@ -400,6 +400,7 @@ export type RepeatInput = z.infer<typeof repeat>
 
 const per = z.enum(["day", "week", "month", "year"])
 const position = z.enum(["inline", "top", "left"])
+const groupOrder = z.union([z.enum(["asc", "desc"]), z.array(z.string())])
 export const viewSettings = {
   name: z.string().min(1).max(100).optional(),
   type: z.enum(VIEW_TYPES).optional(),
@@ -442,6 +443,12 @@ export const viewSettings = {
   then_position: position
     .optional()
     .describe("The same for then_by. One left and one top make a grid"),
+  group_order: groupOrder
+    .optional()
+    .describe(
+      "table: order of the groups of by. asc or desc, or the group names in the order you want, with “” for the rows without a value; groups left out come last"
+    ),
+  then_group_order: groupOrder.optional().describe("The same for then_by"),
   chart: z.enum(["bar", "line", "pie", "number"]).optional(),
   value: z
     .string()

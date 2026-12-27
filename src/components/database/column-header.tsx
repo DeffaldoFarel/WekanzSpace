@@ -279,6 +279,7 @@ export function ColumnHeader({
       changeView(view.id, () => ({
         column: grouped ? "" : column.id,
         subgroup: undefined,
+        groupOrder: undefined,
         collapsed: [],
       }))
     )

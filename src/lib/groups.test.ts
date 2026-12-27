@@ -6,10 +6,13 @@ import {
   groupBlocks,
   groupValues,
   loadItems,
+  movedGroup,
   nestRows,
+  orderGroups,
   painter,
   rowGroups,
   tableItems,
+  ungroup,
   limitItems,
   withParents,
   type Grouping,
@@ -420,4 +423,62 @@ test("induk dari baris yang cocok tetap tampil, terbuka, dan tidak dihitung", ()
   expect(items.map((i) => ("row" in i ? i.depth : -1))).toEqual([0, 1, 2])
   expect(withParents(family, family, "up").context.size).toBe(0)
   expect(withParents([family[2]], family, undefined).rows).toHaveLength(1)
+})
+
+test("urutan kelompok bisa ditentukan sendiri", () => {
+  const status = by(columns[1])
+  const labels = (order: Grouping["order"], v = view()) =>
+    rowGroups(rows, v, { ...status, order }).map((g) => g.label)
+  // Pilihan kelompoknya mengalahkan urutan barisnya.
+  const sorted = view({ sorts: [{ column: "s", direction: "desc" }] })
+  expect(labels("asc", sorted)).toEqual(labels("asc"))
+  expect(labels("desc")).toEqual(labels(undefined, sorted))
+  expect(labels(["", "x"])).toEqual([
+    "No Status",
+    "Selesai",
+    "Baru",
+    "Baru, Selesai",
+  ])
+
+  const move = (
+    order: Grouping["order"],
+    key: string,
+    to: string,
+    after = false
+  ) => movedGroup(rows, view(), { ...status, order }, key, to, after)
+  expect(move(undefined, "x", "b")).toEqual(["x", "b", "b,x", ""])
+  expect(move(undefined, "b", "x", true)).toEqual(["b,x", "x", "b", ""])
+  // Yang sedang tidak terlihat tetap diingat tempatnya.
+  expect(move(["", "lain", "x"], "x", "")).toEqual([
+    "x",
+    "",
+    "lain",
+    "b",
+    "b,x",
+  ])
+})
+
+test("urutan disimpan di tingkatnya, dan naik saat tingkat atasnya dilepas", () => {
+  const v = view({ column: "s", subgroup: { column: "t", side: "top" } })
+  const config = { columns, views: [v] }
+  const [first, second] = drawnGroupings(v, columns)
+  const inner = orderGroups("v", second, ["b"])(config)
+  expect(inner.views[0]).toEqual({
+    ...v,
+    subgroup: { column: "t", side: "top", order: ["b"] },
+  })
+  expect(orderGroups("v", first, "desc")(config).views[0]).toEqual({
+    ...v,
+    groupOrder: "desc",
+  })
+  expect(ungroup("v", first)(inner).views[0]).toMatchObject({
+    column: "t",
+    side: "top",
+    groupOrder: ["b"],
+    subgroup: undefined,
+  })
+  expect(ungroup("v", second)(inner).views[0]).toMatchObject({
+    column: "s",
+    subgroup: undefined,
+  })
 })

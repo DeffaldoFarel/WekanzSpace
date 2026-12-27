@@ -16,10 +16,12 @@ import {
   newView,
   retypeView,
   showsColumns,
+  isChoice,
   valueType,
   viewColumns,
   type ChartSettings,
   type Column,
+  type GroupOrder,
   type GroupSide,
   type DatabaseConfig,
   type Filter,
@@ -306,8 +308,12 @@ class Settings {
     const { view, given, columns } = this
     const { by, per, then_by: thenBy, then_per: thenPer } = given
     const { position, then_position: thenPosition } = given
+    const { group_order: order, then_group_order: thenOrder } = given
     if (view.type !== "table" && (position ?? thenPosition)) {
       throw new ToolError("Only a table has a “position” for its groups.")
+    }
+    if (view.type !== "table" && (order ?? thenOrder)) {
+      throw new ToolError("Only a table has a “group_order”.")
     }
     const sideOf = (given: typeof position, before?: GroupSide) =>
       given === undefined ? before : given === "inline" ? undefined : given
@@ -334,7 +340,10 @@ class Settings {
       } else if (view.type === "table") {
         Object.assign(patch, { column: undefined, subgroup: undefined })
       } else throw new ToolError(`A ${view.type} needs a column in “by”.`)
-      if (view.type === "table") patch.collapsed = undefined
+      if (view.type === "table") {
+        patch.collapsed = undefined
+        if (patch.column !== view.column) patch.groupOrder = undefined
+      }
     } else if (fitting.length === 0 && view.type !== "table") {
       const what = view.type === "board" ? "select" : "date"
       if (!["list", "gallery", "form"].includes(view.type)) {
@@ -349,13 +358,17 @@ class Settings {
     }
     if (view.type === "table") {
       if (per) patch.interval = per
+      if (order !== undefined) {
+        if (!main) throw new ToolError("“group_order” needs a group in “by”.")
+        patch.groupOrder = this.groupOrder(order, main)
+      }
       if (position) {
         if (!main) {
           throw new ToolError("“position” needs a group in “by”.")
         }
         Object.assign(patch, { side: sideOf(position), collapsed: undefined })
       }
-      if (thenBy !== undefined || thenPer || thenPosition) {
+      if (thenBy !== undefined || thenPer || thenPosition || thenOrder) {
         const column = thenBy?.trim()
           ? this.among(thenBy, fitting, "grouped by").id
           : thenBy === undefined
@@ -373,12 +386,21 @@ class Settings {
         if (thenPosition && !column) {
           throw new ToolError("“then_position” needs a group in “then_by”.")
         }
+        if (thenOrder && !column) {
+          throw new ToolError("“then_group_order” needs a group in “then_by”.")
+        }
+        const placed = thenOrder
+          ? this.groupOrder(thenOrder, column!)
+          : column === view.subgroup?.column
+            ? view.subgroup?.order
+            : undefined
         const side = sideOf(thenPosition, view.subgroup?.side)
         if (thenPosition) patch.collapsed = undefined
         patch.subgroup = column
           ? {
               column,
               ...(side && { side }),
+              ...(placed && { order: placed }),
               ...(isDate(column) && {
                 interval: thenPer ?? view.subgroup?.interval ?? "month",
               }),
@@ -406,6 +428,31 @@ class Settings {
       }
     }
     return patch
+  }
+
+  /** Nama kelompok menjadi kunci yang dipakai tabelnya; lihat bucketsOf. */
+  private groupOrder(order: "asc" | "desc" | string[], id: string): GroupOrder {
+    if (typeof order === "string") return order
+    const column = this.columns.find((c) => c.id === id)!
+    const type = valueType(column)
+    if (type === "date" || column.type === "relation") {
+      throw new ToolError(
+        `The groups of [${column.name}] can only be ordered asc or desc.`
+      )
+    }
+    return order.map((name) => {
+      const wanted = name.trim()
+      if (!wanted) return ""
+      if (!isChoice(type)) return `=${wanted}`
+      const option = column.options?.find(
+        (o) => o.name.toLowerCase() === wanted.toLowerCase()
+      )
+      if (option) return option.id
+      const names = column.options?.map((o) => `“${o.name}”`).join(", ")
+      throw new ToolError(
+        `[${column.name}] has no option “${wanted}”. Options: ${names || "none"}`
+      )
+    })
   }
 
   // ── Yang dihitung ──────────────────────────────────────────────────────────

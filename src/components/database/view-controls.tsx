@@ -6,7 +6,15 @@ import { Input } from "@/components/ui/input"
 import { Option, Select } from "@/components/select"
 import { addDependencies, addNesting, updateDatabase } from "@/lib/databases"
 import { dependencyColumn } from "@/lib/dependencies"
-import { INTERVALS, groupColumns, groupings, nestColumns } from "@/lib/groups"
+import {
+  INTERVALS,
+  groupColumns,
+  groupings,
+  nestColumns,
+  orderGroups,
+  orderOf,
+  type Grouping,
+} from "@/lib/groups"
 import {
   OPTION_COLORS,
   addFilter,
@@ -719,6 +727,30 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
       databaseId,
       changeView(view.id, () => patch)
     )
+  const orderChoice = (label: string, by: Grouping) => {
+    const order = orderOf(view, by)
+    return (
+      <LayoutChoice
+        label={label}
+        value={typeof order === "string" ? order : "custom"}
+        options={[
+          ["asc", "Ascending"],
+          ["desc", "Descending"],
+          ["custom", "Custom (drag)"],
+        ]}
+        onChange={(value) =>
+          updateDatabase(
+            databaseId,
+            orderGroups(
+              view.id,
+              by,
+              value === "custom" ? [] : (value as "asc" | "desc")
+            )
+          )
+        }
+      />
+    )
+  }
   return (
     <>
       <LayoutChoice
@@ -732,7 +764,12 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
           ]),
         ]}
         onChange={(column) =>
-          update({ column, subgroup: undefined, collapsed: [] })
+          update({
+            column,
+            subgroup: undefined,
+            groupOrder: undefined,
+            collapsed: [],
+          })
         }
       />
       {group && (
@@ -751,10 +788,15 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
           value={group.interval}
           options={Object.entries(INTERVALS)}
           onChange={(value) =>
-            update({ interval: value as View["interval"], collapsed: [] })
+            update({
+              interval: value as View["interval"],
+              groupOrder: undefined,
+              collapsed: [],
+            })
           }
         />
       )}
+      {group && orderChoice("Group order", group)}
       {group && (
         <LayoutChoice
           label="Then by"
@@ -801,12 +843,14 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
               subgroup: {
                 ...view.subgroup!,
                 interval: value as View["interval"],
+                order: undefined,
               },
               collapsed: [],
             })
           }
         />
       )}
+      {subgroup && orderChoice("Subgroup order", subgroup)}
       <LayoutChoice
         label="Sub-items"
         value={nested?.id ?? ""}

@@ -21,6 +21,7 @@ import { resolveDrop, type Page } from "@/lib/page-tree"
 import type { Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { RowTitle, rowName } from "./cards"
+import type { GroupDrag } from "./group-order"
 import { useRowMenu } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
@@ -101,6 +102,7 @@ export function RowOrderArea({
   sorted,
   tiles = false,
   beside = false,
+  groups,
   onPlace,
   onInsert,
   children,
@@ -112,6 +114,8 @@ export function RowOrderArea({
   tiles?: boolean
   /** Terbagi ke beberapa daftar yang berjajar ke samping. */
   beside?: boolean
+  /** Judul kelompoknya juga bisa digeser. */
+  groups?: GroupDrag
   /**
    * Dipanggil sebelum baris `id` dijatuhkan. Mengembalikan tempat jatuhnya,
    * `null` untuk membatalkan, dan `moved` bila barisnya berpindah induk atau
@@ -153,14 +157,18 @@ export function RowOrderArea({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={
-        tiles ? detectTile : beside ? detectBeside : detectRow
+      collisionDetection={(args) =>
+        groups?.owns(args.active.id)
+          ? groups.detect(args)
+          : (tiles ? detectTile : beside ? detectBeside : detectRow)(args)
       }
       autoScroll={gentleScroll}
-      onDragStart={({ active }) =>
-        setDragged(rows[indexOf(String(active.id))] ?? null)
-      }
+      onDragStart={({ active }) => {
+        if (groups?.owns(active.id)) groups.onStart(active.id)
+        else setDragged(rows[indexOf(String(active.id))] ?? null)
+      }}
       onDragMove={(event) => {
+        if (groups?.owns(event.active.id)) return groups.onMove(event)
         const next = dropFrom(event)
         setDrop((current) =>
           current?.id === next?.id && current?.after === next?.after
@@ -168,8 +176,12 @@ export function RowOrderArea({
             : next
         )
       }}
-      onDragCancel={reset}
+      onDragCancel={() => {
+        groups?.onCancel()
+        reset()
+      }}
       onDragEnd={(event) => {
+        if (groups?.owns(event.active.id)) return groups.onEnd(event)
         const target = dropFrom(event)
         if (dragged && target) place(dragged.page.id, target)
         reset()
@@ -193,6 +205,7 @@ export function RowOrderArea({
         {children}
       </RowOrderContext>
       <DragOverlay dropAnimation={null}>
+        {groups?.overlay}
         {dragged && (
           <div className="w-fit max-w-64 truncate border bg-popover px-2 py-1 text-sm shadow-md">
             <RowTitle row={dragged} />

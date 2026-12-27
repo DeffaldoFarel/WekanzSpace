@@ -19,6 +19,12 @@ import { setCell, updateDatabase } from "@/lib/databases"
 import {
   acrossGroups,
   drawnGroupings,
+  groupName,
+  movedGroup,
+  orderGroups,
+  orderOf,
+  rowGroups,
+  ungroup,
   groupBlocks,
   groupKey,
   groupValues,
@@ -68,13 +74,8 @@ import { ColumnHead, ColumnOrderArea } from "./column-drag"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { AddRowButton } from "./cards"
 import { ColumnIcon } from "./column-icon"
-import {
-  AddToGroup,
-  GroupBar,
-  GroupToggle,
-  GroupTotals,
-  groupName,
-} from "./group-heads"
+import { GroupBar, GroupButtons, GroupToggle, GroupTotals } from "./group-heads"
+import { GroupMenu, GroupOrderProvider, useGroupOrder } from "./group-order"
 import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
@@ -506,6 +507,35 @@ export function TableView({
     }
     return { drop, moved }
   }
+  // ── Urutan kelompok ────────────────────────────────────────────────────────
+
+  const placeGroup = (group: RowGroup, beside: RowGroup, after: boolean) =>
+    updateDatabase(
+      databaseId,
+      orderGroups(
+        view.id,
+        group.by,
+        movedGroup(nesting.roots, view, group.by, group.key, beside.key, after)
+      )
+    )
+  const groupOrder = useGroupOrder(!lock.setup, placeGroup)
+  /** Semua kelompok yang setingkat dengan `group`. */
+  const foldGroups = ({ within }: RowGroup, closed: boolean) => {
+    const outer = rowGroups(nesting.roots, view, layout[0])
+    const level = within
+      ? outer.flatMap((g) => rowGroups(g.rows, view, layout[1], g))
+      : outer
+    const keys = level.map(groupKey)
+    updateDatabase(
+      databaseId,
+      changeView(view.id, ({ collapsed = [] }) => ({
+        collapsed: [
+          ...collapsed.filter((key) => !keys.includes(key)),
+          ...(closed ? keys : []),
+        ],
+      }))
+    )
+  }
   const growable = !lock.setup && showsPart(view, "newColumn")
   const addable = selectable && showsPart(view, "newRow")
 
@@ -676,6 +706,7 @@ export function TableView({
         )}
         {(items || add) && (
           <tbody
+            data-group-box
             {...cells.handlers}
             onContextMenu={openMenu}
             onKeyDown={(event) => {
@@ -858,6 +889,7 @@ export function TableView({
           {blocks.map(({ group, open, items }, index) => (
             <section
               key={group.key}
+              data-group-box
               aria-label={groupName(group)}
               style={open ? undefined : { width: sideWidth + space }}
             >
@@ -895,6 +927,7 @@ export function TableView({
           {blocks.map(({ group, open, items }) => (
             <section
               key={group.key}
+              data-group-box
               aria-label={groupName(group)}
               className="relative flex"
             >
@@ -902,15 +935,13 @@ export function TableView({
                 className="group/group shrink-0"
                 style={atSide(depth === sides.indexOf("left") ? 0 : 1)}
               >
-                <div className="flex h-9 items-center gap-1">
+                <div className="relative flex h-9 items-center gap-1">
                   <GroupToggle
                     group={group}
                     open={open}
                     onFold={() => fold(groupKey(group), open)}
                   />
-                  {adderOf(group) && (
-                    <AddToGroup group={group} onAdd={adderOf(group)!} />
-                  )}
+                  <GroupButtons group={group} onAdd={adderOf(group)} floating />
                 </div>
                 {sides[depth + 1] && (
                   <GroupTotals
@@ -929,7 +960,12 @@ export function TableView({
       )
     }
     return blocks.map(({ group, open, items }) => (
-      <section key={group.key} aria-label={groupName(group)} className="pb-3">
+      <section
+        key={group.key}
+        data-group-box
+        aria-label={groupName(group)}
+        className="pb-3"
+      >
         <div
           className={cn(
             "group/group flex h-9 items-center gap-1 border-b pr-1",
@@ -943,9 +979,7 @@ export function TableView({
             onFold={() => fold(groupKey(group), open)}
           />
           <GroupTotals view={view} columns={columns} rows={group.rows} />
-          {adderOf(group) && (
-            <AddToGroup group={group} onAdd={adderOf(group)!} />
-          )}
+          <GroupButtons group={group} onAdd={adderOf(group)} />
         </div>
         {open && drawGroups(items, depth + 1, group, last)}
       </section>
@@ -985,6 +1019,7 @@ export function TableView({
         return (
           <div
             key={top.key}
+            data-group-box
             className="shrink-0"
             style={{ marginRight: last ? 0 : GRIP }}
           >
@@ -1039,9 +1074,11 @@ export function TableView({
     )
   }
 
+  const { opened } = groupOrder
   return (
     <SubItemsContext value={subItems}>
       <RowOrderArea
+        groups={groupOrder.drag}
         pages={pages}
         rows={visible}
         beside={isBeside}
@@ -1072,8 +1109,32 @@ export function TableView({
                 : undefined
             }
           >
-            {content}
+            <GroupOrderProvider value={groupOrder.context}>
+              {content}
+            </GroupOrderProvider>
           </div>
+          {opened && (
+            <GroupMenu
+              opened={opened}
+              order={orderOf(view, opened.group.by)}
+              onClose={groupOrder.close}
+              onPlace={placeGroup}
+              onOrder={(order) =>
+                updateDatabase(
+                  databaseId,
+                  orderGroups(view.id, opened.group.by, order)
+                )
+              }
+              onFold={
+                isGrid && opened.group.by.side === "top"
+                  ? undefined
+                  : (closed) => foldGroups(opened.group, closed)
+              }
+              onUngroup={() =>
+                updateDatabase(databaseId, ungroup(view.id, opened.group.by))
+              }
+            />
+          )}
           {menu && (
             <RowMenu
               row={menu.row}
@@ -1197,7 +1258,7 @@ function GroupRow({
                 )}
               >
                 <GroupToggle group={group} open={open} onFold={onFold} />
-                {onAdd && <AddToGroup group={group} onAdd={onAdd} />}
+                <GroupButtons group={group} onAdd={onAdd} />
                 {columns.slice(0, span).map(({ id }, at) => (
                   <Fragment key={id}>{totalAt(at)}</Fragment>
                 ))}

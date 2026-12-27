@@ -1,14 +1,12 @@
-import { ChevronRightIcon, PlusIcon } from "lucide-react"
+import { ChevronRightIcon, EllipsisIcon, PlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import type { RowGroup } from "@/lib/groups"
+import { groupName, type RowGroup } from "@/lib/groups"
 import type { Column, Row, View } from "@/lib/table"
 import { cn, plural } from "@/lib/utils"
 import { optionColors } from "./cell-class"
+import { useGroupHead, useGroupMenu } from "./group-order"
 import { OptionTag } from "./option-tag"
 import { columnTotal } from "./table-footer"
-
-export const groupName = ({ label, within }: RowGroup) =>
-  within ? `${within.label}, ${label}` : label
 
 /** Isi judul kelompok: pilihannya atau tulisannya, lalu jumlah barisnya. */
 function GroupText({ group, plain }: { group: RowGroup; plain?: boolean }) {
@@ -47,15 +45,18 @@ export function GroupToggle({
   onFold: () => void
   className?: string
 }) {
+  const { head, isDragging } = useGroupHead(group)
   return (
     <button
       type="button"
+      {...head}
       aria-expanded={open}
       aria-label={`${groupName(group)}, ${plural(group.rows.length, "row")}`}
       onClick={onFold}
       className={cn(
         "flex h-full min-w-0 flex-1 items-center gap-1.5 px-1 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         !plain && "hover:bg-muted",
+        isDragging && "opacity-40",
         className
       )}
     >
@@ -71,29 +72,60 @@ export function GroupToggle({
   )
 }
 
-export const AddToGroup = ({
+/** Baris baru di kelompok ini, dan menu kelompoknya. */
+export function GroupButtons({
   group,
   onAdd,
+  floating = false,
   className,
 }: {
   group: RowGroup
-  onAdd: () => void
+  /** Kosong bila isi kolom kelompoknya tidak bisa ditentukan. */
+  onAdd?: () => void
+  /** Di atas ujung judulnya, supaya namanya tidak kehilangan tempat. */
+  floating?: boolean
   className?: string
-}) => (
-  <Button
-    variant="ghost"
-    size="icon-xs"
-    aria-label={`Add row to ${groupName(group)}`}
-    title="Add row"
-    className={cn(
-      "opacity-0 group-hover/group:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
-      className
-    )}
-    onClick={onAdd}
-  >
-    <PlusIcon />
-  </Button>
-)
+}) {
+  const { openMenu } = useGroupMenu(group)
+  const hidden =
+    "opacity-0 group-hover/group:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-1",
+        floating &&
+          "absolute right-0 bg-background opacity-0 group-hover/group:opacity-100 focus-within:opacity-100 pointer-coarse:static pointer-coarse:opacity-100"
+      )}
+    >
+      {onAdd && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Add row to ${groupName(group)}`}
+          title="Add row"
+          className={cn(hidden, className)}
+          onClick={onAdd}
+        >
+          <PlusIcon />
+        </Button>
+      )}
+      {openMenu && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Group menu, ${groupName(group)}`}
+          title="Move or sort groups"
+          aria-haspopup="menu"
+          // Di layar sentuh judulnya ditahan lalu digeser.
+          className={cn(hidden, floating && "pointer-coarse:hidden", className)}
+          onClick={({ currentTarget }) => openMenu(currentTarget)}
+        >
+          <EllipsisIcon />
+        </Button>
+      )}
+    </div>
+  )
+}
 
 /** Semua hitungan tampilannya, di tempat yang tidak punya kolom. */
 export function GroupTotals({
@@ -131,6 +163,22 @@ export function GroupTotals({
   )
 }
 
+/** Judul yang tidak bisa dilipat, tetapi tetap bisa digeser. */
+function FixedTitle({ group, plain }: { group: RowGroup; plain: boolean }) {
+  const { head, isDragging } = useGroupHead(group)
+  return (
+    <div
+      {...head}
+      className={cn(
+        "flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-sm font-medium",
+        isDragging && "opacity-40"
+      )}
+    >
+      <GroupText group={group} plain={plain} />
+    </div>
+  )
+}
+
 /** Judul di atas tabel sebuah kelompok, berwarna seperti pilihannya. */
 export function GroupBar({
   group,
@@ -162,17 +210,13 @@ export function GroupBar({
           className="pl-2"
         />
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-sm font-medium">
-          <GroupText group={group} plain={plain} />
-        </div>
+        <FixedTitle group={group} plain={plain} />
       )}
-      {onAdd && (
-        <AddToGroup
-          group={group}
-          onAdd={onAdd}
-          className={cn(plain && "hover:bg-foreground/10")}
-        />
-      )}
+      <GroupButtons
+        group={group}
+        onAdd={onAdd}
+        className={cn(plain && "hover:bg-foreground/10")}
+      />
     </div>
   )
 }

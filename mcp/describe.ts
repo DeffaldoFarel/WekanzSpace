@@ -364,14 +364,17 @@ export class Describer {
     if (view.type === "chart") parts.push(chartOf(view, columns).title)
     else if (view.type === "pivot") parts.push(pivotOf(view, columns).title)
     else if (view.type === "table") {
-      const by = groupings(view, columns).map(({ column, interval, side }) =>
-        [
-          this.name(column.id),
-          valueType(column) === "date" && `per ${INTERVALS[interval]}`,
-          side && `(${side})`,
-        ]
-          .filter(Boolean)
-          .join(" ")
+      const by = groupings(view, columns).map(
+        ({ column, interval, side, order }) =>
+          [
+            this.name(column.id),
+            valueType(column) === "date" && `per ${INTERVALS[interval]}`,
+            side && `(${side})`,
+            order &&
+              `(groups ${typeof order === "string" ? order : "in their own order"})`,
+          ]
+            .filter(Boolean)
+            .join(" ")
       )
       if (by.length > 0) parts.push(`grouped by ${by.join(", then ")}`)
     } else {

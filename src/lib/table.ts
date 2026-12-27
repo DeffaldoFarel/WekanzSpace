@@ -391,6 +391,8 @@ export type CardSettings = {
  * judulnya di kiri baris-barisnya. Kosong berarti judulnya sebaris di tabel.
  */
 export type GroupSide = "top" | "left"
+/** Urutan kelompok tabel: menurut isinya, atau kunci yang disusun sendiri. */
+export type GroupOrder = "asc" | "desc" | string[]
 export type View = {
   id: string
   name: string
@@ -408,6 +410,8 @@ export type View = {
   interval?: ChartSettings["interval"]
   /** Letak kelompoknya di tabel. */
   side?: GroupSide
+  /** Kosong berarti mengikuti urutan tabelnya. */
+  groupOrder?: GroupOrder
   /**
    * Linimasa: relasi ke baris yang harus selesai lebih dulu. Dengan `shift`,
    * baris yang menunggu ikut mundur bila bertabrakan.
@@ -418,6 +422,7 @@ export type View = {
     column: string
     interval?: ChartSettings["interval"]
     side?: GroupSide
+    order?: GroupOrder
   }
   /** Kelompok dan baris tabel yang sedang dilipat; lihat groups.ts. */
   collapsed?: string[]
@@ -1426,7 +1431,7 @@ export function missingColumn(view: View, columns: Column[]) {
 // ── Mengubah susunan kolom ───────────────────────────────────────────────────
 // Semuanya aman diterapkan ulang ke versi yang lebih baru dari tab lain.
 
-type Change = (config: DatabaseConfig) => DatabaseConfig
+export type Change = (config: DatabaseConfig) => DatabaseConfig
 
 export const addColumn =
   (column: Column): Change =>
