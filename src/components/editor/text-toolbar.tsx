@@ -6,6 +6,7 @@ import {
   getFormattingToolbarItems,
   useBlockNoteEditor,
   useComponentsContext,
+  useSelectedBlocks,
   useUIMode,
 } from "@blocknote/react"
 import {
@@ -15,6 +16,7 @@ import {
   Redo2Icon,
   Undo2Icon,
 } from "lucide-react"
+import { BOOKMARK, EMBED } from "@/lib/blocks"
 import { turnIntoItems } from "./block-actions"
 import { addBlock } from "./insert-line"
 import type { Editor } from "./schema"
@@ -31,6 +33,7 @@ function Bar() {
   const editor = useBlockNoteEditor() as unknown as Editor
   const typing = useUIMode() === "mobile"
   const types = useMemo(() => turnIntoItems(editor), [editor])
+  const [selected] = useSelectedBlocks(editor)
   useEffect(() => {
     if (!typing) return
     // Papan ketik dan bilahnya baru saja mempersempit layar.
@@ -40,6 +43,8 @@ function Bar() {
     })
     return () => cancelAnimationFrame(frame)
   }, [editor, typing])
+  // Bawaannya mengira tautannya gambar yang bisa diganti dan diunduh.
+  if ([EMBED, BOOKMARK].includes(selected?.type)) return null
   if (!typing) return <FormattingToolbar blockTypeSelectItems={types} />
 
   // Yang paling sering dipakai didahulukan, sisanya terlihat setelah digeser.

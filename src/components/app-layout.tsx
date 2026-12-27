@@ -147,13 +147,14 @@ function Workspace() {
       if (event.key.toLowerCase() !== "k") return
       // Di editor, Ctrl+K pada teks yang dipilih berarti "buat tautan". Isian
       // tautannya langsung mendapat fokus, jadi teksnya tidak lagi terpilih.
-      const inEditor =
+      const editor =
         event.target instanceof HTMLElement && event.target.isContentEditable
-      if (
-        inEditor &&
-        (event.defaultPrevented || !window.getSelection()?.isCollapsed)
-      )
-        return
+          ? event.target
+          : undefined
+      // Blok yang terpilih, seperti gambar, tidak bisa menjadi tautan.
+      const hasBlock = editor?.querySelector(".ProseMirror-selectednode")
+      const hasText = !window.getSelection()?.isCollapsed
+      if (editor && !hasBlock && (event.defaultPrevented || hasText)) return
       event.preventDefault()
       setSearching(true)
     }

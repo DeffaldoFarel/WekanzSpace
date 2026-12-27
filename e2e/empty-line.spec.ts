@@ -17,6 +17,10 @@ const COLUMNS =
 const TABLE = "table"
 const CODE = "```js\nkode\n```"
 
+const WITHOUT_TEXT = [TABLE, "---"]
+const selected = (page: Page) =>
+  editor(page).locator(".ProseMirror-selectednode")
+
 /** Jenis semua blok berisi di halaman ini, menurut urutannya. */
 const kinds = (page: Page) =>
   editor(page).evaluate((root) =>
@@ -68,12 +72,18 @@ async function checkBetween(page: Page, pairs: [string, string][]) {
       const name = `${key} di Celah ${i}`
       const rest = full.filter((_, n) => n !== at)
       await expect.poll(() => kinds(page), name).toEqual(rest)
-      // Kursornya tetap di tulisan, dan sekali urung mengembalikannya.
-      await page.keyboard.type("ZZ")
-      await expect(editor(page).getByText("ZZ"), name).toHaveCount(1)
-      await page.keyboard.press("Backspace")
-      await page.keyboard.press("Backspace")
-      await expect.poll(() => kinds(page), name).toEqual(rest)
+      if (WITHOUT_TEXT.includes(pairs[i][0]) && pairs[i][0] === pairs[i][1]) {
+        // Kursornya tidak melompat ke tulisan yang jauh.
+        await expect(selected(page), name).toHaveCount(1)
+      } else {
+        // Kursornya tetap di tulisan.
+        await page.keyboard.type("ZZ")
+        await expect(editor(page).getByText("ZZ"), name).toHaveCount(1)
+        await page.keyboard.press("Backspace")
+        await page.keyboard.press("Backspace")
+        await expect.poll(() => kinds(page), name).toEqual(rest)
+      }
+      // Sekali urung mengembalikannya.
       await expect(async () => {
         await page.keyboard.press("Control+z")
         await expect(line).toBeVisible({ timeout: 100 })

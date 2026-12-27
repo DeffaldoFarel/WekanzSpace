@@ -73,7 +73,11 @@ export function DividerMenu({ editor }: { editor: Editor }) {
         .closest(`[data-content-type="${DIVIDER}"]`)
         ?.closest("[data-id]")
         ?.getAttribute("data-id")
-      if (id && editor.isEditable) show(id)
+      if (!id || !editor.isEditable) return
+      // Kliknya bisa menaruh kursor di baris sebelahnya.
+      editor.setTextCursorPosition(id)
+      editor.focus()
+      show(id)
     }
     const element = editor.domElement
     element?.addEventListener("click", listen)
