@@ -1,18 +1,22 @@
 import { ConflictError } from "../src/lib/auto-saver"
 import {
   CONTROL,
+  DASHBOARD,
   DATABASE,
   FORMULA,
   PAGE_LINK,
+  SYNCED,
   mapNodes,
+  syncedRefs,
   visitNodes,
 } from "../src/lib/blocks"
 import { controlColumn } from "../src/lib/controls"
+import { parseCards, type Card } from "../src/lib/dashboard"
 import { loadContent, saveContent, type Blocks } from "../src/lib/documents"
 import { fetchFavorites, setFavorite } from "../src/lib/favorites"
 import { FormulaError, toStored } from "../src/lib/formula"
 import { recordVersion, type SavedContent } from "../src/lib/history"
-import { applyMarkdown } from "../src/lib/markdown-merge"
+import { applyMarkdown, withIds } from "../src/lib/markdown-merge"
 import { controlsIn } from "../src/lib/page-formulas"
 import { layoutOf, lockOf, type PageLayout } from "../src/lib/page-layout"
 import {
@@ -25,18 +29,21 @@ import {
 import {
   cachedPages,
   createPage,
+  deletePage,
   fetchPages,
   restorePage,
   trashPage,
   updatePage,
 } from "../src/lib/pages"
+import { createSynced } from "../src/lib/synced"
+import { newId } from "../src/lib/table"
 import { createFromBuiltIn, createFromPage } from "../src/lib/templates"
 import { mergeReminders } from "../src/lib/text-dates"
 import { plural } from "../src/lib/utils"
 import type { Change } from "./changes"
 import { storeControls } from "./controls"
 import { readCover, readPageIcon } from "./look"
-import { kindOf, pageMarkdown, titleOf } from "./read"
+import { findView, kindOf, pageMarkdown, titleOf } from "./read"
 import { findTemplate } from "./templates"
 import { ToolError, Workspace } from "./workspace"
 
@@ -45,13 +52,40 @@ import { ToolError, Workspace } from "./workspace"
 const MAX_TITLE = 500
 
 export const WIDTHS = ["default", "wide", "full"] as const
-type Width = (typeof WIDTHS)[number]
+export const FONTS = ["default", "serif", "mono"] as const
+type StyleInput = {
+  width?: (typeof WIDTHS)[number]
+  font?: (typeof FONTS)[number]
+  small_text?: boolean
+  outline?: boolean
+}
+type Style = Pick<PageLayout, "width" | "font" | "small" | "hideOutline">
 
-/** Tampilan yang sama dengan lebar lain; undefined berarti bawaan. */
-const withWidth = (page: Partial<Page>, width: PageLayout["width"]) => ({
-  layout: { ...layoutOf(page), width },
+/** Hanya yang disebut; undefined berarti kembali ke bawaan. */
+const readStyle = ({
+  width,
+  font,
+  small_text,
+  outline,
+}: StyleInput): Style => ({
+  ...(width && { width: width === "default" ? undefined : width }),
+  ...(font && { font: font === "default" ? undefined : font }),
+  ...(small_text !== undefined && { small: small_text || undefined }),
+  ...(outline !== undefined && { hideOutline: outline ? undefined : true }),
 })
-const readWidth = (width: Width) => (width === "default" ? undefined : width)
+const withStyle = (page: Partial<Page>, style: Style) => ({
+  layout: { ...layoutOf(page), ...style },
+})
+const isStyled = (style: Style) => Object.keys(style).length > 0
+const describeStyle = ({ width, font, small_text, outline }: StyleInput) =>
+  [
+    width && `${width} width`,
+    font && `${font} font`,
+    small_text !== undefined &&
+      (small_text ? "small text" : "normal text size"),
+    outline !== undefined &&
+      (outline ? "outline on the side" : "no outline on the side"),
+  ].filter((part): part is string => Boolean(part))
 
 const newest = (id: string) => cachedPages().find((page) => page.id === id)
 
@@ -92,21 +126,58 @@ export async function saveBlocks(
   next: Blocks
 ): Promise<string> {
   await recordVersion(page.id, current)
+  const made: string[] = []
   let version: string
   try {
+    next = await createNewSynced(space, next, made)
     version = await saveContent(page.id, next, current.version)
   } catch (error) {
+    // Belum dipakai halaman mana pun.
+    for (const id of made) await deletePage(id)
     if (!(error instanceof ConflictError)) throw error
     throw new ToolError(
       `“${titleOf(page)}” was changed by someone else just now, so nothing was replaced. Read it again first.`
     )
   }
+  space.madeSynced.push(...made)
   // Pengingat di tulisannya disalin ke halamannya, seperti di aplikasi.
   const reminders = mergeReminders(newest(page.id)?.reminders, next)
   if (reminders) await updatePage(page.id, { reminders })
   else if (space.isTable(page.parent)) await updatePage(page.id, {})
   return version
 }
+
+/** Buat tempat untuk isi synced block baru. ID-nya dicatat di `made`. */
+async function createNewSynced(
+  space: Workspace,
+  blocks: Blocks,
+  made: string[]
+): Promise<Blocks> {
+  const places = new Map<string, string>()
+  for (const temporary of syncedRefs(blocks)) {
+    const content = space.newSynced.get(temporary)
+    if (!content) continue
+    const filled = await createNewSynced(space, content, made)
+    const id = await createSynced(filled)
+    if (!id) throw new ToolError("The synced block wasn’t created.")
+    made.push(id)
+    places.set(temporary, id)
+    const reminders = mergeReminders(undefined, filled)
+    if (reminders) await updatePage(id, { reminders })
+  }
+  if (places.size === 0) return blocks
+  return mapNodes(blocks, (node) => {
+    const id =
+      node.type === SYNCED &&
+      places.get(String((node.props as { syncedId?: string }).syncedId))
+    return id ? { ...node, props: { syncedId: id } } : undefined
+  })
+}
+
+const syncedNote = ({ madeSynced }: Workspace) =>
+  madeSynced.length > 0
+    ? `\nTo show the synced block on another page, put this there: ${madeSynced.map((id) => `<synced page="${id}"/>`).join(" ")}`
+    : ""
 
 /** Kembalikan isi `before`, selama belum ada yang mengubahnya lagi. */
 export const restoreBlocks =
@@ -177,11 +248,99 @@ function checkLinks(space: Workspace, before: Blocks, after: Blocks) {
   }
 }
 
-export function fromMarkdown(space: Workspace, before: Blocks, source: string) {
+/** Synced block baru berdiri sendiri: rumusnya tidak membaca halaman ini. */
+function setSyncedAside(space: Workspace, before: Blocks, read: Blocks) {
+  return mapNodes(read, (node) => {
+    const { type, children } = node
+    if (type !== SYNCED || !Array.isArray(children)) return undefined
+    if (children.length === 0) {
+      throw new ToolError(
+        "Write what’s in the <synced> block, or give the page of an existing one."
+      )
+    }
+    const id = crypto.randomUUID()
+    const content = prepare(space, before, children as Blocks)
+    space.newSynced.set(id, withIds(content as never) as Blocks)
+    return { type, props: { syncedId: id } }
+  })
+}
+
+/** Kartu yang ditulis dengan nama tabel dan tampilannya. */
+function storeCards(space: Workspace, before: Blocks, after: Blocks) {
+  const known = new Map<string, Card>()
+  visitNodes(before, ({ type, props }) => {
+    if (type !== DASHBOARD) return
+    const { cards } = props as { cards?: string }
+    for (const card of parseCards(cards)) known.set(card.id, card)
+  })
+  return mapNodes(after, (node) => {
+    if (node.type !== DASHBOARD) return undefined
+    const { cards: written } = node.props as { cards?: string }
+    const taken = new Set<string>()
+    const cards = parseCards(written).map((given): Card => {
+      const id = taken.has(given.id) ? newId() : given.id
+      taken.add(id)
+      const old = known.get(given.id)
+      if (
+        old?.table === given.table &&
+        old.view === given.view &&
+        Boolean(old.wide) === Boolean(given.wide)
+      ) {
+        return { ...old, id }
+      }
+      if (!given.table) throw new ToolError("A <card> needs a table.")
+      const table = space.table(given.table).id
+      const { views } = space.config(table)
+      const view = given.view ? findView(views, given.view) : views[0]
+      // Tabel dan linimasa sempit sulit dibaca, seperti di aplikasinya.
+      const wide = given.wide ?? view.type !== "chart"
+      return { id, table, view: view.id, ...(wide && { wide }) }
+    })
+    return {
+      ...node,
+      props: { cards: cards.length > 0 ? JSON.stringify(cards) : "" },
+    }
+  })
+}
+
+const prepare = (space: Workspace, before: Blocks, read: Blocks): Blocks =>
+  storeCards(
+    space,
+    before,
+    storeFormulas(
+      space,
+      before,
+      storeControls(space, before, setSyncedAside(space, before, read))
+    )
+  )
+
+export async function fromMarkdown(
+  space: Workspace,
+  before: Blocks,
+  source: string
+): Promise<Blocks> {
   const next = applyMarkdown(before, source, (read) =>
-    storeFormulas(space, before, storeControls(space, before, read))
+    prepare(space, before, read)
   )
   checkLinks(space, before, next)
+  const known = new Set(syncedRefs(before))
+  const check = async (blocks: Blocks) => {
+    for (const id of syncedRefs(blocks)) {
+      const content = space.newSynced.get(id)
+      if (content) {
+        checkLinks(space, before, content)
+        await check(content)
+      } else if (!known.has(id)) {
+        if (!space.synced.some((page) => page.id === id)) {
+          throw new ToolError(`There’s no synced block with the ID “${id}”.`)
+        }
+        // Ditolak bila isinya tidak boleh dilihat agen ini: menampilkannya di
+        // sini akan membukanya.
+        await loadContent(id)
+      }
+    }
+  }
+  await check(next)
   return next
 }
 
@@ -195,8 +354,8 @@ export async function createNewPage(
     template: wantedTemplate,
     icon,
     cover,
-    width,
     is_template: isTemplate = false,
+    ...given
   }: {
     title?: string
     markdown?: string
@@ -204,12 +363,12 @@ export async function createNewPage(
     template?: string
     icon?: string
     cover?: string
-    width?: Width
     is_template?: boolean
-  },
+  } & StyleInput,
   change: Change
 ): Promise<string> {
   const space = await Workspace.open()
+  const style = readStyle(given)
   if (!title?.trim() && !wantedTemplate) {
     throw new ToolError("Give the page a title, or a template.")
   }
@@ -231,10 +390,12 @@ export async function createNewPage(
     ...(cover !== undefined && { cover: readCover(cover) }),
     ...(isTemplate && { template: true }),
     // Halaman dari template mempertahankan huruf templatenya.
-    ...(width && !wantedTemplate && withWidth({}, readWidth(width))),
+    ...(isStyled(style) && !wantedTemplate && withStyle({}, style)),
   }
   // Yang salah ditulis ketahuan sebelum halamannya dibuat.
-  const blocks = markdown?.trim() ? fromMarkdown(space, [], markdown) : null
+  const blocks = markdown?.trim()
+    ? await fromMarkdown(space, [], markdown)
+    : null
   const template = wantedTemplate
     ? findTemplate(space, wantedTemplate)
     : undefined
@@ -257,7 +418,7 @@ export async function createNewPage(
     const patch = {
       ...(name && { title: name }),
       ...look,
-      ...(width && withWidth(newest(id) ?? {}, readWidth(width))),
+      ...(isStyled(style) && withStyle(newest(id) ?? {}, style)),
     }
     if (Object.keys(patch).length > 0) await updatePage(id, patch)
   }
@@ -270,7 +431,7 @@ export async function createNewPage(
       blocks
     )
   }
-  return `Created ${isTemplate ? "the template " : ""}“${titleOf(newest(id)!)}” (${id})${parent ? ` in “${titleOf(parent)}”` : ""}.`
+  return `Created ${isTemplate ? "the template " : ""}“${titleOf(newest(id)!)}” (${id})${parent ? ` in “${titleOf(parent)}”` : ""}.${syncedNote(space)}`
 }
 
 const appended = (source: string, more: string) =>
@@ -288,7 +449,7 @@ export async function appendBlock(
     pageMarkdown(space, current.value),
     pageMarkdown(space, [block]),
   ])
-  const next = fromMarkdown(space, current.value, appended(before, more))
+  const next = await fromMarkdown(space, current.value, appended(before, more))
   const saved = await saveBlocks(space, page, current, next)
   change.undoWith(restoreBlocks(space, page, current.value, saved))
   return more
@@ -343,10 +504,10 @@ export async function editPage(
     }
     next = parts.join(after.replaceAll("\r\n", "\n"))
   }
-  const blocks = fromMarkdown(space, current.value, next)
+  const blocks = await fromMarkdown(space, current.value, next)
   const saved = await saveBlocks(space, page, current, blocks)
   change.undoWith(restoreBlocks(space, page, current.value, saved))
-  return `Saved “${titleOf(page)}” (${page.id}). The version before this is in its page history.`
+  return `Saved “${titleOf(page)}” (${page.id}). The version before this is in its page history.${syncedNote(space)}`
 }
 
 export async function changePage(
@@ -356,21 +517,20 @@ export async function changePage(
     icon,
     parent: wantedParent,
     after: wantedSibling,
-    width,
     cover,
     favorite,
     is_template: isTemplate,
+    ...given
   }: {
     page: string
     title?: string
     icon?: string
     parent?: string
     after?: string
-    width?: Width
     cover?: string
     favorite?: boolean
     is_template?: boolean
-  },
+  } & StyleInput,
   change: Change
 ): Promise<string> {
   const space = await Workspace.open()
@@ -378,10 +538,11 @@ export async function changePage(
   if (page.synced) throw new ToolError("A synced block has no title or place.")
   const patch: Partial<Page> = {}
   const report: string[] = []
+  const style = readStyle(given)
 
-  if (width && space.isTable(page.id)) {
+  if (isStyled(style) && space.isTable(page.id)) {
     throw new ToolError(
-      `“${titleOf(page)}” is a table, which always uses the full width. Set the width of the page that shows it.`
+      `“${titleOf(page)}” is a table, which always uses the full width and has no text of its own. Set the width, font, small_text, and outline of the page that shows it.`
     )
   }
   if (isTemplate !== undefined && space.isTable(page.id)) {
@@ -395,7 +556,7 @@ export async function changePage(
     icon !== undefined ||
     cover !== undefined ||
     isTemplate !== undefined ||
-    width
+    isStyled(style)
   ) {
     refuseLocked(space, page)
     if (space.isTable(page.id) && space.config(page.id).automations?.lock) {
@@ -443,20 +604,30 @@ export async function changePage(
       return updatePage(page.id, back)
     })
   }
-  if (width) {
-    const wanted = readWidth(width)
-    const { width: before } = layoutOf(page)
-    if (before !== wanted) {
-      if (!(await updatePage(page.id, withWidth(page, wanted)))) return ""
+  if (isStyled(style)) {
+    const before = layoutOf(newest(page.id) ?? page)
+    const keys = (Object.keys(style) as (keyof Style)[]).filter(
+      (key) => before[key] !== style[key]
+    )
+    if (keys.length > 0) {
+      if (!(await updatePage(page.id, withStyle({ layout: before }, style)))) {
+        return ""
+      }
       change.undoWith(() => {
         const now = newest(page.id)
-        // Huruf dan tampilan lain yang diubah setelahnya dibiarkan.
-        if (now && layoutOf(now).width === wanted) {
-          return updatePage(page.id, withWidth(now, before))
-        }
+        if (!now) return
+        // Yang diubah lagi setelahnya dibiarkan.
+        const mine = keys.filter((key) => layoutOf(now)[key] === style[key])
+        return updatePage(
+          page.id,
+          withStyle(
+            now,
+            Object.fromEntries(mine.map((key) => [key, before[key]]))
+          )
+        )
       })
     }
-    report.push(`${width} width`)
+    report.push(...describeStyle(given))
   }
   if (favorite !== undefined) {
     const before = (await fetchFavorites()).includes(page.id)
@@ -468,7 +639,7 @@ export async function changePage(
   }
   if (report.length === 0) {
     throw new ToolError(
-      "Say what to change: title, icon, cover, place, width, favorite, or is_template."
+      "Say what to change: title, icon, cover, place, width, font, small_text, outline, favorite, or is_template."
     )
   }
   return `“${titleOf(page)}” (${page.id}): ${report.join(", ")}.`

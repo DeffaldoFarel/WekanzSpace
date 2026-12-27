@@ -445,6 +445,17 @@ function randomBlock(random: Random, depth: number): Node {
     () =>
       make("actionButton", { label: string(), steps: string(), look: "{}" }),
     () => make("dashboard", { cards: string() }),
+    () =>
+      make("dashboard", {
+        cards: JSON.stringify(
+          Array.from({ length: pick([1, 2]) }, (_, i) => ({
+            id: `c${i}`,
+            table: string(),
+            view: string(),
+            ...(chance(0.5) && { wide: true }),
+          }))
+        ),
+      }),
     () => ({
       ...make("columnList"),
       children: parts("column", 2, () => ({ width: pick([1, 1.5]) })),

@@ -12,11 +12,13 @@ import { pivotOf } from "../src/lib/pivot"
 import { calculationsFor, showCalculation } from "../src/lib/summary"
 import { builtInTemplates } from "../src/lib/templates"
 import {
+  colorColumn,
   formatValue,
   groupOf,
   isFilterGroup,
   orderedColumns,
   showsColumns,
+  showsPart,
   valueType,
   viewColumn,
   visibleColumns,
@@ -31,6 +33,7 @@ import {
   type View,
 } from "../src/lib/table"
 import { filterFormula } from "./conditions"
+import { NAME_HEIGHTS, PARTS } from "./view-parts"
 import type { Spot, Workspace } from "./workspace"
 
 // Susunan sebuah tabel sebagai kalimat pendek yang dibaca agen. Syarat dan
@@ -398,7 +401,13 @@ export class Describer {
     const parts: string[] = []
     const { nest, dependency, calculations = {}, colors = [], form } = view
     if (nest) parts.push(`sub-items through ${this.name(nest)}`)
-    if (dependency) parts.push(`depends on ${this.name(dependency.column)}`)
+    if (dependency) {
+      parts.push(
+        `depends on ${this.name(dependency.column)}${dependency.shift ? ", moving later rows when dates overlap" : ""}`
+      )
+    }
+    const colored = view.type === "timeline" && colorColumn(view, columns)
+    if (colored) parts.push(`colored by ${this.name(colored.id)}`)
     const totals = Object.entries(calculations).flatMap(([id, wanted]) => {
       const column = this.find(id)
       const name = column && calculationName(column, wanted)
@@ -428,6 +437,17 @@ export class Describer {
       if (view.openIn) parts.push(`opens rows in ${view.openIn}`)
     }
     if (view.limit) parts.push(`loads ${view.limit} at a time`)
+    const without = Object.entries(PARTS).flatMap(([name, { part }]) =>
+      showsPart(view, part) ? [] : name
+    )
+    if (without.length > 0) parts.push(`without ${without.join(", ")}`)
+    if (view.type === "table") {
+      const height = Object.entries(NAME_HEIGHTS).find(
+        ([, lines]) => lines === view.nameLines
+      )?.[0]
+      if (view.nameLines !== 1 && height) parts.push(`name_height ${height}`)
+      if (view.openButton) parts.push("open button always in sight")
+    }
     if (form?.required?.length) {
       parts.push(`required: ${form.required.map(this.name).join(", ")}`)
     }
@@ -454,6 +474,16 @@ export class Describer {
   /** Langkahnya tidak berdiri di baris mana pun, walau milik tabel ini. */
   schedule = ({ name, off, steps, ...timing }: Schedule) =>
     `- Schedule “${name}”${off ? " (off)" : ""}, ${describeSchedule(timing)}: ${new Describer(this.space, this.table, { controls: [] }).steps(steps)}`
+
+  /** Urutan kolom di halaman barisnya, bila berbeda dari tabelnya. */
+  rowOrder(): string | undefined {
+    const order = this.space.config(this.table).automations?.rowOrder
+    if (!order) return undefined
+    const names = orderedColumns(this.columns, order)
+      .filter((c) => c.type !== "title")
+      .map((c) => this.name(c.id))
+    return `On the page of a row, the columns are in this order: ${names.join(", ")}`
+  }
 
   /** Jadwal, aturan, dan kunci tabel ini. */
   automations(): string[] {

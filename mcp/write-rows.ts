@@ -34,7 +34,13 @@ import { inParts, settle, takeNotes, type Change } from "./changes"
 import { cellText, exactText, lines, titleOf } from "./read"
 import { buttonsIn } from "./describe"
 import { findRowTemplate } from "./templates"
-import { readInputs, shownLinks, type Cell, type Inputs } from "./values"
+import {
+  keepFiles,
+  readInputs,
+  shownLinks,
+  type Cell,
+  type Inputs,
+} from "./values"
 import { ToolError, Workspace } from "./workspace"
 import {
   refuseLocked,
@@ -290,7 +296,7 @@ export async function updateRows(
 
   let wanted: { page: Page; cells: Cell[] }[]
   if (condition) {
-    const cells = readInputs(space, table, values!)
+    const cells = readInputs(space, table, values!, true)
     wanted = tables
       .rowPages(table)
       .filter(
@@ -300,7 +306,7 @@ export async function updateRows(
   } else {
     wanted = named!.map(({ row, values }) => ({
       page: space.row(table, row),
-      cells: readInputs(space, table, values),
+      cells: readInputs(space, table, values, true),
     }))
     const twice = wanted.find(
       ({ page }, i) => wanted.findIndex((w) => w.page === page) !== i
@@ -313,10 +319,23 @@ export async function updateRows(
 
   const changes = wanted.flatMap(({ page, cells }) => {
     const row = reader.row(table, page)
-    const different = cells.filter(
-      ({ column, value }) =>
-        !sameValue(shownLinks(column, getValue(row, column)), value)
-    )
+    const different = cells
+      .map((cell) =>
+        cell.column.type === "file"
+          ? {
+              ...cell,
+              value: keepFiles(
+                cell.column,
+                getValue(row, cell.column),
+                cell.value
+              ),
+            }
+          : cell
+      )
+      .filter(
+        ({ column, value }) =>
+          !sameValue(shownLinks(column, getValue(row, column)), value)
+      )
     return different.length > 0 ? [{ page, cells: different, row }] : []
   })
   if (changes.length === 0) {

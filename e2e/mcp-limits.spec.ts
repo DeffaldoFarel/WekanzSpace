@@ -350,6 +350,20 @@ test("jadwal dan tombolnya tidak bisa menyalin yang tersembunyi", async ({
       { do: "press", table: "Tugas", where: "true", button: "Aman" },
     ],
   })
+
+  // Menampilkannya di halaman sendiri akan membukanya, dan salinan halaman
+  // tidak lagi ikut tersembunyi.
+  expect(
+    await refused("edit_page", {
+      page: ids.home,
+      append: `<synced page="${ids.synced}"/>`,
+    })
+  ).not.toContain(SECRET)
+  await refused("read_page", { page: ids.synced })
+  expect(await refused("duplicate", { page: ids.mixed })).toContain(
+    "no access to"
+  )
+  await refused("duplicate", { page: ids.finance })
 })
 
 test("hanya yang dipilih: selain itu tidak ada, dan tidak ada yang bisa keluar", async ({

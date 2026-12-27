@@ -1647,6 +1647,18 @@ export const placeInRows =
     return { ...config, automations: { ...config.automations, rowOrder } }
   }
 
+/** Kolom-kolom `ids` paling atas di halaman barisnya, dengan urutan itu. */
+export const orderInRows =
+  (ids: string[]): Change =>
+  (config) => {
+    const rest = orderedColumns(
+      config.columns,
+      config.automations?.rowOrder ?? columnOrder(config.views)
+    ).flatMap((c) => (ids.includes(c.id) ? [] : c.id))
+    const rowOrder = [...new Set(ids), ...rest]
+    return { ...config, automations: { ...config.automations, rowOrder } }
+  }
+
 /** Hitungan bawah kolom `id` dipindah ke kolom `next`, atau dibuang. */
 function moveCalculation(view: View, id: string, next?: string): View {
   if (!view.calculations?.[id]) return { ...view }

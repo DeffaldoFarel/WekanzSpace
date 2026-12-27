@@ -259,6 +259,7 @@ Sudah diuji di komputer ini, belum terpasang di VPS. Setelah dipasang, aplikasi 
 | `set_row_template` | Template baris, dan baris yang berulang darinya |
 | `set_schedule` | Langkah yang berjalan pada waktunya, juga saat aplikasinya tertutup |
 | `set_button` | Yang dikerjakan sebuah tombol di halaman |
+| `duplicate` | Menyalin halaman, tabel, baris, kolom, atau tampilan |
 
 Alat yang sudah ada juga bertambah kemampuannya:
 
@@ -269,6 +270,11 @@ Alat yang sudah ada juga bertambah kemampuannya:
 - `set_view`: susunan kartu, tempat membuka baris, dan jumlah yang dimuat di galeri.
 - `create_page` dan `edit_page`: petunjuknya mencontohkan kolom berdampingan dan tab, beserta kapan memakainya. Contohnya diuji apa adanya di `e2e/mcp-layout.spec.ts`.
 - `add_file`: gambar sebagai sampul atau ikon halaman.
+- `set_view`: bagian yang disembunyikan (`hide`), tinggi nama kolom, tombol buka baris yang selalu terlihat, letak tab (`after`), serta warna dan penggeseran di linimasa.
+- `create_page` dan `update_page`: huruf, tulisan kecil, dan kerangka judul di samping.
+- `update_table`: `row_page_order`, urutan kolom di halaman barisnya.
+- `update_rows`: isi kolom file adalah file yang tetap ada, jadi yang tidak disebut dibuang dari selnya.
+- `create_page` dan `edit_page`: `<synced>` membuat synced block baru, dan `<dashboard>` berisi kartu-kartunya. Synced block yang tidak boleh dilihat agennya tidak bisa ditampilkan di halaman lain.
 - `read_page`: tombol di halaman beserta langkahnya.
 
 **Cara kerjanya**

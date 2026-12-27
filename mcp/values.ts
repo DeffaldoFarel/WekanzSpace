@@ -1,4 +1,5 @@
 import { joinRange, parseRange } from "../src/lib/calendar"
+import { fileName } from "../src/lib/file-ref"
 import {
   editableColumns,
   selectedOptions,
@@ -25,12 +26,19 @@ const MAX_LISTED = 30
 export function readInputs(
   space: Workspace,
   table: string,
-  inputs: Inputs
+  inputs: Inputs,
+  /** File yang disebut masih harus dicocokkan dengan keepFiles. */
+  files = false
 ): Cell[] {
   const editable = new Set(editableColumns(space.tables.columns(table)))
   const cells = Object.entries(inputs).map(([name, input]): Cell => {
     const column = space.column(table, name)
     const label = `[${space.labels(table).get(column.id)}]`
+    if (column.type === "file" && !column.error) {
+      const kept = [input ?? []].flat().map(String).filter(Boolean)
+      if (kept.length === 0) return { column, value: null }
+      if (files) return { column, value: kept }
+    }
     if (column.type !== "title" && !editable.has(column)) {
       throw new ToolError(`${label} ${whyFixed(column)}`)
     }
@@ -41,6 +49,22 @@ export function readInputs(
   )
   if (twice) throw new ToolError(`[${twice.column.name}] is given twice.`)
   return cells
+}
+
+/** File di sel ini yang tetap ada, disebut dengan alamat atau namanya. */
+export function keepFiles(column: Column, before: Value, wanted: Value): Value {
+  if (!Array.isArray(wanted)) return null
+  const files = Array.isArray(before) ? before : []
+  const kept = wanted.map((one) => {
+    const named = files.filter((file) => file === one || fileName(file) === one)
+    if (named.length === 1) return named[0]
+    throw new ToolError(
+      named.length > 1
+        ? `[${column.name}] has ${named.length} files called “${one}”. Use their addresses: ${named.join(", ")}`
+        : `[${column.name}] has no file “${one}”, only: ${files.map(fileName).join(", ") || "none"}. Use add_file to add one.`
+    )
+  })
+  return [...new Set(kept)]
 }
 
 export function whyFixed(column: Column) {

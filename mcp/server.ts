@@ -4,6 +4,7 @@ import { z } from "zod"
 import { errorMessage } from "../src/lib/baseforge"
 import { version } from "../package.json"
 import { reads, undoChange, writes, type Answer, type Change } from "./changes"
+import { duplicate } from "./duplicate"
 import { addFile, readFile } from "./files"
 import { COVER_LIST } from "./look"
 import { pageHistory, restoreVersion } from "./history"
@@ -37,6 +38,7 @@ import {
   editPage,
   restorePages,
   trashPages,
+  FONTS,
   WIDTHS,
 } from "./write-pages"
 import { addRows, pressNamed, updateRows } from "./write-rows"
@@ -119,6 +121,8 @@ const MARKDOWN = `Markdown as read_page shows it: one block per line, and blocks
 - <date value="2026-12-31"/>, with remind="1" to remind the day before (0 for on the day)
 - <formula value="sumif([Bills.Amount], [Bills.Status] = &quot;Unpaid&quot;)"/>
 - <page id="…"/> links a page, <database table="…"/> shows a table, in one of its views when given
+- <dashboard>, each <card table="Bills" view="…"/>, </dashboard>: a grid of views. wide="true" gives a card the whole row
+- <synced>, blocks, </synced>: text to show on several pages; put its <synced page="…"/> on the others
 - <button label="Add"/> is a button; then say what it does with set_button
 - <control kind="range" name="Period" value="this-month" filters="Bills.Due"/>, inside a line of text: a small input that formulas on the page read as [Period], and that filters the tables shown there. Kinds: text, number, checkbox, toggle, date, time; slider, progress, scale (min, max, step); range (such as last-30, next-month); select, multi (options="Food|Fun" or source="Bills.Category"); relation (table="Shops")`
 
@@ -389,12 +393,20 @@ export function createServer(account: Account) {
     listReminders
   )
 
-  const width = z
-    .enum(WIDTHS)
-    .optional()
-    .describe(
-      "How wide the page is. The default suits text and cuts off wide tables; use full for a page that shows tables, charts, or several columns"
-    )
+  const style = {
+    width: z
+      .enum(WIDTHS)
+      .optional()
+      .describe(
+        "How wide the page is. The default suits text and cuts off wide tables; use full for a page that shows tables, charts, or several columns"
+      ),
+    font: z.enum(FONTS).optional().describe("Font of the whole page"),
+    small_text: z.boolean().optional(),
+    outline: z
+      .boolean()
+      .optional()
+      .describe("Show the outline of its headings on the side, as by default"),
+  }
   write(
     "create_page",
     "Create a page",
@@ -412,7 +424,7 @@ export function createServer(account: Account) {
         .describe("ID or name of a page template, instead of markdown"),
       icon: z.string().optional().describe(ICON),
       cover: z.string().optional().describe(COVER),
-      width,
+      ...style,
       is_template: z
         .boolean()
         .optional()
@@ -436,7 +448,7 @@ export function createServer(account: Account) {
   write(
     "update_page",
     "Update a page",
-    "Change the title, icon, cover, place, or width of a page, or whether it is a favorite or a template. Tables have no width of their own. For a row's cells, use update_rows.",
+    "Change the title, icon, cover, place, or look of a page, or whether it is a favorite or a template. Tables have no width or font of their own. For a row's cells, use update_rows.",
     true,
     {
       page,
@@ -451,7 +463,7 @@ export function createServer(account: Account) {
         .string()
         .optional()
         .describe("Page to place it right after, in the same parent"),
-      width,
+      ...style,
       favorite: z.boolean().optional(),
       is_template: z
         .boolean()
@@ -480,7 +492,7 @@ export function createServer(account: Account) {
   write(
     "update_rows",
     "Update rows",
-    "Change cells of rows; the table's rules run, as in the app. Either name each row in rows, or use where with values to change every matching row. With where, the first call saves nothing: it shows which rows would change, and how many. Call again with that number as confirm_rows to save.",
+    "Change cells of rows; the table's rules run, as in the app. For a file column, give the files to keep, by name or address, or null to remove all; add_file adds one. Either name each row in rows, or use where with values to change every matching row. With where, the first call saves nothing: it shows which rows would change, and how many. Call again with that number as confirm_rows to save.",
     true,
     {
       table,
@@ -579,6 +591,13 @@ Renaming a column keeps every formula that uses it. When something would clear f
         .max(50)
         .optional()
         .describe(`${RULES} This replaces all current rules`),
+      row_page_order: z
+        .array(z.string())
+        .min(1)
+        .optional()
+        .describe(
+          "Order of the columns on the page of a row, apart from the views; columns left out come last. When they show there is on_page"
+        ),
       confirm_cells: z
         .number()
         .int()
@@ -602,6 +621,10 @@ To show a view on a page, use edit_page with <database table="…" view="…"/>.
       view: z.string().optional().describe("ID or name of a view to change"),
       ...viewSettings,
       first: z.boolean().optional().describe("Make it the default view"),
+      after: z
+        .string()
+        .optional()
+        .describe("ID or name of the view to place it right after"),
       remove: z.boolean().optional().describe("Remove this view; rows stay"),
     },
     setView
@@ -723,6 +746,29 @@ A file the user attached to the chat can't be sent here; they can drop it into t
     },
     (input, change) => addFile(input as Parameters<typeof addFile>[0], change),
     true
+  )
+  write(
+    "duplicate",
+    "Duplicate",
+    "Copy something right after the original, as Duplicate does in the app: a page, table, or row with everything inside it and its files; or, with table, one of its columns with its cells, or one of its views. Page history, schedules, and repeating rows are not copied.",
+    false,
+    {
+      page: page
+        .optional()
+        .describe("A page, table, or row: ID, link, or exact title"),
+      table: table
+        .optional()
+        .describe(
+          "The table of the column, view, or row; alone, the whole table"
+        ),
+      column: z.string().optional().describe("Name of a column to copy"),
+      view: z.string().optional().describe("ID or name of a view to copy"),
+      name: z
+        .string()
+        .optional()
+        .describe("Name of the copy; the same with “(copy)” when left out"),
+    },
+    duplicate
   )
   const many = z.array(z.string().min(1)).min(1).max(50)
   write(

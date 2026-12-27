@@ -9,6 +9,7 @@ import {
   loadTables,
   type Database,
 } from "../src/lib/databases"
+import type { Blocks } from "../src/lib/documents"
 import {
   FormulaError,
   columnLabels,
@@ -54,6 +55,10 @@ export class Workspace {
   readonly synced: Page[]
   readonly databases: Database[]
   readonly tables: Tables
+  /** Isi synced block yang belum punya tempat, menurut ID sementaranya. */
+  readonly newSynced = new Map<string, Blocks>()
+  /** ID synced block yang sudah dibuat, untuk dilaporkan. */
+  readonly madeSynced: string[] = []
   private readonly byId: Map<string, Page>
   private readonly names = new Map<string, Map<string, string>>()
 

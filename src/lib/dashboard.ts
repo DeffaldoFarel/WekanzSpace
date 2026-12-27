@@ -19,6 +19,21 @@ export function parseCards(text: unknown): Card[] {
   }
 }
 
+/**
+ * Kartu-kartu di blok yang bisa ditulis satu per baris; undefined bila isinya
+ * tidak dikenal seluruhnya.
+ */
+export function listCards(text: unknown): Card[] | undefined {
+  if (!text) return []
+  const cards = parseCards(text)
+  try {
+    const all: unknown = JSON.parse(String(text))
+    return Array.isArray(all) && all.length === cards.length ? cards : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Tukar tempat sebuah kartu dengan tetangganya. */
 export function moveCard(cards: Card[], id: string, by: 1 | -1): Card[] {
   const from = cards.findIndex((card) => card.id === id)

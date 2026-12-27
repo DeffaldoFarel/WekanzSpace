@@ -239,7 +239,7 @@ export async function readPage({
   const space = await Workspace.open()
   const page = space.page(reference)
   const path = space.path(page)
-  const { width } = layoutOf(page)
+  const { width, font, small, hideOutline } = layoutOf(page)
   const lock = lockOf(page)
   const head = lines(
     `# ${iconOf(page)}${page.synced ? "Synced block" : titleOf(page)}`,
@@ -250,6 +250,9 @@ export async function readPage({
       lock && (lock === "text" ? "text and layout locked" : "locked"),
       page.template && "template",
       width && `${width} width`,
+      font && `${font} font`,
+      small && "small text",
+      hideOutline && "no outline on the side",
       ...lookOf(page),
     ]
       .filter(Boolean)
@@ -408,6 +411,7 @@ export async function readTable({ table }: { table: string }): Promise<string> {
       "Columns:",
       describe.columns.map((c) => describe.column(c))
     ),
+    describe.rowOrder(),
     section(
       "Views, the first is the default:",
       views.map((v) => describe.view(v))

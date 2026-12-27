@@ -16,6 +16,7 @@ import {
   TABS,
   TOC,
 } from "./blocks"
+import { listCards } from "./dashboard"
 import type { Blocks } from "./documents"
 import {
   isNode,
@@ -31,6 +32,7 @@ import {
   type Node,
   type Tag,
 } from "./markdown-text"
+import { newId } from "./table"
 
 // Isi halaman dari dan ke Markdown, untuk agen AI lewat MCP. Tiap baris adalah
 // satu blok, isi di dalam blok menjorok satu tab, dan blok buatan sendiri
@@ -357,8 +359,26 @@ function writeBlock(block: Node, options: WriteOptions, number = 1): string[] {
     }
     case BUTTON:
       return single(writeHidden("button", block, { label: props.label }))
-    case DASHBOARD:
-      return single(writeHidden("dashboard", block))
+    case DASHBOARD: {
+      const cards = listCards(props.cards)
+      if (!cards || childrenOf(block).length > 0) {
+        return single(writeHidden("dashboard", block))
+      }
+      return container(
+        "dashboard",
+        {},
+        cards.map(
+          ({ id, table, view, wide }) =>
+            `<card${writeAttributes({
+              id,
+              table,
+              view,
+              wide: wide ? true : undefined,
+              title: options.title?.(table),
+            })}/>`
+        )
+      )
+    }
     default:
       return single(writeHidden("block", block, { type: block.type }))
   }
@@ -421,7 +441,10 @@ export const blockToMarkdown = (block: Node) =>
 // ── Membaca ──────────────────────────────────────────────────────────────────
 
 const CONTAINERS = ["details", CALLOUT, "columns", "column", "tabs", "tab"]
+/** Dengan ID isinya satu baris saja; tanpa itu isinya ditulis di dalamnya. */
+const EITHER: Record<string, string> = { synced: "page", dashboard: "id" }
 const VOIDS = [
+  "card",
   "empty-block",
   "table-of-contents",
   "database",
@@ -545,6 +568,9 @@ class Reader {
       }
       const tag = lineTag(text)
       if (!tag) this.refuseInline(text)
+      if (tag?.name === "card" && inside !== "dashboard") {
+        this.fail("<card> belongs directly in a <dashboard>.")
+      }
       if (tag?.closing) {
         if (tag.name === inside) return blocks
         this.fail(`</${tag.name}> has no matching opening tag.`)
@@ -568,6 +594,24 @@ class Reader {
   private readTag({ name, attributes, void: empty }: Tag): Node {
     const line = this.at++
     const props = readLook(attributes)
+    const known = EITHER[name]
+    if (known && !empty && !attributes[known]) {
+      const children = this.read(name)
+      if (this.at >= this.lines.length) {
+        this.fail(`<${name}> is never closed.`, line)
+      }
+      this.at++
+      // Tempat isinya baru dibuat saat halamannya disimpan.
+      if (name === "synced") {
+        return { type: SYNCED, props: { syncedId: "" }, children }
+      }
+      this.only(children, "card", name, line)
+      const cards = children.map((card) => card.props)
+      return {
+        type: DASHBOARD,
+        props: { cards: cards.length > 0 ? JSON.stringify(cards) : "" },
+      }
+    }
     if (CONTAINERS.includes(name)) {
       if (empty) this.fail(`Write <${name}> with a closing tag.`, line)
       const summary = name === "details" ? this.readSummary() : undefined
@@ -633,6 +677,17 @@ class Reader {
             databaseId: given.table,
             ...(given.view && { viewId: given.view }),
             ...(given.type && { viewType: given.type }),
+          },
+        }
+      case "card":
+        // Hanya dibaca oleh <dashboard> di atasnya.
+        return {
+          type: "card",
+          props: {
+            id: id ?? newId(),
+            table: given.table ?? "",
+            view: given.view ?? "",
+            ...(given.wide && { wide: given.wide !== "false" }),
           },
         }
       case "synced":

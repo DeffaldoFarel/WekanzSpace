@@ -9,6 +9,8 @@ import {
   dataColumns,
   getValue,
   isStored,
+  orderInRows,
+  placeView,
   removeColumn,
   removeView,
   replaceColumn,
@@ -187,6 +189,7 @@ export async function updateTable(
     change: changes = [],
     remove = [],
     rules,
+    row_page_order: rowOrder,
     confirm_cells: confirmed,
   }: {
     table: string
@@ -194,6 +197,7 @@ export async function updateTable(
     change?: ColumnChange[]
     remove?: string[]
     rules?: RuleInput[]
+    row_page_order?: string[]
     confirm_cells?: number
   },
   change: Change
@@ -201,8 +205,14 @@ export async function updateTable(
   const space = await Workspace.open()
   const { id: table } = space.table(reference)
   refuseLockedSetup(space, table)
-  if (add.length + changes.length + remove.length === 0 && !rules) {
-    throw new ToolError("Say what to do: add, change, remove, or rules.")
+  if (
+    add.length + changes.length + remove.length === 0 &&
+    !rules &&
+    !rowOrder
+  ) {
+    throw new ToolError(
+      "Say what to do: add, change, remove, rules, or row_page_order."
+    )
   }
   const removed = remove.map((name) => space.column(table, name))
   const changed = changes.map((given) => ({
@@ -289,6 +299,10 @@ export async function updateTable(
   await setup.connect(entries)
   if (rules) await setup.rules(rules)
   setup.arrange(entries)
+  if (rowOrder) {
+    const chosen = rowOrder.map((name) => plan.now.column(table, name).id)
+    plan.change(table, orderInRows(chosen))
+  }
   plan.check()
 
   const cells = losses.reduce((sum, loss) => sum + loss.cells, 0)
@@ -307,6 +321,7 @@ export async function updateTable(
       views: new Set(),
       rules: rules !== undefined,
     }),
+    rowOrder && new Describer(plan.now, table).rowOrder(),
     removed.length > 0 &&
       `Removed: ${removed.map((c) => `[${c.name}]`).join(", ")}.`,
     lostSetup,
@@ -359,12 +374,14 @@ export async function setView(
     view: wanted,
     remove = false,
     first = false,
+    after: wantedSibling,
     ...given
   }: ViewInput & {
     table: string
     view?: string
     remove?: boolean
     first?: boolean
+    after?: string
   },
   change: Change
 ): Promise<string> {
@@ -386,8 +403,14 @@ export async function setView(
     await plan.save(change)
     return `Removed the view “${known.name}” of ${title}. Its rows are still in the table.`
   }
+  const sibling =
+    wantedSibling === undefined ? undefined : findView(views, wantedSibling)
+  if (sibling && first) throw new ToolError("Give either first or after.")
+  if (sibling && sibling === known) {
+    throw new ToolError("A view can’t be placed after itself.")
+  }
   const isEmpty = Object.values(given).every((value) => value === undefined)
-  if (known && isEmpty && !first) {
+  if (known && isEmpty && !first && !sibling) {
     throw new ToolError("Say what to change about this view.")
   }
   if (!known && !given.type) {
@@ -396,14 +419,12 @@ export async function setView(
     )
   }
   const id = buildView(plan, table, given, known?.id)
-  if (first) {
-    plan.change(table, (config) => ({
-      ...config,
-      views: [
-        ...config.views.filter((v) => v.id === id),
-        ...config.views.filter((v) => v.id !== id),
-      ],
-    }))
+  if (first || sibling) {
+    const others = plan.config(table).views.filter((v) => v.id !== id)
+    const next = sibling
+      ? others[others.findIndex((v) => v.id === sibling.id) + 1]
+      : others[0]
+    plan.change(table, placeView(id, next?.id ?? null))
   }
   plan.check()
   await plan.save(change)

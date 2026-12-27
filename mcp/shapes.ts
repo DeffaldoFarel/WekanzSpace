@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { MAX_DECIMALS, RATING_ICONS } from "../src/lib/number-format"
 import { OPTION_COLORS, STATUS_GROUPS, VIEW_TYPES } from "../src/lib/table"
+import { PART_NAMES } from "./view-parts"
 
 // Bentuk isian untuk alat yang membangun tabel. Keterangannya dibaca agen.
 
@@ -522,6 +523,32 @@ export const viewSettings = {
       "timeline: relation to this table with the rows to finish first; empty for none"
     ),
   scale: z.enum(["month", "quarter", "year"]).optional().describe("timeline"),
+  color_by: z
+    .string()
+    .optional()
+    .describe(
+      "timeline: select or status column that colors the bars; empty for no color"
+    ),
+  shift_overlaps: z
+    .boolean()
+    .optional()
+    .describe(
+      "timeline with depends_on: move the later rows when dates overlap, instead of only marking them"
+    ),
+  hide: z
+    .array(z.enum(PART_NAMES))
+    .optional()
+    .describe(
+      "Parts to leave out for a cleaner look; replaces the current list, empty shows everything. title is the table's name when shown on a page, filters the row with the active sorts and filters, new_button the one above the table, new_row the one below the rows"
+    ),
+  name_height: z
+    .enum(["one_line", "two_lines", "whole"])
+    .optional()
+    .describe("table: how much of long column names shows"),
+  open_button: z
+    .boolean()
+    .optional()
+    .describe("table: keep the button that opens a row in sight"),
   description: z.string().max(2000).optional().describe("form"),
   required: z
     .array(z.string())

@@ -179,7 +179,9 @@ export async function setRowTemplate(
   const repeats = space.config(table).automations?.repeats ?? []
   const before = known && repeats.find((r) => r.template === known.id)
   const repeat = givenRepeat && readRepeat(space, table, givenRepeat, before)
-  const blocks = markdown?.trim() ? fromMarkdown(space, [], markdown) : null
+  const blocks = markdown?.trim()
+    ? await fromMarkdown(space, [], markdown)
+    : null
 
   let page = known
   if (page) {

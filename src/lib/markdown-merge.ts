@@ -96,7 +96,7 @@ function reuse(before: Node[], after: Node[]): Node[] {
 }
 
 /** Tiap blok punya satu ID, juga yang disalin bersama ID-nya. */
-function withIds(blocks: Node[], taken = new Set<unknown>()): Node[] {
+export function withIds(blocks: Node[], taken = new Set<unknown>()): Node[] {
   return blocks.map((block) => {
     const id = block.id && !taken.has(block.id) ? block.id : crypto.randomUUID()
     taken.add(id)

@@ -150,6 +150,7 @@ test("jawabannya sama dengan yang tampil di layar", async ({ page }) => {
     "set_button",
     "restore_version",
     "add_file",
+    "duplicate",
     "trash",
     "restore",
     "undo",

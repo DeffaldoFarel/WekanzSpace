@@ -26,12 +26,14 @@ import {
   type DatabaseConfig,
   type Filter,
   type View,
+  type ViewPart,
   type ViewType,
 } from "../src/lib/table"
 import { toFilters } from "./conditions"
 import type { Plan } from "./plan"
 import { findCalculation } from "./setup"
 import type { ViewInput } from "./shapes"
+import { NAME_HEIGHTS, PARTS } from "./view-parts"
 import { ToolError } from "./workspace"
 
 // Tampilan sebuah tabel dari agen.
@@ -68,6 +70,10 @@ const ONLY_FOR: Partial<Record<keyof ViewInput, ViewType[]>> = {
   sub_items: ["table"],
   depends_on: ["timeline"],
   scale: ["timeline"],
+  color_by: ["timeline"],
+  shift_overlaps: ["timeline"],
+  name_height: ["table"],
+  open_button: ["table"],
   description: ["form"],
   required: ["form"],
 }
@@ -193,7 +199,7 @@ class Settings {
   }
 
   patch(): Partial<View> {
-    const { given, view } = this
+    const { given } = this
     return {
       ...(given.where !== undefined && this.filters(given.where)),
       ...(given.sort && {
@@ -230,21 +236,64 @@ class Settings {
             ).id
           : undefined,
       }),
-      ...(given.depends_on !== undefined && {
-        dependency: given.depends_on.trim()
-          ? {
-              ...view.dependency,
-              column: this.among(
-                given.depends_on,
-                nestColumns(this.columns, this.table),
-                "used for dependencies: it has to be a relation to this same table"
-              ).id,
-            }
-          : undefined,
-      }),
+      ...this.dependency(),
       ...(given.scale && { scale: given.scale }),
+      ...(given.color_by !== undefined && {
+        // Kosong berarti tanpa warna; undefined memakai kolom yang pertama.
+        color:
+          given.color_by.trim() &&
+          this.among(
+            given.color_by,
+            this.columns.filter((c) => c.type === "select"),
+            "used for colors: it has to be a select or status column"
+          ).id,
+      }),
+      ...(given.hide && { without: this.without(given.hide) }),
+      ...(given.name_height && {
+        nameLines: NAME_HEIGHTS[given.name_height],
+      }),
+      ...(given.open_button !== undefined && {
+        openButton: given.open_button || undefined,
+      }),
       ...this.form(),
     }
+  }
+
+  private dependency(): Partial<View> {
+    const { depends_on: wanted, shift_overlaps: shift } = this.given
+    if (wanted === undefined && shift === undefined) return {}
+    const column =
+      wanted === undefined
+        ? this.view.dependency?.column
+        : wanted.trim() &&
+          this.among(
+            wanted,
+            nestColumns(this.columns, this.table),
+            "used for dependencies: it has to be a relation to this same table"
+          ).id
+    if (!column) {
+      if (shift) throw new ToolError("“shift_overlaps” needs “depends_on”.")
+      return { dependency: undefined }
+    }
+    return {
+      dependency: {
+        column,
+        ...((shift ?? this.view.dependency?.shift) && { shift: true }),
+      },
+    }
+  }
+
+  private without(names: NonNullable<ViewInput["hide"]>) {
+    const { type } = this.view
+    const parts = names.map((name) => {
+      const { part, types }: { part: ViewPart; types?: ViewType[] } =
+        PARTS[name]
+      if (type === "form" ? part !== "title" : types && !types.includes(type)) {
+        throw new ToolError(`A ${type} has no “${name}” to hide.`)
+      }
+      return part
+    })
+    return parts.length > 0 ? [...new Set(parts)] : undefined
   }
 
   private cards(given: NonNullable<ViewInput["cards"]>): View["cards"] {
