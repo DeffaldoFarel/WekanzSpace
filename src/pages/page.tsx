@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { DatabasePage } from "@/components/database/database-view"
 import { RowProperties } from "@/components/database/row-properties"
+import { useUndoKeys } from "@/components/undo-keys"
 import { AutoSaver, type SaveStatus } from "@/lib/auto-saver"
 import { setCell, useDatabases, useTable } from "@/lib/databases"
 import { trackSaver } from "@/lib/documents"
@@ -65,6 +66,7 @@ const WIDTHS = { wide: "max-w-6xl", full: "" }
 
 export function PageRoute() {
   const { pageId } = useParams({ from: "/app/p/$pageId" })
+  useUndoKeys(pageId)
   const pages = usePages().data ?? []
   const page = pages.find((p) => p.id === pageId)
   if (!page) {

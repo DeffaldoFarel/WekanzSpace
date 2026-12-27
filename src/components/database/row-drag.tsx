@@ -16,7 +16,7 @@ import {
 } from "@dnd-kit/core"
 import { GripVerticalIcon } from "lucide-react"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
-import { movePage } from "@/lib/pages"
+import { moveRow } from "@/lib/databases"
 import { resolveDrop, type Page } from "@/lib/page-tree"
 import type { Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
@@ -141,7 +141,7 @@ export function RowOrderArea({
     const neighbor = rows[indexOf(target) + (after ? 1 : -1)]
     if (!placed.moved && neighbor?.page.id === id) return true
     const position = resolveDrop(pages, id, target, after ? "after" : "before")
-    if (position) void movePage(id, position)
+    if (position) void moveRow(id, position)
     return true
   }
   const dropFrom = ({ active, collisions }: DragMoveEvent): Drop | null => {

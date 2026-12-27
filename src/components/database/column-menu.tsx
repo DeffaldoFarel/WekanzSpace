@@ -1,5 +1,7 @@
 import { Fragment, useState } from "react"
 import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
+import { asOne } from "@/lib/undo"
 import {
   BellIcon,
   BookmarkIcon,
@@ -28,7 +30,6 @@ import {
   deleteColumn,
   duplicateColumn,
   planConversion,
-  swapColumn,
   updateDatabase,
   useDatabases,
   useTables,
@@ -153,17 +154,10 @@ export function ColumnMenu({
   const convert = async (conversion: Conversion) => {
     const id = toast.loading("Changing column type…")
     try {
-      await applyConversion(databaseId, column.id, conversion)
-      toast.success(
+      await asOne(() => applyConversion(databaseId, column.id, conversion))
+      toastUndo(
         `“${column.name}” is now a ${kindOf(conversion.column).label} column.`,
-        {
-          id,
-          action: {
-            label: "Undo",
-            // Isi lamanya masih ada di barisnya, di bawah ID kolom yang lama.
-            onClick: () => swapColumn(databaseId, conversion.column.id, column),
-          },
-        }
+        { id, success: true }
       )
     } catch (error) {
       toast.error(errorMessage(error), { id })
@@ -435,6 +429,7 @@ export function ColumnMenu({
               onClick={() => {
                 setDeleting(false)
                 deleteColumn(databaseId, column.id)
+                toastUndo(`Column “${column.name}” deleted.`)
               }}
             >
               Delete column
@@ -592,5 +587,5 @@ function DeleteWarning({
   if (column.relation?.column) {
     return `The relation stays in the “${tables.title(column.relation.table)}” table.`
   }
-  return `This column’s values in every row will be lost${reverse ? `, along with the “${reverse.column.name}” column in the “${tables.title(reverse.table)}” table` : ""}. This can’t be undone.`
+  return `This column’s values in every row are deleted too${reverse ? `, along with the “${reverse.column.name}” column in the “${tables.title(reverse.table)}” table` : ""}. You can undo this while the page stays open.`
 }

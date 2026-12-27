@@ -70,7 +70,7 @@ function TableTitle({
         maxLength={500}
         readOnly={lock.setup || Boolean(page.locked)}
         value={page.title ?? ""}
-        onType={(title) => renamePage(page.id, title)}
+        onType={(title) => renamePage(page.id, title, true)}
         onFocus={() => onNaming(true)}
         onBlur={() => onNaming(false)}
         onKeyDown={(event) => {

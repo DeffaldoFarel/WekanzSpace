@@ -9,6 +9,7 @@ import {
 import { lockOf, withLock, type PageLock } from "@/lib/page-layout"
 import type { Page } from "@/lib/page-tree"
 import { updatePage } from "@/lib/pages"
+import { clearUndo } from "@/lib/undo"
 
 type Choice = [lock: PageLock | "", label: string, hint: string]
 
@@ -47,9 +48,11 @@ export function PageLockMenu({
       <DropdownMenuSubContent className="w-64">
         <DropdownMenuRadioGroup
           value={lockOf(page) ?? ""}
-          onValueChange={(lock: PageLock | "") =>
+          onValueChange={(lock: PageLock | "") => {
+            // Yang dikunci tidak boleh masih bisa diubah dengan Ctrl+Z.
+            clearUndo()
             void updatePage(page.id, withLock(page, lock || undefined))
-          }
+          }}
         >
           {(isTable ? TABLE : PAGE).map(([value, label, hint]) => (
             <DropdownMenuRadioItem

@@ -8,6 +8,8 @@ import {
   PlusIcon,
 } from "lucide-react"
 import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
+import { asOne } from "@/lib/undo"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
@@ -37,7 +39,6 @@ import {
   selectedOptions,
   type Column,
   type Row,
-  type Value,
   type Values,
   type View,
 } from "@/lib/table"
@@ -152,33 +153,30 @@ export function TimelineView({
   }
   const disconnect = (source: Row, target: Row) => {
     const known = blockersOf(target, dependency!)
-    const set = (value: string[]) =>
-      setCell(databaseId, target.page.id, dependency!, value)
-    set(known.filter((id) => id !== source.page.id))
-    toast(`“${rowName(target)}” no longer waits for “${rowName(source)}”.`, {
-      action: { label: "Undo", onClick: () => set(known) },
-    })
+    setCell(
+      databaseId,
+      target.page.id,
+      dependency!,
+      known.filter((id) => id !== source.page.id)
+    )
+    toastUndo(`“${rowName(target)}” no longer waits for “${rowName(source)}”.`)
   }
-  const reschedule = (id: string, before: string, value: string) => {
-    setValue(databaseId, id, column.id, value)
-    if (!dependency || !view.dependency?.shift) return
-    const pushed = pushLater(rows, column, dependency, id, value)
-    if (pushed.length === 0) return
-    const old = pushed.map(([id]): [string, Value] => [
-      id,
-      getValue(
-        rows.find((r) => r.page.id === id)!,
-        column
-      ),
-    ])
-    const set = (values: [string, Value][]) =>
-      void setCells(databaseId, column, values).catch((error) =>
-        toast.error(errorMessage(error))
-      )
-    set(pushed)
-    toast(`${plural(pushed.length, "waiting row")} moved along.`, {
-      action: { label: "Undo", onClick: () => set([[id, before], ...old]) },
-    })
+  const reschedule = async (id: string, value: string) => {
+    const pushed =
+      dependency && view.dependency?.shift
+        ? pushLater(rows, column, dependency, id, value)
+        : []
+    try {
+      await asOne(async () => {
+        setValue(databaseId, id, column.id, value)
+        await setCells(databaseId, column, pushed)
+      })
+      if (pushed.length > 0) {
+        toastUndo(`${plural(pushed.length, "waiting row")} moved along.`)
+      }
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
   }
 
   const visible = rows.slice(0, limit)
@@ -219,7 +217,7 @@ export function TimelineView({
         const row = rows.find((r) => r.page.id === id)
         const value = row && getValue(row, column)
         if (!value || days === 0) return
-        reschedule(id, String(value), change(String(value), edge as Edge, days))
+        void reschedule(id, change(String(value), edge as Edge, days))
       }}
     >
       <div className="flex flex-wrap items-center gap-1 py-2">

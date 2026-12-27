@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { PlusIcon, SquareCheckIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
+import { asOne } from "@/lib/undo"
 import { Input } from "@/components/ui/input"
 import { IconView } from "@/components/page-icon"
-import { restorePage, trashPage } from "@/lib/pages"
+import { trashRow as moveToTrash } from "@/lib/databases"
 import { nameOf, type Page } from "@/lib/page-tree"
 import {
   formatValue,
@@ -19,22 +20,16 @@ import { OptionTag } from "./option-tag"
 import { useTableLock } from "./table-lock"
 
 export async function trashRow(page: Page, kind = "Row") {
-  if (!(await trashPage(page.id))) return
-  toast(`${kind} moved to Trash.`, {
-    action: { label: "Undo", onClick: () => void restorePage(page) },
-  })
+  if (await moveToTrash(page.id)) toastUndo(`${kind} moved to Trash.`)
 }
 
 /** Banyak baris sekaligus, dengan satu tombol untuk mengembalikan semuanya. */
 export async function trashRows(pages: Page[]) {
-  const trashed = await inTurns(pages, (page) => trashPage(page.id))
+  const trashed = await asOne(() =>
+    inTurns(pages, (page) => moveToTrash(page.id))
+  )
   if (trashed.length === 0) return
-  toast(`${plural(trashed.length, "row")} moved to Trash.`, {
-    action: {
-      label: "Undo",
-      onClick: () => void inTurns(trashed, restorePage),
-    },
-  })
+  toastUndo(`${plural(trashed.length, "row")} moved to Trash.`)
 }
 
 /** Berhenti di kegagalan pertama. Mengembalikan yang berhasil. */

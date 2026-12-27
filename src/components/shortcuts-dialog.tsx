@@ -14,6 +14,8 @@ const GROUPS: { title: string; items: [what: string, shortcuts: string][] }[] =
       items: [
         ["Search pages", "Mod+K"],
         ["Open or close the sidebar", "Mod+\\"],
+        ["Undo, in text and tables", "Mod+Z"],
+        ["Redo", "Mod+Shift+Z"],
         ["Show this list", "Mod+/"],
         ["Close the side panel or a menu", "Esc"],
       ],
@@ -31,7 +33,6 @@ const GROUPS: { title: string; items: [what: string, shortcuts: string][] }[] =
         ["Copy or paste cells", "Mod+C Mod+V"],
         ["Fill down from the top row", "Mod+D"],
         ["Clear the cells", "Delete"],
-        ["Undo the last fill, paste, or clear", "Mod+Z"],
       ],
     },
     {
@@ -45,8 +46,6 @@ const GROUPS: { title: string; items: [what: string, shortcuts: string][] }[] =
         ["Strikethrough", "Mod+Shift+S"],
         ["Inline code", "Mod+E"],
         ["Link the selected text", "Mod+K"],
-        ["Undo", "Mod+Z"],
-        ["Redo", "Mod+Shift+Z"],
       ],
     },
     {

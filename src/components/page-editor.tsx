@@ -26,6 +26,7 @@ import { useProvideUsable } from "@/components/editor/use-editable"
 import { DividerMenu } from "@/components/editor/divider"
 import { HiddenTables } from "@/components/editor/hidden-tables"
 import { useTableHomes } from "@/components/editor/use-table-homes"
+import { useTextUndo } from "@/components/editor/use-text-undo"
 import { useResolvedTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { VersionHistory } from "@/components/version-history"
@@ -154,6 +155,7 @@ function LoadedEditor({
     extensions: [syntaxHighlighter],
   })
 
+  useTextUndo(editor)
   useTableHomes(editor, page.id)
   useProvideUsable(editor, usable)
   useEffect(() => onStatus(status), [status, onStatus])

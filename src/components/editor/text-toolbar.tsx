@@ -16,6 +16,7 @@ import {
   Redo2Icon,
   Undo2Icon,
 } from "lucide-react"
+import { redoLast, undoLast } from "@/components/undo-keys"
 import { BOOKMARK, EMBED } from "@/lib/blocks"
 import { turnIntoItems } from "./block-actions"
 import { addBlock } from "./insert-line"
@@ -65,12 +66,12 @@ function Bar() {
       />
       <Tool
         label="Undo"
-        onUse={(e) => e.undo()}
+        onUse={undoLast}
         icon={<Undo2Icon className="size-4" />}
       />
       <Tool
         label="Redo"
-        onUse={(e) => e.redo()}
+        onUse={redoLast}
         icon={<Redo2Icon className="size-4" />}
       />
       {first}

@@ -3,6 +3,7 @@ import { DATABASE } from "@/lib/blocks"
 import { createDatabase } from "@/lib/databases"
 import { deletePage } from "@/lib/pages"
 import type { ViewType } from "@/lib/table"
+import { asOne } from "@/lib/undo"
 import type { Editor } from "./schema"
 
 /** ID blok yang tabel atau isinya sedang dibuat di server. */
@@ -20,11 +21,10 @@ const unnamed = new Set<string>()
 export const takeUnnamed = (id: string) => unnamed.delete(id)
 
 /** Tabel baru langsung jadi di tempat kursor, tanpa bertanya lebih dulu. */
-export async function insertNewTable(
-  editor: Editor,
-  pageId: string,
-  viewType: ViewType
-) {
+export const insertNewTable = (...args: Parameters<typeof insertTable>) =>
+  asOne(() => insertTable(...args))
+
+async function insertTable(editor: Editor, pageId: string, viewType: ViewType) {
   // Baris kosong tempat kursor berubah menjadi blok ini; selain itu bloknya baru.
   // Ditandai lebih dulu, karena langsung digambar.
   const id = crypto.randomUUID()

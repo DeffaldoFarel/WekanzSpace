@@ -2,6 +2,8 @@ import { plural } from "@/lib/utils"
 import { useState } from "react"
 import { PencilIcon, Trash2Icon, XIcon } from "lucide-react"
 import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
+import { asOne } from "@/lib/undo"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -46,7 +48,7 @@ export function RowSelection({
   const save = async (column: Column, values: [string, Value][]) => {
     setBusy(true)
     try {
-      await setCells(databaseId, column, values)
+      await asOne(() => setCells(databaseId, column, values))
       return true
     } catch (error) {
       toast.error(errorMessage(error), { id: TOAST })
@@ -57,27 +59,20 @@ export function RowSelection({
   }
   const change = async (column: Column, next: Value) => {
     const open = rows.filter((row) => !isOff(row, column))
-    const before = open.map((row): [string, Value] => [
-      row.page.id,
-      getValue(row, column),
-    ])
+    const before = open.map((row) => getValue(row, column))
     const after = column.relation?.single
       ? before.map(() => next)
-      : changeMany(
-          before.map(([, value]) => value),
-          next
-        )
+      : changeMany(before, next)
     const saved = await save(
       column,
-      before.map(([id], index) => [id, after[index]])
+      open.map(({ page }, index) => [page.id, after[index]])
     )
     if (!saved) return
     const off = rows.length - open.length
-    toast(`“${column.name}” changed in ${plural(open.length, "row")}.`, {
+    toastUndo(`“${column.name}” changed in ${plural(open.length, "row")}.`, {
       id: TOAST,
       description:
         off > 0 ? `It’s disabled in ${plural(off, "row")}.` : undefined,
-      action: { label: "Undo", onClick: () => void save(column, before) },
     })
   }
 

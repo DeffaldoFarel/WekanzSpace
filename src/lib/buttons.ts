@@ -24,8 +24,10 @@ import {
   linkRow,
   loadTables,
   newRow,
+  rowCreated,
   sameValue,
   setValues,
+  trashRow,
 } from "./databases"
 import type { Formula } from "./formula"
 import { cachedPages, renamePage, restorePage, trashPage } from "./pages"
@@ -258,6 +260,7 @@ async function createFilled(
     throw new Error("The template this button uses has been deleted.")
   }
   const id = await createRowFromTemplate(table, template, {})
+  rowCreated(id)
   const page = cachedPages().find((p) => p.id === id) ?? newRow(table, id)
   // Yang diisi tombolnya mendahului isi templatenya.
   changeRow(
@@ -359,7 +362,7 @@ async function remove(place: Place, step: StepOf<"delete">) {
   const trashed: Page[] = []
   for (let i = 0; i < pages.length; i += 20) {
     const part = pages.slice(i, i + 20)
-    const done = await Promise.all(part.map(({ id }) => trashPage(id)))
+    const done = await Promise.all(part.map(({ id }) => trashRow(id)))
     trashed.push(...part.filter((_, index) => done[index]))
     if (done.includes(false)) break
   }
@@ -379,7 +382,11 @@ async function duplicate(place: Place, step: StepOf<"duplicate">) {
   const copies: string[] = []
   const undo = () => Promise.all(copies.map(trashPage))
   try {
-    for (const { id } of pages) copies.push(await duplicatePage(id))
+    for (const { id } of pages) {
+      const copy = await duplicatePage(id)
+      rowCreated(copy)
+      copies.push(copy)
+    }
   } catch (error) {
     // Salinan yang belum lengkap jumlahnya hanya membingungkan.
     await undo()
@@ -554,6 +561,7 @@ async function copyPage(step: StepOf<"copyPage">): Promise<StepResult> {
     throw new Error("The page this button duplicates has been deleted.")
   }
   const id = await duplicatePage(source.id)
+  rowCreated(id)
   return {
     message: `“${titleOf(source)}” was duplicated.`,
     ...(step.open && { open: { page: id } }),
@@ -680,6 +688,7 @@ async function page(step: StepOf<"page">): Promise<StepResult | null> {
   const made = await createTemplatePage(step.parent, step.template)
   if (!made) return null
   const { id, created } = made
+  if (created) rowCreated(id)
   const title = cachedPages().find((p) => p.id === id)?.title || "Untitled"
   return {
     message: created ? `“${title}” created.` : `“${title}” already exists.`,

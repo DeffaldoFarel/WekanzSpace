@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
-import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
 import { BackgroundStatus } from "@/components/background-status"
 import { Button } from "@/components/ui/button"
 import { Option, Select } from "@/components/select"
@@ -143,28 +143,14 @@ function Automations({ database }: { database: Database }) {
   )
 }
 
-/** Buang dari daftarnya; mengurungkannya mengembalikan ke tempat semula. */
+/** Buang dari daftarnya, dengan tombol untuk mengurungkannya. */
 function removeWithUndo<T extends { id: string }>(
   item: T,
   name: string,
   update: (change: (all: T[]) => T[]) => void
 ) {
-  let index = 0
-  update((all) => {
-    index = all.findIndex(({ id }) => id === item.id)
-    return all.filter(({ id }) => id !== item.id)
-  })
-  toast(`${name} was deleted.`, {
-    action: {
-      label: "Undo",
-      onClick: () =>
-        update((all) =>
-          all.some(({ id }) => id === item.id)
-            ? all
-            : all.toSpliced(index, 0, item)
-        ),
-    },
-  })
+  update((all) => all.filter(({ id }) => id !== item.id))
+  toastUndo(`${name} was deleted.`)
 }
 
 function RuleItem({

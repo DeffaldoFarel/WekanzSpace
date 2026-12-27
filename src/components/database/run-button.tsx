@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
+import { asOne } from "@/lib/undo"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,19 +46,14 @@ function showResult(
   openRow: (id: string) => unknown
 ) {
   if (message) {
-    const undoing = undo && {
-      label: "Undo",
-      onClick: () => void undo().catch(report),
-    }
-    toast(message, {
+    toastUndo(message, {
+      instead: undo,
       // Beberapa baris sekaligus butuh waktu untuk diperiksa.
       duration: undo ? 10_000 : undefined,
-      ...(added
-        ? {
-            action: { label: "Open", onClick: () => void openRow(added) },
-            cancel: undoing,
-          }
-        : { action: undoing }),
+      ...(added && {
+        slot: "cancel",
+        action: { label: "Open", onClick: () => void openRow(added) },
+      }),
     })
   }
   if (error) report(error)
@@ -112,7 +109,9 @@ export function RunButton({
     if (busy) return
     setBusy(true)
     try {
-      const pressed = await pressButton(place(), { id, steps, look })
+      const pressed = await asOne(() =>
+        pressButton(place(), { id, steps, look })
+      )
       showResult(pressed, openRow)
       const { row, page } = pressed.open ?? {}
       if (row) await openRow(row)

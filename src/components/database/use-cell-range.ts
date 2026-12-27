@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
+import { asOne } from "@/lib/undo"
 import { errorMessage } from "@/lib/baseforge"
 import {
   clearCells,
@@ -11,12 +13,10 @@ import {
   planPaste,
   tileGrid,
   typedColumns,
-  type CellEdit,
   type Grid,
   type Paste,
 } from "@/lib/cell-blocks"
 import { changeCells, setCell, updateDatabase } from "@/lib/databases"
-import { cachedPages, trashPage } from "@/lib/pages"
 import {
   addOption,
   newId,
@@ -27,7 +27,6 @@ import {
 } from "@/lib/table"
 import { keepOpened } from "@/lib/grid"
 import { plural } from "@/lib/utils"
-import { inTurns } from "./cards"
 import type { CellActions } from "./row-menu"
 import { useTableLock } from "./table-lock"
 
@@ -133,7 +132,6 @@ export function useCellRange({
   /** Baris yang sedang ditunjuk pegangan isi. */
   const [fillTo, setFillTo] = useState<number | null>(null)
   const busy = useRef(false)
-  const undo = useRef<(() => void) | null>(null)
   const notice = useRef("")
 
   const rowIndex = (id: string) => rows.findIndex((r) => r.page.id === id)
@@ -244,43 +242,20 @@ export function useCellRange({
     notice.current = id
     if (count > SLOW) toast.loading("Saving cells…", { id })
     try {
-      for (const { column, option } of options) {
-        updateDatabase(databaseId, addOption(column, option))
-      }
-      if (edits.length > 0) await changeCells(databaseId, edits)
-      let created: string[] = []
-      if (added.length > 0 && onCreate) {
-        created = await onCreate(added, after)
+      await asOne(async () => {
+        for (const { column, option } of options) {
+          updateDatabase(databaseId, addOption(column, option))
+        }
+        if (edits.length > 0) await changeCells(databaseId, edits)
+        if (added.length === 0 || !onCreate) return
+        const created = await onCreate(added, after)
         added.forEach(({ links }, index) =>
           links.forEach(([column, value]) =>
             setCell(databaseId, created[index], column, value)
           )
         )
-      }
-      const revert = () => {
-        undo.current = null
-        toast.dismiss(id)
-        const back = edits.map((change): CellEdit => ({
-          ...change,
-          value: change.before,
-          before: change.value,
-        }))
-        const pages = cachedPages().filter((p) => created.includes(p.id))
-        void (async () => {
-          try {
-            await changeCells(databaseId, back)
-            await inTurns(pages, (page) => trashPage(page.id))
-          } catch (error) {
-            toast.error(errorMessage(error), { id })
-          }
-        })()
-      }
-      undo.current = revert
-      toast(done(off), {
-        id,
-        description: skipped || undefined,
-        action: { label: "Undo", onClick: revert },
       })
+      toastUndo(done(off), { id, description: skipped || undefined })
     } catch (error) {
       toast.error(errorMessage(error), { id })
     } finally {
@@ -641,7 +616,7 @@ export function useCellRange({
           const { from, to } = box.rows
           if (from < to) fill({ ...box, rows: { from, to: from } }, to)
         })
-      } else if (letter === "z" && undo.current) act(undo.current)
+      }
       return
     }
     if (key === "Delete" || key === "Backspace") {

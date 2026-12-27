@@ -6,7 +6,7 @@ import {
   PlusIcon,
   CircleStopIcon,
 } from "lucide-react"
-import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { describeRepeat, nextDay } from "@/lib/automation"
 import { formatRange, today } from "@/lib/calendar"
@@ -130,20 +130,7 @@ function RepeatItem({
       table,
       changeRepeats((all) => all.filter((r) => r.template !== template.id))
     )
-    toast(`“${name}” no longer repeats.`, {
-      action: {
-        label: "Undo",
-        onClick: () =>
-          updateDatabase(
-            table,
-            changeRepeats((all) =>
-              all.some((r) => r.template === template.id)
-                ? all
-                : [...all, repeat]
-            )
-          ),
-      },
-    })
+    toastUndo(`“${name}” no longer repeats.`)
   }
   return (
     <li className="flex flex-col gap-2 p-3 text-sm">

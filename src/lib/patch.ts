@@ -63,3 +63,28 @@ function patchList(from: Item[], to: Item[], current: Item[]): Item[] {
     (id) => result.get(id) ?? []
   )
 }
+
+/**
+ * Tempat satu-satunya tulisan yang berubah, misalnya nama kolom yang sedang
+ * diketik. Null bila yang berubah bukan satu tulisan saja.
+ */
+export function changedText(from: unknown, to: unknown): string | null {
+  const isText = (value: unknown) =>
+    value === undefined || typeof value === "string"
+  if (isText(from) && isText(to)) return ""
+  let entries: [string, unknown, unknown][]
+  if (isList(from) && isList(to)) {
+    if (!same(from.map(idOf), to.map(idOf))) return null
+    entries = from.map((item, index) => [item.id, item, to[index]])
+  } else if (isFields(from) && isFields(to)) {
+    entries = [...new Set([...Object.keys(from), ...Object.keys(to)])].map(
+      (key) => [key, from[key], to[key]]
+    )
+  } else return null
+  const changed = entries.filter(([, a, b]) => !same(a, b))
+  if (changed.length !== 1) return null
+  const [[key, before, after]] = changed
+  const inside = changedText(before, after)
+  return inside === null ? null : `${key}/${inside}`
+}
+const idOf = ({ id }: Item) => id

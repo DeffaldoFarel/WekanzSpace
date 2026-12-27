@@ -8,7 +8,7 @@ import {
   TimerIcon,
   type LucideIcon,
 } from "lucide-react"
-import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
 import { Option, Select } from "@/components/select"
 import { Input } from "@/components/ui/input"
 import { newAssignment } from "@/lib/automation"
@@ -32,7 +32,6 @@ import {
 } from "@/lib/number-format"
 import {
   OPTION_COLORS,
-  addColumn,
   changeColumn,
   isComputed,
   offFormula,
@@ -521,12 +520,7 @@ export function RelationSettings({ databaseId, column }: Props) {
     }
     if (!reverse) return
     updateDatabase(reverse.table, removeColumn(reverse.column.id))
-    toast(`“${reverse.column.name}” was removed from “${title}”.`, {
-      action: {
-        label: "Undo",
-        onClick: () => updateDatabase(reverse.table, addColumn(reverse.column)),
-      },
-    })
+    toastUndo(`“${reverse.column.name}” was removed from “${title}”.`)
   }
   return (
     <>

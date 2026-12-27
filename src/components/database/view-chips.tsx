@@ -7,7 +7,7 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react"
-import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -53,13 +53,8 @@ export function ViewChips({
   const props = { databaseId, view, columns }
   const hide = () => {
     updateDatabase(databaseId, showPart(view.id, "chips", false))
-    toast("Sorts and filters are hidden, but still apply.", {
+    toastUndo("Sorts and filters are hidden, but still apply.", {
       description: "Show them again in Options, under Display.",
-      action: {
-        label: "Undo",
-        onClick: () =>
-          updateDatabase(databaseId, showPart(view.id, "chips", true)),
-      },
     })
   }
   return (

@@ -24,21 +24,26 @@ import { useToday } from "./clock"
 import { saveEverything } from "./documents"
 import { edit, pendingValue } from "./edits"
 import {
+  allCachedPages,
   cachedPages,
   cachedPlainPages,
   createPage,
   deletePage,
   fetchAllPages,
+  movePage,
   pageCreated,
   queryClient,
   refreshPages,
   renamePage,
+  restorePage,
   showRowNames,
   startPage,
+  trashPage,
   usePages,
   usePlainPages,
 } from "./pages"
 import { lastPosition, lastSibling, type Page } from "./page-tree"
+import { changedText, patch as patchConfig, same } from "./patch"
 import {
   NEST_PAIR,
   addColumn,
@@ -75,6 +80,7 @@ import {
   type Reader,
   type RowPlace,
 } from "./tables"
+import { clearUndo, quietly, record } from "./undo"
 
 export type Database = DatabaseConfig & { id: string; version: string }
 
@@ -207,10 +213,38 @@ export async function createTable(page: Page, config: DatabaseConfig) {
   await Promise.all([fetchAllPages(), fetchDatabases()])
 }
 
-export function updateDatabase(
-  id: string,
-  change: (config: DatabaseConfig) => DatabaseConfig
-) {
+type ConfigChange = (config: DatabaseConfig) => DatabaseConfig
+
+export function updateDatabase(id: string, change: ConfigChange) {
+  const from = configNow(id)
+  saveConfig(id, change)
+  const to = configNow(id)
+  if (!from || !to) return
+  // Kuncinya hanya dibuka dengan sengaja, bukan dengan Ctrl+Z.
+  if (from.automations?.lock !== to.automations?.lock) return clearUndo()
+  if (same(withoutFolds(from), withoutFolds(to))) return
+  // Nama disimpan setiap hurufnya selagi diketik.
+  const typed = changedText(from, to)
+  record({
+    from,
+    to,
+    place: typed?.endsWith("name/") ? `${configKey(id)}/${typed}` : undefined,
+    apply: (from, to) =>
+      saveConfig(id, (config) => patchConfig(from, to, config)),
+  })
+}
+
+const configNow = (id: string) => {
+  const database = cachedDatabases().find((d) => d.id === id)
+  return database && toConfig(database)
+}
+/** Kelompok yang dilipat bukan perubahan yang perlu diurungkan. */
+const withoutFolds = (config: DatabaseConfig): DatabaseConfig => ({
+  ...config,
+  views: config.views.map((view) => ({ ...view, collapsed: undefined })),
+})
+
+function saveConfig(id: string, change: ConfigChange) {
   void queryClient.cancelQueries({ queryKey: databasesQuery().queryKey })
   edit<DatabaseConfig>(
     configKey(id),
@@ -559,20 +593,27 @@ export function setValues(
   row: string,
   change: Values
 ): () => void {
-  const patch = withRules(database, row, change)
-  const before = cachedValues(database, row) ?? {}
-  editValues(database, row, (values) => ({ ...values, ...patch }))
-  return () =>
+  const to = withRules(database, row, change)
+  const known = cachedValues(database, row) ?? {}
+  const from: Values = Object.fromEntries(
+    Object.keys(to).map((column) => [column, known[column] ?? null])
+  )
+  editValues(database, row, (values) => ({ ...values, ...to }))
+  const apply = (from: Values, to: Values) =>
     editValues(database, row, (values) => {
-      const restored = { ...values }
-      for (const [column, value] of Object.entries(patch)) {
+      const next = { ...values }
+      for (const column of Object.keys(to)) {
         // Yang sudah diubah lagi setelahnya dibiarkan.
-        if (sameValue(values[column], value)) {
-          restored[column] = before[column] ?? null
+        if (sameValue(values[column], from[column])) {
+          next[column] = to[column] ?? null
         }
       }
-      return restored
+      return next
     })
+  if (Object.keys(to).some((column) => !sameValue(from[column], to[column]))) {
+    record({ from, to, apply })
+  }
+  return () => apply(to, from)
 }
 
 function editValues(
@@ -646,7 +687,7 @@ export async function numberNewRows(database: string) {
         )
         if (numbers.length === 0) continue
         found = true
-        updateDatabase(
+        saveConfig(
           database,
           changeColumn(id, (current) => ({
             next: Math.max(current.next ?? 1, next),
@@ -747,7 +788,43 @@ export const dismissReminder = (
   row: string,
   column: string,
   value: string
-) => setValue(database, row, seenKey(column), value)
+) => quietly(() => setValue(database, row, seenKey(column), value))
+
+// ── Baris ────────────────────────────────────────────────────────────────────
+
+/** Ke Sampah dan kembali, tanpa menjadi langkah baru di riwayat. */
+const recordRow = (id: string, from: boolean, to: boolean) =>
+  record({
+    from,
+    to,
+    apply: async (_, trashed) => {
+      const page = allCachedPages().find((p) => p.id === id)
+      await (trashed ? trashPage(id) : page && restorePage(page))
+    },
+  })
+
+/** Baris yang baru dibuat; mengurungkannya memindahkannya ke Sampah. */
+export const rowCreated = (id: string) => recordRow(id, true, false)
+
+export async function trashRow(id: string) {
+  if (!(await trashPage(id))) return false
+  recordRow(id, false, true)
+  return true
+}
+
+/** Ubah urutan barisnya di dalam tabel. */
+export function moveRow(id: string, to: Pick<Page, "parent" | "position">) {
+  const page = allCachedPages().find((p) => p.id === id)
+  if (page) {
+    const { parent, position } = page
+    record({
+      from: { parent, position },
+      to,
+      apply: async (_, place) => void (await movePage(id, place)),
+    })
+  }
+  return movePage(id, to)
+}
 
 /** `values` ditambah isi awal kolom yang tidak disebut di sana. */
 function withInitial(database: string, values: Values, page: Page): Values {
@@ -764,6 +841,7 @@ export async function createRow(database: string, values: Values, title = "") {
   await loadInputs(database)
   const page = await createPage(database, title)
   if (!page) return null
+  rowCreated(page.id)
   const all = withInitial(database, values, page)
   if (Object.keys(all).length > 0) setValues(database, page.id, all)
   return page
@@ -777,6 +855,7 @@ export function startRow(
   position?: string
 ): string {
   const id = startPage(database, position)
+  rowCreated(id)
   const all = withInitial(database, values, newRow(database, id))
   if (Object.keys(all).length > 0) setValues(database, id, all)
   return id
@@ -809,8 +888,9 @@ export async function applyConversion(
   id: string,
   { column, values }: Conversion
 ) {
+  // Mengurungkannya cukup dengan kolom lamanya; isinya masih ada di barisnya.
   await inBatches(Object.entries(values), ([row, value]) =>
-    setValue(database, row, column.id, value)
+    quietly(() => setValue(database, row, column.id, value))
   )
   swapColumn(database, id, column)
 }
@@ -893,6 +973,7 @@ export async function createRows(
       refreshPages(),
     ])
   }
+  ids.forEach(rowCreated)
   return ids
 }
 
@@ -918,7 +999,7 @@ export async function duplicateColumn(database: string, id: string) {
         ? []
         : [[row, value[id]] as const]
     ),
-    ([row, value]) => setValue(database, row, copy.id, value)
+    ([row, value]) => quietly(() => setValue(database, row, copy.id, value))
   )
   updateDatabase(database, insertColumn(copy, "right", id))
   return copy.id
@@ -1021,7 +1102,10 @@ export function addReverse(
   updateDatabase(target, addColumn(reverse))
 }
 
-/** Hapus kolom. Sisi balik sebuah relasi ikut terhapus. */
+/**
+ * Hapus kolom. Sisi balik sebuah relasi ikut terhapus. Isinya tetap ada di
+ * barisnya, jadi mengurungkannya mengembalikan semuanya.
+ */
 export function deleteColumn(database: string, id: string) {
   const reverses = reverseColumns(cachedDatabases(), database, id)
   updateDatabase(database, removeColumn(id))

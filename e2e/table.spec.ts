@@ -252,7 +252,11 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
   await cell(page, "Name", "Pertama").hover()
   await trashRow(page, "Pertama")
   await expect(page.getByText("0 rows")).toBeVisible()
-  await page.getByRole("button", { name: "Undo" }).click()
+  await page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Row moved to Trash" })
+    .getByRole("button", { name: "Undo" })
+    .click()
   await expect(rowNames(page)).toHaveText(["Pertama"])
   await expectSaved(page)
   await page.reload()

@@ -28,6 +28,7 @@ import {
 import { errorMessage } from "@/lib/baseforge"
 import { copyLink } from "@/lib/copy-link"
 import { duplicatePage } from "@/lib/copy-pages"
+import { rowCreated } from "@/lib/databases"
 import { useOpenRow } from "@/lib/row-panel"
 import type { Row } from "@/lib/table"
 import { plural } from "@/lib/utils"
@@ -87,7 +88,7 @@ export function RowMenu({
   }
   const duplicate = async () => {
     try {
-      await duplicatePage(page.id)
+      rowCreated(await duplicatePage(page.id))
     } catch (error) {
       toast.error(errorMessage(error))
     }

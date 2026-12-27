@@ -6,6 +6,7 @@ import type { Blocks } from "@/lib/documents"
 import { nameOf, type Page } from "@/lib/page-tree"
 import { cachedPages, restorePage } from "@/lib/pages"
 import { followTables } from "@/lib/table-homes"
+import { applyingNow, redoIn, undoIn } from "@/lib/undo"
 import { plural } from "@/lib/utils"
 import type { Block } from "./block-actions"
 import type { Editor } from "./schema"
@@ -78,8 +79,9 @@ export function useTableHomes(editor: Editor, page: string) {
     let closed = false
 
     /** Bloknya muncul lagi, dan tabelnya ikut kembali bila ada di Sampah. */
-    const bringBack = (doc: Node, tables: string[]) => () => {
-      if (editor.prosemirrorState.doc === doc) return void editor.undo()
+    const bringBack = (doc: Node, tables: string[], undone: boolean) => () => {
+      const same = editor.prosemirrorState.doc === doc
+      if (same && (undone ? redoIn : undoIn)(editor)) return
       const blocks = tables.map((databaseId) => ({
         type: DATABASE,
         props: { databaseId },
@@ -90,23 +92,24 @@ export function useTableHomes(editor: Editor, page: string) {
         "after"
       )
     }
-    const onTrashed = (doc: Node) => (tables: Page[]) => {
+    const onTrashed = (doc: Node, undone: boolean) => (tables: Page[]) => {
       if (closed) return void tellTrashed(tables)
       const ids = tables.map(({ id }) => id)
-      toasts.push(tellTrashed(tables, bringBack(doc, ids)))
+      toasts.push(tellTrashed(tables, bringBack(doc, ids, undone)))
     }
     const tellHidden = (doc: Node, id: string) => {
       const table = cachedPages().find((page) => page.id === id)
       toasts.push(
         toast(`“${table ? nameOf(table) : "Untitled"}” is hidden.`, {
           description: "Find it under “Hidden tables” at the end of its page.",
-          action: { label: "Undo", onClick: bringBack(doc, [id]) },
+          action: { label: "Undo", onClick: bringBack(doc, [id], false) },
         })
       )
     }
 
     const stop = editor.onChange(() => {
       const { doc } = editor.prosemirrorState
+      const undone = applyingNow() === "undo"
       const after = refsIn(doc)
       const hidden = after.tables.includes(hiding!) ? undefined : hiding
       if (hidden) {
@@ -114,7 +117,7 @@ export function useTableHomes(editor: Editor, page: string) {
         before = { ...before, tables }
         tellHidden(doc, hidden)
       }
-      followTables({ page, before, after, onTrashed: onTrashed(doc) })
+      followTables({ page, before, after, onTrashed: onTrashed(doc, undone) })
       before = after
     })
     return () => {

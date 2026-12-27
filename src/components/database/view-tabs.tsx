@@ -8,7 +8,7 @@ import {
   Settings2Icon,
   Trash2Icon,
 } from "lucide-react"
-import { toast } from "sonner"
+import { toastUndo } from "@/components/undo-toast"
 import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
 import {
@@ -220,16 +220,7 @@ function ViewSettings({
     )
   const remove = () => {
     updateDatabase(database.id, removeView(view.id))
-    toast(`View “${view.name || label}” deleted.`, {
-      action: {
-        label: "Undo",
-        onClick: () =>
-          updateDatabase(
-            database.id,
-            addView(view, views[index - 1]?.id ?? null)
-          ),
-      },
-    })
+    toastUndo(`View “${view.name || label}” deleted.`)
   }
   return (
     <Popover open={open} onOpenChange={onOpenChange}>

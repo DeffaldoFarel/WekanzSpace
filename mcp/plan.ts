@@ -10,7 +10,7 @@ import type { Page } from "../src/lib/page-tree"
 import { trashPage } from "../src/lib/pages"
 import { mapFormulas, type DatabaseConfig, type Values } from "../src/lib/table"
 import { inParts, settle, type Change } from "./changes"
-import { patch, same } from "./patch"
+import { patch, same } from "../src/lib/patch"
 import { ToolError, type Workspace } from "./workspace"
 
 // Perubahan susunan tabel dicoba dulu di salinannya, termasuk di tabel lain

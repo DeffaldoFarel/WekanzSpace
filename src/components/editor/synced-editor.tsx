@@ -21,6 +21,7 @@ import { initialContent, schema, type Editor } from "./schema"
 import { ENTER_SYNCED, LEAVE_SYNCED, type Direction } from "./synced-keys"
 import { useProvideUsable } from "./use-editable"
 import { useTableHomes } from "./use-table-homes"
+import { useTextUndo } from "./use-text-undo"
 
 const lastInside = (block: Block): Block => {
   const child = (block.children as Block[]).at(-1)
@@ -112,6 +113,7 @@ export default function SyncedEditor({
     // Baris kosong di akhirnya akan ikut tampil di semua tempat.
     trailingBlock: false,
   })
+  useTextUndo(editor)
   useTableHomes(editor, pageId)
   useProvideUsable(editor, usable)
 

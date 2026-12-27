@@ -16,10 +16,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu"
-import { setValue, updateDatabase } from "@/lib/databases"
+import { moveRow, setValue, updateDatabase } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
 import type { Painter } from "@/lib/groups"
-import { movePage } from "@/lib/pages"
 import { resolveDrop, type Page } from "@/lib/page-tree"
 import {
   cardColumns,
@@ -150,7 +149,7 @@ export function BoardView({
         : others.length > 0
           ? resolveDrop(pages, id, others.at(-1)!.page.id, "after")
           : null
-    if (target) void movePage(id, target)
+    if (target) void moveRow(id, target)
   }
 
   return (

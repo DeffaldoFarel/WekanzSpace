@@ -14,6 +14,7 @@ import { saveContent, saveEverything, type Blocks } from "./documents"
 import { cachedPages, createPage, deletePage } from "./pages"
 import { isInTrash, type Page } from "./page-tree"
 import { changeRepeats, type Values } from "./table"
+import { quietly } from "./undo"
 
 const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long" })
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "long" })
@@ -219,7 +220,7 @@ export async function createDueRows(): Promise<string[]> {
             {},
             { now: new Date(`${day}T12:00`), id }
           )
-          if (column) setValues(database, id, { [column]: day })
+          if (column) quietly(() => setValues(database, id, { [column]: day }))
           filled.push(pages.find((p) => p.id === database)!.title || "Untitled")
         } catch (error) {
           // Perangkat lain sudah membuatnya lebih dulu.
@@ -230,16 +231,20 @@ export async function createDueRows(): Promise<string[]> {
           // Bisa jadi terputus sebelum tanggalnya sempat disimpan.
           const values = (await fetchRowValues(database))[id]?.value
           if (column && (values?.[column] ?? null) === null) {
-            setValues(database, id, { [column]: day })
+            quietly(() => setValues(database, id, { [column]: day }))
           }
         }
         // Baru dianggap selesai setelah barisnya lengkap.
         await saveEverything().catch(() => {})
-        updateDatabase(
-          database,
-          changeRepeats((repeats) =>
-            repeats.map((r) =>
-              r.template === template && r.last < day ? { ...r, last: day } : r
+        quietly(() =>
+          updateDatabase(
+            database,
+            changeRepeats((repeats) =>
+              repeats.map((r) =>
+                r.template === template && r.last < day
+                  ? { ...r, last: day }
+                  : r
+              )
             )
           )
         )

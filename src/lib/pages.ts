@@ -11,6 +11,7 @@ import {
 import { onBeforeOpen } from "./documents"
 import { edit, finish, pendingValue } from "./edits"
 import { trackLoads, whileLive } from "./freshness"
+import { record } from "./undo"
 import {
   nameOf,
   isInTrash,
@@ -201,8 +202,27 @@ export async function saveTitle(id: string, title: string) {
   return updated
 }
 
-/** Ganti judul dari luar halamannya, misalnya dari sel tabel. */
-export function renamePage(id: string, title: string) {
+/**
+ * Ganti judul dari luar halamannya, misalnya dari sel tabel. `typing` bila
+ * dipanggil untuk setiap hurufnya.
+ */
+export function renamePage(id: string, title: string, typing = false) {
+  const titleNow = () => allCachedPages().find((p) => p.id === id)?.title ?? ""
+  const from = titleNow()
+  setTitle(id, title)
+  if (from === title) return
+  record({
+    from,
+    to: title,
+    place: typing ? titleKey(id) : undefined,
+    apply: (from, to) => {
+      // Yang sudah diganti lagi setelahnya dibiarkan.
+      if (titleNow() === from) setTitle(id, to)
+    },
+  })
+}
+
+function setTitle(id: string, title: string) {
   void queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
   const current = cachedPages().find((p) => p.id === id)?.title ?? ""
   edit<string>(

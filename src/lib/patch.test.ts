@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { patch, same } from "./patch"
+import { changedText, patch, same } from "./patch"
 
 const config = (...columns: object[]) => ({
   columns: columns as { id: string }[],
@@ -53,5 +53,22 @@ describe("patch", () => {
   it("membandingkan tanpa melihat urutan dan yang kosong", () => {
     expect(same({ x: 1, y: undefined }, { x: 1 })).toBe(true)
     expect(same({ x: [1, 2] }, { x: [2, 1] })).toBe(false)
+  })
+})
+
+describe("changedText", () => {
+  it("mengenali satu tulisan yang sedang diketik", () => {
+    const before = config(a, b)
+    const typed = (name: string) => config(a, { ...b, name })
+    const place = changedText(before, typed("Be"))
+    expect(place).toBe("columns/b/name/")
+    expect(changedText(typed("Be"), typed("Besar"))).toBe(place)
+    expect(changedText(before, config({ ...a, name: "Ah" }, b))).not.toBe(place)
+  })
+
+  it("bukan untuk perubahan lain", () => {
+    expect(changedText(config(a), config(a, b))).toBeNull()
+    expect(changedText({ n: 1 }, { n: 2 })).toBeNull()
+    expect(changedText({ x: "a", y: "a" }, { x: "b", y: "b" })).toBeNull()
   })
 })

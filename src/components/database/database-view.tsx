@@ -10,6 +10,7 @@ import { controlFilters, controlName, type Control } from "@/lib/controls"
 import {
   createRow,
   createRows,
+  rowCreated,
   startRow,
   useNumbering,
   useTable,
@@ -293,6 +294,7 @@ export function DatabaseView({
           })
         : (await createRow(database.id, { ...defaults, ...extra }))?.id
       if (!id) return
+      if (template) rowCreated(id)
       keepShown(id)
       // Di luar tabel, nama dan kolomnya diisi di halaman barisnya.
       if (view.type !== "table") await openRow(id)
