@@ -34,6 +34,7 @@ export function ButtonCell({
         data-press
         id={columnButton(databaseId, column.id)}
         inRow
+        solid
         place={() => ({ table: databaseId, page: row })}
         steps={steps}
         look={look}

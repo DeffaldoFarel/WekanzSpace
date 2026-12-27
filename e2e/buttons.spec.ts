@@ -272,7 +272,11 @@ test("tombol memilih baris dengan syarat, bertanya, dan bisa mati", async ({
   await question.getByRole("button", { name: "Cancel" }).click()
   await expect(rowNames(page)).toHaveCount(3)
 
-  await page.getByRole("button", { name: "Lihat, Kopi" }).click()
+  // Tanpa warna pilihan, tampilannya seperti tombol utama aplikasi.
+  const view = page.getByRole("button", { name: "Lihat, Kopi" })
+  await expect(view).toHaveClass(/bg-primary/)
+  await expect(remove("Kopi")).not.toHaveClass(/bg-primary/)
+  await view.click()
   await expect(panel(page).getByLabel("Page title")).toHaveValue("Teh")
   await page.keyboard.press("Escape")
   await expect(panel(page)).toHaveCount(0)
