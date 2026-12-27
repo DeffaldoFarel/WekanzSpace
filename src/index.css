@@ -549,6 +549,71 @@
     display: none;
   }
 }
+/* Garis pemisah. Tingginya sama untuk semua jenis, supaya tulisan di bawahnya
+   tidak bergeser saat jenisnya diganti. */
+.divider-sample {
+  --gap: 6px;
+  display: flex;
+}
+.bn-editor [data-content-type="divider"] > hr,
+.divider-sample > span {
+  --ink: var(--bn-divider-border-color, #7d797a);
+  --size: 1px;
+  flex: 1;
+  box-sizing: border-box;
+  height: var(--size);
+  margin: calc((17px - var(--size)) / 2) 0;
+  border: 0 solid var(--ink);
+  border-top-width: var(--size);
+}
+.divider-sample > span {
+  --ink: currentColor;
+}
+:is(
+    .bn-editor [data-content-type="divider"],
+    .divider-sample
+  )[data-line="thick"]
+  > * {
+  --size: 3px;
+}
+:is(
+    .bn-editor [data-content-type="divider"],
+    .divider-sample
+  )[data-line="dashed"]
+  > * {
+  border-top-style: dashed;
+}
+:is(
+    .bn-editor [data-content-type="divider"],
+    .divider-sample
+  )[data-line="dotted"]
+  > * {
+  --size: 2px;
+  border-top-style: dotted;
+}
+:is(.bn-editor [data-content-type="divider"], .divider-sample)[data-line="wavy"]
+  > * {
+  --size: 5px;
+  border: 0;
+  background: var(--ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='5'%3E%3Cpath d='M-2.5 2.5Q0-.5 2.5 2.5T7.5 2.5T12.5 2.5' fill='none' stroke='%23000'/%3E%3C/svg%3E")
+    0 50% / 10px 5px repeat-x;
+}
+:is(.bn-editor [data-content-type="divider"], .divider-sample)[data-line="dots"]
+  > * {
+  --size: 3px;
+  border: 0;
+  background: radial-gradient(circle, var(--ink) 1.5px, transparent 2px);
+  background-size: var(--gap, 14px) 100%;
+  flex: none;
+  width: calc(3 * var(--gap, 14px));
+  margin-inline: auto;
+}
+/* Garis yang dipilih tidak punya tulisan untuk diatur, jadi bilahnya kosong. */
+.bn-formatting-toolbar:empty {
+  display: none;
+}
+
 /* Tabel, ringkasan, dan tombol di tengah tulisan memakai gaya aplikasi, bukan gaya teks editor.
    Gaya aplikasi ada di dalam @layer, sedangkan gaya editor tidak. */
 .page-editor

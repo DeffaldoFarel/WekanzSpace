@@ -22,6 +22,7 @@ import {
 } from "@/components/editor/paste-link"
 import { initialContent, schema } from "@/components/editor/schema"
 import { useProvideUsable } from "@/components/editor/use-editable"
+import { DividerMenu } from "@/components/editor/divider"
 import { HiddenTables } from "@/components/editor/hidden-tables"
 import { useTableHomes } from "@/components/editor/use-table-homes"
 import { useResolvedTheme } from "@/components/theme-provider"
@@ -224,6 +225,7 @@ function LoadedEditor({
         <MentionMenu editor={editor} pageId={page.id} />
         <BlockMenu editor={editor} moving={moving} onMove={setMoving} />
         <InsertLine editor={editor} />
+        <DividerMenu editor={editor} />
         <PastedLinkMenu
           editor={editor}
           pasted={pasted}

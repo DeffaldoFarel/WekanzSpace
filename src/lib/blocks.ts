@@ -17,6 +17,17 @@ export const DATE = "dateMention"
 /** Blok buatan sendiri, selain bawaan editor. */
 export const CALLOUT = "callout"
 export const TOC = "toc"
+/** Garis pemisah, dan jenis-jenisnya. */
+export const DIVIDER = "divider"
+export const DIVIDER_STYLES = {
+  thin: "Thin",
+  thick: "Thick",
+  dashed: "Dashed",
+  dotted: "Dotted",
+  wavy: "Wavy",
+  dots: "Three dots",
+}
+export type DividerStyle = keyof typeof DIVIDER_STYLES
 export const DATABASE = "database"
 export const BUTTON = "actionButton"
 export const DASHBOARD = "dashboard"

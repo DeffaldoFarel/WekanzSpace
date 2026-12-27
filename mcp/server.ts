@@ -105,6 +105,7 @@ export type Account = {
 
 const MARKDOWN = `Markdown as read_page shows it: one block per line, and blocks inside another block indented with a tab. Also:
 - <callout icon="💡">, then what’s in it, then </callout>. Every opening and closing tag of a block has its own line; <details> starts with a line <summary>…</summary>
+- --- is a divider; --- {style="thick"} is another kind: dashed, dotted, wavy, dots
 - Side by side; width is the share of the space, 1 when left out:
 <columns>
 <column width="2">

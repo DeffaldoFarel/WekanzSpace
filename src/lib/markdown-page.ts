@@ -7,6 +7,8 @@ import {
   DASHBOARD,
   DATABASE,
   DIAGRAM,
+  DIVIDER,
+  DIVIDER_STYLES,
   EMBED,
   MATH_BLOCK,
   SYNCED,
@@ -279,8 +281,10 @@ function writeBlock(block: Node, options: WriteOptions, number = 1): string[] {
           : ["$$", ...source.split("\n"), "$$"]
       )
     }
-    case "divider":
-      return single("---")
+    case DIVIDER: {
+      const line = props.line === "thin" ? undefined : props.line
+      return single("---" + suffix({ style: line }))
+    }
     case "table":
       return single(writeTable(block, options))
     case "image": {
@@ -463,11 +467,11 @@ const LINES: [RegExp, (match: RegExpMatchArray) => Node][] = [
     }),
   ],
 ]
-const DIVIDER = /^(?:-{3,}|\*{3,}|_{3,})$/
+const RULE = /^(?:-{3,}|\*{3,}|_{3,})$/
 
 /** Apakah baris ini terbaca sebagai sesuatu selain paragraf? */
 const startsBlock = (text: string) =>
-  DIVIDER.test(text) ||
+  RULE.test(splitSuffix(text).text) ||
   FENCE.test(text) ||
   IMAGE.test(text) ||
   text === "$$" ||
@@ -718,7 +722,17 @@ class Reader {
     if (text === "$$") return this.readMath(space)
     if (text.startsWith("|")) return this.readTable()
     const line = this.at++
-    if (DIVIDER.test(text)) return { type: "divider", props: {} }
+    const rule = splitSuffix(text)
+    if (RULE.test(rule.text)) {
+      const { style: look = "thin" } = rule.attributes
+      if (!Object.hasOwn(DIVIDER_STYLES, look)) {
+        this.fail(
+          `There is no divider style “${look}”. Use ${Object.keys(DIVIDER_STYLES).join(", ")}.`,
+          line
+        )
+      }
+      return { type: DIVIDER, props: { line: look } }
+    }
     const image = text.match(IMAGE)
     if (image) {
       const { width, name = "", ...look } = readAttributes(` ${image[3] ?? ""}`)

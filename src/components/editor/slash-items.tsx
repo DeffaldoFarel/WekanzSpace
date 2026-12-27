@@ -55,12 +55,15 @@ import {
   CONTROL,
   DASHBOARD,
   DATABASE,
+  DIVIDER,
+  DIVIDER_STYLES,
   EMBED,
   FORMULA,
   PAGE_LINK,
   TAB,
   TABS,
   TOC,
+  type DividerStyle,
 } from "@/lib/blocks"
 import {
   CONTROL_KINDS,
@@ -78,6 +81,7 @@ import {
 } from "@/lib/templates"
 import { duplicateBlocks, isKind, turnIntoItems } from "./block-actions"
 import { isInside } from "./columns"
+import { DividerSample } from "./divider"
 import { insertSynced } from "./new-synced"
 import { insertNewTable } from "./new-table"
 import type { Editor } from "./schema"
@@ -382,6 +386,24 @@ export function slashItems(
     subtext: "Flowchart, sequence, Gantt, and more from text",
   }))
 
+  // Jenis lainnya hanya muncul bila dicari, supaya menunya ringkas.
+  const dividers = query.trim()
+    ? Object.entries(DIVIDER_STYLES)
+        .filter(([line]) => line !== "thin")
+        .map(([line, label]): Item => ({
+          title: `${label} divider`,
+          aliases: ["divider", "line", "separator", "hr"],
+          icon: (
+            <DividerSample line={line as DividerStyle} className="w-[18px]" />
+          ),
+          onItemClick: () => {
+            insertOrUpdateBlockForSlashMenu(editor, {
+              type: DIVIDER,
+              props: { line: line as DividerStyle },
+            })
+          },
+        }))
+    : []
   const basic = [
     ...take("paragraph", "heading", "heading_2", "heading_3", "heading_4"),
     ...take("bullet_list", "numbered_list", "check_list", "toggle_list"),
@@ -399,6 +421,7 @@ export function slashItems(
       icon: <LightbulbIcon size={18} />,
     }),
     ...take("quote", "table", "divider"),
+    ...dividers,
     {
       title: "Link to page",
       subtext: "A link to a page you already have",

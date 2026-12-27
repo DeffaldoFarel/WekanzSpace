@@ -25,6 +25,7 @@ import {
   CornerUpRightIcon,
   EyeOffIcon,
   LinkIcon,
+  MinusIcon,
   PaletteIcon,
   PanelTopIcon,
   RefreshCwIcon,
@@ -33,7 +34,14 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { errorMessage } from "@/lib/baseforge"
-import { COLUMN, COLUMNS, SYNCED } from "@/lib/blocks"
+import {
+  COLUMN,
+  COLUMNS,
+  DIVIDER,
+  DIVIDER_STYLES,
+  SYNCED,
+  type DividerStyle,
+} from "@/lib/blocks"
 import { copyLink } from "@/lib/copy-link"
 import { useDatabaseIds } from "@/lib/databases"
 import type { Blocks } from "@/lib/documents"
@@ -47,6 +55,7 @@ import {
   turnIntoItems,
   type Block,
 } from "./block-actions"
+import { DividerSample, setDividerStyle } from "./divider"
 import { addBlock } from "./insert-line"
 import { onlyLink, showLink } from "./link-actions"
 import { turnIntoSynced } from "./new-synced"
@@ -105,6 +114,9 @@ function BlockMenuItems() {
       >
         <ArrowUpIcon /> Add block above
       </Item>
+      {block.type === DIVIDER && (
+        <DividerStyles editor={editor} block={block} targets={targets} />
+      )}
       <TurnInto editor={editor} block={block} targets={targets} />
       <BlockColorsItem>
         <PaletteIcon /> {labels.colors_menuitem}
@@ -143,6 +155,50 @@ function BlockMenuItems() {
         <Trash2Icon /> {labels.delete_menuitem}
       </RemoveBlockItem>
     </DragHandleMenu>
+  )
+}
+
+/** Jenis garis pemisah ini, dan yang lain bila ikut dipilih. */
+function DividerStyles({
+  editor,
+  block,
+  targets,
+}: {
+  editor: Editor
+  block: Block & { type: typeof DIVIDER }
+  targets: () => Block[]
+}) {
+  const { Root, Trigger, Dropdown, Item } = useComponentsContext()!.Generic.Menu
+  const portalElement = usePortalElement()
+  return (
+    <Root sub position="right" portalElement={portalElement}>
+      <Trigger sub>
+        <Item className="bn-menu-item" subTrigger>
+          <MinusIcon /> Divider style
+        </Item>
+      </Trigger>
+      <Dropdown sub className="bn-menu-dropdown">
+        {Object.entries(DIVIDER_STYLES).map(([line, label]) => (
+          <Item
+            key={line}
+            className="bn-menu-item"
+            icon={<DividerSample line={line as DividerStyle} className="w-4" />}
+            onClick={() =>
+              editor.transact(() => {
+                for (const { id, type } of targets()) {
+                  if (type === DIVIDER) {
+                    setDividerStyle(editor, id, line as DividerStyle)
+                  }
+                }
+              })
+            }
+          >
+            {label}
+            {block.props.line === line && <CheckIcon className="ml-auto" />}
+          </Item>
+        ))}
+      </Dropdown>
+    </Root>
   )
 }
 

@@ -54,6 +54,7 @@ describe("menulis Markdown", () => {
       block("numberedListItem", "Empat"),
       block("quote", "Kata orang", { props: { textColor: "red" } }),
       block("divider"),
+      block("divider", "", { props: { line: "wavy" } }),
       block("codeBlock", "a\n\tb", { props: { language: "ts" } })
     )
     expect(markdown.split("\n")).toEqual([
@@ -65,6 +66,7 @@ describe("menulis Markdown", () => {
       "4. Empat",
       '> Kata orang {color="red"}',
       "---",
+      '--- {style="wavy"}',
       "```ts",
       "a",
       "\tb",
@@ -191,6 +193,7 @@ describe("membaca Markdown", () => {
     const wrong: [string[], string][] = [
       [["a", "<callout>", "b"], "Line 2: <callout> is never closed."],
       [["```", "x"], "Line 1: This code block is never closed."],
+      [["a", '--- {style="double"}'], "Line 2: There is no divider style"],
       [["</tab>"], "Line 1: </tab> has no matching opening tag."],
       [["<columns>", "<column>", "</column>", "</columns>"], "at least two"],
       [["<tabs>", "halo", "</tabs>"], "Only <tab>"],
@@ -425,7 +428,7 @@ function randomBlock(random: Random, depth: number): Node {
       words("heading", { level: pick([1, 3, 6]), isToggleable: chance(0.3) }),
     () => make("quote", look, randomContent(random)),
     () => make("callout", { icon: "🎯", ...look }, randomContent(random)),
-    () => make("divider"),
+    () => make("divider", { line: pick(["thin", "thick", "dots"]) }),
     () => make("toc"),
     () =>
       make("codeBlock", { language: pick(["text", "ts", "mermaid"]) }, [

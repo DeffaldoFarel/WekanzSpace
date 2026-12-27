@@ -17,6 +17,7 @@ import {
   DATABASE,
   DATE,
   DIAGRAM,
+  DIVIDER,
   EMBED,
   FORMULA,
   MATH,
@@ -38,6 +39,7 @@ import { dashboardBlock } from "./dashboard-block"
 import { databaseBlock } from "./database-block"
 import { dateMention } from "./date-mention"
 import { bookmarkBlock, embedBlock } from "./link-block"
+import { divider } from "./divider"
 import { inlineMath } from "./math"
 import { pageFormula } from "./page-formula"
 import { pageLink } from "./page-link"
@@ -50,6 +52,7 @@ export const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
     checkListItem,
+    [DIVIDER]: divider,
     // Bahasa bawaan tetap "text", supaya blok lama tidak berubah warnanya.
     codeBlock: createCodeBlockSpec({
       supportedLanguages,
