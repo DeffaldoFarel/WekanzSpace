@@ -916,7 +916,7 @@ export function ColumnsPanel({ databaseId, view, columns }: Props) {
           return (
             <label
               key={column.id}
-              className="flex h-7 items-center gap-2 px-1 hover:bg-muted"
+              className="flex h-7 items-center gap-2 px-1 hover:bg-muted pointer-coarse:h-10"
             >
               <Checkbox
                 checked={shown}

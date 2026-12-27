@@ -157,6 +157,28 @@
   .bn-suggestion-menu-item [data-position="right"] {
     display: none;
   }
+  button.bn-suggestion-menu-item,
+  .bn-menu-item {
+    align-items: center;
+    min-height: 2.5rem;
+  }
+  /* Pemberitahuan tidak menutupi bilah di atas papan ketik. */
+  body:has(.bn-mobile-formatting-toolbar) [data-sonner-toaster] {
+    bottom: 4rem !important;
+  }
+}
+/* Yang ditulis tidak tertutup bilah di atas papan ketik. Angkanya dari editor. */
+body:has(.bn-mobile-formatting-toolbar) .app-layout {
+  position: relative;
+  top: var(--bn-vv-top, 0);
+  height: calc(var(--bn-vv-height, 100svh) - 3rem);
+}
+/* iPhone memperbesar layarnya saat isian berhuruf kecil disentuh. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  textarea:not([aria-label="Page title"]) {
+    font-size: 1rem !important;
+  }
 }
 
 /* Sejajarkan teks editor dengan judul; gagang blok berada di ruang kirinya. */
@@ -199,6 +221,20 @@
 @media (max-width: 640px) {
   .page-editor .bn-editor {
     padding-inline: 1.25rem;
+  }
+  /* Ukuran bawaannya lebih besar daripada judul halamannya. */
+  .page-editor [data-content-type="heading"] {
+    --level: 1.75em;
+    --prev-level: var(--level);
+    &[data-level="2"] {
+      --level: 1.4em;
+    }
+    &[data-level="3"] {
+      --level: 1.2em;
+    }
+    &[data-level="4"] {
+      --level: 1.05em;
+    }
   }
 }
 /* Judul yang dituju daftar isi tidak tertutup kepala halaman. */
@@ -469,6 +505,10 @@
 @media (max-width: 640px) {
   .column {
     min-width: 100%;
+  }
+  /* Tempat mengetik di bawah isinya, yang di sini hanya menjadi celah. */
+  .column .bn-trailing-block {
+    height: 0.75rem;
   }
   .column-resize {
     display: none;

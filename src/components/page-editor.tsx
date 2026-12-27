@@ -13,7 +13,8 @@ import { InsertLine } from "@/components/editor/insert-line"
 import { LinkedBlock } from "@/components/editor/linked-block"
 import { MentionMenu } from "@/components/editor/mention-menu"
 import { EmptyPage } from "@/components/editor/empty-page"
-import { SlashMenu, TextToolbar } from "@/components/editor/menus"
+import { SlashMenu } from "@/components/editor/menus"
+import { TextToolbar } from "@/components/editor/text-toolbar"
 import { Outline } from "@/components/editor/outline"
 import {
   offerAfterPaste,
@@ -221,7 +222,7 @@ function LoadedEditor({
         }}
       >
         <SlashMenu editor={editor} pageId={page.id} onMove={setMoving} />
-        <TextToolbar editor={editor} />
+        <TextToolbar />
         <MentionMenu editor={editor} pageId={page.id} />
         <BlockMenu editor={editor} moving={moving} onMove={setMoving} />
         <InsertLine editor={editor} />

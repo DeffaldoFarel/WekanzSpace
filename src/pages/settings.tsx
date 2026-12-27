@@ -97,14 +97,17 @@ function SectionNav() {
   }, [])
 
   return (
-    <nav aria-label="Settings sections">
-      <ul className="flex flex-wrap gap-0.5 lg:flex-col">
+    <nav
+      aria-label="Settings sections"
+      className="min-w-0 max-lg:order-last max-lg:col-span-2 max-lg:border-b"
+    >
+      <ul className="flex gap-0.5 max-lg:overflow-x-auto lg:flex-col">
         {SECTIONS.map((title) => (
           <li key={title}>
             <button
               type="button"
               aria-current={active === title || undefined}
-              className="w-full px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground aria-current:bg-muted aria-current:font-medium aria-current:text-foreground aria-current:shadow-[inset_2px_0_0] aria-current:shadow-foreground"
+              className="w-full px-2 py-1.5 text-left text-sm whitespace-nowrap text-muted-foreground hover:bg-muted/60 hover:text-foreground aria-current:bg-muted aria-current:font-medium aria-current:text-foreground aria-current:shadow-[inset_0_-2px_0] aria-current:shadow-foreground lg:aria-current:shadow-[inset_2px_0_0] pointer-coarse:py-2.5"
               onClick={() => {
                 picked.current = true
                 setActive(title)
@@ -137,14 +140,15 @@ export function SettingsPage() {
   const user = useCurrentUser()
   if (!user) return null
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-16 lg:flex-row lg:gap-10">
-      <div className="flex flex-col gap-4 lg:sticky lg:top-16 lg:w-44 lg:shrink-0 lg:self-start">
+    <div className="mx-auto flex max-w-5xl flex-col gap-8 px-5 py-4 sm:px-6 lg:flex-row lg:gap-10 lg:py-16">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-4 lg:sticky lg:top-16 lg:flex lg:w-44 lg:shrink-0 lg:flex-col lg:items-stretch lg:self-start">
         <Link
           to="/"
           className={buttonVariants({
             variant: "ghost",
             size: "sm",
-            className: "self-start text-muted-foreground",
+            className:
+              "self-start justify-self-start text-muted-foreground max-lg:col-span-2",
           })}
         >
           <ArrowLeftIcon /> Back to Space

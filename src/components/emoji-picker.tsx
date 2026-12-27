@@ -205,7 +205,7 @@ export function Emojis({
                 title={label}
                 aria-current={index === active || undefined}
                 className={cn(
-                  "text-muted-foreground",
+                  "w-auto min-w-0 flex-1 px-0 text-muted-foreground",
                   index === active && "bg-accent text-foreground"
                 )}
                 onClick={() =>

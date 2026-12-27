@@ -175,7 +175,7 @@ function Workspace() {
   }
 
   return (
-    <div className="flex h-svh">
+    <div className="app-layout flex h-svh">
       {!sidebar && !bare && (
         <div
           data-peek

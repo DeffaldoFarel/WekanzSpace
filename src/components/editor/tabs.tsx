@@ -253,7 +253,7 @@ function TabsFrame({
             size="icon-sm"
             aria-label="Add tab"
             title="Add tab"
-            className="mb-0.5 ml-0.5"
+            className="ml-0.5 self-center"
             onClick={add}
           >
             <PlusIcon />

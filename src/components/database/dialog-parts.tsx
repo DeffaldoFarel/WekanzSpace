@@ -45,8 +45,12 @@ export const Actions = ({
   /** Yang masih kurang sebelum bisa disimpan. */
   note?: string | false
 } & React.ComponentProps<typeof Button>) => (
-  <DialogFooter className="sticky -bottom-4 z-10 -mx-4 -mb-4 border-t bg-popover px-4 py-3 sm:items-center">
-    {note && <p className="mr-auto text-xs text-muted-foreground">{note}</p>}
+  <DialogFooter className="sticky -bottom-4 z-10 -mx-4 -mb-4 border-t bg-popover px-4 py-3">
+    {note && (
+      <p className="mr-auto text-xs text-muted-foreground max-sm:basis-full">
+        {note}
+      </p>
+    )}
     <Button variant="outline" onClick={onClose}>
       Cancel
     </Button>

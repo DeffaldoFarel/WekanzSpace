@@ -1,14 +1,9 @@
 import { useState } from "react"
 import { filterSuggestionItems } from "@blocknote/core"
-import {
-  FormattingToolbar,
-  FormattingToolbarController,
-  SuggestionMenuController,
-} from "@blocknote/react"
+import { SuggestionMenuController } from "@blocknote/react"
 import { useNavigate } from "@tanstack/react-router"
 import { TemplateDialog } from "@/components/template-dialog"
 import { usePages } from "@/lib/pages"
-import { turnIntoItems } from "./block-actions"
 import { PagePickerDialog } from "./page-picker"
 import type { Editor } from "./schema"
 import { insertPageLink, slashItems } from "./slash-items"
@@ -72,12 +67,3 @@ export function SlashMenu({
     </>
   )
 }
-
-/** Bilah yang muncul saat teks dipilih; bisa mengubah teks menjadi sorotan. */
-export const TextToolbar = ({ editor }: { editor: Editor }) => (
-  <FormattingToolbarController
-    formattingToolbar={() => (
-      <FormattingToolbar blockTypeSelectItems={turnIntoItems(editor)} />
-    )}
-  />
-)

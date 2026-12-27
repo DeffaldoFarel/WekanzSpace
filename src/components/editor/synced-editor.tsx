@@ -13,7 +13,8 @@ import { BlockMenu } from "./block-menu"
 import { DividerMenu } from "./divider"
 import { InsertLine } from "./insert-line"
 import { MentionMenu } from "./mention-menu"
-import { SlashMenu, TextToolbar } from "./menus"
+import { SlashMenu } from "./menus"
+import { TextToolbar } from "./text-toolbar"
 import { takeUnfocused } from "./new-synced"
 import { offerAfterPaste, PastedLinkMenu, type PastedLink } from "./paste-link"
 import { initialContent, schema, type Editor } from "./schema"
@@ -170,7 +171,7 @@ export default function SyncedEditor({
         }}
       >
         <SlashMenu editor={editor} pageId={pageId} onMove={setMoving} />
-        <TextToolbar editor={editor} />
+        <TextToolbar />
         <MentionMenu editor={editor} pageId={pageId} />
         <BlockMenu editor={editor} moving={moving} onMove={setMoving} />
         <InsertLine editor={editor} />
