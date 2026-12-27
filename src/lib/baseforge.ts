@@ -80,7 +80,8 @@ export async function loadAll<T>(
  */
 export async function inTransactions(
   requests: BatchRequest[],
-  onCommit?: () => void
+  /** Dipanggil dengan banyaknya permintaan yang sudah tersimpan. */
+  onCommit?: (done: number) => void
 ) {
   for (let start = 0; start < requests.length;) {
     // Batas server: 200 operasi dan isi permintaan 10 MB.
@@ -90,7 +91,7 @@ export async function inTransactions(
       if (end > start && (end - start === 200 || size > 3_000_000)) break
     }
     await bf.batch(requests.slice(start, end))
-    onCommit?.()
+    onCommit?.(end)
     start = end
   }
 }

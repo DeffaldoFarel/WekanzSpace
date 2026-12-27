@@ -1,11 +1,13 @@
-import { parseRange } from "./calendar"
+import { daysBetween, parseRange } from "./calendar"
 import {
   formatValue,
+  getValue,
   groupOf,
   isChoice,
   valueType,
   type Calculation,
   type Column,
+  type Row,
   type Value,
 } from "./table"
 
@@ -21,10 +23,13 @@ const LABELS: Record<string, string> = {
   percentFilled: "Percent filled",
   sum: "Sum",
   average: "Average",
+  median: "Median",
   min: "Min",
   max: "Max",
+  range: "Range",
   earliest: "Earliest date",
   latest: "Latest date",
+  days: "Range in days",
   checked: "Checked",
   percentChecked: "Percent checked",
   percentDone: "Percent complete",
@@ -39,9 +44,9 @@ export function calculationsFor(column: Column): [Calculation, string][] {
   if (type === "checkbox") return named(["count", "checked", "percentChecked"])
   const special =
     type === "number"
-      ? named(["sum", "average", "min", "max"])
+      ? named(["sum", "average", "median", "min", "max", "range"])
       : type === "date"
-        ? named(["earliest", "latest"])
+        ? named(["earliest", "latest", "days"])
         : // Baris yang terhubung bisa ribuan, jadi tidak dihitung satu per satu.
           isChoice(type) && column.type !== "relation"
           ? [
@@ -76,7 +81,7 @@ export function resultOf(
   const style = valueType(column) === "number" ? format?.style : undefined
   // Rata-rata bintang bisa pecahan, dan 10 / 3 tidak perlu ditulis utuh.
   if (
-    calculation === "average" &&
+    (calculation === "average" || calculation === "median") &&
     (!style ||
       style === "rating" ||
       ((style === "plain" || style === "slider") &&
@@ -85,13 +90,17 @@ export function resultOf(
     return { result: "number", format: { style: "average" } }
   }
   // Jumlah beberapa persen bukan persen.
+  const isAmount =
+    style === "currency" ||
+    style === "duration" ||
+    style === "average" ||
+    style === "plain"
   const kept =
     calculation === "sum"
-      ? style === "currency" ||
-        style === "duration" ||
-        style === "average" ||
-        style === "plain"
-      : ["average", "min", "max"].includes(calculation)
+      ? isAmount
+      : ["average", "median", "min", "max"].includes(calculation) ||
+        // Selisih dua persen bukan persen, sama seperti jumlahnya.
+        (calculation === "range" && isAmount)
   return { result: "number", format: kept ? format : undefined }
 }
 
@@ -162,6 +171,27 @@ export function summarize(
         (most, n) => (most === null || n > most ? n : most),
         null
       )
+    case "range": {
+      const [least, most] = ["min", "max"].map((id) =>
+        summarize(id, column, values)
+      )
+      return least === null
+        ? null
+        : // 0,3 - 0,1 tidak perlu menjadi 0,19999999999999998.
+          Number((Number(most) - Number(least)).toPrecision(12))
+    }
+    case "median": {
+      const sorted = numbers().sort((a, b) => a - b)
+      const middle = sorted.length / 2
+      if (sorted.length === 0) return null
+      return Number.isInteger(middle)
+        ? (sorted[middle - 1] + sorted[middle]) / 2
+        : sorted[Math.floor(middle)]
+    }
+    case "days": {
+      const first = moments(false)[0]
+      return first ? daysBetween(first, moments(true).at(-1)!) : null
+    }
     case "earliest":
       return moments(false)[0] ?? null
     case "latest":
@@ -187,4 +217,49 @@ export function footerText(
   }
   const value = summarize(calculation, column, values)
   return { label, text: formatValue(result, value) || "–" }
+}
+
+/**
+ * Yang ditampilkan selagi beberapa sel dipilih: banyaknya, lalu jumlah dan
+ * kawan-kawannya bila ada angkanya.
+ */
+export function summarizeCells(
+  columns: Column[],
+  rows: Row[]
+): { label: string; text: string }[] {
+  const cells = columns
+    .filter((column) => column.type !== "button")
+    .map((column) => ({
+      column,
+      values: rows.map((row) => getValue(row, column)),
+    }))
+  const filled = cells.flatMap(({ values }) => values.filter(isFilled)).length
+  const numeric = cells.filter(
+    ({ column, values }) =>
+      valueType(column) === "number" &&
+      column.type !== "serial" &&
+      values.some((value) => typeof value === "number")
+  )
+  const values = numeric.flatMap((cell) => cell.values)
+  const [first] = numeric
+  const alike = numeric.every(
+    ({ column }) =>
+      JSON.stringify(column.format) === JSON.stringify(first.column.format)
+  )
+  // Rupiah dan persen yang dijumlahkan bersama tidak punya satuan.
+  const column: Column | undefined = first && {
+    ...first.column,
+    format: alike ? first.column.format : undefined,
+  }
+  const total = (id: string) => {
+    const { label, text } = footerText(id, column, values)!
+    return { label, text }
+  }
+  return [
+    { label: "Cells", text: String(rows.length * cells.length) },
+    { label: "Filled", text: String(filled) },
+    ...(values.filter((value) => value !== null).length > 1
+      ? ["sum", "average", "min", "max"].map(total)
+      : []),
+  ]
 }

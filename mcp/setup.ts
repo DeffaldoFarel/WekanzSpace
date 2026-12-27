@@ -347,6 +347,7 @@ export class Setup {
         }),
         ...(given.prefix && { prefix: given.prefix.trim().slice(0, 20) }),
         ...(given.on_page && { onPage: given.on_page }),
+        ...(given.note?.trim() && { description: given.note.trim() }),
       }
       const format = readFormat(given)
       if (format) column.format = format
@@ -450,6 +451,9 @@ export class Setup {
         patch.prefix = given.prefix.trim().slice(0, 20) || undefined
       }
       if (given.on_page) patch.onPage = given.on_page
+      if (given.note !== undefined) {
+        patch.description = given.note.trim() || undefined
+      }
       this.set(id, patch)
       this.nameRows(id, given.names_rows)
       return { id, name: patch.name ?? column.name, type, given }

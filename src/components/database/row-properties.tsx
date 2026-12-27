@@ -239,6 +239,7 @@ function ColumnName({
           ref={setDragRef}
           {...listeners}
           aria-label={`Edit column ${column.name || "Untitled"}`}
+          data-tip={column.description}
           className={cn(
             "-ml-1.5 flex min-h-8 w-37.5 shrink-0 items-center gap-1.5 px-1.5 text-left text-sm text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-muted",
             open && "bg-muted",

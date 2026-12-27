@@ -1,6 +1,13 @@
 import { plural } from "@/lib/utils"
 import { useState } from "react"
-import { PencilIcon, Trash2Icon, XIcon } from "lucide-react"
+import {
+  ClipboardIcon,
+  CopyIcon,
+  DownloadIcon,
+  PencilIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 import { toastUndo } from "@/components/undo-toast"
 import { asOne } from "@/lib/undo"
@@ -11,7 +18,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { errorMessage } from "@/lib/baseforge"
-import { setCells, updateDatabase } from "@/lib/databases"
+import { copyCells, gridHtml, gridText } from "@/lib/cell-blocks"
+import { duplicatePage } from "@/lib/copy-pages"
+import { rowCreated, setCells, updateDatabase } from "@/lib/databases"
+import { exportRows } from "@/lib/export"
 import { keepOpened } from "@/lib/grid"
 import {
   addOption,
@@ -33,12 +43,18 @@ const TOAST = "ubah-banyak-baris"
 /** Bilah yang muncul saat ada baris yang dicentang. */
 export function RowSelection({
   databaseId,
+  title,
   columns,
+  shown,
   rows,
   onClear,
 }: {
   databaseId: string
+  /** Nama tabelnya, untuk nama filenya. */
+  title: string
   columns: Column[]
+  /** Hanya yang tampil; inilah yang disalin dan diekspor. */
+  shown: Column[]
   rows: Row[]
   onClear: () => void
 }) {
@@ -76,6 +92,73 @@ export function RowSelection({
     })
   }
 
+  const duplicate = async () => {
+    setBusy(true)
+    const id = toast.loading(`Duplicating ${plural(rows.length, "row")}…`)
+    let done = 0
+    try {
+      // Bergantian, karena tempat tiap salinan dihitung dari yang sudah ada.
+      await asOne(async () => {
+        for (const { page } of rows) {
+          rowCreated(await duplicatePage(page.id))
+          done++
+        }
+      })
+      onClear()
+      toastUndo(`${plural(done, "row")} duplicated.`, { id })
+    } catch (error) {
+      toast.error(errorMessage(error), {
+        id,
+        description:
+          done > 0 ? `${done} of ${rows.length} were duplicated.` : undefined,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const copy = async () => {
+    const grid = copyCells(
+      rows,
+      shown.filter((c) => c.type !== "button")
+    )
+    const part = (type: string, text: string) => ({
+      [type]: new Blob([text], { type }),
+    })
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          ...part("text/plain", gridText(grid)),
+          ...part("text/html", gridHtml(grid)),
+        }),
+      ])
+      toast.success(`${plural(rows.length, "row")} copied.`, { id: TOAST })
+    } catch {
+      toast.error(
+        "Couldn’t copy. Your browser may be blocking the clipboard.",
+        {
+          id: TOAST,
+        }
+      )
+    }
+  }
+  /** Di layar sempit hanya ikonnya. */
+  const action = (
+    label: string,
+    icon: React.ReactNode,
+    onClick: () => void
+  ) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      {icon} <span className="max-sm:hidden">{label}</span>
+    </Button>
+  )
+
   return (
     <div className="pointer-events-none sticky bottom-4 z-20 mt-2 flex justify-center">
       <div
@@ -83,7 +166,7 @@ export function RowSelection({
         aria-label="Selected rows"
         className="pointer-events-auto flex items-center gap-1 border bg-popover p-1 text-sm shadow-md"
       >
-        <span role="status" className="px-2 tabular-nums">
+        <span role="status" className="px-2 whitespace-nowrap tabular-nums">
           {rows.length} selected
         </span>
         <Popover>
@@ -92,11 +175,13 @@ export function RowSelection({
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label="Edit"
+                title="Edit"
                 disabled={editable.length === 0}
               />
             }
           >
-            <PencilIcon /> Edit
+            <PencilIcon /> <span className="max-sm:hidden">Edit</span>
           </PopoverTrigger>
           <PopoverContent
             side="top"
@@ -132,16 +217,26 @@ export function RowSelection({
             ))}
           </PopoverContent>
         </Popover>
+        {action("Duplicate", <CopyIcon />, () => void duplicate())}
+        {action("Copy", <ClipboardIcon />, () => void copy())}
+        {action("Export", <DownloadIcon />, () => {
+          toast.success(`Exported to ${exportRows(title, shown, rows)}.`, {
+            id: TOAST,
+          })
+        })}
         <Button
           variant="ghost"
           size="sm"
+          disabled={busy}
+          aria-label="Delete"
+          title="Delete"
           className="text-destructive"
           onClick={() => {
             onClear()
             void trashRows(rows.map((row) => row.page))
           }}
         >
-          <Trash2Icon /> Delete
+          <Trash2Icon /> <span className="max-sm:hidden">Delete</span>
         </Button>
         <Button
           variant="ghost"

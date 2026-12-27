@@ -216,6 +216,23 @@ test("membangun halaman Finance dari nol", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0)
 })
 
+test("catatan kolom ditulis, dibaca, dan dihapus agen", async ({ page }) => {
+  const email = await register(page)
+  const { ask } = await agent(await makeKey(email, "write"))
+  await ask("create_table", {
+    title: "Nota",
+    columns: [{ name: "Total", type: "number", note: "without VAT" }],
+  })
+  expect(await ask("read_table", { table: "Nota" })).toContain(
+    "note: “without VAT”"
+  )
+  await ask("update_table", {
+    table: "Nota",
+    change: [{ column: "Total", note: "" }],
+  })
+  expect(await ask("read_table", { table: "Nota" })).not.toContain("note:")
+})
+
 test("mengubah susunan tabel, lalu mengurungkannya", async ({ page }) => {
   const key = await makeKey(await register(page), "write")
   const { ask, refused } = await agent(key)

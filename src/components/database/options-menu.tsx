@@ -4,6 +4,8 @@ import {
   ChartColumnIcon,
   ClipboardListIcon,
   Columns3Icon,
+  DownloadIcon,
+  FileUpIcon,
   Grid3X3Icon,
   LayersIcon,
   LayoutGridIcon,
@@ -11,11 +13,13 @@ import {
   LockIcon,
   PaintBucketIcon,
   RepeatIcon,
+  ReplaceIcon,
   Rows3Icon,
   SlidersHorizontalIcon,
   WorkflowIcon,
   ZapIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -23,6 +27,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { updateDatabase, type Database } from "@/lib/databases"
+import { exportRows } from "@/lib/export"
+import { askToImport } from "@/lib/importing"
 import { dependencyColumn } from "@/lib/dependencies"
 import { groupings, nestColumns } from "@/lib/groups"
 import type { Page } from "@/lib/page-tree"
@@ -34,7 +40,9 @@ import {
   lockTable,
   retypeView,
   showsColumns,
+  visibleColumns,
   type Column,
+  type Row,
   type TableLock,
   type View,
   type ViewType,
@@ -43,6 +51,7 @@ import { cn } from "@/lib/utils"
 import { AutomationsDialog } from "./automations-dialog"
 import { ChartPanel } from "./chart-view"
 import { FormPanel } from "./form-view"
+import { FindDialog } from "./find-dialog"
 import { GalleryPanel } from "./gallery-panel"
 import { Choice, MenuBack, MenuItem } from "./menu-parts"
 import { PivotPanel } from "./pivot-view"
@@ -77,6 +86,8 @@ export function OptionsMenu({
   view,
   columns,
   ordered,
+  rows,
+  title,
   templates,
   embedded,
 }: {
@@ -85,6 +96,10 @@ export function OptionsMenu({
   columns: Column[]
   /** Kolom yang sama, dengan urutan tampilan ini. */
   ordered: Column[]
+  /** Yang sedang tampil, sesuai filter dan urutannya. */
+  rows: Row[]
+  /** Nama tabelnya. */
+  title: string
   /** Template barisnya. */
   templates: Page[]
   /** Tabelnya ada di tengah tulisan. */
@@ -96,6 +111,7 @@ export function OptionsMenu({
   const [left, setLeft] = useState<string | null>(null)
   const [automating, setAutomating] = useState(false)
   const [repeating, setRepeating] = useState(false)
+  const [finding, setFinding] = useState(false)
 
   const props = { databaseId: database.id, view, columns }
   const data = { ...props, columns: dataColumns(columns) }
@@ -191,6 +207,21 @@ export function OptionsMenu({
     },
   }
   const current = panel !== null && entries[panel]
+  const exporting = !isForm && (
+    <Item
+      label="Export view as CSV"
+      icon={<DownloadIcon />}
+      onClick={() => {
+        setOpen(false)
+        const name = [title || "Untitled", database.views[1] && view.name]
+          .filter(Boolean)
+          .join(" - ")
+        const shown = visibleColumns(ordered, view.hidden)
+        toast.success(`Exported to ${exportRows(name, shown, rows)}.`)
+      }}
+      action
+    />
+  )
   const show = (id: string) => {
     setPanel(id)
     setOpen(true)
@@ -248,6 +279,7 @@ export function OptionsMenu({
             <>
               <p className="font-medium">This table is locked</p>
               <LockPanel databaseId={database.id} lock={lock} />
+              {exporting}
             </>
           ) : current ? (
             <>
@@ -300,6 +332,28 @@ export function OptionsMenu({
                   setRepeating(true)
                 }}
               />
+              <div className="my-1 border-t" />
+              {!isForm && (
+                <Item
+                  label="Find and replace"
+                  dialog
+                  icon={<ReplaceIcon />}
+                  onClick={() => {
+                    setOpen(false)
+                    setFinding(true)
+                  }}
+                />
+              )}
+              <Item
+                label="Import CSV or Excel"
+                dialog
+                icon={<FileUpIcon />}
+                onClick={() => {
+                  setOpen(false)
+                  askToImport({ table: database.id })
+                }}
+              />
+              {exporting}
               <Item
                 label="Lock table"
                 icon={<LockIcon />}
@@ -321,6 +375,13 @@ export function OptionsMenu({
         open={repeating}
         onOpenChange={setRepeating}
       />
+      <FindDialog
+        databaseId={database.id}
+        columns={ordered}
+        rows={rows}
+        open={finding}
+        onClose={() => setFinding(false)}
+      />
     </>
   )
 }
@@ -330,12 +391,14 @@ const Item = (
     autoFocus?: boolean
     /** Membuka dialog, bukan isi di dalam menu ini. */
     dialog?: boolean
+    /** Langsung dijalankan. */
+    action?: boolean
     onClick: () => void
   }
 ) => {
-  const { label, icon, dialog, ...rest } = props
+  const { label, icon, dialog, action, ...rest } = props
   return (
-    <MenuItem more={!dialog} size="default" {...rest}>
+    <MenuItem more={!dialog && !action} size="default" {...rest}>
       {icon} {label}
       {dialog && "…"}
     </MenuItem>

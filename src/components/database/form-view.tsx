@@ -68,7 +68,7 @@ export function FormView({
     if (wrong) {
       form.current
         ?.querySelector<HTMLElement>(
-          `[data-question="${CSS.escape(wrong)}"] :is(input, button)`
+          `[data-question="${CSS.escape(wrong)}"] :is(input, textarea, button)`
         )
         ?.focus()
       return
@@ -153,6 +153,28 @@ export function FormView({
             )}
           </>
         )
+        const about = column.description && (
+          <p
+            id={`${field}-about`}
+            className="-mt-1 whitespace-pre-wrap text-muted-foreground"
+          >
+            {column.description}
+          </p>
+        )
+        const typed = {
+          id: field,
+          value: String(answers[column.id] ?? ""),
+          onChange: (
+            event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+          ) => answer(event.target.value),
+          maxLength: column.type === "title" ? 500 : 5000,
+          "aria-required": required.includes(column.id),
+          "aria-invalid": error !== undefined,
+          "aria-describedby":
+            [about && `${field}-about`, error && `${field}-error`]
+              .filter(Boolean)
+              .join(" ") || undefined,
+        }
         return (
           <div
             key={column.id}
@@ -164,25 +186,25 @@ export function FormView({
                 <label htmlFor={field} className="font-medium">
                   {label}
                 </label>
-                <Input
-                  id={field}
-                  value={String(answers[column.id] ?? "")}
-                  onChange={(event) => answer(event.target.value)}
-                  inputMode={
-                    column.type === "number" &&
-                    column.format?.style !== "duration"
-                      ? "decimal"
-                      : inputModes[column.type]
-                  }
-                  maxLength={column.type === "title" ? 500 : 5000}
-                  aria-required={required.includes(column.id)}
-                  aria-invalid={error !== undefined}
-                  aria-describedby={error && `${field}-error`}
-                />
+                {about}
+                {column.type === "text" ? (
+                  <Textarea {...typed} rows={1} className="min-h-0" />
+                ) : (
+                  <Input
+                    {...typed}
+                    inputMode={
+                      column.type === "number" &&
+                      column.format?.style !== "duration"
+                        ? "decimal"
+                        : inputModes[column.type]
+                    }
+                  />
+                )}
               </>
             ) : (
               <>
                 <span className="font-medium">{label}</span>
+                {about}
                 <div
                   onClickCapture={keepOpened}
                   className={cn(

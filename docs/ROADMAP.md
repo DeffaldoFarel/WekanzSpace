@@ -22,7 +22,7 @@ Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan 
 | Kunci halaman | ✅ | ❔ | ✅ | 4 |
 | Relasi antar tabel | ✅ | ✅ ¹ | ✅ | 6 |
 | Filter "dan" / "atau" | ✅ bertingkat | ❔ | ✅ bertingkat | 5 |
-| Impor | ✅ CSV, Word, Google Docs, Evernote, dan lain-lain | ✅ Excel, Notion | ❌ hanya tempel ke tabel | 5 |
+| Impor | ✅ CSV, Word, Google Docs, Evernote, dan lain-lain | ✅ Excel, Notion | 🟡 CSV dan Excel | 5 |
 | Kelompok baris | ✅ dua tingkat | ✅ ke bawah dan ke samping | ✅ dua tingkat | 5 |
 | Subtotal per kelompok | ❔ | ✅ | ✅ | 5 |
 | Warna otomatis | ✅ baris atau sel | ✅ | ✅ baris atau sel | 5 |
@@ -82,7 +82,7 @@ Tulisan juga bisa berisi tab, blok yang sama di beberapa halaman, rumus matemati
 
 Belum: cetak atau PDF, dan mode presentasi.
 
-### 5. Tabel lebih kuat (sisa: impor)
+### 5. Tabel lebih kuat (sisa: impor dari Notion)
 Sudah ada: kolom pilihan ganda, tautan, serta tanggal dengan jam atau rentang; mengganti jenis kolom; menggeser baris; filter "atau"; pencarian isi sel; tampilan daftar dan galeri; dan template baris.
 
 Tabel langsung jadi saat dipilih dari menu "/", namanya diketik di judulnya, dan barisnya terbuka di panel samping. Sel bisa dipindahi dengan panah, banyak baris bisa diubah atau dihapus sekaligus, dan kolom bisa disembunyikan, dibekukan, diduplikat, atau disisipkan.
@@ -92,6 +92,10 @@ Tiap jenis kolom punya pengaturannya sendiri: format tanggal dan jam, desimal da
 Angka bisa ditulis sebagai mata uang, persen, kemajuan, penggeser, peringkat, atau durasi, dan baris baru bisa mulai dengan nilai bawaan. Baris bisa dikelompokkan sampai dua tingkat dengan subtotal, diwarnai otomatis, disaring bertingkat, dan disusun sebagai sub-baris. Tinggi baris bisa diatur.
 
 Blok sel bisa dipilih, disalin ke dan dari Excel, ditarik untuk mengisi, dan diurungkan. Ada kolom gambar dan file, kolom waktu dibuat, waktu diubah, dan nomor otomatis, serta tampilan formulir untuk mengisi tabel sendiri.
+
+File CSV dan Excel (`.xlsx`) bisa diimpor ke tabel yang ada atau menjadi tabel baru: jenis kolomnya ditebak, tujuannya bisa dipilih, dan paling banyak 20.000 baris sekaligus. Tampilan yang sedang dibuka, atau baris yang dicentang, bisa diekspor ke CSV.
+
+Sel teks bisa berisi beberapa baris, sel yang dipilih langsung dijumlahkan, isinya bisa dicari dan diganti, dan kolom bisa diberi keterangan. Tabel panjang hanya menggambar baris di sekitar layar. Kelompok kanban bisa dilipat dan disembunyikan.
 
 Belum: impor dari ekspor Notion (Markdown dan CSV).
 

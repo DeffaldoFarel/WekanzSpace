@@ -32,6 +32,7 @@ import {
   loadLimit,
   activeFilters,
   applyView,
+  boardKey,
   colorColumn,
   getValue,
   groupRows,
@@ -92,13 +93,21 @@ export function DatabasePage(
  * ID barisnya, sesuai urutan yang terlihat. Tabel mencatat urutannya sendiri,
  * karena bisa berkelompok dan bertingkat.
  */
-function listedRows(rows: Row[], { type }: View, column?: Column) {
+function listedRows(
+  rows: Row[],
+  { type, hiddenGroups }: View,
+  column?: Column
+) {
   if (["table", "chart", "pivot", "form"].includes(type)) return undefined
   const ids = (list: Row[]) => list.map((row) => row.page.id)
   if (column && type === "board") {
     const groups = groupRows(rows, column)
     const options = (column.options ?? []).map(({ id }) => id)
-    return [null, ...options].flatMap((group) => ids(groups.get(group) ?? []))
+    return [null, ...options].flatMap((group) =>
+      hiddenGroups?.includes(boardKey(column.id, group))
+        ? []
+        : ids(groups.get(group) ?? [])
+    )
   }
   if (column && type === "calendar") {
     const dateOf = (row: Row) => String(getValue(row, column) ?? "9999")
@@ -385,6 +394,10 @@ export function DatabaseView({
                           view={view}
                           columns={columns}
                           ordered={ordered}
+                          rows={shown}
+                          title={
+                            pages.find((p) => p.id === database.id)?.title ?? ""
+                          }
                           templates={templates}
                           embedded={heading !== undefined}
                         />
@@ -573,6 +586,7 @@ export function DatabaseView({
                 key={view.id}
                 databaseId={database.id}
                 pages={pages}
+                view={view}
                 column={column}
                 columns={visible}
                 rows={shown}

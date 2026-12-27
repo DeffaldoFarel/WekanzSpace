@@ -7,6 +7,7 @@ import {
   expectSaved,
   fill,
   insertTable,
+  paste,
   createPage,
   signIn,
   test,
@@ -15,21 +16,6 @@ import {
 const rowNames = (page: Page) =>
   page.locator("tbody td[data-name] button[aria-label^='Name,']")
 const picked = (page: Page) => page.locator("td[data-picked]")
-
-/** Tempel seperti salinan dari Excel. */
-const paste = (page: Page, text: string) =>
-  page.evaluate((text) => {
-    const data = new DataTransfer()
-    data.setData("text/plain", text)
-    data.setData("text/html", "<table></table>")
-    document.body.dispatchEvent(
-      new ClipboardEvent("paste", {
-        clipboardData: data,
-        bubbles: true,
-        cancelable: true,
-      })
-    )
-  }, text)
 
 async function dragOver(
   page: Page,

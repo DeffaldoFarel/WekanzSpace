@@ -44,6 +44,7 @@ import {
   TablePropertiesIcon,
   Trash2Icon,
   WorkflowIcon,
+  FileUpIcon,
 } from "lucide-react"
 import { viewTypes } from "@/components/database/view-types"
 import {
@@ -83,7 +84,7 @@ import { duplicateBlocks, isKind, turnIntoItems } from "./block-actions"
 import { isInside } from "./columns"
 import { DividerSample } from "./divider"
 import { insertSynced } from "./new-synced"
-import { insertNewTable } from "./new-table"
+import { importNewTable, insertNewTable } from "./new-table"
 import type { Editor } from "./schema"
 import { newTab } from "./tabs"
 import { NEW_FORMULA, controlsOf, openNext } from "./use-controls"
@@ -475,6 +476,13 @@ export function slashItems(
           void insertNewTable(editor, actions.pageId, viewType),
       }
     }),
+    {
+      title: "Import CSV or Excel",
+      subtext: "A new table filled from a file",
+      aliases: ["import", "csv", "excel", "xlsx", "spreadsheet"],
+      icon: <FileUpIcon size={18} />,
+      onItemClick: () => importNewTable(editor, actions.pageId),
+    },
     simple(editor, DATABASE, {
       title: "Linked view",
       subtext: "Show a table from another page here",

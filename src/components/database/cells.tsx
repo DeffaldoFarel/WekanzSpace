@@ -230,7 +230,7 @@ export function InputCell({
     setEditing(false)
     if (refocus) requestAnimationFrame(() => display.current?.focus())
     if (input === null) return
-    const trimmed = input.trim()
+    const trimmed = input.replace(/\r\n?/g, "\n").trim()
     let next: Value = trimmed || null
     if (column.type === "number" && trimmed) {
       const number = readNumber(trimmed, column.format)
@@ -245,9 +245,52 @@ export function InputCell({
     if (next !== value) onChange(next)
   }
 
+  type Field = HTMLInputElement | HTMLTextAreaElement
+  const field = {
+    autoFocus: true,
+    "aria-label": `${column.name}, ${rowName}`,
+    maxLength: column.type === "title" ? 500 : 5000,
+    defaultValue: typed ?? editText(column, value),
+    onFocus: ({ currentTarget }: React.FocusEvent<Field>) => {
+      // Mengetik di sel yang dipilih menggantinya; membukanya melanjutkan.
+      const end = currentTarget.value.length
+      currentTarget.setSelectionRange(end, end)
+    },
+    onBlur: (event: React.FocusEvent<Field>) =>
+      finish(event.currentTarget.value, false),
+    onKeyDown: (event: React.KeyboardEvent<Field>) => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === "Enter") {
+        // Shift+Enter menulis baris baru; di Excel Alt+Enter.
+        if (column.type === "text" && event.shiftKey) return
+        event.preventDefault()
+        if (column.type === "text" && event.altKey) {
+          document.execCommand("insertText", false, "\n")
+        } else finish(event.currentTarget.value, true)
+      } else if (event.key === "Escape") {
+        event.preventDefault()
+        finish(null, true)
+      }
+    },
+  }
+  const editingClass = "bg-background ring-1 ring-ring ring-inset"
+  if (column.type === "text") {
+    return (
+      <textarea
+        {...field}
+        rows={1}
+        className={cn(
+          cellClass,
+          editingClass,
+          "block field-sizing-content h-auto max-h-80 min-h-9 resize-none py-2",
+          lines !== 1 && "min-h-full"
+        )}
+      />
+    )
+  }
   return (
     <input
-      autoFocus
+      {...field}
       type="text"
       inputMode={
         column.type === "number"
@@ -257,26 +300,7 @@ export function InputCell({
             : "decimal"
           : inputModes[column.type]
       }
-      aria-label={`${column.name}, ${rowName}`}
-      maxLength={column.type === "title" ? 500 : 5000}
-      defaultValue={typed ?? editText(column, value)}
-      onFocus={({ currentTarget }) => {
-        // Mengetik di sel yang dipilih menggantinya; membukanya melanjutkan.
-        const end = currentTarget.value.length
-        currentTarget.setSelectionRange(end, end)
-      }}
-      onBlur={(event) => finish(event.currentTarget.value, false)}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return
-        if (event.key === "Enter") {
-          event.preventDefault()
-          finish(event.currentTarget.value, true)
-        } else if (event.key === "Escape") {
-          event.preventDefault()
-          finish(null, true)
-        }
-      }}
-      className={cn(cellClass, "bg-background ring-1 ring-ring ring-inset")}
+      className={cn(cellClass, editingClass)}
     />
   )
 }

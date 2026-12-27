@@ -1,5 +1,7 @@
 /** Bagian sel yang menerima fokus, di setiap jenis sel. */
 const CELL = "[data-cell]"
+/** Kotak isian sel yang sedang diketik. */
+export const TYPING = "input[type=text], textarea"
 
 const STEPS: Record<string, [rows: number, columns: number]> = {
   ArrowUp: [-1, 0],
@@ -54,7 +56,7 @@ export function moveInGrid(event: React.KeyboardEvent<HTMLElement>) {
   if (event.nativeEvent.isComposing) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
 
-  const typing = target.matches("input[type=text]")
+  const typing = target.matches(TYPING)
   const cell = target.closest("td")
   const row = cell?.closest("tr")
   if (!cell || !row || !(typing || target.closest(CELL))) return

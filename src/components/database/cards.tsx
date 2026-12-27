@@ -94,7 +94,7 @@ export function CardValues({
   /** Isi yang panjang tidak dipotong. */
   wrap?: boolean
 }) {
-  const text = wrap ? "wrap-anywhere" : "truncate"
+  const text = wrap ? "whitespace-pre-wrap wrap-anywhere" : "truncate"
   const filled = columns
     .map((column) => ({ column, value: getValue(row, column) }))
     .filter(

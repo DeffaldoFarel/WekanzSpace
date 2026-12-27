@@ -1,7 +1,10 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react"
@@ -154,6 +157,38 @@ export function RowOrderArea({
     setDrop(null)
   }
 
+  // Semua baris memakai isi konteksnya, jadi isinya hanya boleh berganti bila
+  // memang ada yang berubah.
+  const stepBy = (id: string, by: -1 | 1) => {
+    // Lewati bagiannya sendiri, yang ikut berpindah bersamanya.
+    for (let at = indexOf(id) + by; rows[at]; at += by) {
+      if (place(id, { id: rows[at].page.id, after: by > 0 })) return
+    }
+  }
+  const latest = useRef({ stepBy, onInsert })
+  useEffect(() => {
+    latest.current = { stepBy, onInsert }
+  })
+  const move = useCallback(
+    (id: string, by: -1 | 1) => latest.current.stepBy(id, by),
+    []
+  )
+  const insert = useCallback(
+    (id: string, after: boolean) => latest.current.onInsert?.(id, after),
+    []
+  )
+  const insertable = !sorted && onInsert !== undefined
+  const draggedId = dragged?.page.id ?? null
+  const order = useMemo<RowOrder>(
+    () => ({
+      drop,
+      dragged: draggedId,
+      insert: insertable ? insert : undefined,
+      move: sorted ? null : move,
+    }),
+    [drop, draggedId, insertable, insert, sorted, move]
+  )
+
   return (
     <DndContext
       sensors={sensors}
@@ -187,23 +222,7 @@ export function RowOrderArea({
         reset()
       }}
     >
-      <RowOrderContext
-        value={{
-          drop,
-          dragged: dragged?.page.id ?? null,
-          insert: sorted ? undefined : onInsert,
-          move: sorted
-            ? null
-            : (id, by) => {
-                // Lewati bagiannya sendiri, yang ikut berpindah bersamanya.
-                for (let at = indexOf(id) + by; rows[at]; at += by) {
-                  if (place(id, { id: rows[at].page.id, after: by > 0 })) return
-                }
-              },
-        }}
-      >
-        {children}
-      </RowOrderContext>
+      <RowOrderContext value={order}>{children}</RowOrderContext>
       <DragOverlay dropAnimation={null}>
         {groups?.overlay}
         {dragged && (

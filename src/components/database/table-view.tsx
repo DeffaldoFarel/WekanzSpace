@@ -44,7 +44,12 @@ import {
 import { moveInGrid } from "@/lib/grid"
 import { renamePage } from "@/lib/pages"
 import { nameOf, resolveDrop, type Page } from "@/lib/page-tree"
-import { RowListContext, useOpenedRow, useRowList } from "@/lib/row-panel"
+import {
+  RowListContext,
+  useOpenedRow,
+  useOpenRow,
+  useRowList,
+} from "@/lib/row-panel"
 import {
   addOption,
   changeColumn,
@@ -69,7 +74,9 @@ import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
 import { tintColors } from "./cell-class"
+import { CellSummary } from "./cell-summary"
 import { Cell, InputCell } from "./cells"
+import { fitWidth } from "./fit-width"
 import { ColumnHead, ColumnOrderArea } from "./column-drag"
 import { AddColumnButton, ColumnHeader } from "./column-header"
 import { AddRowButton } from "./cards"
@@ -83,6 +90,7 @@ import { RowMenu, isTouch, pointOf, type Point } from "./row-menu"
 import { isTyping, spotOf, useCellRange, type RowPick } from "./use-cell-range"
 import { SubItemsContext } from "./sub-items"
 import { useTableLock } from "./table-lock"
+import { CHUNK, useRowWindow } from "./use-row-window"
 import {
   RowDropLine,
   RowGrip,
@@ -212,6 +220,7 @@ export function TableView({
     [area]
   )
   const openedRow = useOpenedRow()
+  const openRow = useOpenRow("side")
 
   const nest = allColumns.find((c) => c.id === view.nest && !c.error)?.id
   const tree = useMemo(
@@ -248,6 +257,7 @@ export function TableView({
     [loaded, layout]
   )
   const rest = visible.length - loadedRows.length
+  const near = useRowWindow(body, loaded.length)
   const more = !isBeside
     ? Math.min(size, rest)
     : rest > 0
@@ -400,6 +410,7 @@ export function TableView({
     rows: loadedRows,
     parts,
     columns,
+    onOpen: (row) => void openRow(row),
     onCreate:
       // Selama masih ada baris yang belum tampil, tempelannya tidak berlanjut
       // ke bawah semuanya.
@@ -681,6 +692,7 @@ export function TableView({
                     {!lock.setup && (
                       <ResizeHandle
                         index={index + (selectable ? 1 : 0)}
+                        fit={(area) => fitWidth(area, column, loadedRows)}
                         onResize={(width) =>
                           updateDatabase(
                             databaseId,
@@ -714,12 +726,36 @@ export function TableView({
               moveInGrid(event)
             }}
           >
-            {items?.map((item) => {
+            {items?.map((item, index) => {
+              const start = index - (index % CHUNK)
+              const at = `${totals ? groupKey(totals) : key}:${start}`
+              const first = near.isLong && index === start
+              if (near.isLong && !near.isNear(at)) {
+                const part = items.slice(start, start + CHUNK)
+                const isNamed =
+                  naming !== null &&
+                  part.some((i) => "row" in i && i.row.page.id === naming)
+                if (!isNamed) {
+                  return (
+                    first && (
+                      <tr key={at} data-chunk={at} data-rest aria-hidden>
+                        <td
+                          colSpan={columns.length + 2}
+                          className="p-0"
+                          style={{ height: near.heightOf(at, part.length) }}
+                        />
+                      </tr>
+                    )
+                  )
+                }
+              }
+              const chunk = first ? at : undefined
               if ("group" in item) {
                 const { group, open } = item
                 return (
                   <GroupRow
                     key={groupKey(group)}
+                    chunk={chunk}
                     group={group}
                     open={open}
                     view={view}
@@ -736,6 +772,7 @@ export function TableView({
               return (
                 <TableRow
                   key={row.page.id}
+                  chunk={chunk}
                   databaseId={databaseId}
                   columns={columns}
                   page={row.page}
@@ -1152,10 +1189,15 @@ export function TableView({
               cell={cellActions()}
             />
           )}
+          {cells.picked && selected.length === 0 && (
+            <CellSummary {...cells.picked} />
+          )}
           {selected.length > 0 && (
             <RowSelection
               databaseId={databaseId}
+              title={pages.find((p) => p.id === databaseId)?.title ?? ""}
               columns={allColumns}
+              shown={columns}
               rows={selected}
               onClear={clear}
             />
@@ -1179,6 +1221,7 @@ export function TableView({
 
 /** Judul kelompok, dengan hitungan kolomnya untuk baris di dalamnya saja. */
 function GroupRow({
+  chunk,
   group,
   open,
   view,
@@ -1188,6 +1231,8 @@ function GroupRow({
   onFold,
   onAdd,
 }: {
+  /** Awal sebuah potongan; lihat use-row-window.ts. */
+  chunk?: string
   group: RowGroup
   open: boolean
   view: View
@@ -1233,7 +1278,7 @@ function GroupRow({
     span++
   }
   return (
-    <tr data-group className="group/group">
+    <tr data-group data-chunk={chunk} className="group/group">
       {gutter}
       {columns.map((column, index) => {
         if (index > 0 && index < span) return null
@@ -1347,11 +1392,14 @@ const SelectBox = ({
   />
 )
 
+/** Ditarik, atau diklik dua kali supaya selebar isinya. */
 function ResizeHandle({
   index,
+  fit,
   onResize,
 }: {
   index: number
+  fit: (area: Element) => number
   onResize: (width: number) => void
 }) {
   const drag = useRef<{
@@ -1397,6 +1445,10 @@ function ResizeHandle({
         drag.current = null
         if (changed) onResize(width)
       }}
+      onDoubleClick={({ currentTarget }) => {
+        const wanted = fit(currentTarget.closest("[data-tables]")!)
+        onResize(Math.max(MIN_WIDTH, wanted))
+      }}
     />
   )
 }
@@ -1408,6 +1460,7 @@ const sameTints = (a: Tints = {}, b: Tints = {}) =>
 /** Hasil hitungan selalu objek baru, jadi yang dibandingkan isinya. */
 function sameRow(a: RowProps, b: RowProps) {
   return (
+    a.chunk === b.chunk &&
     a.databaseId === b.databaseId &&
     a.columns === b.columns &&
     a.page === b.page &&
@@ -1437,6 +1490,8 @@ function sameRow(a: RowProps, b: RowProps) {
 }
 
 type RowProps = RowPick & {
+  /** Awal sebuah potongan; lihat use-row-window.ts. */
+  chunk?: string
   databaseId: string
   columns: Column[]
   page: Page
@@ -1475,6 +1530,7 @@ const rowAction =
   "bg-background opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 dark:bg-background pointer-coarse:opacity-100"
 
 const TableRow = memo(function TableRow({
+  chunk,
   databaseId,
   columns,
   page,
@@ -1504,6 +1560,8 @@ const TableRow = memo(function TableRow({
     <tr
       ref={setDropRef}
       data-row={page.id}
+      data-chunk={chunk}
+      data-dragging={isDragging || undefined}
       data-tinted={tints?.[""]}
       data-context={context || undefined}
       aria-selected={selectable ? selected : undefined}

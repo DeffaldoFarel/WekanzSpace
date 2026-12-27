@@ -39,6 +39,7 @@ import {
   showRowNames,
   startPage,
   trashPage,
+  trashPages,
   usePages,
   usePlainPages,
 } from "./pages"
@@ -192,7 +193,10 @@ export async function createDatabase(
 }
 
 /** Tabel baru dengan susunan yang sudah jadi: semuanya, atau tidak sama sekali. */
-export async function createTable(page: Page, config: DatabaseConfig) {
+export async function createTable(
+  page: Pick<Page, "id" | "title" | "icon" | "parent">,
+  config: DatabaseConfig
+) {
   const { id, title, icon, parent } = page
   if (parent) await pageCreated(parent)
   const create = (collection: string, data: object): BatchRequest => ({
@@ -223,12 +227,15 @@ export function updateDatabase(id: string, change: ConfigChange) {
   // Kuncinya hanya dibuka dengan sengaja, bukan dengan Ctrl+Z.
   if (from.automations?.lock !== to.automations?.lock) return clearUndo()
   if (same(withoutFolds(from), withoutFolds(to))) return
-  // Nama disimpan setiap hurufnya selagi diketik.
+  // Nama dan keterangan disimpan setiap hurufnya selagi diketik.
   const typed = changedText(from, to)
   record({
     from,
     to,
-    place: typed?.endsWith("name/") ? `${configKey(id)}/${typed}` : undefined,
+    place:
+      typed && /(name|description)\/$/.test(typed)
+        ? `${configKey(id)}/${typed}`
+        : undefined,
     apply: (from, to) =>
       saveConfig(id, (config) => patchConfig(from, to, config)),
   })
@@ -929,10 +936,17 @@ export async function changeCells(database: string, edits: CellEdit[]) {
   })
 }
 
-/** Banyak baris baru sekaligus, di urutan paling akhir. Mengembalikan ID-nya. */
+/**
+ * Banyak baris baru sekaligus, di urutan paling akhir. Mengembalikan ID-nya.
+ * Bila gagal di tengah jalan, yang sudah dibuat tetap ada dan bisa diurungkan.
+ */
 export async function createRows(
   database: string,
-  rows: { title: string; values: Values }[]
+  rows: { title: string; values: Values }[],
+  {
+    onProgress,
+    undoable = true,
+  }: { onProgress?: (done: number) => void; undoable?: boolean } = {}
 ): Promise<string[]> {
   await Promise.all([pageCreated(database), loadInputs(database)])
   const positions = generateNKeysBetween(
@@ -941,6 +955,7 @@ export async function createRows(
     rows.length
   )
   const requests: BatchRequest[] = []
+  let created = 0
   const ids = rows.map(({ title, values }, index) => {
     const page = crypto.randomUUID()
     const draft = newRow(database, page, title)
@@ -964,7 +979,12 @@ export async function createRows(
     return page
   })
   try {
-    await inTransactions(requests)
+    await inTransactions(requests, (end) => {
+      created = requests
+        .slice(0, end)
+        .filter(({ collection }) => collection === "pages").length
+      onProgress?.(created)
+    })
   } finally {
     await Promise.all([
       queryClient.invalidateQueries({
@@ -972,8 +992,15 @@ export async function createRows(
       }),
       refreshPages(),
     ])
+    if (undoable && created > 0) {
+      const made = ids.slice(0, created)
+      record({
+        from: true,
+        to: false,
+        apply: (_, trashed) => trashPages(made, trashed),
+      })
+    }
   }
-  ids.forEach(rowCreated)
   return ids
 }
 

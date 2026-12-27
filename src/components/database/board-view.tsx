@@ -8,13 +8,23 @@ import {
   type CollisionDetection,
   type DragMoveEvent,
 } from "@dnd-kit/core"
-import { EllipsisIcon, PlusIcon } from "lucide-react"
+import {
+  ChevronsLeftRightIcon,
+  ChevronsRightLeftIcon,
+  EllipsisIcon,
+  EyeIcon,
+  EyeOffIcon,
+  PlusIcon,
+} from "lucide-react"
 import { RowLink } from "@/components/row-link"
 import { Button } from "@/components/ui/button"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { moveRow, setValue, updateDatabase } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
@@ -23,6 +33,8 @@ import { resolveDrop, type Page } from "@/lib/page-tree"
 import {
   cardColumns,
   addOption,
+  boardKey,
+  changeView,
   createOption,
   getValue,
   groupRows,
@@ -31,6 +43,7 @@ import {
   type Row,
   type SelectOption,
   type Values,
+  type View,
 } from "@/lib/table"
 import { footerText } from "@/lib/summary"
 import { cn } from "@/lib/utils"
@@ -79,6 +92,7 @@ const detectCard: CollisionDetection = (args) => {
 export function BoardView({
   databaseId,
   pages,
+  view,
   column,
   columns,
   rows,
@@ -89,6 +103,7 @@ export function BoardView({
 }: {
   databaseId: string
   pages: Page[]
+  view: View
   column: Column
   columns: Column[]
   rows: Row[]
@@ -126,6 +141,28 @@ export function BoardView({
     const index = list.findIndex((r) => r.page.id === id)
     const lower = Boolean(collisions?.[0]?.data?.lower)
     return { group, before: list[index + Number(lower)]?.page.id ?? null }
+  }
+
+  const all = [null, ...options]
+  const has = (keys: string[] | undefined, option: SelectOption | null) =>
+    keys?.includes(boardKey(column.id, option?.id ?? null)) ?? false
+  const hidden = all.filter((option) => has(view.hiddenGroups, option))
+  /** Masukkan atau keluarkan sebuah kelompok dari `list`. */
+  const mark = (
+    list: "collapsed" | "hiddenGroups",
+    option: SelectOption | null,
+    on: boolean
+  ) => {
+    const key = boardKey(column.id, option?.id ?? null)
+    updateDatabase(
+      databaseId,
+      changeView(view.id, ({ [list]: keys = [] }) => ({
+        [list]: [
+          ...keys.filter((other) => other !== key),
+          ...(on ? [key] : []),
+        ],
+      }))
+    )
   }
 
   const reset = () => {
@@ -176,21 +213,28 @@ export function BoardView({
       }}
     >
       <div className="flex min-h-64 gap-3 overflow-x-auto py-3">
-        {[null, ...options].map((option) => (
-          <Group
-            key={option?.id ?? ""}
-            databaseId={databaseId}
-            column={column}
-            option={option}
-            rows={rowsIn(option?.id ?? null)}
-            shownColumns={shownColumns}
-            drop={drop?.group === (option?.id ?? null) ? drop : null}
-            showLine={!sorted}
-            paint={paint}
-            summed={summed}
-            onAdd={(title) => onAdd({ [column.id]: option?.id ?? null }, title)}
-          />
-        ))}
+        {all
+          .filter((option) => !hidden.includes(option))
+          .map((option) => (
+            <Group
+              key={option?.id ?? ""}
+              databaseId={databaseId}
+              column={column}
+              option={option}
+              folded={has(view.collapsed, option)}
+              onFold={(folded) => mark("collapsed", option, folded)}
+              onHide={() => mark("hiddenGroups", option, true)}
+              rows={rowsIn(option?.id ?? null)}
+              shownColumns={shownColumns}
+              drop={drop?.group === (option?.id ?? null) ? drop : null}
+              showLine={!sorted}
+              paint={paint}
+              summed={summed}
+              onAdd={(title) =>
+                onAdd({ [column.id]: option?.id ?? null }, title)
+              }
+            />
+          ))}
         {!lock.setup && (
           <div className="w-44 shrink-0">
             <QuickAdd
@@ -208,6 +252,30 @@ export function BoardView({
             </QuickAdd>
           </div>
         )}
+        {hidden.length > 0 && (
+          <section aria-label="Hidden groups" className="w-44 shrink-0 text-sm">
+            <h2 className="flex h-8 items-center px-2 text-muted-foreground">
+              Hidden groups
+            </h2>
+            {hidden.map((option) => (
+              <Button
+                key={option?.id ?? ""}
+                variant="ghost"
+                size="sm"
+                disabled={lock.setup}
+                aria-label={`Show group ${groupName(column, option)}`}
+                className="w-full justify-start gap-2 px-2 font-normal"
+                onClick={() => mark("hiddenGroups", option, false)}
+              >
+                <GroupLabel column={column} option={option} />
+                <span className="text-muted-foreground tabular-nums">
+                  {rowsIn(option?.id ?? null).length}
+                </span>
+                <EyeIcon className="ml-auto text-muted-foreground" />
+              </Button>
+            ))}
+          </section>
+        )}
       </div>
       <DragOverlay dropAnimation={null}>
         {dragged && (
@@ -223,10 +291,31 @@ export function BoardView({
   )
 }
 
+const groupName = (column: Column, option: SelectOption | null) =>
+  option ? option.name || "Untitled" : `No ${column.name || "group"}`
+
+const GroupLabel = ({
+  column,
+  option,
+}: {
+  column: Column
+  option: SelectOption | null
+}) =>
+  option ? (
+    <OptionTag option={option} />
+  ) : (
+    <span className="truncate text-muted-foreground">
+      {groupName(column, option)}
+    </span>
+  )
+
 function Group({
   databaseId,
   column,
   option,
+  folded,
+  onFold,
+  onHide,
   rows,
   shownColumns,
   drop,
@@ -238,6 +327,10 @@ function Group({
   databaseId: string
   column: Column
   option: SelectOption | null
+  /** Hanya judulnya; kartu masih bisa dijatuhkan ke sini. */
+  folded: boolean
+  onFold: (folded: boolean) => void
+  onHide: () => void
   rows: Row[]
   shownColumns: Column[]
   drop: Drop | null
@@ -248,26 +341,48 @@ function Group({
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE)
   const { setNodeRef } = useDroppable({ id: `group:${option?.id ?? ""}` })
-  const name = option
-    ? option.name || "Untitled"
-    : `No ${column.name || "group"}`
+  const lock = useTableLock()
+  const name = groupName(column, option)
+  if (folded) {
+    return (
+      <section
+        ref={setNodeRef}
+        aria-label={name}
+        className={cn(
+          "flex w-10 shrink-0 bg-muted/40",
+          drop && "ring-1 ring-ring ring-inset"
+        )}
+      >
+        <button
+          type="button"
+          aria-expanded={false}
+          aria-label={`Expand group ${name}`}
+          data-tip="Expand group"
+          onClick={() => onFold(false)}
+          className="flex w-full flex-col items-center gap-2 py-3 text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <ChevronsLeftRightIcon className="size-3.5 shrink-0" />
+          <span className="tabular-nums">{rows.length}</span>
+          <span className="flex max-h-60 min-h-0 overflow-hidden [writing-mode:vertical-rl]">
+            <GroupLabel column={column} option={option} />
+          </span>
+        </button>
+      </section>
+    )
+  }
   return (
     <section
       ref={setNodeRef}
       aria-label={name}
       className={cn(
-        "flex shrink-0 flex-col bg-muted/40 p-2",
+        "group/column flex shrink-0 flex-col bg-muted/40 p-2",
         // Yang tanpa kelompok jarang dipakai, tetapi tetap bisa dijatuhi kartu.
         option || rows.length > 0 ? "w-68" : "w-36",
         drop && "ring-1 ring-ring ring-inset"
       )}
     >
       <h2 className="flex h-6 items-center gap-2 px-0.5 text-sm">
-        {option ? (
-          <OptionTag option={option} />
-        ) : (
-          <span className="truncate text-muted-foreground">{name}</span>
-        )}
+        <GroupLabel column={column} option={option} />
         <span className="text-muted-foreground tabular-nums">
           {rows.length}
         </span>
@@ -287,6 +402,28 @@ function Group({
               }
             </span>
           ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" size="icon-xs" />}
+            aria-label={`Group ${name} menu`}
+            className={cn(
+              "shrink-0 opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100",
+              (rows.length === 0 || summed.length === 0) && "ml-auto"
+            )}
+          >
+            <EllipsisIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem onClick={() => onFold(true)}>
+              <ChevronsRightLeftIcon /> Collapse
+            </DropdownMenuItem>
+            {!lock.setup && (
+              <DropdownMenuItem onClick={onHide}>
+                <EyeOffIcon /> Hide group
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </h2>
       <ul>
         {rows.slice(0, limit).map((row) => (

@@ -25,7 +25,7 @@ import {
   type Values,
   isOff,
 } from "@/lib/table"
-import { keepOpened } from "@/lib/grid"
+import { keepOpened, TYPING } from "@/lib/grid"
 import { plural } from "@/lib/utils"
 import type { CellActions } from "./row-menu"
 import { useTableLock } from "./table-lock"
@@ -57,7 +57,7 @@ const MAX_ROWS = 5000
 const SLOW = 40
 
 export const isTyping = (element: Element | null) =>
-  element !== null && element.matches("input[type=text]")
+  element !== null && element.matches(TYPING)
 const same = (a: Spot | null, b: Spot | null) =>
   a?.row === b?.row && a?.column === b?.column
 
@@ -108,6 +108,7 @@ export function useCellRange({
   parts,
   columns,
   onCreate,
+  onOpen,
 }: {
   databaseId: string
   /** Memuat semua tabelnya. */
@@ -125,6 +126,8 @@ export function useCellRange({
     rows: { title: string; values: Values }[],
     after?: Row
   ) => Promise<string[]>
+  /** Membuka halaman barisnya. */
+  onOpen: (row: string) => void
 }) {
   const lock = useTableLock()
   const locked = lock.rows
@@ -342,6 +345,23 @@ export function useCellRange({
     })
   }
 
+  /** Kolom pertama bloknya diulang ke kanan. */
+  const fillRight = ({ rows: tall, columns: wide }: Box) => {
+    const picked = pick(rows, tall)
+    const targets = pick(columns, { from: wide.from + 1, to: wide.to })
+    // Lewat tulisannya, karena jenis kolomnya bisa berbeda.
+    const plan = planPaste(
+      copyCells(picked, [columns[wide.from]]).map(([text]) =>
+        targets.map(() => text)
+      ),
+      picked,
+      targets,
+      lock.setup
+    )
+    const count = plan.edits.length
+    void run((off) => `Filled ${plural(count - off, "cell")}.`, plan)
+  }
+
   // ── Papan klip ─────────────────────────────────────────────────────────────
   // Didengarkan di dokumen: tanpa tulisan yang disorot, browser mengirim
   // peristiwanya ke tempat lain, bukan ke sel yang sedang fokus.
@@ -366,7 +386,14 @@ export function useCellRange({
         // Di kotak isian, hanya salinan tabel yang mengisi beberapa sel.
         const table =
           text.includes("\t") || data.getData("text/html").includes("<table")
-        if (!table || (grid.length === 1 && grid[0].length === 1)) return
+        if (!table) return
+        if (grid.length === 1 && grid[0].length === 1) {
+          // Sel yang isinya beberapa baris disalin di antara tanda kutip.
+          if (grid[0][0] === text) return
+          handled()
+          document.execCommand("insertText", false, grid[0][0])
+          return
+        }
         focused.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
         )
@@ -616,7 +643,10 @@ export function useCellRange({
           const { from, to } = box.rows
           if (from < to) fill({ ...box, rows: { from, to: from } }, to)
         })
-      }
+      } else if (letter === "r" && box.columns.from < box.columns.to) {
+        // Dengan satu kolom, tombolnya tetap memuat ulang halaman.
+        act(() => fillRight(box))
+      } else if (key === "Enter") act(() => onOpen(range.head.row))
       return
     }
     if (key === "Delete" || key === "Backspace") {
@@ -653,6 +683,10 @@ export function useCellRange({
       box.columns.from <= index &&
       index <= box.columns.to,
     actionsAt,
+    /** Isi blok yang dipilih, bila lebih dari satu sel. */
+    picked: many
+      ? { rows: pick(rows, box.rows), columns: pick(columns, box.columns) }
+      : null,
     /** Lebih dari satu sel terpilih, jadi tulisannya tidak ikut tersorot. */
     many: many || fillTo !== null,
     handlers: { onPointerDown, onMouseDown, onClickCapture, onFocus },

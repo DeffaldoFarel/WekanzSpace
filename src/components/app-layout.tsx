@@ -32,6 +32,7 @@ import { PageTree } from "@/components/page-tree"
 import { Reminders, useReminders } from "@/components/reminders"
 import { useSidebarMotion, useSidebarPeek } from "@/components/sidebar-peek"
 import { SidebarResizer, useSidebarWidth } from "@/components/sidebar-width"
+import { ImportDialog } from "@/components/database/import-dialog"
 import { MovePageDialog } from "@/components/move-page-dialog"
 import { SearchDialog } from "@/components/search-dialog"
 import { ShortcutsDialog } from "@/components/shortcuts-dialog"
@@ -346,6 +347,7 @@ function Workspace() {
         onClose={() => setTemplate(null)}
       />
       <MovePageDialog />
+      <ImportDialog />
       <SearchDialog
         pages={pages.data ?? []}
         open={searching}

@@ -207,7 +207,8 @@ export function exportFiles(
               ),
       }))
       .filter(({ text }) => text)
-      .map(({ name, text }) => `- ${name}: ${text}`)
+      // Baris berikutnya menjorok, supaya tetap bagian dari butirnya.
+      .map(({ name, text }) => `- ${name}: ${text.replaceAll("\n", "\n  ")}`)
       .join("\n")
     const parts = [
       isCoverFile(node.cover) &&

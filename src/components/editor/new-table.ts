@@ -1,6 +1,7 @@
 import { insertOrUpdateBlockForSlashMenu } from "@blocknote/core"
 import { DATABASE } from "@/lib/blocks"
 import { createDatabase } from "@/lib/databases"
+import { askToImport } from "@/lib/importing"
 import { deletePage } from "@/lib/pages"
 import type { ViewType } from "@/lib/table"
 import { asOne } from "@/lib/undo"
@@ -47,4 +48,23 @@ async function insertTable(editor: Editor, pageId: string, viewType: ViewType) {
   }
   unnamed.add(created.id)
   editor.updateBlock(block, { props: { databaseId: created.id } })
+}
+
+/** Tabel dari file, ditaruh di tempat kursor setelah isinya selesai diimpor. */
+export function importNewTable(editor: Editor, pageId: string) {
+  const { id } = editor.getTextCursorPosition().block
+  askToImport({
+    parent: pageId,
+    onCreated: (databaseId) => {
+      const table = { type: DATABASE, props: { databaseId } } as const
+      // Bloknya bisa sudah dihapus dari tempat lain selama dialognya terbuka.
+      const block = editor.getBlock(id) ?? editor.document.at(-1)!
+      const isEmpty =
+        block.type === "paragraph" &&
+        block.content.length === 0 &&
+        block.children.length === 0
+      if (isEmpty) editor.updateBlock(block, table)
+      else editor.insertBlocks([table], block, "after")
+    },
+  })
 }

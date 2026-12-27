@@ -1,7 +1,7 @@
 # WekanzSpace
 
 Aplikasi catatan ala Notion: halaman bertingkat, editor blok, tabel (juga sebagai kanban, kalender, linimasa, daftar, galeri, dan grafik),
-relasi, rumus, otomatisasi, halaman ringkasan, tautan antar halaman, pencarian, dan ekspor ke Markdown dan CSV.
+relasi, rumus, otomatisasi, halaman ringkasan, tautan antar halaman, pencarian, impor dari CSV dan Excel, serta ekspor ke Markdown dan CSV.
 Frontend React + Vite, backend [BaseForge](https://github.com/DeffaldoFarel/WekanzBaseForge).
 
 ## Menjalankan di komputer sendiri

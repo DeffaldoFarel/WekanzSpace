@@ -240,7 +240,9 @@ export async function fill(
   value: string
 ) {
   await cell(page, column, row).dblclick()
-  const input = page.locator(`input[aria-label="${column}, ${row}"]`)
+  const input = page.locator(
+    `:is(input, textarea)[aria-label="${column}, ${row}"]`
+  )
   await input.fill(value)
   await input.press("Enter")
 }
@@ -378,3 +380,18 @@ export async function lockPage(page: Page, choice = "Everything") {
   await page.getByRole("menuitemradio", { name: choice }).click()
   await expect(page.getByRole("menu")).toHaveCount(0)
 }
+
+/** Tempel seperti salinan dari Excel, ke sel yang sedang fokus. */
+export const paste = (page: Page, text: string) =>
+  page.evaluate((text) => {
+    const data = new DataTransfer()
+    data.setData("text/plain", text)
+    data.setData("text/html", "<table></table>")
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      })
+    )
+  }, text)

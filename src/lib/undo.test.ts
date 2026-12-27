@@ -197,3 +197,17 @@ it("menyimpan banyak baris sedikit demi sedikit, satu langkah pada satu waktu", 
   await second
   expect(values.baris44).toBeUndefined()
 })
+
+it("undo menunggu kumpulan yang masih disimpan", async () => {
+  set("a", "lama")
+  later()
+  let saved = () => {}
+  const work = asOne(async () => {
+    set("a", "baru")
+    await new Promise<void>((resolve) => (saved = resolve))
+  })
+  const undone = undo()
+  saved()
+  await Promise.all([work, undone])
+  expect(values.a).toBe("lama")
+})

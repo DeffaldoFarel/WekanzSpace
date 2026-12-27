@@ -266,7 +266,7 @@ Alat yang sudah ada juga bertambah kemampuannya:
 
 - `create_page` dan `update_page`: sampul, ikon garis seperti `wallet blue`, dan menjadikan halaman sebagai template.
 - `create_page` dan `edit_page`: kontrol di tengah tulisan, dengan nama tabel, kolom, dan baris di tempat ID-nya (`mcp/controls.ts`).
-- `create_table` dan `update_table`: `names_rows`, yaitu Set as display column.
+- `create_table` dan `update_table`: `names_rows`, yaitu Set as display column, dan `note`, yaitu keterangan kolom.
 - `create_table` dan `update_table`: jenis status, email, dan phone; `display` untuk format tanggal, angka, dan wujud sel lainnya; `sort_options`; serta `one_row` dan kolom balik untuk relasi yang sudah ada.
 - `set_view`: susunan kartu, tempat membuka baris, dan jumlah yang dimuat di galeri.
 - `create_page` dan `edit_page`: petunjuknya mencontohkan kolom berdampingan dan tab, beserta kapan memakainya. Contohnya diuji apa adanya di `e2e/mcp-layout.spec.ts`.

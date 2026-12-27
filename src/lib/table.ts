@@ -67,6 +67,8 @@ export type Column = {
   id: string
   name: string
   type: ColumnType
+  /** Penjelasan isinya, misalnya "tanpa PPN". */
+  description?: string
   width?: number
   options?: SelectOption[]
   /** Pilihannya terbagi ke dalam tahap; hanya untuk "select". */
@@ -457,6 +459,8 @@ export type View = {
   calculations?: Record<string, Calculation>
   /** ID kolom yang tidak ditampilkan. */
   hidden?: string[]
+  /** Kelompok papan yang tidak ditampilkan; lihat boardKey. */
+  hiddenGroups?: string[]
   /** Urutan ID kolomnya, setelah ada yang digeser di sini; lihat columnOrder. */
   order?: string[]
   /** Kolom ini dan semua di kirinya tetap terlihat saat tabelnya digulir. */
@@ -474,6 +478,10 @@ export type View = {
   /** Tombol untuk membuka baris tidak menunggu barisnya disorot. */
   openButton?: boolean
 }
+
+/** Kelompok papan di `collapsed` dan `hiddenGroups`; null: tanpa pilihan. */
+export const boardKey = (column: string, option: string | null) =>
+  `${column}:${option ?? ""}`
 
 /**
  * Bagian tampilan yang bisa disembunyikan. "new" ada di atas tabelnya, dan

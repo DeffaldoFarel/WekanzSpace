@@ -3,6 +3,7 @@ import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
 import {
   bf,
+  inTransactions,
   loadAll,
   onUserChange,
   saveVersioned,
@@ -340,6 +341,31 @@ export async function trashPage(id: string) {
     return false
   }
   return updatePage(id, { trashedAt: new Date().toISOString() })
+}
+
+/** Banyak halaman ke Sampah atau kembali, dengan sedikit permintaan. */
+export async function trashPages(ids: string[], trashed: boolean) {
+  await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+  const wanted = new Set(ids)
+  const found = cachedPages().filter((p) => wanted.has(p.id) && !p.locked)
+  const moved = new Set(found.map((page) => page.id))
+  const trashedAt = trashed ? new Date().toISOString() : null
+  setPages((pages) =>
+    pages.map((page) => (moved.has(page.id) ? { ...page, trashedAt } : page))
+  )
+  try {
+    await inTransactions(
+      found.map(({ id }) => ({
+        action: "update",
+        collection: "pages",
+        id,
+        data: { trashedAt },
+      }))
+    )
+  } catch (error) {
+    showError(error)
+  }
+  await refreshPages()
 }
 
 export function restorePage(page: Page) {

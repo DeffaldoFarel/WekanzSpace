@@ -34,6 +34,8 @@ let quiet = false
 let applying: "undo" | "redo" | null = null
 /** Kumpulan dari `asOne` yang sedang berjalan. */
 let group: Item[] | null = null
+/** Selesai saat kumpulan itu sudah menjadi satu langkah. */
+let grouping: Promise<unknown> | null = null
 /** Langkah dari tindakan yang sedang berjalan. */
 let fresh: Edit | null = null
 /** Editor yang terpasang, dan cara menutup langkah yang sedang ditulisnya. */
@@ -123,10 +125,14 @@ export async function asOne<T>(work: () => Promise<T>): Promise<T> {
   // Ketikan sesaat sebelumnya bukan bagian dari tindakan ini.
   editors.forEach((close) => close())
   const items: Item[] = (group = [])
+  let resolve = () => {}
+  grouping = new Promise<void>((done) => (resolve = done))
   try {
     return await work()
   } finally {
     group = null
+    grouping = null
+    resolve()
     if (enabled && items.length > 0) push(items)
   }
 }
@@ -210,6 +216,9 @@ function inTurn(work: () => Promise<void>): Promise<void> {
 
 export const undo = () =>
   inTurn(async () => {
+    // Yang masih disimpan adalah yang terakhir dilihat pengguna, bukan langkah
+    // sebelumnya.
+    if (grouping) await grouping
     for (;;) {
       const edit = done.at(-1)
       if (!edit) return

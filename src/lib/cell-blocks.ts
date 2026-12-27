@@ -60,12 +60,15 @@ export const gridText = (grid: Grid) =>
 const escapeHtml = (text: string) =>
   text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)
 
+/** Tanpa gaya ini Excel memecahnya menjadi beberapa sel. */
+const BREAK = '<br style="mso-data-placement:same-cell">'
+
 /** Untuk program yang menempel tabel, misalnya Word atau halaman di sini. */
 export const gridHtml = (grid: Grid) =>
   `<table>${grid
     .map(
       (row) =>
-        `<tr>${row.map((text) => `<td>${escapeHtml(text)}</td>`).join("")}</tr>`
+        `<tr>${row.map((text) => `<td>${escapeHtml(text).replaceAll("\n", BREAK)}</td>`).join("")}</tr>`
     )
     .join("")}</table>`
 
@@ -139,8 +142,9 @@ export function planPaste(
       if (!target) return
       const { column, reader } = target
       const long = column.type === "text" || LINK_TYPES.includes(column.type)
-      const text = line[x]
-        .replace(/\s*\n\s*/g, " ")
+      const text = (
+        column.type === "text" ? line[x] : line[x].replace(/\s*\n\s*/g, " ")
+      )
         .trim()
         .slice(
           0,

@@ -286,6 +286,13 @@ const settings = {
     .optional()
     .describe("date: remind the user"),
   prefix: z.string().optional().describe("serial: TASK gives TASK-1"),
+  note: z
+    .string()
+    .max(500)
+    .optional()
+    .describe(
+      "Short explanation shown at the column's name, such as “without VAT”. Empty text removes it"
+    ),
   names_rows: z
     .boolean()
     .optional()

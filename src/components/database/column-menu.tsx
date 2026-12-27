@@ -23,6 +23,7 @@ import {
 import { LiveInput } from "@/components/live-input"
 import { Option, Select } from "@/components/select"
 import { Popover, PopoverContent } from "@/components/ui/popover"
+import { Textarea } from "@/components/ui/textarea"
 import { REMINDER_DAYS } from "@/lib/automation"
 import { errorMessage } from "@/lib/baseforge"
 import {
@@ -77,6 +78,32 @@ type Kind = Pick<Column, "type" | "status">
 const kinds = convertibleTypes.flatMap((type): Kind[] =>
   type === "select" ? [{ type }, { type, status: true }] : [{ type }]
 )
+
+/** Ketikannya disimpan di sini dulu; lihat LiveInput. */
+function Description({
+  value,
+  onType,
+}: {
+  value: string
+  onType: (text: string) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <Textarea
+      aria-label="Column description"
+      placeholder="Add a description"
+      rows={1}
+      maxLength={500}
+      value={draft ?? value}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        onType(event.target.value)
+      }}
+      onBlur={() => setDraft(null)}
+      className="mb-1 max-h-32 min-h-0 border-transparent px-1 py-1 text-muted-foreground hover:border-input focus-visible:text-foreground"
+    />
+  )
+}
 
 /** Bagian menu yang bisa membuka salah satu `panels`. */
 type Section = (show: (panel: string) => void) => React.ReactNode
@@ -394,7 +421,17 @@ export function ColumnMenu({
                 onKeyDown={(event) => {
                   if (event.key === "Enter") close()
                 }}
-                className="mb-1"
+              />
+              <Description
+                key={column.id}
+                value={column.description ?? ""}
+                onType={(text) =>
+                  update(
+                    changeColumn(column.id, () => ({
+                      description: text.trim() ? text : undefined,
+                    }))
+                  )
+                }
               />
               {column.error && (
                 <p className="px-1 py-1 text-destructive">{column.error}</p>

@@ -12,6 +12,7 @@ import { pivotOf } from "../src/lib/pivot"
 import { calculationsFor, showCalculation } from "../src/lib/summary"
 import { builtInTemplates } from "../src/lib/templates"
 import {
+  boardKey,
   colorColumn,
   formatValue,
   groupOf,
@@ -310,6 +311,7 @@ export class Describer {
     }
     parts.push(...this.look(column))
     if (column.display) parts.push("names the rows everywhere they’re shown")
+    if (column.description) parts.push(`note: “${column.description}”`)
     if (error) parts.push(`broken: ${error}`)
     return `- ${this.name(column.id)}: ${parts.join("; ")}`
   }
@@ -383,6 +385,15 @@ export class Describer {
     } else {
       const by = viewColumn(view, columns)
       if (by) parts.push(`by ${this.name(by.id)}`)
+      const { hiddenGroups = [] } = view
+      if (by && view.type === "board" && hiddenGroups.length > 0) {
+        const names = [null, ...(by.options ?? [])].flatMap((option) =>
+          hiddenGroups.includes(boardKey(by.id, option?.id ?? null))
+            ? (option?.name ?? "no option")
+            : []
+        )
+        if (names.length > 0) parts.push(`hides groups ${names.join(" | ")}`)
+      }
     }
     if (view.filters.length > 0) parts.push(`where ${this.filters(view)}`)
     if (view.sorts.length > 0) {
