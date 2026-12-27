@@ -2,10 +2,13 @@ import { fileName, isFileUrl } from "./file-ref"
 import {
   dayOf,
   formatRange,
+  isDay,
   parseRange,
   readRange,
+  today,
   type DateFormat,
 } from "./calendar"
+import { resolveRange } from "./date-ranges"
 import {
   editNumber,
   formatNumber,
@@ -304,19 +307,29 @@ export type Row = { page: Page; values: Values }
 
 export type Operator =
   | "contains"
+  | "containsAll"
   | "notContains"
+  | "startsWith"
+  | "endsWith"
   | "is"
   | "isNot"
   | "gt"
   | "gte"
   | "lt"
   | "lte"
+  | "between"
+  | "notBetween"
   | "empty"
   | "notEmpty"
 export type Filter = {
   id: string
   column: string
   operator: Operator
+  /**
+   * Beberapa pilihan sekaligus sebagai daftar ID; satu saja sebagai ID-nya.
+   * Tanggal berupa harinya atau nama rentang di date-ranges.ts, dan "between"
+   * kedua ujungnya sebagai teks, juga untuk angka.
+   */
   value: Value
   /** Baris cocok bila hasil rumus ini benar; yang lainnya lalu diabaikan. */
   formula?: string
@@ -863,6 +876,9 @@ const textOperators: [Operator, string][] = [
   ["contains", "contains"],
   ["notContains", "does not contain"],
   ["is", "is"],
+  ["isNot", "is not"],
+  ["startsWith", "starts with"],
+  ["endsWith", "ends with"],
   ["empty", "is empty"],
   ["notEmpty", "is not empty"],
 ]
@@ -874,17 +890,25 @@ const OPERATORS: Partial<Record<ColumnType, [Operator, string][]>> = {
   phone: textOperators,
   number: [
     ["is", "="],
+    ["isNot", "≠"],
     ["gt", ">"],
     ["gte", "≥"],
     ["lt", "<"],
     ["lte", "≤"],
+    ["between", "is between"],
+    ["notBetween", "is not between"],
     ["empty", "is empty"],
     ["notEmpty", "is not empty"],
   ],
   date: [
     ["is", "is"],
+    ["isNot", "is not"],
     ["lt", "is before"],
     ["gt", "is after"],
+    ["lte", "is on or before"],
+    ["gte", "is on or after"],
+    ["between", "is between"],
+    ["notBetween", "is not between"],
     ["empty", "is empty"],
     ["notEmpty", "is not empty"],
   ],
@@ -896,6 +920,7 @@ const OPERATORS: Partial<Record<ColumnType, [Operator, string][]>> = {
   ],
   multi: [
     ["contains", "contains"],
+    ["containsAll", "contains all of"],
     ["notContains", "does not contain"],
     ["empty", "is empty"],
     ["notEmpty", "is not empty"],
@@ -911,6 +936,43 @@ export const operatorsFor = (column: Column) =>
 
 export const needsValue = (operator: Operator) =>
   operator !== "empty" && operator !== "notEmpty"
+
+/** Nilainya sepasang: dari dan sampai. */
+export const isRangeOperator = (operator: Operator) =>
+  operator === "between" || operator === "notBetween"
+
+/** Kedua ujung nilainya; yang belum diisi kosong. */
+export const rangeEnds = (value: Value): [from: string, to: string] => {
+  const [from = "", to = ""] = [value].flat()
+  return [String(from ?? ""), String(to)]
+}
+
+/** Ganti perbandingannya; nilainya ikut bila masih masuk akal. */
+export function changeOperator(filter: Filter, operator: Operator): Filter {
+  const next = { ...filter, operator }
+  if (isRangeOperator(operator) === isRangeOperator(filter.operator)) {
+    return next
+  }
+  // Tanpa nilai di antaranya, sepasang nilai tidak boleh tersisa.
+  if (!needsValue(operator) || !needsValue(filter.operator)) {
+    return { ...next, value: null }
+  }
+  if (!isRangeOperator(operator)) {
+    const [from] = rangeEnds(filter.value)
+    const isNumber = from !== "" && Number.isFinite(Number(from))
+    return { ...next, value: isNumber ? Number(from) : from || null }
+  }
+  // Rentang yang disebut dengan namanya menjadi tanggalnya hari ini.
+  const range = parseRange(resolveRange(String(filter.value)))
+  if (range) {
+    const { start, end } = range
+    return { ...next, value: [dayOf(start), end ? dayOf(end) : ""] }
+  }
+  return {
+    ...next,
+    value: typeof filter.value === "number" ? [String(filter.value), ""] : null,
+  }
+}
 
 export function newFilter(column: Column): Filter {
   return {
@@ -957,11 +1019,23 @@ export const formulaFilter = (formula: string): Filter => ({
 })
 
 /** Filter yang belum lengkap atau kolomnya sudah dihapus tidak menyaring. */
-export const isActive = (filter: Filter, columns: Column[]) =>
-  filter.formula !== undefined ||
-  (columns.some((c) => c.id === filter.column) &&
-    (!needsValue(filter.operator) ||
-      (filter.value !== null && filter.value !== "")))
+export function isActive(filter: Filter, columns: Column[]): boolean {
+  if (filter.formula !== undefined) return true
+  const column = columns.find((c) => c.id === filter.column)
+  if (!column) return false
+  const { operator, value } = filter
+  if (!needsValue(operator)) return true
+  if (!isRangeOperator(operator)) {
+    return value !== null && value !== "" && !isEmptyList(value)
+  }
+  const type = valueType(column)
+  return rangeEnds(value).every((end) =>
+    type === "date"
+      ? isDay(end)
+      : type === "number" && end !== "" && Number.isFinite(Number(end))
+  )
+}
+const isEmptyList = (value: Value) => Array.isArray(value) && value.length === 0
 
 /** Syaratnya lengkap, dan masih cocok dengan jenis kolomnya. */
 export function isComplete(filter: Filter, columns: Column[]): boolean {
@@ -1043,16 +1117,18 @@ export type FormulaTest = (formula: string) => RowTest | null
 export function filterTest(
   item: FilterItem,
   columns: Column[],
-  formulaTest?: FormulaTest
+  formulaTest?: FormulaTest,
+  now = today()
 ): RowTest | null {
   if (!isFilterGroup(item)) {
     if (item.formula !== undefined) return formulaTest?.(item.formula) ?? null
     if (!isActive(item, columns)) return null
     const column = columns.find((c) => c.id === item.column)!
-    return (row) => matches(row, item, column)
+    const test = valueTest(item, column, now)
+    return (row) => test(getValue(row, column))
   }
   const tests = item.filters.flatMap(
-    (f) => filterTest(f, columns, formulaTest) ?? []
+    (f) => filterTest(f, columns, formulaTest, now) ?? []
   )
   if (tests.length === 0) return null
   return item.match === "any"
@@ -1062,44 +1138,117 @@ export function filterTest(
 
 const lower = (text: string) => text.toLocaleLowerCase("en")
 
-export function matches(row: Row, filter: Filter, column: Column): boolean {
-  const value = getValue(row, column)
-  const type = valueType(column)
-  if (filter.operator === "empty") return value === null
-  if (filter.operator === "notEmpty") return value !== null
-  if (filter.operator === "isNot") return value !== filter.value
-  if (filter.operator === "notContains") {
-    return !matches(row, { ...filter, operator: "contains" }, column)
-  }
-  if (value === null) return false
-  if (Array.isArray(value)) return value.includes(String(filter.value))
-  if (type === "date") {
-    const { start, end } = parseRange(value)!
-    const day = String(filter.value)
-    // Rentang cocok "pada" setiap hari yang dilewatinya.
-    if (filter.operator === "is") {
-      return dayOf(start) <= day && day <= dayOf(end ?? start)
-    }
-    return filter.operator === "lt" ? dayOf(start) < day : dayOf(start) > day
-  }
+/** Kebalikan sebuah syarat; yang kosong ikut lolos di sini. */
+const OPPOSITES: Partial<Record<Operator, Operator>> = {
+  isNot: "is",
+  notContains: "contains",
+  notBetween: "between",
+}
 
-  const isText = typeof value === "string" && type !== "select"
-  const left = isText ? lower(value) : value
-  const right = isText ? lower(String(filter.value)) : filter.value!
-  switch (filter.operator) {
-    case "contains":
-      return String(left).includes(String(right))
-    case "is":
-      return left === right
-    case "gt":
-      return left > right
-    case "gte":
-      return left >= right
-    case "lt":
-      return left < right
-    case "lte":
-      return left <= right
+export const matches = (
+  row: Row,
+  filter: Filter,
+  column: Column,
+  now = today()
+): boolean => valueTest(filter, column, now)(getValue(row, column))
+
+/** Penguji isi sel. Yang sama untuk semua baris cukup disiapkan sekali. */
+function valueTest(
+  filter: Filter,
+  column: Column,
+  now: string
+): (value: Value) => boolean {
+  const { operator } = filter
+  if (operator === "empty") return (value) => value === null
+  if (operator === "notEmpty") return (value) => value !== null
+  const opposite = OPPOSITES[operator]
+  if (opposite) {
+    const test = valueTest({ ...filter, operator: opposite }, column, now)
+    return (value) => !test(value)
   }
+  const test = filledTest(filter, valueType(column), now)
+  return (value) => value !== null && test(value)
+}
+
+/** Untuk sel yang berisi, tanpa syarat yang berupa kebalikan. */
+function filledTest(
+  { operator, value: wanted }: Filter,
+  type: ColumnType,
+  now: string
+): (value: Exclude<Value, null>) => boolean {
+  const choices = [wanted].flat().map(String)
+  if (type === "multi" || type === "file") {
+    return (value) => {
+      const has = (id: string) => (value as string[]).includes(id)
+      return operator === "containsAll" ? choices.every(has) : choices.some(has)
+    }
+  }
+  if (type === "select") return (value) => choices.includes(String(value))
+  if (type === "date") {
+    const span = wantedDays({ operator, value: wanted }, now)
+    if (!span) return () => false
+    const [from, to] = span
+    return (value) => {
+      const range = parseRange(value)!
+      const start = dayOf(range.start)
+      switch (operator) {
+        case "lt":
+          return start < from
+        case "lte":
+          return start <= to
+        case "gt":
+          return start > to
+        case "gte":
+          return start >= from
+        default:
+          // Rentang cocok "pada" setiap hari yang dilewatinya.
+          return start <= to && from <= dayOf(range.end ?? range.start)
+      }
+    }
+  }
+  if (operator === "between") {
+    const [from, to] = rangeEnds(wanted)
+      .map(Number)
+      .sort((a, b) => a - b)
+    return (value) => from <= Number(value) && Number(value) <= to
+  }
+  const right = typeof wanted === "string" ? lower(wanted) : wanted!
+  return (value) => {
+    const left = typeof value === "string" ? lower(value) : value
+    switch (operator) {
+      case "contains":
+        return String(left).includes(String(right))
+      case "startsWith":
+        return String(left).startsWith(String(right))
+      case "endsWith":
+        return String(left).endsWith(String(right))
+      case "is":
+        return left === (typeof left === "string" ? String(right) : right)
+      case "gt":
+        return left > right
+      case "gte":
+        return left >= right
+      case "lt":
+        return left < right
+      case "lte":
+        return left <= right
+      default:
+        return false
+    }
+  }
+}
+
+/** Hari pertama dan terakhir yang dimaksud sebuah syarat tanggal. */
+function wantedDays(
+  { operator, value }: Pick<Filter, "operator" | "value">,
+  now: string
+): [from: string, to: string] | null {
+  if (isRangeOperator(operator)) {
+    const [from, to] = rangeEnds(value).sort()
+    return [from, to]
+  }
+  const range = parseRange(resolveRange(String(value), now))
+  return range && [dayOf(range.start), dayOf(range.end ?? range.start)]
 }
 
 // ── Urutan ───────────────────────────────────────────────────────────────────
@@ -1143,9 +1292,10 @@ export function applyView(
   view: View,
   columns: Column[],
   keep: ReadonlySet<string> = new Set(),
-  formulaTest?: FormulaTest
+  formulaTest?: FormulaTest,
+  now = today()
 ): Row[] {
-  const passes = filterTest(rootFilter(view), columns, formulaTest)
+  const passes = filterTest(rootFilter(view), columns, formulaTest, now)
   return rows
     .filter((row) => keep.has(row.page.id) || !passes || passes(row))
     .sort((a, b) => {
@@ -1187,7 +1337,8 @@ export function searchRows(
 export function valuesFromFilters(
   view: Pick<View, "filters" | "match">,
   columns: Column[],
-  withTitle = false
+  withTitle = false,
+  now = today()
 ): Values {
   const values: Values = {}
   /** Mengembalikan true bila ada kolom yang terisi. */
@@ -1206,11 +1357,31 @@ export function valuesFromFilters(
       return true
     }
     if (!isStored(column)) return false
-    if (valueType(column) === "multi" && item.operator === "contains") {
+    const type = valueType(column)
+    const { operator, value } = item
+    if (type === "multi" && operator.startsWith("contains")) {
       const chosen = (values[column.id] ?? []) as string[]
-      values[column.id] = [...chosen, String(item.value)]
-    } else if (item.operator === "is") {
-      values[column.id] = item.value
+      const wanted = [value].flat().map(String)
+      // Salah satu pilihannya sudah cukup, kecuali diminta semuanya.
+      const needed =
+        operator === "containsAll"
+          ? wanted
+          : wanted.some((id) => chosen.includes(id))
+            ? []
+            : wanted.slice(0, 1)
+      values[column.id] = [...new Set([...chosen, ...needed])]
+    } else if (
+      type === "date" &&
+      (operator === "is" || operator === "between")
+    ) {
+      const span = wantedDays(item, now)
+      if (!span) return false
+      const [from, to] = span
+      // Hari ini bila masih di dalam rentangnya.
+      values[column.id] = from <= now && now <= to ? now : from
+    } else if (operator === "is") {
+      values[column.id] =
+        type === "select" && Array.isArray(value) ? value[0] : value
     } else return false
     return true
   }

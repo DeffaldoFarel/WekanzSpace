@@ -11,6 +11,8 @@ import {
   test,
   openOption,
   pickOption,
+  addFilter,
+  pickValues,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -147,17 +149,12 @@ test("filter di dalam kelompok", async ({ page }) => {
   }
   // Status = Done dan (Nilai = 1 atau Nilai = 3)
   await openOption(page, "Filter")
-  await page.getByRole("button", { name: "Add filter" }).click()
-  const status = page.getByRole("group", { name: "Name filter" }).first()
-  await pickOption(status.getByLabel("Columns"), "Status")
-  await pickOption(
-    page.getByRole("group", { name: "Status filter" }).getByLabel("Value"),
-    "Done"
-  )
+  await addFilter(page, "Status")
+  await pickValues(page.getByRole("group", { name: "Status filter" }), "Done")
   await page.getByRole("button", { name: "Add group" }).click()
   const group = page.getByRole("group", { name: "Filter group" })
   await expect(group.getByLabel("Group matching")).toHaveText("any condition")
-  await group.getByRole("button", { name: "Add filter" }).click()
+  await addFilter(group, "Name")
   for (const value of ["1", "3"]) {
     await pickOption(
       group

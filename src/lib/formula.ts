@@ -10,6 +10,7 @@ import {
   shiftRange,
   timeOf,
 } from "./calendar"
+import { RANGE_IDS, findRange, resolveRange } from "./date-ranges"
 import { parseNumber, type NumberFormat } from "./number-format"
 import { formatValue, uniqueName, type Column, type Value } from "./table"
 
@@ -230,6 +231,37 @@ const daysFrom = plain(["date", "date"], "number", (from: string, to: string) =>
 const addDays = plain(["date", "number"], "date", (date: string, by: number) =>
   valid(shiftRange(date, Math.round(by)))
 )
+
+/** Rentang dari namanya; yang salah tulis langsung ditolak. */
+function namedPeriod(name: Node): Node {
+  const { literal } = name
+  if (literal !== undefined && !findRange(literal)) {
+    fail(`There’s no period “${literal}”. Periods: ${RANGE_IDS.join(", ")}.`)
+  }
+  return {
+    type: "date",
+    run: (context) => {
+      const id = findRange(String(name.run(context) ?? ""))
+      return id === undefined ? null : resolveRange(id, context.today)
+    },
+  }
+}
+
+/** Membandingkan dua teks tanpa membedakan huruf besar. */
+const textTest =
+  (test: (text: string, part: string) => boolean): Build =>
+  (args, name) => {
+    const [text, part] = args.map((arg) => expectType(arg, "text", name))
+    return {
+      type: "checkbox",
+      run: (context) => {
+        const value = text.run(context)
+        return (
+          !isEmpty(value) && test(lower(value), lower(part.run(context) ?? ""))
+        )
+      },
+    }
+  }
 
 // ── Membaca tabel lain ───────────────────────────────────────────────────────
 
@@ -846,6 +878,50 @@ export const FUNCTIONS: FunctionInfo[] = [
     build: plain(["date"], "date", endOf),
   },
   {
+    names: ["period", "periode"],
+    usage: "name",
+    help: "Dates that move with today, such as “this week”, “last 7 days”, or “year to date”",
+    example: 'period("last month")',
+    count: [1, 1],
+    build: ([name], what) => {
+      expectType(name, "text", what)
+      return namedPeriod(name)
+    },
+  },
+  {
+    names: ["within", "dalam"],
+    usage: "value, from, to",
+    help: "True when a number or date is in that range, ends included. A date can also be in a named period",
+    example: 'within(date("12/24/2026"), "this year")',
+    count: [2, 3],
+    build: ([value, first, last], name) => {
+      const isNumber = value.type === "number" && last !== undefined
+      const type = isNumber ? "number" : "date"
+      expectType(value, type, name)
+      const from =
+        !last && first.type === "text"
+          ? namedPeriod(first)
+          : expectType(first, type, name)
+      const to = last ? expectType(last, type, name) : from
+      return {
+        type: "checkbox",
+        run: (context) => {
+          const [at, a, b] = [value, from, to].map((node) => node.run(context))
+          if (at === null || a === null || b === null) return false
+          if (isNumber) {
+            const [low, high] = [Number(a), Number(b)].sort((x, y) => x - y)
+            return low <= Number(at) && Number(at) <= high
+          }
+          // Rentang cocok bila bersinggungan, seperti di filter tabel.
+          const days = [startOf(a), endOf(a), startOf(b), endOf(b)]
+            .map(dayOf)
+            .sort()
+          return dayOf(startOf(at)) <= days[3] && days[0] <= dayOf(endOf(at))
+        },
+      }
+    },
+  },
+  {
     names: ["day", "hari"],
     usage: "date",
     help: "Day of the month, 1 to 31",
@@ -911,6 +987,22 @@ export const FUNCTIONS: FunctionInfo[] = [
         },
       }
     },
+  },
+  {
+    names: ["startswith", "diawali"],
+    usage: "text, start",
+    help: "True when the text starts with that",
+    example: 'startswith("Espresso", "esp")',
+    count: [2, 2],
+    build: textTest((text, part) => text.startsWith(part)),
+  },
+  {
+    names: ["endswith", "diakhiri"],
+    usage: "text, end",
+    help: "True when the text ends with that",
+    example: 'endswith("Espresso", "so")',
+    count: [2, 2],
+    build: textTest((text, part) => text.endsWith(part)),
   },
   {
     names: ["count", "banyak"],

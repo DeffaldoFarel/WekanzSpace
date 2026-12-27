@@ -21,6 +21,7 @@ import {
   columnMenuItem,
   openColumnMenu,
   pickOption,
+  addFilter,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -202,7 +203,7 @@ test("filter salah satu syarat, dan menelusuri isi sel", async ({ page }) => {
 
   await openOption(page, "Filter")
   for (const value of ["kopi", "teh"]) {
-    await page.getByRole("button", { name: "Add filter" }).click()
+    await addFilter(page, "Name")
     await page.getByLabel("Value").last().fill(value)
   }
   await expect(rowNames(page)).toHaveCount(0)

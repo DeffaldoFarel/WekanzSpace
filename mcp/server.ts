@@ -74,7 +74,7 @@ Columns of a table are written [Table.Column]:
 - sumif([Bills.Amount], [Bills.Status] = "Unpaid")
 - countif([Tasks.Done] = false and [Tasks.Due] < today())
 - lookup([Shops.City], [Shops.Name] = "Ana")
-- year([Bills.Due]) = 2026 and month([Bills.Due]) = 12 keeps one month
+- within([Bills.Due], "last month"); also today, this week, last 30 days, next year, year to date
 A select column is compared with the option's name, a checkbox with true or false.
 Operators: + (also joins text) - * / = != < > <= >= and or not. Text is in double quotes. Numbers use a dot for decimals.
 

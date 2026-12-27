@@ -10,6 +10,7 @@ import {
   test,
   titleBox,
   pickOption,
+  addFilter,
 } from "./helpers"
 
 const toggle = (page: Page, name: string) =>
@@ -121,7 +122,7 @@ test("Options mengatur nama kolom, kolom beku, dan membuka filter dari toolbar",
     .getByRole("dialog", { name: "Options" })
     .getByRole("button", { name: "Filter" })
     .click()
-  await page.getByRole("button", { name: "Add filter" }).click()
+  await addFilter(page, "Name")
   await page.getByLabel("Value").fill("telur")
   await expect(cell(page, "Name", "Beras")).toHaveCount(0)
   await page.keyboard.press("Escape")
@@ -236,7 +237,7 @@ test("baris urutan dan filter bisa disembunyikan, filternya tetap berlaku", asyn
   await addRow(page, "Beras")
   await addRow(page, "Telur")
   await openOption(page, "Filter")
-  await page.getByRole("button", { name: "Add filter" }).click()
+  await addFilter(page, "Name")
   await page.getByLabel("Value").fill("telur")
   await page.keyboard.press("Escape")
 

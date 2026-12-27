@@ -80,6 +80,28 @@ export async function pickOption(field: Locator, name: string | RegExp) {
   ).toHaveCount(0)
 }
 
+/** Tambahkan syarat untuk kolom `name`, atau "Formula". */
+export async function addFilter(scope: Page | Locator, name: string) {
+  const page = "page" in scope ? scope.page() : scope
+  await scope.getByRole("button", { name: "Add filter" }).click()
+  const menu = page.getByRole("dialog", { name: "Add filter" })
+  await menu.getByRole("option", { name, exact: true }).click()
+  // Bukan menurut perannya: di belakang dialog rumus, perannya sudah tidak ada.
+  await expect(page.getByPlaceholder("Search columns…")).toHaveCount(0)
+}
+
+/** Pilih beberapa isi sebuah syarat, lalu tutup daftarnya. */
+export async function pickValues(scope: Page | Locator, ...names: string[]) {
+  const page = "page" in scope ? scope.page() : scope
+  const field = scope.getByRole("button", { name: /^Value: / })
+  await field.click()
+  for (const name of names) {
+    await page.getByRole("option", { name, exact: true }).click()
+  }
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("option")).toHaveCount(0)
+}
+
 export const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Pages" })
 /** Hasil pencarian yang judulnya `name`. Pencariannya harus sudah terbuka. */

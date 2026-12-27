@@ -14,6 +14,7 @@ import {
   openOption,
   openColumnMenu,
   pickOption,
+  addFilter,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -82,8 +83,7 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
   // Filter: rumus yang bukan benar atau salah ditolak, dan batal tidak
   // mengubah apa pun.
   await openOption(page, "Filter")
-  await page.getByRole("button", { name: "Add filter" }).click()
-  await pickOption(page.getByLabel("Columns", { exact: true }), "Formula…")
+  await addFilter(page, "Formula")
   const editor = page.getByLabel("Formula", { exact: true })
   await editor.fill("[Stok] + 1")
   await expect(page.getByText("A condition needs to be true")).toBeVisible()
@@ -91,7 +91,9 @@ test("rumus menyaring, mewarnai, dan mengisi baris baru", async ({ page }) => {
     page.getByRole("button", { name: "Save formula" })
   ).toBeDisabled()
   await page.getByRole("button", { name: "Cancel" }).click()
-  await expect(page.getByRole("group", { name: "Name filter" })).toBeVisible()
+  await expect(page.getByRole("group", { name: / filter$/ })).toHaveCount(0)
+  // Juga dari syarat yang sudah ada.
+  await addFilter(page, "Name")
   await pickOption(page.getByLabel("Columns", { exact: true }), "Formula…")
   await writeFormula(page, "[Stok] * 2 > [Minimal]")
   await expect(rowNames(page)).toHaveText(["Kopi"])
@@ -171,7 +173,7 @@ test("satu tombol mencatat, mengurangi stok, dan bisa diurungkan", async ({
   )
   await pickOption(action(1).getByLabel(/^Table/), "Barang")
   await expect(action(1)).toContainText("Every row in the table is changed")
-  await action(1).getByRole("button", { name: "Add filter" }).click()
+  await addFilter(action(1), "Name")
   // Syarat yang belum lengkap tidak bisa disimpan.
   await expect(save).toBeDisabled()
   await pickOption(action(1).getByLabel("Columns", { exact: true }), "Formula…")

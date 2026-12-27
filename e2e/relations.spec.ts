@@ -18,6 +18,7 @@ import {
   trashRow,
   openColumnMenu,
   pickOption,
+  addFilter,
 } from "./helpers"
 
 async function openDialog(page: Page, type: "Relasi" | "Ringkasan" | "Rumus") {
@@ -216,8 +217,7 @@ test("rumus: ditulis, diperiksa, diubah, disaring, dan diekspor", async ({
   await expect(cell(page, "Bayar", "Telur")).toHaveText("40,000")
 
   await openOption(page, "Filter")
-  await page.getByRole("button", { name: "Add filter" }).click()
-  await pickOption(page.getByLabel("Columns", { exact: true }), "Bayar")
+  await addFilter(page, "Bayar")
   await pickOption(page.getByLabel("Condition", { exact: true }), ">")
   await page.getByLabel("Value").fill("35000")
   await page.keyboard.press("Escape")

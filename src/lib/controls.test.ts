@@ -7,11 +7,11 @@ import {
   currentSource,
   initialSource,
   readControl,
-  resolveRange,
   targetOperators,
   writeTargets,
   type ControlKind,
 } from "./controls"
+import { resolveRange } from "./date-ranges"
 import type { Blocks } from "./documents"
 import {
   applyView,

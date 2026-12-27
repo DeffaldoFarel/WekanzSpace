@@ -1,16 +1,9 @@
-import {
-  dayOf,
-  formatRange,
-  formatTime,
-  parseRange,
-  shiftDay,
-  shiftMonth,
-  today,
-  weekdayOf,
-} from "./calendar"
+import { dayOf, formatTime, parseRange, today } from "./calendar"
+import { rangeLabel, resolveRange } from "./date-ranges"
 import {
   LINK_TYPES,
   formatValue,
+  isRangeOperator,
   newFilter,
   operatorsFor,
   valueType,
@@ -50,7 +43,7 @@ export type Control = {
   kind: ControlKind
   /**
    * Ditulis seperti di dalam blok: selalu teks. Pilihan ganda dan relasi satu
-   * per baris, dan rentang relatif sebagai namanya di DATE_RANGES.
+   * per baris, dan rentang relatif sebagai namanya di date-ranges.ts.
    */
   value: string
   /** Isinya setelah dikembalikan ke awal, ditulis seperti `value`. */
@@ -132,85 +125,6 @@ const lines = (text: string): string[] => [
 
 /** Pilihan yang ditulis sendiri. */
 export const controlOptions = ({ options }: Control) => lines(options)
-
-// ── Rentang tanggal ──────────────────────────────────────────────────────────
-
-const lastDays = (days: number) => (now: string) =>
-  [shiftDay(now, 1 - days), now] as const
-const nextDays = (days: number) => (now: string) =>
-  [now, shiftDay(now, days - 1)] as const
-const oneDay = (by: number) => (now: string) =>
-  [shiftDay(now, by), shiftDay(now, by)] as const
-const week = (by: number) => (now: string) => {
-  const start = shiftDay(now, by * 7 - weekdayOf(now))
-  return [start, shiftDay(start, 6)] as const
-}
-const month = (by: number) => (now: string) => {
-  const first = shiftMonth(now.slice(0, 7), by)
-  return [`${first}-01`, shiftDay(`${shiftMonth(first, 1)}-01`, -1)] as const
-}
-const year = (by: number) => (now: string) => {
-  const wanted = Number(now.slice(0, 4)) + by
-  return [`${wanted}-01-01`, `${wanted}-12-31`] as const
-}
-type Preset = [
-  id: string,
-  label: string,
-  range: (now: string) => readonly [start: string, end: string],
-]
-/** Rentang yang ikut bergeser bersama hari ini. */
-export const DATE_RANGES: [group: string, presets: Preset[]][] = [
-  [
-    "Present",
-    [
-      ["today", "Today", oneDay(0)],
-      ["this-week", "This week", week(0)],
-      ["this-month", "This month", month(0)],
-      ["this-year", "This year", year(0)],
-    ],
-  ],
-  [
-    "Past",
-    [
-      ["yesterday", "Yesterday", oneDay(-1)],
-      ["last-7", "Last 7 days", lastDays(7)],
-      ["last-30", "Last 30 days", lastDays(30)],
-      ["last-90", "Last 90 days", lastDays(90)],
-      ["last-365", "Last 365 days", lastDays(365)],
-      ["last-week", "Last week", week(-1)],
-      ["last-month", "Last month", month(-1)],
-      ["last-year", "Last year", year(-1)],
-    ],
-  ],
-  [
-    "Future",
-    [
-      ["tomorrow", "Tomorrow", oneDay(1)],
-      ["next-7", "Next 7 days", nextDays(7)],
-      ["next-30", "Next 30 days", nextDays(30)],
-      ["next-week", "Next week", week(1)],
-      ["next-month", "Next month", month(1)],
-      ["next-year", "Next year", year(1)],
-    ],
-  ],
-]
-const presets = new Map(
-  DATE_RANGES.flatMap(([, list]) => list.map((preset) => [preset[0], preset]))
-)
-
-/** "2026-12-20/2026-12-26" untuk rentang relatif maupun yang tetap. */
-export function resolveRange(value: string, now = today()): string | null {
-  const preset = presets.get(value)
-  if (preset) {
-    const [start, end] = preset[2](now)
-    return start === end ? start : `${start}/${end}`
-  }
-  return parseRange(value) ? value : null
-}
-
-/** "Last 7 days", atau tanggalnya bila rentangnya tetap. */
-export const rangeLabel = (value: string) =>
-  presets.get(value)?.[1] ?? formatRange(value)
 
 // ── Isi ──────────────────────────────────────────────────────────────────────
 
@@ -393,7 +307,11 @@ export function targetOperators(
   if (column.error || column.type === "button") return []
   const type = valueType(column)
   const usual = operatorsFor(column).filter(
-    ([operator]) => operator !== "empty" && operator !== "notEmpty"
+    // Satu kontrol hanya mengisi satu nilai, jadi "between" tidak bisa.
+    ([operator]) =>
+      operator !== "empty" &&
+      operator !== "notEmpty" &&
+      !isRangeOperator(operator)
   )
   const first = (operator: Operator) => [
     ...usual.filter(([one]) => one === operator),
@@ -415,7 +333,12 @@ export function targetOperators(
     case "date":
       return type === "date" ? usual : []
     case "range":
-      return type === "date" ? [["is", "is within"]] : []
+      return type === "date"
+        ? [
+            ["is", "is within"],
+            ["isNot", "is not within"],
+          ]
+        : []
     case "relation":
       return column.type === "relation" &&
         (!table || column.relation?.table === table)
@@ -465,18 +388,7 @@ function targetFilter(
     if (operator === "lte" && value === Math.max(min, max)) return null
   }
   if (control.kind === "range") {
-    const { start, end } = parseRange(value)!
-    const [from, to] = [dayOf(start), dayOf(end ?? start)]
-    const inside = from <= now && now <= to ? now : from
-    // Baris baru mendapat hari ini bila masih di dalam rentangnya.
-    return group("all", [
-      make("lt", shiftDay(to, 1), 0),
-      group("any", [
-        make("is", inside, 1),
-        make("gt", shiftDay(from, -1), 2),
-        make("is", from, 3),
-      ]),
-    ])
+    return make(operator, resolveRange(control.value, now))
   }
   if (control.kind === "date") {
     return make(operator, dayOf(parseRange(value)!.start))
@@ -502,7 +414,7 @@ function targetFilter(
         )
   }
   return group(
-    negative ? "all" : "any",
+    negative || operator === "containsAll" ? "all" : "any",
     chosen.map((one, part) => make(operator, one, part))
   )
 }

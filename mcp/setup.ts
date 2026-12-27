@@ -577,14 +577,22 @@ export class Setup {
     if (!given) return undefined
     if (given.until === undefined) return { days: given.days }
     const filter = this.single(given.until, "“until”")
-    if (filter.operator !== "is" || filter.value === null) {
+    const { operator, value } = filter
+    // Beberapa pilihan atau rentang bukan satu isi yang bisa ditunggu.
+    const watched = this.find(filter.column)
+    if (
+      operator !== "is" ||
+      value === null ||
+      Array.isArray(value) ||
+      valueType(watched) === "date"
+    ) {
       throw new ToolError(
         "“until” needs a column and the value that stops it, such as [Done] = true."
       )
     }
     return {
       days: given.days,
-      unless: { column: filter.column, value: filter.value },
+      unless: { column: filter.column, value },
     }
   }
 

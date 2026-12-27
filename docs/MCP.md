@@ -207,6 +207,7 @@ Selesai bila: agen bisa membuat ulang halaman seperti Finance dari permintaan bi
 - Yang akan mengosongkan sel, misalnya membuang kolom atau mengganti jenisnya, hanya dihitung dulu. Baru tersimpan setelah agen menyebutkan jumlah sel yang sama.
 - `undo` mengembalikan susunannya, beserta isi kolom yang dibuang atau diganti jenisnya. Yang diubah pengguna setelah itu tetap.
 - Syarat sederhana disimpan sebagai filter biasa, jadi masih bisa diubah lewat pilihan di aplikasi. Selebihnya menjadi filter rumus.
+- Tanggal yang mengikuti hari ini ditulis `within([Due], "last 7 days")`, sebuah rentang `within([Amount], 10, 20)`, dan beberapa pilihan `[Status] = "Unpaid" or [Status] = "Late"`. Ketiganya juga menjadi filter biasa.
 - Tabel yang dikunci tidak bisa diubah susunannya, juga lewat kolom balik dari tabel lain.
 
 **Yang masih lewat aplikasi:** mengarahkan relasi ke tabel lain, dan mengganti jenis kolom yang isinya lebih dari 200 baris. Seperti di aplikasi, rumus di tengah tulisan yang memakai kolom yang dibuang tidak diperiksa lebih dulu.

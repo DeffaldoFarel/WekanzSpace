@@ -208,8 +208,8 @@ export function applyRules(
       if (!(when.column in result)) return false
       const column = columns.find((c) => c.id === when.column)!
       return (
-        matches(rowOf(after), when, column) &&
-        !matches(rowOf(before), when, column)
+        matches(rowOf(after), when, column, today) &&
+        !matches(rowOf(before), when, column, today)
       )
     })
     if (!rule) return result

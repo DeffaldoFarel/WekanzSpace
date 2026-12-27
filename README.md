@@ -81,6 +81,7 @@ website ini, tambahkan alamatnya ke `AUTH_REDIRECT_ORIGINS`.
 | `src/lib/formula.ts` | Bahasa rumus: membaca, memeriksa jenis, dan daftar fungsinya |
 | `src/lib/summary.ts` | Hitungan atas satu kolom, untuk ringkasan dan bagian bawah tabel |
 | `src/lib/buttons.ts` | Menekan tombol: langkah-langkahnya dan cara mengurungkannya |
+| `src/lib/date-ranges.ts` | Rentang tanggal yang mengikuti hari ini, untuk filter, kontrol, dan rumus |
 | `src/lib/undo.ts` | Riwayat Undo/Redo halaman yang terbuka, untuk tulisan dan tabelnya sekaligus |
 | `src/lib/button-steps.ts` | Pengaturan tombol, termasuk yang disimpan di blok halaman |
 | `src/lib/automation.ts` | Hitungan untuk tombol, aturan, baris berulang, dan pengingat |

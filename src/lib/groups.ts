@@ -583,11 +583,12 @@ export type Tints = Record<string, OptionColor>
 export function painter(
   { colors = [] }: View,
   columns: Column[],
-  formulaTest?: FormulaTest
+  formulaTest?: FormulaTest,
+  now?: string
 ) {
   const rules = colors.flatMap((rule) => {
     if (!isComplete(rule.when, columns)) return []
-    const test = filterTest(rule.when, columns, formulaTest)
+    const test = filterTest(rule.when, columns, formulaTest, now)
     return test ? [{ ...rule, test }] : []
   })
   return (row: Row): Tints | undefined => {

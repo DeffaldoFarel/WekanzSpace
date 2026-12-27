@@ -1,10 +1,18 @@
 import { useState } from "react"
-import { PlusIcon, SearchIcon, XIcon } from "lucide-react"
+import { PlusIcon, SearchIcon, SquareFunctionIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { Option, Select } from "@/components/select"
+import { ChoicePicker } from "@/components/choice-picker"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Option, OptionGroup, Select } from "@/components/select"
+import { isDay, today } from "@/lib/calendar"
 import { addDependencies, addNesting, updateDatabase } from "@/lib/databases"
+import { DATE_RANGES } from "@/lib/date-ranges"
 import { dependencyColumn } from "@/lib/dependencies"
 import {
   INTERVALS,
@@ -18,6 +26,7 @@ import {
 import {
   OPTION_COLORS,
   addFilter,
+  changeOperator,
   changeView,
   dataColumns,
   editFilters,
@@ -25,12 +34,15 @@ import {
   hideColumn,
   isChoice,
   isFilterGroup,
+  isRangeOperator,
   LOAD_LIMITS,
   loadLimit,
   needsValue,
   newFilter,
   newId,
   operatorsFor,
+  rangeEnds,
+  selectedOptions,
   showPart,
   showsPart,
   valueType,
@@ -46,7 +58,9 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { colorName, optionColors } from "./cell-class"
+import { kindOf } from "./column-types"
 import { Toggle } from "./menu-parts"
+import { SearchMenu, type SearchItem } from "./search-menu"
 import {
   FormulaDialog,
   FormulaField,
@@ -101,7 +115,7 @@ const RemoveButton = (props: { label: string; onClick: () => void }) => (
     size="icon-xs"
     aria-label={props.label}
     onClick={props.onClick}
-    className="ml-auto"
+    className="my-0.5 ml-auto"
   >
     <XIcon />
   </Button>
@@ -234,7 +248,7 @@ export function FilterList({
             key={item.id}
             role="group"
             aria-label={`${name} filter`}
-            className="flex items-center gap-1.5"
+            className="flex items-start gap-1.5"
           >
             <Condition
               place={place}
@@ -251,13 +265,7 @@ export function FilterList({
         )
       })}
       <div className="flex gap-1.5">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => add(newFilter(columns[0]))}
-        >
-          <PlusIcon /> Add filter
-        </Button>
+        <AddFilter place={place} columns={columns} onAdd={add} />
         {depth < MAX_DEPTH && (
           <Button
             variant="ghost"
@@ -275,6 +283,77 @@ export function FilterList({
           </Button>
         )}
       </div>
+    </>
+  )
+}
+
+/** Memilih dulu yang disaring: sebuah kolom, atau rumus. */
+function AddFilter({
+  place,
+  columns,
+  onAdd,
+}: {
+  place: FormulaPlace
+  columns: Column[]
+  onAdd: (filter: Filter) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [writing, setWriting] = useState(false)
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger render={<Button variant="outline" size="sm" />}>
+          <PlusIcon /> Add filter
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          aria-label="Add filter"
+          className="w-72 gap-0 p-0"
+        >
+          <SearchMenu<SearchItem>
+            label="Search columns"
+            empty="No columns found."
+            groups={[
+              {
+                name: "Columns",
+                items: columns.map((column) => {
+                  const { icon: Icon } = kindOf(column)
+                  return {
+                    id: column.id,
+                    label: column.name || "Untitled",
+                    icon: <Icon />,
+                  }
+                }),
+              },
+              {
+                name: "More",
+                items: [
+                  {
+                    id: FORMULA,
+                    label: "Formula",
+                    also: "custom advanced",
+                    icon: <SquareFunctionIcon />,
+                    hint: "Write your own",
+                  },
+                ],
+              },
+            ]}
+            onSelect={({ id }) => {
+              setOpen(false)
+              const column = columns.find((c) => c.id === id)
+              if (column) onAdd(newFilter(column))
+              else setWriting(true)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      <FormulaDialog
+        open={writing}
+        place={place}
+        expected="condition"
+        onClose={() => setWriting(false)}
+        onSave={(formula) => onAdd(formulaFilter(formula))}
+      />
     </>
   )
 }
@@ -298,7 +377,7 @@ function Condition({
   const save = (formula: string) =>
     onChange({ ...formulaFilter(formula), id: filter.id })
   return (
-    <>
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
       <ColumnSelect
         columns={columns}
         value={column?.id ?? FORMULA}
@@ -323,7 +402,7 @@ function Condition({
           onChange={save}
         />
       )}
-    </>
+    </div>
   )
 }
 
@@ -343,7 +422,7 @@ function ColumnCondition({
         aria-label="Condition"
         className="shrink-0"
         value={filter.operator}
-        onChange={(next) => onChange({ ...filter, operator: next })}
+        onChange={(next) => onChange(changeOperator(filter, next))}
       >
         {operatorsFor(column).map(([operator, label]) => (
           <Option key={operator} value={operator}>
@@ -389,7 +468,7 @@ export function ColorPanel({ databaseId, view, columns }: Props) {
             aria-label={`Color rule ${index + 1}`}
             className="flex flex-col gap-1.5 border p-2"
           >
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-start gap-1.5">
               <Condition
                 place={conditionPlace(databaseId)}
                 columns={data}
@@ -466,6 +545,8 @@ export function ColorPanel({ databaseId, view, columns }: Props) {
   )
 }
 
+const valueInput = "h-7 min-w-0 flex-1 dark:scheme-dark"
+
 export function FilterValue({
   column,
   filter,
@@ -476,47 +557,66 @@ export function FilterValue({
   onChange: (value: Filter["value"]) => void
 }) {
   const type = valueType(column)
-  if (isChoice(type) || type === "checkbox") {
-    const choices =
-      type !== "checkbox"
-        ? (column.options ?? []).map((o) => [o.id, o.name])
-        : [
-            ["true", "checked"],
-            ["false", "unchecked"],
-          ]
+  const { operator, value } = filter
+  if (type === "checkbox") {
     return (
       <Select
         size="sm"
         aria-label="Value"
         className="min-w-0 flex-1"
-        value={filter.value === null ? "" : String(filter.value)}
-        onChange={(value) => {
-          onChange(type === "checkbox" ? value === "true" : value)
-        }}
+        value={String(value)}
+        onChange={(next) => onChange(next === "true")}
       >
-        {type !== "checkbox" && <Option value="">Select…</Option>}
-        {choices.map(([value, label]) => (
-          <Option key={value} value={value}>
-            {label}
-          </Option>
-        ))}
+        <Option value="true">checked</Option>
+        <Option value="false">unchecked</Option>
       </Select>
     )
+  }
+  if (isChoice(type)) {
+    const options = column.options ?? []
+    return (
+      <ChoicePicker
+        name="Value"
+        choices={options}
+        chosen={selectedOptions(column, value).map((o) => o.id)}
+        nothing="Select…"
+        empty={
+          column.type === "relation"
+            ? "That table has no rows yet."
+            : "This column has no options yet."
+        }
+        joiner={operator === "containsAll" ? " and " : " or "}
+        className="flex h-7 min-w-28 flex-1 items-center justify-between gap-1 border border-input px-2 text-start outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring"
+        // Satu pilihan ditulis tanpa daftar, seperti sebelum bisa beberapa.
+        onChange={(ids) =>
+          onChange(ids.length > 1 ? ids : ids.length === 1 ? ids[0] : null)
+        }
+      />
+    )
+  }
+  if (isRangeOperator(operator)) {
+    return (
+      <RangeValue
+        key={column.id}
+        column={column}
+        value={value}
+        onChange={onChange}
+      />
+    )
+  }
+  if (type === "date") {
+    return <DateValue key={column.id} value={value} onChange={onChange} />
   }
   return (
     <Input
       // Tipe input berganti mengikuti kolom, jadi mulai dari kotak baru.
       key={column.id}
-      type={type === "number" || type === "date" ? type : "text"}
+      type={type === "number" ? type : "text"}
       step="any"
       aria-label="Value"
-      placeholder={
-        type === "number" && column.format?.style === "duration"
-          ? "minutes"
-          : undefined
-      }
-      className="h-7 min-w-0 flex-1 dark:scheme-dark"
-      defaultValue={filter.value === null ? "" : String(filter.value)}
+      placeholder={numberHint(column)}
+      className={cn(valueInput, "min-w-20")}
+      defaultValue={value === null ? "" : String(value)}
       onChange={(event) => {
         const { value } = event.target
         onChange(
@@ -524,6 +624,108 @@ export function FilterValue({
         )
       }}
     />
+  )
+}
+
+const numberHint = (column: Column) =>
+  valueType(column) === "number" && column.format?.style === "duration"
+    ? "minutes"
+    : undefined
+
+const EXACT = "exact"
+
+/** Rentang yang mengikuti hari ini, atau satu tanggal tetap. */
+function DateValue({
+  value,
+  onChange,
+}: {
+  value: Filter["value"]
+  onChange: (value: Filter["value"]) => void
+}) {
+  // Tanggal yang sedang diketik ulang terbaca kosong oleh browser.
+  const [typing, setTyping] = useState(false)
+  const exact = isDay(value) || (value === null && typing)
+  return (
+    <>
+      <Select
+        size="sm"
+        aria-label="Value"
+        className="min-w-28 flex-1"
+        value={exact ? EXACT : String(value ?? "")}
+        onChange={(next) => {
+          setTyping(next === EXACT)
+          onChange(next === EXACT ? today() : next || null)
+        }}
+      >
+        {value === null && !exact && <Option value="">Select…</Option>}
+        <Option value={EXACT}>Exact date</Option>
+        {DATE_RANGES.map(([group, presets]) => (
+          <OptionGroup key={group} label={group}>
+            {presets.map(([id, label]) => (
+              <Option key={id} value={id}>
+                {label}
+              </Option>
+            ))}
+          </OptionGroup>
+        ))}
+      </Select>
+      {exact && (
+        <Input
+          type="date"
+          aria-label="Date"
+          max="9999-12-31"
+          className={cn(valueInput, "min-w-32")}
+          defaultValue={String(value ?? "")}
+          onChange={(event) => {
+            setTyping(true)
+            onChange(event.target.value || null)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/** Dari dan sampai, keduanya ikut dihitung. */
+function RangeValue({
+  column,
+  value,
+  onChange,
+}: {
+  column: Column
+  value: Filter["value"]
+  onChange: (value: Filter["value"]) => void
+}) {
+  const type = valueType(column)
+  const ends = rangeEnds(value)
+  const end = (index: 0 | 1, label: string) => (
+    <Input
+      type={type === "date" ? "date" : "number"}
+      step="any"
+      max={type === "date" ? "9999-12-31" : undefined}
+      aria-label={label}
+      placeholder={numberHint(column) ?? label.toLowerCase()}
+      className={cn(
+        valueInput,
+        "text-foreground",
+        type === "date" ? "min-w-28" : "min-w-16"
+      )}
+      defaultValue={ends[index]}
+      onChange={(event) => onChange(ends.with(index, event.target.value))}
+    />
+  )
+  return (
+    <div
+      className={cn(
+        "flex flex-1 items-center gap-1.5 text-muted-foreground",
+        // Kedua tanggalnya pindah ke baris baru bila tidak muat di sampingnya.
+        type === "date" ? "min-w-72" : "min-w-44"
+      )}
+    >
+      {end(0, "From")}
+      and
+      {end(1, "To")}
+    </div>
   )
 }
 

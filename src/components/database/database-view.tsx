@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
+import { useToday } from "@/lib/clock"
 import { today } from "@/lib/calendar"
 import { controlFilters, controlName, type Control } from "@/lib/controls"
 import {
@@ -161,9 +162,11 @@ export function DatabaseView({
     retry,
   } = useTable(database.id, view)
   const column = viewColumn(view, columns)
+  // "Today" dan "Last 7 days" ikut bergeser saat hari berganti.
+  const day = useToday()
   const narrowing = useMemo(
-    () => controlFilters(controls, database.id, columns),
-    [controls, database.id, columns]
+    () => controlFilters(controls, database.id, columns, day),
+    [controls, database.id, columns, day]
   )
   /** Tampilannya dengan syarat dari kontrol; hanya untuk memilih barisnya. */
   const narrowed = useMemo(
@@ -214,7 +217,7 @@ export function DatabaseView({
   const shown = useMemo(
     () =>
       searchRows(
-        applyView(rows, narrowed, columns, fresh.ids, formulaTest),
+        applyView(rows, narrowed, columns, fresh.ids, formulaTest, day),
         query,
         // Kolom induk dan bagian hanya mengulang nama baris lain.
         view.nest
@@ -224,7 +227,7 @@ export function DatabaseView({
           : columns,
         fresh.ids
       ),
-    [rows, narrowed, columns, view.nest, fresh, query, formulaTest]
+    [rows, narrowed, columns, view.nest, fresh, query, formulaTest, day]
   )
 
   // Untuk induk dari baris yang cocok: semua baris, dengan urutan tampilannya.
@@ -236,10 +239,11 @@ export function DatabaseView({
             { ...narrowed, filters: [] },
             columns,
             fresh.ids,
-            formulaTest
+            formulaTest,
+            day
           )
         : shown,
-    [view.nest, rows, shown, narrowed, columns, fresh, formulaTest]
+    [view.nest, rows, shown, narrowed, columns, fresh, formulaTest, day]
   )
 
   const listed = useMemo(
@@ -259,13 +263,13 @@ export function DatabaseView({
   )
 
   const paint = useMemo(
-    () => painter(view, columns, formulaTest),
-    [view, columns, formulaTest]
+    () => painter(view, columns, formulaTest, day),
+    [view, columns, formulaTest, day]
   )
   useNumbering(database.id, readRow && rows)
 
   const onNamed = useCallback(() => setNaming(null), [])
-  const defaults = valuesFromFilters(narrowed, columns)
+  const defaults = valuesFromFilters(narrowed, columns, false, day)
   const keepShown = (...ids: string[]) =>
     setFresh((current) => ({
       ...current,

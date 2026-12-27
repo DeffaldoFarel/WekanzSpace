@@ -1,31 +1,19 @@
-import { useMemo, useState } from "react"
-import { ChevronDownIcon, StarIcon } from "lucide-react"
+import { useMemo } from "react"
+import { StarIcon } from "lucide-react"
+import { ChoicePicker, type Choice } from "@/components/choice-picker"
 import { DateCell } from "@/components/database/date-cell"
 import { LiveInput } from "@/components/live-input"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Command,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
 import { Option, OptionGroup, Select } from "@/components/select"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { formatRange, today } from "@/lib/calendar"
 import {
-  DATE_RANGES,
   controlName,
   controlOptions,
   controlValue,
-  rangeLabel,
-  resolveRange,
   type Control,
 } from "@/lib/controls"
+import { DATE_RANGES, rangeLabel, resolveRange } from "@/lib/date-ranges"
 import { useTables } from "@/lib/databases"
 import { formatNumber } from "@/lib/number-format"
 import { nameOf } from "@/lib/page-tree"
@@ -39,7 +27,6 @@ type FieldProps = {
   /** Petunjuk di kotak yang masih kosong. */
   placeholder?: string
 }
-type Choice = { id: string; name: string }
 
 /** Kontrol kosong tidak menyaring apa pun, jadi semuanya tampil. */
 const nothing = ({ targets }: Control) => (targets ? "All" : "None")
@@ -88,88 +75,25 @@ function SelectField({ control, disabled, onSet }: FieldProps) {
   )
 }
 
-/** Pilihan yang ditampilkan sekaligus; selebihnya ditemukan lewat pencarian. */
-const MAX_SHOWN = 50
-
 /** Beberapa pilihan sekaligus dari sebuah daftar. */
-function ChoiceField({
+const ChoiceField = ({
   control,
   choices,
   empty,
   disabled,
   onSet,
-}: FieldProps & { choices: Choice[]; empty: string }) {
-  const [search, setSearch] = useState("")
-  const name = controlName(control)
-  const chosen = (controlValue(control) ?? []) as string[]
-  const text = choices
-    .filter(({ id }) => chosen.includes(id))
-    .map((choice) => choice.name || "Untitled")
-    .join(", ")
-  const query = search.trim().toLowerCase()
-  const found = choices.filter((c) => c.name.toLowerCase().includes(query))
-  const toggle = (id: string) =>
-    onSet(
-      (chosen.includes(id)
-        ? chosen.filter((one) => one !== id)
-        : [...chosen, id]
-      ).join("\n")
-    )
-  return (
-    <Popover onOpenChange={() => setSearch("")}>
-      <PopoverTrigger
-        disabled={disabled}
-        aria-label={`${name}: ${text || nothing(control).toLowerCase()}`}
-        data-tip={text}
-        className="control-choice"
-      >
-        <span className="truncate">{text || nothing(control)}</span>
-        <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-60 gap-0 p-0">
-        <Command shouldFilter={false} label={name}>
-          <CommandInput
-            placeholder="Search…"
-            maxLength={500}
-            value={search}
-            onValueChange={setSearch}
-          />
-          <CommandList className="p-1">
-            {found.slice(0, MAX_SHOWN).map((choice) => (
-              <CommandItem
-                key={choice.id}
-                value={choice.id}
-                data-checked={chosen.includes(choice.id)}
-                onSelect={() => toggle(choice.id)}
-              >
-                <span className="truncate">{choice.name || "Untitled"}</span>
-              </CommandItem>
-            ))}
-            {found.length > MAX_SHOWN && (
-              <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                {found.length - MAX_SHOWN} more. Type a name to find them.
-              </p>
-            )}
-            {found.length === 0 && (
-              <p className="p-2 text-xs text-muted-foreground">
-                {query ? "No matches." : empty}
-              </p>
-            )}
-            {!query && chosen.length > 0 && (
-              <CommandItem
-                value="clear"
-                className="text-muted-foreground"
-                onSelect={() => onSet("")}
-              >
-                Clear
-              </CommandItem>
-            )}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  )
-}
+}: FieldProps & { choices: Choice[]; empty: string }) => (
+  <ChoicePicker
+    name={controlName(control)}
+    choices={choices}
+    chosen={(controlValue(control) ?? []) as string[]}
+    nothing={nothing(control)}
+    empty={empty}
+    disabled={disabled}
+    className="control-choice"
+    onChange={(chosen) => onSet(chosen.join("\n"))}
+  />
+)
 
 function MultiField(props: FieldProps) {
   const choices = useOptions(props.control).map((name) => ({ id: name, name }))

@@ -1,7 +1,6 @@
 import { CONTROL, mapNodes } from "../src/lib/blocks"
 import {
   CONTROL_KINDS,
-  DATE_RANGES,
   canFill,
   controlColumn,
   controlName,
@@ -14,6 +13,7 @@ import {
   type Control,
   type ControlTarget,
 } from "../src/lib/controls"
+import { RANGE_IDS } from "../src/lib/date-ranges"
 import type { Blocks } from "../src/lib/documents"
 import { acceptsResult } from "../src/lib/automation"
 import { columnReference } from "../src/lib/formula"
@@ -25,7 +25,6 @@ import { ToolError, bare, type Workspace } from "./workspace"
 // tempat ID-nya. Yang tidak berubah tetap persis sama.
 
 const NUMBERS = ["number", "slider", "progress", "scale"]
-const RANGES = DATE_RANGES.flatMap(([, list]) => list.map(([id]) => id))
 const SYMBOLS: Record<string, Operator> = {
   "=": "is",
   "!=": "isNot",
@@ -114,7 +113,7 @@ function readContent(space: Workspace, control: Control, given: string) {
       throw wrong("a date like 2026-12-25")
     case "range":
       throw wrong(
-        `a range: ${RANGES.join(", ")}, or dates like 2026-12-01/2026-12-31`
+        `a range: ${RANGE_IDS.join(", ")}, or dates like 2026-12-01/2026-12-31`
       )
     case "time":
       throw wrong("a time like 07:00")

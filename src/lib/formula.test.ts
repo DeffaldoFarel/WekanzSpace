@@ -361,3 +361,23 @@ describe("tabel lain", () => {
     expect(toStored(toEditable(stored, labels), labels)).toBe(stored)
   })
 })
+
+test("periode dan rentang", () => {
+  expect(run('period("Last 7 days")')).toBe("2026-12-18/2026-12-24")
+  expect(run('end(period("this-month"))')).toBe("2026-12-31")
+  expect(run('within({tgl}, "today")')).toBe(true)
+  expect(run('within({tgl}, date("2026-12-26"), date("2026-12-30"))')).toBe(
+    true
+  )
+  expect(run('within({tgl}, "last month")')).toBe(false)
+  expect(run("within({jumlah}, 3, 1)")).toBe(true)
+  expect(run("within({kosong}, 1, 3)")).toBe(false)
+  expect(error('within({tgl}, "someday")')).toContain("no period “someday”")
+  expect(error("within({jumlah}, date(“2026-12-26”))")).toContain("needs date")
+})
+
+test("awal dan akhir teks", () => {
+  expect(run('startswith({nama}, "kopi")')).toBe(true)
+  expect(run('endswith({nama}, "kopi")')).toBe(false)
+  expect(run('endswith(kosong, "")')).toBe(false)
+})

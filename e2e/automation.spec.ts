@@ -16,6 +16,7 @@ import {
   openOption,
   openColumnMenu,
   pickOption,
+  pickValues,
 } from "./helpers"
 
 const setStatus = async (page: Page, row: string, name: string) => {
@@ -38,7 +39,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await pickOption(dialog.getByLabel("Trigger column"), "Status")
   const save = dialog.getByRole("button", { name: "Save" })
   await expect(save).toBeDisabled()
-  await pickOption(dialog.getByLabel("Value", { exact: true }), "Done")
+  await pickValues(dialog, "Done")
   await dialog.getByRole("button", { name: "Fill a column" }).click()
   await pickOption(dialog.getByLabel("Column to fill"), "Selesai pada")
   await save.click()

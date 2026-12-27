@@ -4,6 +4,7 @@ import {
   addOption,
   addView,
   applyView,
+  changeOperator,
   changeForm,
   changeMany,
   convertColumn,
@@ -18,6 +19,7 @@ import {
   lockTable,
   missingColumn,
   narrowView,
+  newFilter,
   newView,
   plainValue,
   placeColumn,
@@ -456,6 +458,105 @@ describe("pilihan ganda, tautan, dan rentang tanggal", () => {
     expect(find("waktu", "lt", "2026-12-24")).toEqual(["B"])
     expect(find("waktu", "gt", "2026-12-23")).toEqual(["A"])
     expect(find("waktu", "empty")).toEqual(["C"])
+  })
+
+  test("beberapa pilihan sekaligus", () => {
+    expect(find("label", "contains", ["u", "k"])).toEqual(["A", "B"])
+    expect(find("label", "containsAll", ["u", "r"])).toEqual(["A"])
+    expect(find("label", "containsAll", ["u", "k"])).toEqual([])
+    expect(find("label", "notContains", ["u", "k"])).toEqual(["C"])
+    // Daftar yang kosong belum menyaring apa pun.
+    expect(find("label", "contains", [])).toHaveLength(3)
+  })
+
+  test("perbandingan tanggal", () => {
+    expect(find("waktu", "lte", "2026-12-24")).toEqual(["A", "B"])
+    expect(find("waktu", "gte", "2026-12-21")).toEqual(["A"])
+    // Yang kosong ikut, seperti di jenis kolom lainnya.
+    expect(find("waktu", "isNot", "2026-12-26")).toEqual(["A", "C"])
+    const between = ["2026-12-25", "2026-12-30"]
+    expect(find("waktu", "between", between)).toEqual(["B"])
+    expect(find("waktu", "between", between.toReversed())).toEqual(["B"])
+    expect(find("waktu", "notBetween", between)).toEqual(["A", "C"])
+    // Belum lengkap, jadi belum menyaring.
+    expect(find("waktu", "between", ["2026-12-25", ""])).toHaveLength(3)
+  })
+
+  test("rentang tanggal yang mengikuti hari ini", () => {
+    const at = (now: string, operator: Operator, value: Value) =>
+      applyView(
+        list,
+        view([{ column: "waktu", operator, value }]),
+        all,
+        undefined,
+        undefined,
+        now
+      ).map((r) => r.page.id)
+    expect(at("2026-12-24", "is", "today")).toEqual(["A", "B"])
+    expect(at("2026-12-27", "is", "today")).toEqual([])
+    expect(at("2026-12-27", "is", "last-week")).toEqual(["A", "B"])
+    expect(at("2027-01-01", "is", "last-month")).toEqual(["A", "B"])
+    expect(at("2026-12-22", "is", "year-to-date")).toEqual(["B"])
+    // Sebelum dan sesudah berarti di luar seluruh rentangnya.
+    expect(at("2026-12-14", "gt", "this-week")).toEqual(["A", "B"])
+    expect(at("2026-12-21", "gt", "this-week")).toEqual([])
+    expect(at("2026-12-21", "lte", "this-week")).toEqual(["A", "B"])
+    expect(at("2026-12-27", "lt", "this-week")).toEqual(["A", "B"])
+  })
+
+  test("mengganti perbandingan membawa nilainya", () => {
+    const filter = (operator: Operator, value: Value) => ({
+      ...newFilter(time),
+      operator,
+      value,
+    })
+    expect(changeOperator(filter("is", "2026-12-24"), "between").value).toEqual(
+      ["2026-12-24", ""]
+    )
+    expect(changeOperator(filter("is", "today"), "gt").value).toBe("today")
+    expect(
+      changeOperator(filter("between", ["2026-12-24", ""]), "is").value
+    ).toBe("2026-12-24")
+    // Lewat "is empty", pasangan nilainya tidak tertinggal di "is".
+    const emptied = changeOperator(filter("between", ["5", "7"]), "empty")
+    expect(changeOperator(emptied, "is").value).toBeNull()
+    expect(changeOperator(filter("gt", 5), "between").value).toEqual(["5", ""])
+    expect(changeOperator(filter("between", ["5", "7"]), "is").value).toBe(5)
+  })
+
+  test("baris baru mengikuti pilihan pertama dan rentangnya", () => {
+    const values = (column: string, operator: Operator, value: Value) =>
+      valuesFromFilters(
+        view([{ column, operator, value }]),
+        all,
+        false,
+        "2026-12-24"
+      )
+    expect(values("label", "contains", ["k", "u"])).toEqual({ label: ["k"] })
+    expect(values("label", "containsAll", ["k", "u"])).toEqual({
+      label: ["k", "u"],
+    })
+    expect(values("waktu", "is", "this-year")).toEqual({ waktu: "2026-12-24" })
+    expect(values("waktu", "is", "next-year")).toEqual({ waktu: "2027-01-01" })
+  })
+
+  test("teks dan angka", () => {
+    const names = (operator: Operator, value: Value) =>
+      applyView(list, view([{ column: "title", operator, value }]), all).map(
+        (r) => r.page.id
+      )
+    expect(names("isNot", "a")).toEqual(["B", "C"])
+    expect(names("startsWith", "b")).toEqual(["B"])
+    expect(names("endsWith", "C")).toEqual(["C"])
+    const count: Column = { id: "n", name: "N", type: "number" }
+    const numbers = [1, 5, 9, null].map((n) => row(String(n), { n }))
+    const has = (operator: Operator, value: Value) =>
+      applyView(numbers, view([{ column: "n", operator, value }]), [count]).map(
+        (r) => r.values.n
+      )
+    expect(has("isNot", 5)).toEqual([1, 9, null])
+    expect(has("between", ["9", "5"])).toEqual([5, 9])
+    expect(has("notBetween", ["2", "10"])).toEqual([1, null])
   })
 
   test("urutan mengikuti pilihan dan waktu mulainya", () => {

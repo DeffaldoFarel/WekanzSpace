@@ -322,6 +322,11 @@ test("mengubah susunan tabel, lalu mengurungkannya", async ({ page }) => {
     type: "calendar",
   })
   expect(dated).toContain("calendar; by [Due]")
+  const recent =
+    'within([Due], "last 7 days") and ([Status] = "Todo" or [Status] = "Doing")'
+  expect(
+    await ask("set_view", { table, view: "All", where: recent })
+  ).toContain(`where ${recent}`)
   await ask("set_view", { table, view: "All", where: "", limit: 25 })
 
   // Tabel yang dikunci.

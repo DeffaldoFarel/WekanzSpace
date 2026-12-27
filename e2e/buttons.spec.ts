@@ -14,6 +14,7 @@ import {
   signIn,
   test,
   pickOption,
+  addFilter,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -48,8 +49,7 @@ async function chooseTable(step: Locator, name: string) {
 
 /** Syarat "kolom adalah nilai" di sebuah langkah. */
 async function where(step: Locator, column: string, value: string) {
-  await step.getByRole("button", { name: "Add filter" }).click()
-  await pickOption(step.getByLabel("Columns", { exact: true }), column)
+  await addFilter(step, column)
   const filter = step.getByRole("group", { name: `${column} filter` })
   await pickOption(
     filter.getByLabel("Condition", { exact: true }),

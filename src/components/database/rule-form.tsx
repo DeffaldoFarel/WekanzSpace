@@ -4,6 +4,7 @@ import { isRuleActive, newRule } from "@/lib/automation"
 import { updateDatabase, type Database } from "@/lib/databases"
 import {
   assignableColumns,
+  changeOperator,
   changeRules,
   needsValue,
   operatorsFor,
@@ -82,7 +83,7 @@ export function RuleForm({
             size="sm"
             aria-label="Trigger condition"
             value={when.operator}
-            onChange={(next) => setWhen({ ...when, operator: next })}
+            onChange={(next) => setWhen(changeOperator(when, next))}
           >
             {operatorsFor(column).map(([operator, label]) => (
               <Option key={operator} value={operator}>
