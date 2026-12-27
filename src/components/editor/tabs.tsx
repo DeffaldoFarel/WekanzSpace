@@ -184,7 +184,7 @@ function TabsFrame({
       )}
       <div
         {...island}
-        className="tab-bar flex items-end border-b font-sans text-sm outline-none select-none"
+        className="tab-bar flex items-end border-b text-sm outline-none select-none"
       >
         <div
           ref={list}

@@ -138,7 +138,7 @@ function LoadedEditor({
   onReload,
 }: Props & { opened: OpenedDocument; onReload: () => void }) {
   const theme = useResolvedTheme()
-  const { width, hideOutline } = layoutOf(page)
+  const { width, font, hideOutline } = layoutOf(page)
   const status = useSyncExternalStore(saver.subscribe, saver.getStatus)
   const [pasted, setPasted] = useState<PastedLink>()
   const [moving, setMoving] = useState<string[]>([])
@@ -248,6 +248,7 @@ function LoadedEditor({
         open={historyOpen}
         onOpenChange={onHistoryOpenChange}
         pageId={page.id}
+        font={font}
         editable={editable}
         saver={saver}
         onRestored={() => {

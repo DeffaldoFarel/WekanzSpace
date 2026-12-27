@@ -26,11 +26,13 @@ import {
 } from "@/lib/documents"
 import { dictionary } from "@/lib/editor-dictionary"
 import { listVersions, loadVersion } from "@/lib/history"
+import type { PageLayout } from "@/lib/page-layout"
 import { followTables } from "@/lib/table-homes"
 import { cn } from "@/lib/utils"
 
 type Props = {
   pageId: string
+  font: PageLayout["font"]
   /** Halaman yang dikunci hanya bisa dilihat riwayatnya. */
   editable: boolean
   saver: OpenedDocument["saver"]
@@ -63,7 +65,7 @@ export function VersionHistory({
   )
 }
 
-function Versions({ pageId, editable, saver, onRestored }: Props) {
+function Versions({ pageId, font, editable, saver, onRestored }: Props) {
   const [selectedId, setSelectedId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const versions = useQuery({
@@ -145,7 +147,10 @@ function Versions({ pageId, editable, saver, onRestored }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row">
-      <div className="page-editor min-h-0 min-w-0 flex-1 overflow-y-auto py-6">
+      <div
+        data-font={font}
+        className="page-font page-editor min-h-0 min-w-0 flex-1 overflow-y-auto py-6"
+      >
         {content.data ? (
           <Preview key={selected.id} blocks={content.data} />
         ) : (

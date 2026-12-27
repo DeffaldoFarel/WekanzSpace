@@ -166,24 +166,29 @@
   color: var(--foreground);
   font-family: var(--page-font, var(--font-sans));
 }
-/* Huruf pilihan satu halaman. Tabel di dalamnya tetap memakai huruf aplikasi. */
+/* Angka Georgia naik turun, sulit dibaca di tabel. Angkanya saja diambil dari
+   huruf lain yang angkanya sama tinggi. */
+@font-face {
+  font-family: "Serif Digits";
+  src: local("Cambria"), local("Times New Roman");
+  font-weight: 400 500;
+  size-adjust: 104%;
+  unicode-range: U+30-39;
+}
+@font-face {
+  font-family: "Serif Digits";
+  src: local("Cambria Bold"), local("Times New Roman Bold");
+  font-weight: 600 900;
+  size-adjust: 104%;
+  unicode-range: U+30-39;
+}
+/* Huruf pilihan satu halaman, untuk semua yang ada di dalamnya. */
 .page-font {
   font-family: var(--page-font, var(--font-sans));
 }
-.page-editor
-  .bn-editor
-  :is(
-    .database-block,
-    .dashboard-block,
-    .action-button,
-    .link-block,
-    .tab-bar,
-    .synced-ui
-  ) {
-  font-family: var(--font-sans);
-}
 .page-font[data-font="serif"] {
-  --page-font: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --page-font:
+    ui-serif, "Serif Digits", Georgia, Cambria, "Times New Roman", serif;
 }
 .page-font[data-font="mono"] {
   --page-font: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
