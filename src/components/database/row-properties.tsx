@@ -109,6 +109,7 @@ export function RowProperties({
         role="group"
         aria-label="Columns"
         data-columns
+        data-settle-area
         onClickCapture={keepOpened}
         className="mx-5 mb-6 border-b pb-4 sm:mx-14"
       >

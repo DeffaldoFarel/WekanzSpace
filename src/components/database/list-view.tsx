@@ -96,7 +96,10 @@ export function ListView({
   return (
     <>
       <RowOrderArea {...props} tiles={tiles}>
-        <div className={cn(tiles && cn("grid gap-3 py-3", grid))}>
+        <div
+          data-settle-area
+          className={cn(tiles && cn("grid gap-3 py-3", grid))}
+        >
           <ul className={tiles ? "contents" : "-ml-5 py-1 pl-5"}>
             {loaded.map((row) => {
               const item = { row, columns, tint: paint(row)?.[""] }
@@ -148,6 +151,7 @@ const ListRow = memo(function ListRow({ row, columns, tint }: ItemProps) {
   return (
     <li
       ref={setDropRef}
+      data-settle={row.page.id}
       onContextMenu={onContextMenu}
       data-tinted={tint}
       className={cn("group/row relative", isDragging && "opacity-40")}
@@ -198,6 +202,7 @@ const Tile = memo(function Tile({
   return (
     <li
       ref={setDropRef}
+      data-settle={row.page.id}
       onContextMenu={onContextMenu}
       data-tinted={tint}
       className={cn("group/row relative", isDragging && "opacity-40")}

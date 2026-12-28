@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { Link, Navigate, useParams } from "@tanstack/react-router"
+import { Link, Navigate, useLocation, useParams } from "@tanstack/react-router"
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -108,6 +108,7 @@ export function HomePage() {
  */
 export function RowPanel() {
   const peek = usePeek()
+  const { drawn, leaving, done } = useLeaving(peek)
   const close = useCloseRow()
   const panel = useRef<HTMLElement>(null)
   const shown = peek !== null
@@ -132,40 +133,85 @@ export function RowPanel() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [shown, close])
 
-  if (!peek) return null
-  const { page, pages } = peek
+  if (!drawn) return null
+  const { page, pages } = drawn
+  const move = leaving ? "out" : "in"
   return (
     <>
-      {centered && (
+      {drawn.centered && (
         <div
           data-testid="peek-backdrop"
-          className="fixed inset-0 z-40 animate-in bg-black/40 duration-150 fade-in-0 motion-reduce:animate-none"
+          data-move={move}
+          inert={leaving}
+          className="panel-backdrop fixed inset-0 z-40 bg-black/40"
           onClick={() => void close()}
         />
       )}
       <aside
         ref={panel}
         aria-label="Opened row"
-        role={centered ? "dialog" : undefined}
-        aria-modal={centered ? true : undefined}
-        tabIndex={centered ? -1 : undefined}
+        role={drawn.centered ? "dialog" : undefined}
+        aria-modal={drawn.centered ? true : undefined}
+        tabIndex={drawn.centered ? -1 : undefined}
+        data-move={move}
+        inert={leaving}
+        onAnimationEnd={({ target, currentTarget }) => {
+          if (leaving && target === currentTarget) done()
+        }}
         className={cn(
-          "fixed animate-in overflow-y-auto overscroll-contain bg-background shadow-2xl duration-150 fade-in-0 outline-none motion-reduce:animate-none",
-          centered
-            ? "inset-0 z-40 mx-auto zoom-in-95 lg:inset-y-12 lg:w-[calc(100%-6rem)] lg:max-w-4xl lg:border"
-            : "inset-y-0 right-0 z-20 w-full border-l slide-in-from-right-8 lg:w-[45%] lg:max-w-3xl"
+          "fixed overflow-y-auto overscroll-contain bg-background shadow-2xl outline-none",
+          drawn.centered
+            ? "panel-center inset-0 z-40 mx-auto lg:inset-y-12 lg:w-[calc(100%-6rem)] lg:max-w-4xl lg:border"
+            : "panel-side inset-y-0 right-0 z-20 w-full border-l lg:w-[45%] lg:max-w-3xl"
         )}
       >
         <PageView
           key={page.id}
           page={page}
           pages={pages}
-          centered={centered !== null}
+          centered={drawn.centered}
           onClose={() => void close()}
         />
       </aside>
     </>
   )
+}
+
+/**
+ * Panel yang baru ditutup tetap digambar sampai selesai meluncur keluar. Bila
+ * halamannya ikut berganti, misalnya barisnya dibuka sebagai halaman penuh, ia
+ * langsung lenyap: isinya tidak boleh terbuka di dua tempat.
+ */
+function useLeaving(peek: ReturnType<typeof usePeek>) {
+  const { pathname } = useLocation()
+  const pages = usePages().data ?? []
+  const [last, setLast] = useState<{
+    id: string
+    centered: boolean
+    pathname: string
+  } | null>(null)
+  if (peek) {
+    const { page, centered } = peek
+    if (
+      last?.id !== page.id ||
+      last.centered !== centered ||
+      last.pathname !== pathname
+    ) {
+      setLast({ id: page.id, centered, pathname })
+    }
+    return { drawn: peek, leaving: false, done: () => {} }
+  }
+  const page =
+    last?.pathname === pathname && pages.find((p) => p.id === last.id)
+  if (!last || !page || isInTrash(pages, page.id)) {
+    if (last) setLast(null)
+    return { drawn: null, leaving: false, done: () => {} }
+  }
+  return {
+    drawn: { page, pages, centered: last.centered },
+    leaving: true,
+    done: () => setLast(null),
+  }
 }
 
 /** Pindah ke baris di atas atau di bawahnya, tanpa menutup panelnya. */

@@ -8,6 +8,7 @@ import {
   pickOption,
   register,
   test,
+  settled,
 } from "./helpers"
 
 test.afterEach(closeAgents)
@@ -76,6 +77,7 @@ const head = (page: Page, name: string) =>
 /** Tarik judul `from` ke tepi awal atau ujung `to`. */
 async function pull(page: Page, from: string, to: string, end = false) {
   const box = async (name: string) => (await head(page, name).boundingBox())!
+  await settled(page)
   const [a, b] = [await box(from), await box(to)]
   await page.mouse.move(a.x + 40, a.y + a.height / 2)
   await page.mouse.down()

@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { updateDatabase } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
+import { settleDrop } from "@/lib/settle"
 import {
   OPTION_COLORS,
   STATUS_GROUPS,
@@ -90,7 +91,10 @@ export function OptionList({
     setTarget(null)
   }
   const isTarget = (before: string | null, group?: StatusGroup) =>
-    target !== null && target.before === before && target.group === group
+    dragged !== null &&
+    target !== null &&
+    target.before === before &&
+    target.group === group
 
   /** Dengan papan ketik: satu tempat ke atas atau ke bawah. */
   const step = (option: SelectOption, by: 1 | -1) => {
@@ -137,8 +141,13 @@ export function OptionList({
               : next
           )
         }}
-        onDragCancel={reset}
-        onDragEnd={({ active, collisions }) => {
+        onDragCancel={(event) => {
+          settleDrop(event, { axis: "y" })
+          reset()
+        }}
+        onDragEnd={(event) => {
+          const { active, collisions } = event
+          settleDrop(event, { axis: "y" })
           const to = collisions?.[0]?.data as Target | undefined
           if (to) {
             update(
@@ -148,7 +157,11 @@ export function OptionList({
           reset()
         }}
       >
-        <div ref={list} className="flex max-h-72 flex-col overflow-y-auto">
+        <div
+          ref={list}
+          data-settle-area
+          className="flex max-h-72 flex-col overflow-y-auto"
+        >
           {sections.map(({ group, items }) => (
             <div
               key={group ?? ""}
@@ -161,7 +174,7 @@ export function OptionList({
                 </p>
               )}
               {items.map((option) => (
-                <div key={option.id}>
+                <div key={option.id} data-settle={option.id}>
                   <Slot
                     before={option.id}
                     group={group}

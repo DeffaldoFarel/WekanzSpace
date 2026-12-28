@@ -8,6 +8,7 @@ import {
   type DragMoveEvent,
 } from "@dnd-kit/core"
 import { useDragSensors } from "@/lib/drag"
+import { settleDrop } from "@/lib/settle"
 import type { View } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { useTableLock } from "./table-lock"
@@ -97,14 +98,18 @@ export function ViewOrderArea({
           now?.id === next?.id && now?.side === next?.side ? now : next
         )
       }}
-      onDragCancel={reset}
+      onDragCancel={(event) => {
+        settleDrop(event, { axis: "x" })
+        reset()
+      }}
       onDragEnd={(event) => {
+        settleDrop(event, { axis: "x" })
         const dropped = targetOf(event)
         if (dropped) onPlace(String(event.active.id), dropped.before)
         reset()
       }}
     >
-      <ViewOrderContext value={{ dragged: id, target }}>
+      <ViewOrderContext value={{ dragged: id, target: id ? target : null }}>
         {children}
       </ViewOrderContext>
       {createPortal(
@@ -151,6 +156,7 @@ export function ViewTab({
     <div
       ref={setNodeRef}
       data-view
+      data-settle={id}
       className={cn("relative flex shrink-0", dragged === id && "opacity-40")}
       onMouseDown={own("onMouseDown")}
       onTouchStart={own("onTouchStart")}

@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react"
+import { memo, useMemo, useRef, useState } from "react"
 import {
   DndContext,
   DragOverlay,
@@ -30,6 +30,7 @@ import { moveRow, setValue, updateDatabase } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
 import type { Painter } from "@/lib/groups"
 import { resolveDrop, type Page } from "@/lib/page-tree"
+import { settle, settleDrop } from "@/lib/settle"
 import {
   cardColumns,
   addOption,
@@ -117,7 +118,10 @@ export function BoardView({
   const sensors = useDragSensors()
   const lock = useTableLock()
   const [dragged, setDragged] = useState<Row | null>(null)
-  const [drop, setDrop] = useState<Drop | null>(null)
+  const [target, setDrop] = useState<Drop | null>(null)
+  // Gerakan terakhir bisa baru tercatat setelah tarikannya selesai.
+  const drop = dragged && target
+  const board = useRef<HTMLDivElement>(null)
   const groups = useMemo(() => groupRows(rows, column), [rows, column])
   const shownColumns = useMemo(
     () => cardColumns(columns).filter((c) => c.id !== column.id),
@@ -154,6 +158,10 @@ export function BoardView({
     on: boolean
   ) => {
     const key = boardKey(column.id, option?.id ?? null)
+    settle(board.current, {
+      items: "[data-board-group]",
+      reveal: "[data-settle]",
+    })
     updateDatabase(
       databaseId,
       changeView(view.id, ({ [list]: keys = [] }) => ({
@@ -205,14 +213,22 @@ export function BoardView({
             : next
         )
       }}
-      onDragCancel={reset}
+      onDragCancel={(event) => {
+        settleDrop(event)
+        reset()
+      }}
       onDragEnd={(event) => {
+        settleDrop(event)
         const target = dropFrom(event)
         if (dragged && target) place(dragged.page.id, target)
         reset()
       }}
     >
-      <div className="flex min-h-64 gap-3 overflow-x-auto py-3">
+      <div
+        ref={board}
+        data-settle-area
+        className="flex min-h-64 gap-3 overflow-x-auto py-3"
+      >
         {all
           .filter((option) => !hidden.includes(option))
           .map((option) => (
@@ -236,7 +252,7 @@ export function BoardView({
             />
           ))}
         {!lock.setup && (
-          <div className="w-44 shrink-0">
+          <div data-board-group className="w-44 shrink-0">
             <QuickAdd
               label="Add group"
               className="h-8 w-full px-2 pointer-coarse:h-10"
@@ -253,7 +269,11 @@ export function BoardView({
           </div>
         )}
         {hidden.length > 0 && (
-          <section aria-label="Hidden groups" className="w-44 shrink-0 text-sm">
+          <section
+            data-board-group
+            aria-label="Hidden groups"
+            className="w-44 shrink-0 text-sm"
+          >
             <h2 className="flex h-8 items-center px-2 text-muted-foreground">
               Hidden groups
             </h2>
@@ -347,6 +367,7 @@ function Group({
     return (
       <section
         ref={setNodeRef}
+        data-board-group
         aria-label={name}
         className={cn(
           "flex w-10 shrink-0 bg-muted/40",
@@ -373,6 +394,7 @@ function Group({
   return (
     <section
       ref={setNodeRef}
+      data-board-group
       aria-label={name}
       className={cn(
         "group/column flex shrink-0 flex-col bg-muted/40 p-2",
@@ -438,7 +460,7 @@ function Group({
           />
         ))}
       </ul>
-      <div className="relative pt-2">
+      <div data-settle="" className="relative pt-2">
         {drop && showLine && drop.before === null && <DropLine />}
         {rows.length > limit && (
           <Button
@@ -515,6 +537,7 @@ const Card = memo(function Card({
     // Jaraknya bagian dari kartu, supaya tidak ada celah saat menjatuhkan.
     <li
       ref={setDropRef}
+      data-settle={row.page.id}
       onContextMenu={onContextMenu}
       className="group/card relative pt-2"
     >

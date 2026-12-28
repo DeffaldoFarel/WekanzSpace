@@ -19,6 +19,7 @@ import {
   trashRow,
   addFilter,
   pickValues,
+  settled,
 } from "./helpers"
 
 const rowNames = (page: Page) =>
@@ -181,6 +182,7 @@ test("mengatur kolom, membuang baris, dan menghapus tabel", async ({
 
   // Judul kolom juga bisa ditarik, termasuk nama barisnya.
   const drag = async (column: string, to: string, part: number) => {
+    await settled(page)
     const middle = async (name: string) =>
       (await page
         .getByRole("button", { name: `${name} column` })

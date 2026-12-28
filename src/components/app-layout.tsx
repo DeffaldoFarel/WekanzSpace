@@ -93,6 +93,9 @@ function Workspace() {
   const { pageId } = useParams({ strict: false })
   const row = usePeek()
   const covered = row?.centered ?? false
+  // Panelnya sendiri yang melepas isinya, setelah selesai meluncur keluar.
+  const [panelled, setPanelled] = useState(false)
+  if (row && !panelled) setPanelled(true)
   const [sidebar, setSidebar] = useState(() => !narrow())
   const { pathname } = useLocation()
   // Settings memakai seluruh layar; ada tombol untuk kembali dari sana.
@@ -354,7 +357,7 @@ function Workspace() {
           ) : null}
         </div>
       </div>
-      {loaded && row && <RowPanel />}
+      {loaded && panelled && <RowPanel />}
       <TemplateDialog
         pages={pages.data ?? []}
         target={template}

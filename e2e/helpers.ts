@@ -316,6 +316,19 @@ export async function addView(
   await page.getByRole("menuitem", { name: type }).click()
 }
 
+/** Yang baru dijatuhkan masih meluncur sebentar, jadi letaknya belum pasti. */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const moving = document
+      .getAnimations()
+      .filter(
+        ({ timeline, effect }) =>
+          timeline === document.timeline &&
+          effect?.getTiming().iterations !== Infinity
+      )
+    await Promise.allSettled(moving.map(({ finished }) => finished))
+  })
+
 /** Tarik `from` lalu jatuhkan di `ratio` tinggi `to` (0 atas, 1 bawah). */
 export async function drag(
   page: Page,
@@ -324,6 +337,7 @@ export async function drag(
   ratio = 0.5
 ) {
   await from.scrollIntoViewIfNeeded()
+  await settled(page)
   const start = (await from.boundingBox())!
   const end = (await to.boundingBox())!
   const x = start.x + Math.min(20, start.width / 2)

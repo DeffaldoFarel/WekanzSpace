@@ -841,6 +841,111 @@ body:has(.bn-mobile-formatting-toolbar) .app-layout {
   }
 }
 
+/* Panel baris masuk dan keluar lewat jalan yang sama. Keluarnya tetap ada
+   walau geraknya dikurangi, karena selesainya yang melepas panelnya. */
+:is(.panel-side, .panel-center, .panel-backdrop) {
+  animation: 180ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  &[data-move="out"] {
+    animation-duration: 150ms;
+    animation-timing-function: ease-in;
+    animation-fill-mode: forwards;
+  }
+}
+.panel-side {
+  animation-name: panel-side-in;
+  &[data-move="out"] {
+    animation-name: panel-side-out;
+  }
+}
+.panel-center {
+  animation-name: panel-center-in;
+  &[data-move="out"] {
+    animation-name: panel-center-out;
+  }
+}
+.panel-backdrop {
+  animation-name: panel-fade-in;
+  &[data-move="out"] {
+    animation-name: panel-fade-out;
+  }
+}
+@keyframes panel-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(3rem);
+  }
+}
+@keyframes panel-side-out {
+  to {
+    opacity: 0;
+    transform: translateX(3rem);
+  }
+}
+@keyframes panel-center-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes panel-center-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes panel-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes panel-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Sub-halaman di sidebar; lihat fold.tsx. */
+.fold[data-move] {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: fold-in 180ms cubic-bezier(0.2, 0, 0, 1);
+  & > * {
+    min-height: 0;
+    overflow: clip;
+  }
+}
+.fold[data-move="out"] {
+  animation: fold-out 160ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+@keyframes fold-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@keyframes fold-out {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+/* Selama isinya meluncur; lihat settle.ts. */
+[data-settling] {
+  overflow-y: hidden;
+}
+
+/* Menu, dialog, panel, dan lipatan menunggu animasinya selesai sebelum lepas,
+   jadi dibuat sekejap dan bukan dihapus. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot]:is([data-open], [data-closed]),
+  .fold[data-move],
+  :is(.panel-side, .panel-center, .panel-backdrop),
+  :is(.panel-side, .panel-center, .panel-backdrop)[data-move="out"] {
+    animation-duration: 1ms;
+  }
+}
+
 /* Isi halaman yang baru dibuka muncul sambil naik sedikit. Selama masih dimuat
    ia ditahan dulu; kerangkanya baru diperlihatkan bila memang lama. */
 @media (prefers-reduced-motion: no-preference) {

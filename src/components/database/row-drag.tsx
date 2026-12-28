@@ -21,6 +21,7 @@ import { GripVerticalIcon } from "lucide-react"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
 import { moveRow } from "@/lib/databases"
 import { resolveDrop, type Page } from "@/lib/page-tree"
+import { settleDrop } from "@/lib/settle"
 import type { Row } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { RowTitle, rowName } from "./cards"
@@ -130,7 +131,9 @@ export function RowOrderArea({
 }) {
   const sensors = useDragSensors()
   const [dragged, setDragged] = useState<Row | null>(null)
-  const [drop, setDrop] = useState<Drop | null>(null)
+  const [target, setDrop] = useState<Drop | null>(null)
+  // Gerakan terakhir bisa baru tercatat setelah tarikannya selesai.
+  const drop = dragged && target
 
   const indexOf = (id: string) => rows.findIndex((r) => r.page.id === id)
   /** Mengembalikan false bila barisnya tidak bisa berada di sana. */
@@ -152,6 +155,8 @@ export function RowOrderArea({
     if (!hit || hit.id === active.id) return null
     return { id: String(hit.id), after: Boolean(hit.data?.after) }
   }
+  // Baris selebar daftarnya hanya bergerak ke atas dan ke bawah.
+  const axis = tiles || beside ? undefined : "y"
   const reset = () => {
     setDragged(null)
     setDrop(null)
@@ -211,11 +216,13 @@ export function RowOrderArea({
             : next
         )
       }}
-      onDragCancel={() => {
+      onDragCancel={(event) => {
+        settleDrop(event, { axis })
         groups?.onCancel()
         reset()
       }}
       onDragEnd={(event) => {
+        settleDrop(event, { axis })
         if (groups?.owns(event.active.id)) return groups.onEnd(event)
         const target = dropFrom(event)
         if (dragged && target) place(dragged.page.id, target)

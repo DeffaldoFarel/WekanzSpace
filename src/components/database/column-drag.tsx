@@ -8,6 +8,7 @@ import {
   type DragMoveEvent,
 } from "@dnd-kit/core"
 import { useDragSensors } from "@/lib/drag"
+import { settleDrop } from "@/lib/settle"
 import type { Column } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { ColumnIcon } from "./column-icon"
@@ -68,19 +69,33 @@ export function ColumnOrderArea({
     // Di kedua sisinya sendiri berarti tidak berpindah.
     return before === active.id || before === next ? null : { before }
   }
+  /** Kolomnya bergeser utuh, beserta isinya. */
+  const land = (event: Parameters<typeof settleDrop>[0]) =>
+    settleDrop(
+      event,
+      stacked
+        ? { axis: "y", items: "[data-column]" }
+        : {
+            axis: "x",
+            items: "th, td",
+            is: ({ dataset }) => dataset.column === event.active.id,
+          }
+    )
   const reset = () => {
     setId(null)
     setTarget(null)
   }
 
   const last = columns.at(-1)
-  const line: { id: string; side: Side } | null = !target
-    ? null
-    : target.before
-      ? { id: target.before, side: stacked ? "top" : "left" }
-      : last
-        ? { id: last.id, side: stacked ? "bottom" : "right" }
-        : null
+  // Gerakan terakhir bisa baru tercatat setelah tarikannya selesai.
+  const line: { id: string; side: Side } | null =
+    !target || !id
+      ? null
+      : target.before
+        ? { id: target.before, side: stacked ? "top" : "left" }
+        : last
+          ? { id: last.id, side: stacked ? "bottom" : "right" }
+          : null
 
   return (
     <DndContext
@@ -103,8 +118,12 @@ export function ColumnOrderArea({
         const next = targetOf(event)
         setTarget((now) => (now?.before === next?.before ? now : next))
       }}
-      onDragCancel={reset}
+      onDragCancel={(event) => {
+        land(event)
+        reset()
+      }}
       onDragEnd={(event) => {
+        land(event)
         const dropped = targetOf(event)
         if (dropped) onPlace(String(event.active.id), dropped.before)
         reset()

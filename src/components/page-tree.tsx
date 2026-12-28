@@ -18,6 +18,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Fold } from "@/components/fold"
 import { PageActions } from "@/components/page-actions"
 import { PageIcon } from "@/components/page-icon"
 import { Button } from "@/components/ui/button"
@@ -29,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { movePage, renamePage } from "@/lib/pages"
+import { settleDrop } from "@/lib/settle"
 import {
   nameOf,
   ancestors,
@@ -50,6 +52,8 @@ function useExpanded(pages: Page[], activeId?: string) {
       return new Set()
     }
   })
+  /** Yang baru dilipat atau dibuka dengan panahnya; hanya ini yang bergerak. */
+  const [folding, setFolding] = useState<string | null>(null)
   useEffect(() => {
     localStorage.setItem(EXPANDED_KEY, JSON.stringify([...expanded]))
   }, [expanded])
@@ -66,19 +70,22 @@ function useExpanded(pages: Page[], activeId?: string) {
   const key = `${activeId}:${parents}`
   if (key !== revealed) {
     setRevealed(key)
+    setFolding(null)
     if (parents) {
       setExpanded((current) => new Set([...current, ...parents.split(" ")]))
     }
   }
 
-  const toggle = (id: string, open?: boolean) =>
+  const toggle = (id: string, open?: boolean) => {
+    setFolding(open === undefined ? id : null)
     setExpanded((current) => {
       const next = new Set(current)
       if (open ?? !next.has(id)) next.add(id)
       else next.delete(id)
       return next
     })
-  return { expanded, toggle }
+  }
+  return { expanded, folding, toggle }
 }
 
 type Drop = { id: string; zone: DropZone } | null
@@ -116,9 +123,11 @@ export function PageTree({
   const activeId =
     openId && ancestors(pages, openId).find((p) => !outside.has(p.id))?.id
   const actions = { ...others, activeId, openId }
-  const { expanded, toggle } = useExpanded(pages, activeId)
+  const { expanded, folding, toggle } = useExpanded(pages, activeId)
   const [dragged, setDragged] = useState<Page | null>(null)
-  const [drop, setDrop] = useState<Drop>(null)
+  const [target, setDrop] = useState<Drop>(null)
+  // Gerakan terakhir bisa baru tercatat setelah tarikannya selesai.
+  const drop = dragged && target
   const sensors = useDragSensors()
   const reset = () => {
     setDragged(null)
@@ -139,24 +148,29 @@ export function PageTree({
           resolveDrop(pages, String(event.active.id), next.id, next.zone)
         setDrop(valid ? next : null)
       }}
-      onDragCancel={reset}
-      onDragEnd={({ active }) => {
-        const id = String(active.id)
-        const target = drop && resolveDrop(pages, id, drop.id, drop.zone)
-        if (drop && target) {
+      onDragCancel={(event) => {
+        settleDrop(event)
+        reset()
+      }}
+      onDragEnd={(event) => {
+        settleDrop(event)
+        const id = String(event.active.id)
+        const place = drop && resolveDrop(pages, id, drop.id, drop.zone)
+        if (drop && place) {
           if (drop.zone === "inside") toggle(drop.id, true)
-          void movePage(id, target)
+          void movePage(id, place)
         }
         reset()
       }}
     >
-      <ul>
+      <ul data-settle-area>
         {buildTree(pages, actions.databases).map((node) => (
           <TreeItem
             key={node.id}
             node={node}
             depth={0}
             expanded={expanded}
+            folding={folding}
             onToggle={toggle}
             drop={drop}
             {...actions}
@@ -217,6 +231,7 @@ function TreeItem({
   node,
   depth,
   expanded,
+  folding,
   onToggle,
   drop,
   activeId,
@@ -231,6 +246,7 @@ function TreeItem({
   node: PageNode
   depth: number
   expanded: Set<string>
+  folding: string | null
   onToggle: (id: string, open?: boolean) => void
   drop: Drop
 }) {
@@ -269,6 +285,7 @@ function TreeItem({
           row.current = element
           droppable.setNodeRef(element)
         }}
+        data-settle={node.id}
         style={{ paddingLeft: indent }}
         className={cn(
           "group relative flex h-7 items-center pr-1 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10",
@@ -378,7 +395,7 @@ function TreeItem({
           </Button>
         </div>
       </div>
-      {open && node.children.length > 0 && (
+      <Fold open={open && hasChildren} animated={folding === node.id}>
         <ul>
           {node.children.map((child) => (
             <TreeItem
@@ -386,6 +403,7 @@ function TreeItem({
               node={child}
               depth={depth + 1}
               expanded={expanded}
+              folding={folding}
               onToggle={onToggle}
               drop={drop}
               activeId={activeId}
@@ -397,7 +415,7 @@ function TreeItem({
             />
           ))}
         </ul>
-      )}
+      </Fold>
     </li>
   )
 }

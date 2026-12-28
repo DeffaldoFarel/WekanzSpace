@@ -27,6 +27,7 @@ import {
 } from "@/lib/calendar"
 import { setValue } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
+import { settleDrop } from "@/lib/settle"
 import { getValue, type Column, type Row, type Values } from "@/lib/table"
 import { useSmallScreen } from "@/lib/use-small-screen"
 import { cn, plural } from "@/lib/utils"
@@ -130,8 +131,13 @@ export function CalendarView({
         const row = rows.find((r) => r.page.id === id)
         setDragged(row ? { row, day } : null)
       }}
-      onDragCancel={() => setDragged(null)}
-      onDragEnd={({ over }) => {
+      onDragCancel={(event) => {
+        settleDrop(event)
+        setDragged(null)
+      }}
+      onDragEnd={(event) => {
+        const { over } = event
+        settleDrop(event)
         setDragged(null)
         if (!dragged || !over) return
         const [kind, date] = String(over.id).split(":")
@@ -145,90 +151,96 @@ export function CalendarView({
         setValue(databaseId, dragged.row.page.id, column.id, next)
       }}
     >
-      <div className="flex flex-wrap items-center gap-1 py-2">
-        <h2
-          aria-live="polite"
-          className="mr-auto text-sm font-medium whitespace-nowrap"
-        >
-          {monthName.format(new Date(`${month}-01T00:00:00Z`))}
-        </h2>
-        <UndatedButton
-          name={undatedName}
-          count={undated.length}
-          open={undated.length > 0 && !folded}
-          dragging={Boolean(dragged?.day)}
-          onToggle={() => fold(!folded)}
-        />
-        <Button variant="ghost" size="sm" onClick={() => show(now.slice(0, 7))}>
-          Today
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Previous month"
-          onClick={() => show(shiftMonth(month, -1))}
-        >
-          <ChevronLeftIcon />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Next month"
-          onClick={() => show(shiftMonth(month, 1))}
-        >
-          <ChevronRightIcon />
-        </Button>
-      </div>
-      {undated.length > 0 && !folded && (
-        <Undated name={undatedName} rows={undated} />
-      )}
-      <div className="overflow-x-auto">
-        <div className="grid grid-cols-7 border-t border-l sm:min-w-[35rem]">
-          {days.slice(0, 7).map((day) => (
-            <div
-              key={day}
-              className="border-r border-b px-2 py-1 text-xs text-muted-foreground max-sm:px-0 max-sm:text-center"
-            >
-              {weekday.format(new Date(`${day}T00:00:00Z`))}
-            </div>
-          ))}
-          {days.map((day) => {
-            const props = {
-              day,
-              rows: byDay.get(day) ?? NONE,
-              isToday: day === now,
-              outside: !day.startsWith(month),
-            }
-            return small ? (
-              <SmallDay
-                key={day}
-                {...props}
-                open={day === openDay}
-                onOpen={() => {
-                  setPicked(day)
-                  if (props.outside) show(day.slice(0, 7))
-                }}
-              />
-            ) : (
-              <Day
-                key={day}
-                {...props}
-                column={column}
-                onAdd={(title) => onAdd({ [column.id]: day }, title)}
-              />
-            )
-          })}
+      <div data-settle-area>
+        <div className="flex flex-wrap items-center gap-1 py-2">
+          <h2
+            aria-live="polite"
+            className="mr-auto text-sm font-medium whitespace-nowrap"
+          >
+            {monthName.format(new Date(`${month}-01T00:00:00Z`))}
+          </h2>
+          <UndatedButton
+            name={undatedName}
+            count={undated.length}
+            open={undated.length > 0 && !folded}
+            dragging={Boolean(dragged?.day)}
+            onToggle={() => fold(!folded)}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => show(now.slice(0, 7))}
+          >
+            Today
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Previous month"
+            onClick={() => show(shiftMonth(month, -1))}
+          >
+            <ChevronLeftIcon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Next month"
+            onClick={() => show(shiftMonth(month, 1))}
+          >
+            <ChevronRightIcon />
+          </Button>
         </div>
+        {undated.length > 0 && !folded && (
+          <Undated name={undatedName} rows={undated} />
+        )}
+        <div data-settle-frame className="overflow-x-auto">
+          <div className="grid grid-cols-7 border-t border-l sm:min-w-[35rem]">
+            {days.slice(0, 7).map((day) => (
+              <div
+                key={day}
+                className="border-r border-b px-2 py-1 text-xs text-muted-foreground max-sm:px-0 max-sm:text-center"
+              >
+                {weekday.format(new Date(`${day}T00:00:00Z`))}
+              </div>
+            ))}
+            {days.map((day) => {
+              const props = {
+                day,
+                rows: byDay.get(day) ?? NONE,
+                isToday: day === now,
+                outside: !day.startsWith(month),
+              }
+              return small ? (
+                <SmallDay
+                  key={day}
+                  {...props}
+                  open={day === openDay}
+                  onOpen={() => {
+                    setPicked(day)
+                    if (props.outside) show(day.slice(0, 7))
+                  }}
+                />
+              ) : (
+                <Day
+                  key={day}
+                  {...props}
+                  column={column}
+                  onAdd={(title) => onAdd({ [column.id]: day }, title)}
+                />
+              )
+            })}
+          </div>
+        </div>
+        {small && (
+          <DayRows
+            key={openDay}
+            day={openDay}
+            column={column}
+            rows={byDay.get(openDay) ?? NONE}
+            onAdd={(title) => onAdd({ [column.id]: openDay }, title)}
+          />
+        )}
       </div>
-      {small && (
-        <DayRows
-          key={openDay}
-          day={openDay}
-          column={column}
-          rows={byDay.get(openDay) ?? NONE}
-          onAdd={(title) => onAdd({ [column.id]: openDay }, title)}
-        />
-      )}
       <DragOverlay dropAnimation={null}>
         {dragged && (
           <div className="w-fit max-w-48 truncate border bg-popover px-1.5 py-1 text-xs shadow-md">
@@ -513,8 +525,9 @@ const Entry = memo(function Entry({
   const name = rowName(row)
   return (
     <li
+      data-settle={row.page.id}
       onContextMenu={onContextMenu}
-      className={cn("max-w-full min-w-0", isDragging && "opacity-40")}
+      className={cn("relative max-w-full min-w-0", isDragging && "opacity-40")}
     >
       {menu}
       <RowLink

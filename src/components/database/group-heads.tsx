@@ -1,6 +1,7 @@
 import { ChevronRightIcon, EllipsisIcon, PlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { groupName, type RowGroup } from "@/lib/groups"
+import { settleFold } from "@/lib/settle"
 import type { Column, Row, View } from "@/lib/table"
 import { cn, plural } from "@/lib/utils"
 import { optionColors } from "./cell-class"
@@ -52,7 +53,10 @@ export function GroupToggle({
       {...head}
       aria-expanded={open}
       aria-label={`${groupName(group)}, ${plural(group.rows.length, "row")}`}
-      onClick={onFold}
+      onClick={({ currentTarget }) => {
+        settleFold(currentTarget)
+        onFold()
+      }}
       className={cn(
         "flex h-full min-w-0 flex-1 items-center gap-1.5 px-1 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         !plain && "hover:bg-muted",
@@ -196,6 +200,7 @@ export function GroupBar({
   const plain = option !== undefined && others.length === 0
   return (
     <div
+      data-settle=""
       className={cn(
         "group/group flex h-8 min-w-0 items-center gap-1 pr-1",
         plain ? optionColors[option.color] : "bg-muted"

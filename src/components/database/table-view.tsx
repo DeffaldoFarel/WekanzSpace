@@ -71,6 +71,7 @@ import {
   type View,
   isOff,
 } from "@/lib/table"
+import { settleFold } from "@/lib/settle"
 import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
@@ -308,7 +309,8 @@ export function TableView({
     const parents = tree.rows.filter(
       (row) => nesting.parts(row.page.id).length > 0
     )
-    const foldAll = (closed: boolean) =>
+    const foldAll = (closed: boolean) => {
+      settleFold(body.current)
       updateDatabase(
         databaseId,
         changeView(view.id, ({ collapsed = [] }) => ({
@@ -318,6 +320,7 @@ export function TableView({
           ],
         }))
       )
+    }
     return {
       add: canAdd ? addPart : undefined,
       foldAll: parents.length > 0 ? foldAll : undefined,
@@ -554,6 +557,7 @@ export function TableView({
       ? outer.flatMap((g) => rowGroups(g.rows, view, layout[1], g))
       : outer
     const keys = level.map(groupKey)
+    settleFold(body.current)
     updateDatabase(
       databaseId,
       changeView(view.id, ({ collapsed = [] }) => ({
@@ -986,6 +990,7 @@ export function TableView({
               className="relative flex"
             >
               <div
+                data-settle=""
                 className="group/group shrink-0"
                 style={atSide(depth === sides.indexOf("left") ? 0 : 1)}
               >
@@ -1021,6 +1026,7 @@ export function TableView({
         className="pb-3"
       >
         <div
+          data-settle=""
           className={cn(
             "group/group flex h-9 items-center gap-1 border-b pr-1",
             sides[depth + 1] === "top" && "mb-2"
@@ -1153,6 +1159,7 @@ export function TableView({
           <div
             ref={frame}
             data-tables
+            data-settle-area
             className={cn(
               "-ml-5 overflow-x-auto pl-5",
               selectable && "sm:-ml-12 pointer-coarse:pl-0"
@@ -1680,7 +1687,10 @@ const TableRow = memo(function TableRow({
                     aria-label={`Sub-items of ${name}`}
                     aria-expanded={branch === "open"}
                     data-tip={branch === "open" ? "Collapse" : "Expand"}
-                    onClick={() => onFold(rowKey(page.id), branch === "open")}
+                    onClick={({ currentTarget }) => {
+                      settleFold(currentTarget)
+                      onFold(rowKey(page.id), branch === "open")
+                    }}
                     className={cn(
                       "ml-1 flex h-9 w-5 shrink-0 items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring",
                       // Tempatnya tetap ada, supaya namanya sejajar.
