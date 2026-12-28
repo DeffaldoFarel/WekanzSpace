@@ -9,8 +9,10 @@ import {
   openOption,
   pickOption,
   panel,
+  sidebar,
   signIn,
   test,
+  titleBox,
 } from "./helpers"
 
 const card = (page: Page, name: string) =>
@@ -97,6 +99,38 @@ test("panel baris meluncur keluar, dan langsung lenyap bila halamannya berganti"
   await panel(page).getByRole("link", { name: "Open as full page" }).click()
   await expect(page.locator("aside[aria-label='Opened row']")).toHaveCount(0)
   expect(await both).toBeLessThanOrEqual(2)
+})
+
+test("panel yang ditinggalkan tidak ikut ke halaman berikutnya", async ({
+  page,
+}) => {
+  await signIn(page)
+  await createPage(page, "Tujuan")
+  await createTable(page, "Gerak pindah")
+  await addRow(page, "Satu")
+  await page.getByRole("link", { name: "Open Satu" }).click()
+  await expect(panel(page)).toBeVisible()
+  const stayed = page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        let stayed = false
+        const observer = new MutationObserver(() => {
+          const titles = [
+            ...document.querySelectorAll<HTMLTextAreaElement>(
+              '[aria-label="Page title"]'
+            ),
+          ]
+          stayed ||=
+            titles.some(({ value }) => value === "Tujuan") &&
+            document.querySelector("aside[aria-label='Opened row']") !== null
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+        setTimeout(() => resolve(stayed), 2000)
+      })
+  )
+  await sidebar(page).getByRole("link", { name: "Tujuan" }).click()
+  await expect(titleBox(page)).toHaveValue("Tujuan")
+  expect(await stayed).toBe(false)
 })
 
 test("kartu yang dilepas meluncur dari kursor, dan yang lain memberi ruang", async ({

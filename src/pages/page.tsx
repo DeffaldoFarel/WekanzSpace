@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { Link, Navigate, useLocation, useParams } from "@tanstack/react-router"
+import { Link, Navigate, useParams } from "@tanstack/react-router"
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -183,26 +183,29 @@ export function RowPanel() {
  * langsung lenyap: isinya tidak boleh terbuka di dua tempat.
  */
 function useLeaving(peek: ReturnType<typeof usePeek>) {
-  const { pathname } = useLocation()
+  // Bukan dari `useLocation`, yang sudah berganti sebelum panelnya lepas.
+  const { pageId } = useParams({ strict: false })
   const pages = usePages().data ?? []
   const [last, setLast] = useState<{
     id: string
     centered: boolean
-    pathname: string
+    pageId: string | undefined
   } | null>(null)
   if (peek) {
     const { page, centered } = peek
     if (
       last?.id !== page.id ||
       last.centered !== centered ||
-      last.pathname !== pathname
+      last.pageId !== pageId
     ) {
-      setLast({ id: page.id, centered, pathname })
+      setLast({ id: page.id, centered, pageId })
     }
     return { drawn: peek, leaving: false, done: () => {} }
   }
   const page =
-    last?.pathname === pathname && pages.find((p) => p.id === last.id)
+    last !== null &&
+    last.pageId === pageId &&
+    pages.find((p) => p.id === last.id)
   if (!last || !page || isInTrash(pages, page.id)) {
     if (last) setLast(null)
     return { drawn: null, leaving: false, done: () => {} }
