@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.13.0",
+    "notes": [
+      [
+        "Easier on a phone",
+        "Menus slide up from the bottom of the screen, and search fills it. Check boxes, sidebar rows, and small buttons are easier to tap."
+      ],
+      [
+        "Add blocks on a phone",
+        "The + above the keyboard opens the full list of blocks, with a search. A new button at the end of that bar hides the keyboard."
+      ],
+      [
+        "Table views on a phone",
+        "Pick a view from one list instead of scrolling through its tabs."
+      ],
+      [
+        "Tabs in a page",
+        "Drag tabs into order, name a new one right away, and right-click any tab for its menu. On a phone they stay on one row."
+      ]
+    ]
+  },
+  {
     "version": "1.12.0",
     "date": "2026-12-28",
     "notes": [
