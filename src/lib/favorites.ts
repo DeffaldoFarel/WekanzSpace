@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
 import { bf, loadAll, showError } from "./baseforge"
 import { whileLive } from "./freshness"
-import { queryClient } from "./pages"
+import { queryClient, stopLoading } from "./pages"
 
 const favorites = () => bf.collection("favorites")
 const userId = () => bf.auth.user?.id ?? ""
@@ -42,7 +42,7 @@ export const useFavorites = () => useQuery(favoritesQuery()).data ?? NONE
 /** Langsung tampil di layar; dikembalikan bila gagal disimpan. */
 export async function setFavorite(page: string, favorite: boolean) {
   const { queryKey } = favoritesQuery()
-  await queryClient.cancelQueries({ queryKey })
+  await stopLoading(queryKey)
   queryClient.setQueryData(queryKey, (ids = []) => {
     const others = ids.filter((id) => id !== page)
     return favorite ? [...others, page] : others

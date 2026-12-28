@@ -38,6 +38,7 @@ import {
   restorePage,
   showRowNames,
   startPage,
+  stopLoading,
   trashPage,
   trashPages,
   usePages,
@@ -182,7 +183,7 @@ export async function createDatabase(
       ...defaultDatabase(type),
     })
     // Pemuatan yang dimulai sebelum ini belum berisi tabelnya.
-    await queryClient.cancelQueries({ queryKey: databasesQuery().queryKey })
+    await stopLoading(databasesQuery().queryKey)
     setDatabases((list) => [...list, toDatabase(record)])
     return page
   } catch (error) {
@@ -252,7 +253,7 @@ const withoutFolds = (config: DatabaseConfig): DatabaseConfig => ({
 })
 
 function saveConfig(id: string, change: ConfigChange) {
-  void queryClient.cancelQueries({ queryKey: databasesQuery().queryKey })
+  void stopLoading(databasesQuery().queryKey)
   edit<DatabaseConfig>(
     configKey(id),
     () => {
@@ -629,7 +630,7 @@ function editValues(
   change: (values: Values) => Values
 ) {
   const { queryKey } = valuesQuery(database)
-  void queryClient.cancelQueries({ queryKey })
+  void stopLoading(queryKey)
   edit<Values>(
     valuesKey(row),
     () => ({

@@ -118,6 +118,8 @@ test("mengganti jenis kolom, dengan peringatan dan urungkan", async ({
 
   // Tanpa isi yang hilang, langsung diganti.
   await changeType(page, "Value", "Select")
+  // Isinya disimpan ke server dulu, baru kolomnya diganti.
+  await expect(page.getByText("“Value” is now a Select column.")).toBeVisible()
   await cell(page, "Value", "Satu").dblclick()
   await expect(page.getByRole("option")).toHaveText([
     "1,500",

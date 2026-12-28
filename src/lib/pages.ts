@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from "react"
-import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query"
+import {
+  QueryClient,
+  queryOptions,
+  useQuery,
+  type QueryKey,
+} from "@tanstack/react-query"
 import { ClientResponseError } from "@wekanz/baseforge"
 import {
   bf,
@@ -36,6 +41,18 @@ export const queryClient = new QueryClient({
 })
 trackLoads(queryClient)
 onUserChange(() => queryClient.clear())
+
+/**
+ * Hentikan pemuatan yang akan menimpa perubahan di layar. Pemuatan pertama
+ * diulang dari awal: tanpa itu daftarnya tidak pernah tampil.
+ */
+export async function stopLoading(queryKey: QueryKey) {
+  const stopped = queryClient.cancelQueries({ queryKey })
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    void queryClient.refetchQueries({ queryKey })
+  }
+  await stopped
+}
 
 const collection = () => bf.collection("pages")
 const userId = () => bf.auth.user?.id ?? ""
@@ -172,7 +189,7 @@ export async function updatePage(id: string, patch: Partial<Page>) {
 
 async function sendPage(id: string, patch: Partial<Page>) {
   // Pemuatan daftar yang sedang berjalan akan menimpa perubahan ini.
-  await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+  await stopLoading(pagesQuery().queryKey)
   patchCachedPage(id, patch)
   try {
     await pageCreated(id)
@@ -197,7 +214,7 @@ export async function saveTitle(id: string, title: string) {
   const { updated } = await collection().update<Page>(id, { title })
   if (typedTitles.get(id) === title) {
     // Pemuatan yang dimulai sebelum ini bisa membawa judul lama.
-    await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+    await stopLoading(pagesQuery().queryKey)
     typedTitles.delete(id)
   }
   return updated
@@ -224,7 +241,7 @@ export function renamePage(id: string, title: string, typing = false) {
 }
 
 function setTitle(id: string, title: string) {
-  void queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+  void stopLoading(pagesQuery().queryKey)
   const current = cachedPages().find((p) => p.id === id)?.title ?? ""
   edit<string>(
     titleKey(id),
@@ -280,7 +297,7 @@ export function startPage(
           })
         )
         // Pemuatan yang dimulai sebelum ini belum berisi halamannya.
-        await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+        await stopLoading(pagesQuery().queryKey)
         patchCachedPage(id, { created, updated })
         return updated
       },
@@ -315,7 +332,7 @@ export async function createPage(
       position: lastPosition(cachedPages(), parent),
     })
     // Pemuatan yang dimulai sebelum ini belum berisi halamannya.
-    await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+    await stopLoading(pagesQuery().queryKey)
     setPages((pages) => [...pages.filter((p) => p.id !== page.id), page])
     return page
   } catch (error) {
@@ -345,7 +362,7 @@ export async function trashPage(id: string) {
 
 /** Banyak halaman ke Sampah atau kembali, dengan sedikit permintaan. */
 export async function trashPages(ids: string[], trashed: boolean) {
-  await queryClient.cancelQueries({ queryKey: pagesQuery().queryKey })
+  await stopLoading(pagesQuery().queryKey)
   const wanted = new Set(ids)
   const found = cachedPages().filter((p) => wanted.has(p.id) && !p.locked)
   const moved = new Set(found.map((page) => page.id))
