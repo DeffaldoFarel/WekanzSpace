@@ -158,8 +158,12 @@ test("ditanya sekali untuk baris berulang, dan bertahan saat ganti password", as
   await createTable(page, "Tagihan")
   await openOption(page, "Repeating rows")
   const dialog = page.getByRole("dialog")
+  const known = page.waitForResponse("**/oauth/schedules")
   const add = async (name: string) => {
     await dialog.getByRole("button", { name: "Add repeating row" }).click()
+    // Baru ditanya bila sudah diketahui jadwalnya belum menyala.
+    await known
+    await page.waitForTimeout(150)
     await dialog.getByLabel("Name of the row").fill(name)
     await dialog.getByRole("button", { name: "Save" }).click()
   }
