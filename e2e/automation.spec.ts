@@ -158,6 +158,9 @@ test("baris berulang muncul sendiri keesokan harinya", async ({ page }) => {
   await expectSaved(page)
   await page.getByRole("button", { name: "Row templates" }).click()
   await page.getByRole("button", { name: "New template" }).click()
+  // Halaman tabelnya juga punya judul, yang masih ada sebelum berpindah.
+  await expect(page).not.toHaveURL(table)
+  await expect(titleBox(page)).toHaveValue("")
   await titleBox(page).fill("Siram tanaman")
   await setStatus(page, "Siram tanaman", "In progress")
   await editor(page).click()
