@@ -45,6 +45,14 @@ const routeTree = root.addChildren([
     }),
     createRoute({
       getParentRoute: () => app,
+      path: "/whats-new",
+      component: lazyRouteComponent(
+        () => import("@/pages/whats-new"),
+        "WhatsNewPage"
+      ),
+    }),
+    createRoute({
+      getParentRoute: () => app,
       path: "/settings",
       component: lazyRouteComponent(
         () => import("@/pages/settings"),

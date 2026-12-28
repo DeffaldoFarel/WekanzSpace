@@ -1,0 +1,101 @@
+[
+  {
+    "version": "1.11.0",
+    "notes": [
+      [
+        "What’s new",
+        "This page. A dot in the account menu tells you when a new version has something to read."
+      ]
+    ]
+  },
+  {
+    "version": "1.10.0",
+    "date": "2026-12-28",
+    "notes": [
+      [
+        "Undo and redo",
+        "`Mod+Z` now also takes back table changes, such as a cell, a deleted column, or a filter, together with your text."
+      ],
+      [
+        "Import and export",
+        "Add a CSV or Excel file to a table from its Options menu, or export a view or only the ticked rows as CSV."
+      ],
+      [
+        "Find and replace",
+        "Change text in many cells at once, from the table’s Options menu."
+      ],
+      [
+        "Better filters",
+        "Dates can follow today, such as Last 7 days, and one condition can take several options."
+      ],
+      [
+        "Faster in tables",
+        "Select cells to see their sum and average. `Mod+R` fills to the right, `Mod+Enter` opens the row, and double-clicking a column’s edge fits its width."
+      ],
+      [
+        "Text cells",
+        "Press `Shift+Enter` for a new line. Columns can also have a description, in the column menu."
+      ],
+      ["Board", "Collapse or hide groups from the menu next to their name."],
+      [
+        "On phones",
+        "Back closes the open menu first, and column and row names stay in view. In your browser’s menu, add WekanzSpace to the home screen to open it like an app."
+      ]
+    ]
+  },
+  {
+    "version": "1.9.1",
+    "date": "2026-12-27",
+    "notes": [
+      [
+        "Safer deleting",
+        "Backspace next to an image, table, or button selects it first. Only a second press removes it."
+      ]
+    ]
+  },
+  {
+    "version": "1.9.0",
+    "date": "2026-12-27",
+    "notes": [
+      [
+        "Claude can do more",
+        "Connected agents can duplicate pages, tables, rows, columns, and views, and change a page’s font and outline."
+      ]
+    ]
+  },
+  {
+    "version": "1.8.0",
+    "date": "2026-12-27",
+    "notes": [
+      [
+        "Order of groups",
+        "Drag a group’s heading in a table to move the whole group, or sort the groups from its menu."
+      ],
+      [
+        "Writing on phones",
+        "A toolbar above the keyboard adds, moves, and styles blocks."
+      ],
+      [
+        "Calendar on phones",
+        "The whole month fits the screen, with the rows of the chosen day below it."
+      ]
+    ]
+  },
+  {
+    "version": "1.7.1",
+    "date": "2026-12-27",
+    "notes": [
+      [
+        "Page font",
+        "The font of a page now also applies to its tables, charts, and buttons."
+      ]
+    ]
+  },
+  {
+    "version": "1.7.0",
+    "date": "2026-12-27",
+    "notes": [
+      ["Larger text", "Menus, buttons, and the sidebar are easier to read."]
+    ]
+  }
+]

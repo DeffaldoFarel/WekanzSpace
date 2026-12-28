@@ -56,6 +56,9 @@ npm run deploy            # perbaikan: 0.1.0 menjadi 0.1.1
 npm run deploy -- minor   # fitur baru: 0.1.1 menjadi 0.2.0
 ```
 
+Tulis dulu catatannya di `src/releases.json`, tanpa tanggal; isinya tampil di halaman What’s new. Fitur baru tanpa
+catatan tidak dipasang, perbaikan boleh. Tanggalnya diisi saat dipasang.
+
 Perintah ini menjalankan semua uji, menaikkan nomor versi, lalu memasang website dan server MCP sekaligus. Bila versi
 barunya tidak menyala, versi sebelumnya dikembalikan dan nomornya tidak jadi naik. Setelah berhasil, versinya
 di-commit dan diberi tag; mengirimnya ke GitHub tetap dilakukan sendiri. Tab yang masih terbuka ditawari memuat ulang.

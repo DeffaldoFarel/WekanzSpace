@@ -109,7 +109,7 @@ export function ShortcutsDialog({
   )
 }
 
-const Keys = ({ shortcut }: { shortcut: string }) => (
+export const Keys = ({ shortcut }: { shortcut: string }) => (
   <span className="flex gap-0.5">
     {keysOf(shortcut).map((key) => (
       <kbd

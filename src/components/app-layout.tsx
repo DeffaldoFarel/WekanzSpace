@@ -28,6 +28,7 @@ import {
   SquarePenIcon,
   SearchIcon,
   SettingsIcon,
+  SparklesIcon,
   SunIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -70,6 +71,7 @@ import { useLive } from "@/lib/live"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
 import { createDueRows } from "@/lib/templates"
+import { useUnread } from "@/lib/releases"
 import { usePeek } from "@/lib/row-panel"
 import { RowPanel } from "@/pages/lazy-page"
 
@@ -382,6 +384,7 @@ function AccountMenu({ onShortcuts }: { onShortcuts: () => void }) {
   const user = useCurrentUser()
   const navigate = useNavigate()
   const { theme, setTheme } = useTheme()
+  const unread = useUnread()
   // Status verifikasi bisa berubah lewat tautan email di tab lain.
   const me = useQuery({
     queryKey: ["me", user?.id],
@@ -402,6 +405,12 @@ function AccountMenu({ onShortcuts }: { onShortcuts: () => void }) {
         className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring"
       >
         <span className="truncate">{user.name || user.email}</span>
+        {unread && (
+          <span
+            data-tip="New version, see What’s new"
+            className="size-1.5 shrink-0 bg-primary"
+          />
+        )}
         <ChevronsUpDownIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56">
@@ -426,6 +435,10 @@ function AccountMenu({ onShortcuts }: { onShortcuts: () => void }) {
         )}
         <DropdownMenuItem onClick={() => void navigate({ to: "/settings" })}>
           <SettingsIcon /> Settings
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void navigate({ to: "/whats-new" })}>
+          <SparklesIcon /> What’s new
+          {unread && <span className="ml-auto size-1.5 bg-primary" />}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onShortcuts}>
           <KeyboardIcon /> Keyboard shortcuts

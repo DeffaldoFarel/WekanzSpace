@@ -157,7 +157,14 @@ export function SettingsPage() {
         <SectionNav />
         <p className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
           <img src="/logo.png" alt="" className="size-5" />
-          <span>WekanzSpace {VERSION}</span>
+          <Link
+            to="/whats-new"
+            aria-label={`WekanzSpace ${VERSION}, what’s new`}
+            data-tip="What’s new"
+            className="hover:text-foreground hover:underline pointer-coarse:py-3"
+          >
+            WekanzSpace {VERSION}
+          </Link>
         </p>
       </div>
       <div className="min-w-0 flex-1">
