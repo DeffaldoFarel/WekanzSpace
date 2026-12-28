@@ -127,12 +127,13 @@ test("membangun halaman Finance dari nol", async ({ page }) => {
   )
   expect(updated).toContain('off when [Status] = "Paid"')
 
+  // Hari ke-31 tidak pernah terlewat, pada tanggal berapa pun tes ini jalan.
   await ask("add_rows", {
     table: bills,
     rows: [
-      { Bill: "Rent", Amount: 2_000_000, "Due day": 28 },
-      { Bill: "Phone", Amount: 150_000, "Due day": 28 },
-      { Bill: "Laptop", Amount: 900_000, Type: "Installment", "Due day": 28 },
+      { Bill: "Rent", Amount: 2_000_000, "Due day": 31 },
+      { Bill: "Phone", Amount: 150_000, "Due day": 31 },
+      { Bill: "Laptop", Amount: 900_000, Type: "Installment", "Due day": 31 },
     ],
   })
   const view = await ask("set_view", {

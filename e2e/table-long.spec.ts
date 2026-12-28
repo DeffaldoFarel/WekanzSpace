@@ -21,6 +21,8 @@ const focusedRow = (page: Page) =>
 test("tabel panjang hanya menggambar baris di sekitar layar", async ({
   page,
 }) => {
+  // Ratusan baris butuh waktu bila tes lain berjalan bersamaan.
+  test.slow()
   await signIn(page)
   await createTable(page, "Panjang")
   await addRow(page, "x")
