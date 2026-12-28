@@ -143,6 +143,38 @@
   }
 }
 
+/* Di ponsel judul kolom tetap terlihat di bawah kepala halaman (h-11).
+   Jaraknya dari sticky-head.ts. */
+@layer components {
+  @media (max-width: 640px), (pointer: coarse) {
+    @supports (animation-timeline: view()) {
+      [data-tables] {
+        view-timeline-name: --tables;
+        view-timeline-axis: block;
+        view-timeline-inset: 2.75rem 0;
+      }
+      [data-tables] thead {
+        position: relative;
+        z-index: 15;
+        background: var(--background);
+        animation-name: head-follows;
+        animation-duration: auto;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --tables;
+        animation-range-start: exit-crossing var(--head-from, 0px);
+        animation-range-end: exit-crossing
+          calc(var(--head-from, 0px) + var(--head-travel, 0px));
+      }
+    }
+  }
+}
+@keyframes head-follows {
+  to {
+    translate: 0 var(--head-travel, 0px);
+  }
+}
+
 /* Halaman yang terbuka di sidebar. Latarnya saja hampir tidak terlihat, jadi ada
    garis di tepi kirinya. */
 @utility active-page {
@@ -161,6 +193,10 @@
   .bn-menu-item {
     align-items: center;
     min-height: 2.5rem;
+  }
+  /* Selebar tulisannya. */
+  .bn-suggestion-menu {
+    width: min(100vw - 2.5rem, 24rem);
   }
   /* Pemberitahuan tidak menutupi bilah di atas papan ketik. */
   body:has(.bn-mobile-formatting-toolbar) [data-sonner-toaster] {
@@ -221,6 +257,19 @@ body:has(.bn-mobile-formatting-toolbar) .app-layout {
 @media (max-width: 640px) {
   .page-editor .bn-editor {
     padding-inline: 1.25rem;
+  }
+  /* Ruang kirinya hanya cukup untuk pegangannya. Menambah blok dari bilah di
+     atas papan ketik. */
+  .bn-side-menu {
+    width: 1.25rem;
+    overflow: hidden;
+    & > :not(:last-child) {
+      display: none;
+    }
+    & .bn-side-menu-button,
+    & svg {
+      width: 1.25rem;
+    }
   }
   /* Ukuran bawaannya lebih besar daripada judul halamannya. */
   .page-editor [data-content-type="heading"] {

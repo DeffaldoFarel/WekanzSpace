@@ -3,6 +3,7 @@
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 import { cn } from "cn"
+import { closesOnBack } from "@/lib/back-closes"
 
 import { Button } from "@/components/ui/button"
 
@@ -49,6 +50,7 @@ function AlertDialogContent({
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Popup
+        ref={closesOnBack}
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(

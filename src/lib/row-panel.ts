@@ -33,7 +33,7 @@ export function usePeek() {
 }
 
 /** Di layar sempit panelnya tidak muat, jadi baris dibuka sebagai halaman. */
-const hasRoom = () => window.matchMedia("(min-width: 1024px)").matches
+export const hasRoom = () => window.matchMedia("(min-width: 1024px)").matches
 
 /** Yang ditekan untuk membuka panel; fokusnya kembali ke sana saat ditutup. */
 let opener: Element | null = null

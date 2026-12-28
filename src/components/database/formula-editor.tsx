@@ -254,7 +254,7 @@ export function FormulaEditor({
           aria-autocomplete="list"
           aria-controls={`${id}-list`}
           aria-activedescendant={current && `${id}-${current.id}`}
-          placeholder="Type a name, a number, or a function"
+          placeholder="Type a name or function"
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"

@@ -239,7 +239,7 @@ export function BoardView({
           <div className="w-44 shrink-0">
             <QuickAdd
               label="Add group"
-              className="h-8 w-full px-2"
+              className="h-8 w-full px-2 pointer-coarse:h-10"
               onAdd={(name) => {
                 updateDatabase(
                   databaseId,
@@ -452,7 +452,7 @@ function Group({
         )}
         <QuickAdd
           label={`Add card to ${name}`}
-          className="h-7 w-full px-1.5"
+          className="h-7 w-full px-1.5 pointer-coarse:h-10"
           onAdd={onAdd}
         >
           <PlusIcon className="size-3.5" /> New card

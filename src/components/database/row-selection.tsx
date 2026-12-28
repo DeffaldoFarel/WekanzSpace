@@ -188,8 +188,8 @@ export function RowSelection({
             className="max-h-[min(24rem,var(--available-height))] w-80 gap-0 overflow-y-auto"
           >
             <p className="pb-1.5 text-muted-foreground">
-              Applies to {rows.length} rows. Cells with differing values look
-              empty.
+              Applies to {plural(rows.length, "row")}. Cells with differing
+              values look empty.
             </p>
             {editable.map((column) => (
               <div key={column.id} className="flex items-center" inert={busy}>

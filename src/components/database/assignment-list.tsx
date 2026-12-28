@@ -236,7 +236,7 @@ function PlainValue({
             <Input
               type="number"
               aria-label="Add days"
-              className="h-7 w-16"
+              className="h-7 w-16 pointer-coarse:h-9"
               value={String(value ?? 0)}
               onChange={(event) =>
                 onChange({ value: number(event.target.value) ?? 0 })
@@ -249,7 +249,7 @@ function PlainValue({
           <Input
             type="date"
             aria-label="Date value"
-            className="h-7 w-36 dark:scheme-dark"
+            className="h-7 w-36 dark:scheme-dark pointer-coarse:h-9"
             value={String(value)}
             onChange={(event) => onChange({ value: event.target.value })}
           />

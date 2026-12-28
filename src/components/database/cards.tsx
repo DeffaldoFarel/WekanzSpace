@@ -110,7 +110,8 @@ export function CardValues({
       className={cn(
         "flex text-xs text-muted-foreground",
         inline
-          ? "min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end"
+          ? // Di ponsel selalu di bawah namanya, supaya barisnya seragam.
+            "min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-sm:basis-full sm:justify-end"
           : compact
             ? "mt-1.5 flex-wrap items-center gap-x-2.5 gap-y-1"
             : "mt-1.5 flex-col items-start gap-1"

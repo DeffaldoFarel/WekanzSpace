@@ -315,7 +315,9 @@ export function RowGrip({
           move(row.page.id, event.key === "ArrowUp" ? -1 : 1)
         }}
         className={cn(
-          "flex w-5 items-center justify-center text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:opacity-100",
+          "flex w-5 items-center justify-center text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:z-10 pointer-coarse:opacity-100",
+          // Di layar sentuh daerah tekannya lebih lebar dari gambarnya.
+          "pointer-coarse:after:absolute pointer-coarse:after:inset-y-0 pointer-coarse:after:-right-2 pointer-coarse:after:left-0",
           move && "cursor-grab",
           className
         )}

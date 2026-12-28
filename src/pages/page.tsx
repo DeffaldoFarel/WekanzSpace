@@ -315,15 +315,19 @@ function PageView({
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            {path.map((parent) => (
+            {path.map((parent, index) => (
               <span
                 key={parent.id}
-                className="flex min-w-0 items-center gap-1.5"
+                className={cn(
+                  "flex min-w-0 items-center gap-1.5",
+                  // Di ponsel cukup induknya; yang lebih atas ada di sana.
+                  index < path.length - 1 && "max-sm:hidden"
+                )}
               >
                 <Link
                   to="/p/$pageId"
                   params={{ pageId: parent.id }}
-                  className="flex min-w-0 items-center gap-1 hover:text-foreground"
+                  className="flex min-w-0 items-center gap-1 hover:text-foreground pointer-coarse:h-10"
                 >
                   <PageEmoji page={parent} />
                   <span className="truncate">{nameOf(parent)}</span>

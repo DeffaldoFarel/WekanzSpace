@@ -238,6 +238,8 @@ export function OptionsMenu({
         size="icon-sm"
         aria-label={label}
         title={label}
+        // Di ponsel tempatnya tidak cukup; keduanya juga ada di Options.
+        className={cn(embedded && count === 0 && "max-sm:hidden")}
         disabled={lock !== undefined}
         onClick={() => show(id)}
       >

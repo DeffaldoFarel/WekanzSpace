@@ -240,7 +240,7 @@ function OwnOptions({ control, onChange }: Omit<Props, "editor">) {
             data-tip="Alt+Up or Alt+Down moves it"
             maxLength={200}
             autoFocus={id === focus}
-            className="h-7"
+            className="h-7 pointer-coarse:h-9"
             value={text}
             onChange={(event) => rename(index, event.target.value)}
             onPaste={(event) => {

@@ -49,6 +49,7 @@ import {
   useOpenedRow,
   useOpenRow,
   useRowList,
+  hasRoom,
 } from "@/lib/row-panel"
 import {
   addOption,
@@ -83,6 +84,7 @@ import { AddRowButton } from "./cards"
 import { ColumnIcon } from "./column-icon"
 import { GroupBar, GroupButtons, GroupToggle, GroupTotals } from "./group-heads"
 import { GroupMenu, GroupOrderProvider, useGroupOrder } from "./group-order"
+import { stickyHead } from "./sticky-head"
 import { GRIP, GUTTER, cellLayers, pinned, pinnedGutter, type Pin } from "./pin"
 import { RowSelection } from "./row-selection"
 import { TableFooter, columnTotal } from "./table-footer"
@@ -128,7 +130,7 @@ const compact = window.matchMedia("(max-width: 640px)")
 const widthOf = (column: Column) =>
   column.width ??
   (column.type === "title" && compact.matches
-    ? 180
+    ? 160
     : defaultWidths[column.type])
 
 /** Angka rata kanan, supaya satuannya sejajar dari baris ke baris. */
@@ -140,15 +142,27 @@ const totalWidth = (columns: Column[]) =>
 
 /** Banyaknya kolom yang dibekukan, dihitung dari kiri. */
 function countFrozen(view: View, columns: Column[], allColumns: Column[]) {
+  // Di ponsel namanya selalu diam, supaya tetap jelas ini baris yang mana.
+  if (!view.frozen && compact.matches)
+    return columns[0]?.type === "title" ? 1 : 0
   // Kolom batasnya bisa sedang disembunyikan; yang di kirinya tetap beku.
   const end = allColumns.findIndex((c) => c.id === view.frozen)
   return columns.filter((c) => allColumns.indexOf(c) <= end).length
 }
 
 /** Letak sel kolom ke `index`, bila termasuk `frozen` kolom yang dibekukan. */
-const pinOf = (columns: Column[], frozen: number, index: number): Pin =>
+const pinOf = (
+  columns: Column[],
+  frozen: number,
+  index: number,
+  space: number
+): Pin =>
   index < frozen
-    ? pinned(GUTTER + totalWidth(columns.slice(0, index)), index === frozen - 1)
+    ? pinned(
+        space + totalWidth(columns.slice(0, index)),
+        index === frozen - 1,
+        space === 0 && index === 0
+      )
     : {}
 
 const NONE: ReadonlySet<string> = new Set()
@@ -449,11 +463,14 @@ export function TableView({
 
   // Kolom beku dari tabel yang berjajar akan saling menutupi.
   const wanted =
-    selectable && !isBeside ? countFrozen(view, columns, allColumns) : 0
+    (selectable || compact.matches) && !isBeside
+      ? countFrozen(view, columns, allColumns)
+      : 0
   const frozenWidth = totalWidth(columns.slice(0, wanted))
   // Di layar sempit kolom beku akan menutupi kolom lainnya.
   const frozen = frozenWidth < areaWidth * 0.7 ? wanted : 0
-  const pin = (index: number) => pinOf(columns, frozen, index)
+  const space = selectable ? GUTTER : 0
+  const pin = (index: number) => pinOf(columns, frozen, index, space)
   const gutter = frozen > 0 ? pinnedGutter : {}
 
   /**
@@ -562,7 +579,6 @@ export function TableView({
   // Biasanya satu tabel. Kelompok di atas dan di kiri masing-masing memakai
   // tabel sendiri dengan kolom yang sama lebarnya.
 
-  const space = selectable ? GUTTER : 0
   /** Lebar judul kelompok di kiri baris-barisnya. */
   const sideWidth = compact.matches ? 112 : 160
   const ownWidth = totalWidth(columns) + space
@@ -600,6 +616,7 @@ export function TableView({
     return (
       <table
         key={key}
+        ref={stickyHead}
         style={{
           width: ownWidth + (grows ? 48 : 0),
           minWidth: isBeside ? undefined : minWidth,
@@ -1142,7 +1159,7 @@ export function TableView({
             )}
             style={
               frozen > 0
-                ? { scrollPaddingLeft: GRIP + GUTTER + frozenWidth }
+                ? { scrollPaddingLeft: GRIP + space + frozenWidth }
                 : undefined
             }
           >
@@ -1527,7 +1544,7 @@ const selectedCell =
 
 /** Tombol di ujung nama barisnya, yang muncul saat disorot. */
 const rowAction =
-  "bg-background opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 dark:bg-background pointer-coarse:opacity-100"
+  "bg-background opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 dark:bg-background pointer-coarse:border-transparent! pointer-coarse:bg-transparent! pointer-coarse:text-muted-foreground pointer-coarse:opacity-100"
 
 const TableRow = memo(function TableRow({
   chunk,
@@ -1555,6 +1572,8 @@ const TableRow = memo(function TableRow({
   onAddPart,
 }: RowProps) {
   const name = nameOf(page)
+  // Di layar ponsel kolomnya sempit, jadi nama yang panjang dilipat.
+  const nameLines = lines === 1 && compact.matches ? 4 : lines
   const { setDropRef, side, isDragging } = useRowDrop(page.id)
   return (
     <tr
@@ -1591,7 +1610,7 @@ const TableRow = memo(function TableRow({
       )}
       {columns.map((column, index) => {
         const value = getValue({ page, values }, column)
-        const pin = pinOf(columns, frozen, index)
+        const pin = pinOf(columns, frozen, index, selectable ? GUTTER : 0)
         const picked = index >= pickFrom && index <= pickTo
         return (
           <td
@@ -1605,7 +1624,7 @@ const TableRow = memo(function TableRow({
               "border-r border-b p-0",
               selectedCell,
               // Isi selnya hanya bisa setinggi barisnya bila tingginya ditulis.
-              lines !== 1 && "h-px",
+              (column.type === "title" ? nameLines : lines) !== 1 && "h-px",
               pin.className ?? cellLayers,
               isNumber(column) &&
                 "[&>[data-cell]]:justify-end [&>input]:text-right",
@@ -1650,8 +1669,8 @@ const TableRow = memo(function TableRow({
               <div
                 className={cn(
                   "relative flex",
-                  openButton ? "pr-7" : "pointer-coarse:pr-8",
-                  lines === 1 ? "items-center" : "h-full items-start"
+                  openButton ? "pr-7" : "pointer-coarse:pr-7",
+                  nameLines === 1 ? "items-center" : "h-full items-start"
                 )}
                 style={{ paddingLeft: depth * 20 || undefined }}
               >
@@ -1679,19 +1698,19 @@ const TableRow = memo(function TableRow({
                 {page.icon && (
                   <span
                     aria-hidden
-                    className={cn("pl-2 text-sm", lines !== 1 && "pt-2")}
+                    className={cn("pl-2 text-sm", nameLines !== 1 && "pt-2")}
                   >
                     <IconView icon={page.icon} />
                   </span>
                 )}
                 <InputCell
-                  lines={lines}
+                  lines={nameLines}
                   column={column}
                   value={value}
                   rowName={name}
                   onChange={(next) => renamePage(page.id, String(next ?? ""))}
                 />
-                <div className="absolute top-0 right-1 flex h-9 items-center gap-1">
+                <div className="absolute top-0 right-1 flex h-9 items-center gap-1 pointer-coarse:right-0 pointer-coarse:gap-0">
                   {onAddPart && (
                     <Button
                       variant="outline"
@@ -1707,7 +1726,7 @@ const TableRow = memo(function TableRow({
                   <RowLink
                     id={page.id}
                     aria-label={`Open ${name}`}
-                    data-tip="Open in side peek"
+                    data-tip={hasRoom() ? "Open in side peek" : "Open"}
                     className={cn(
                       buttonVariants({ variant: "outline", size: "icon-xs" }),
                       rowAction,

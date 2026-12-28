@@ -334,7 +334,10 @@ function NewOption({
         maxLength={100}
         value={name}
         onChange={(event) => setName(event.target.value)}
-        className={cn("h-6", group && "ml-5 w-[calc(100%-1.25rem)]")}
+        className={cn(
+          "h-6 pointer-coarse:h-9",
+          group && "ml-5 w-[calc(100%-1.25rem)]"
+        )}
       />
     </form>
   )

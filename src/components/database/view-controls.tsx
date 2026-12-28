@@ -545,7 +545,7 @@ export function ColorPanel({ databaseId, view, columns }: Props) {
   )
 }
 
-const valueInput = "h-7 min-w-0 flex-1 dark:scheme-dark"
+const valueInput = "h-7 min-w-0 flex-1 dark:scheme-dark pointer-coarse:h-9"
 
 export function FilterValue({
   column,
@@ -586,7 +586,7 @@ export function FilterValue({
             : "This column has no options yet."
         }
         joiner={operator === "containsAll" ? " and " : " or "}
-        className="flex h-7 min-w-28 flex-1 items-center justify-between gap-1 border border-input px-2 text-start outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex h-7 min-w-28 flex-1 items-center justify-between gap-1 border border-input px-2 text-start outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:h-9"
         // Satu pilihan ditulis tanpa daftar, seperti sebelum bisa beberapa.
         onChange={(ids) =>
           onChange(ids.length > 1 ? ids : ids.length === 1 ? ids[0] : null)

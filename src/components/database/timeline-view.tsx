@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from "react"
+import { memo, useLayoutEffect, useRef, useState } from "react"
 import { DndContext, useDraggable, type DragMoveEvent } from "@dnd-kit/core"
 import {
   ArrowLeftIcon,
@@ -136,6 +136,19 @@ export function TimelineView({
   const inside = start <= now && now < end
   const last = months.at(-1)!
 
+  // Di layar sempit waktunya digulir ke samping; harinya langsung terlihat.
+  const scroller = useRef<HTMLDivElement>(null)
+  const aim = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const day = aim.current ?? now
+    aim.current = null
+    const area = scroller.current!
+    const width = track.current!.offsetWidth
+    const names = area.scrollWidth - width
+    const at = start <= day && day < end ? daysBetween(start, day) / total : 0
+    area.scrollLeft = at * width - (area.clientWidth - names) / 3
+  }, [start, end, total, now])
+
   const daysOf = (distance: number) =>
     Math.round((distance / (track.current?.offsetWidth || 1)) * total)
 
@@ -269,7 +282,7 @@ export function TimelineView({
           <ChevronRightIcon />
         </Button>
       </div>
-      <div className="overflow-x-auto border-t">
+      <div ref={scroller} className="overflow-x-auto border-t">
         <div className="relative min-w-[40rem]">
           {/* Garis bulan dan hari ini, di belakang semua baris. */}
           <div
@@ -350,7 +363,10 @@ export function TimelineView({
                       drag?.target === row.page.id && drag.id !== row.page.id
                     }
                     waits={waits(row)}
-                    onShow={(day) => show(around(day))}
+                    onShow={(day) => {
+                      aim.current = day
+                      show(around(day))
+                    }}
                   />
                 )
               })}

@@ -29,7 +29,7 @@ import { errorMessage } from "@/lib/baseforge"
 import { copyLink } from "@/lib/copy-link"
 import { duplicatePage } from "@/lib/copy-pages"
 import { rowCreated } from "@/lib/databases"
-import { useOpenRow } from "@/lib/row-panel"
+import { hasRoom, useOpenRow } from "@/lib/row-panel"
 import type { Row } from "@/lib/table"
 import { plural } from "@/lib/utils"
 import { trashRow } from "./cards"
@@ -113,9 +113,11 @@ export function RowMenu({
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem onClick={() => void openRow(page.id)}>
-          <PanelRightOpenIcon /> Open in side peek
-        </DropdownMenuItem>
+        {hasRoom() && (
+          <DropdownMenuItem onClick={() => void openRow(page.id)}>
+            <PanelRightOpenIcon /> Open in side peek
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onClick={() =>
             void navigate({ to: "/p/$pageId", params: { pageId: page.id } })

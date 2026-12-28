@@ -1,5 +1,11 @@
 import { cn, plural } from "@/lib/utils"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   Link,
@@ -54,6 +60,7 @@ import {
   signOut,
   useCurrentUser,
 } from "@/lib/baseforge"
+import { useBackButton, useClosesOnBack } from "@/lib/back-closes"
 import { useToday } from "@/lib/clock"
 import { useRowNames, useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
@@ -98,6 +105,11 @@ function Workspace() {
   const [template, setTemplate] = useState<{ parent: string | null } | null>(
     null
   )
+
+  useBackButton()
+  const closeSidebar = useCallback(() => setSidebar(false), [])
+  // Hanya di layar kecil sidebarnya menutupi halaman.
+  useClosesOnBack(sidebar && !bare && narrow(), closeSidebar)
 
   // Halaman berikutnya mulai dari atas, bukan dari posisi halaman sebelumnya.
   const scroller = useRef<HTMLDivElement>(null)
