@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.14.0",
+    "date": "2026-12-29",
+    "notes": [
+      [
+        "Reminders on your phone",
+        "The Android app can notify you when a reminder is due, even while it’s closed. Turn it on in Settings, under Reminders on this phone."
+      ]
+    ]
+  },
+  {
     "version": "1.13.0",
     "date": "2026-12-28",
     "notes": [

@@ -62,6 +62,7 @@ import {
   useCurrentUser,
 } from "@/lib/baseforge"
 import { useBackButton, useClosesOnBack } from "@/lib/back-closes"
+import { turnOffPush, usePhoneNotices } from "@/lib/push"
 import { useToday } from "@/lib/clock"
 import { useArrival } from "@/lib/use-arrival"
 import { useRowNames, useDatabaseIds, useDatabases } from "@/lib/databases"
@@ -114,6 +115,7 @@ function Workspace() {
   )
 
   useBackButton()
+  usePhoneNotices()
   const closeSidebar = useCallback(() => setSidebar(false), [])
   // Hanya di layar kecil sidebarnya menutupi halaman.
   useClosesOnBack(sidebar && !bare && narrow(), closeSidebar)
@@ -468,6 +470,11 @@ function AccountMenu({ onShortcuts }: { onShortcuts: () => void }) {
               )
               return
             }
+            // Tidak menunggu lama bila Google atau servernya tidak menjawab.
+            await Promise.race([
+              turnOffPush().catch(() => {}),
+              new Promise((resolve) => setTimeout(resolve, 5000)),
+            ])
             await signOut()
           }}
         >

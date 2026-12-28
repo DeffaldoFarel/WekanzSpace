@@ -113,3 +113,20 @@ describe("jadwal", () => {
     expect(store.scheduled("rahasia")).toEqual([])
   })
 })
+
+describe("ponsel", () => {
+  it("dipakai akun terakhir, dan yang terlewat dilupakan bersamanya", () => {
+    store.saveDevice("ponsel", "u")
+    store.saveDevice("tablet", "u")
+    store.setReminded("u", "2026-12-29T07:00")
+    store.saveDevice("tablet", "lain")
+    expect(store.devices("u")).toEqual(["ponsel"])
+    expect(store.devices("lain")).toEqual(["tablet"])
+    expect(store.reminded("u")).toBe("2026-12-29T07:00")
+    store.removeDevice("ponsel")
+    expect(store.reminded("u")).toBeUndefined()
+    vi.advanceTimersByTime(271 * DAY)
+    store.cleanUp()
+    expect(store.devices("lain")).toEqual([])
+  })
+})

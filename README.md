@@ -85,12 +85,26 @@ Hentikan dulu `npm run dev` yang sedang menyala.
 Untuk melihat tampilan ponsel tanpa emulator, pilih "Open phone view" di menu ikon tray versi uji, atau jalankan
 `npm run desktop:phone` selama versi uji menyala. Klik menjadi sentuhan, dan Esc menggantikan tombol kembali. Papan ketik layar tidak ditiru; pendekkan jendelanya untuk menirunya.
 
-- Alamat websitenya ada di `src-tauri/tauri.conf.json`, nomor versi aplikasinya di `src-tauri/Cargo.toml`. Nomor itu
+- Alamat websitenya ada di `src-tauri/tauri.conf.json`, begitu juga nomor versi aplikasinya. Nomor itu
   terpisah dari versi websitenya.
 - Tombol X menyembunyikan jendelanya ke tray. `Ctrl+Alt+W` menampilkan dan menyembunyikannya dari aplikasi mana pun, dan
   Quit ada di menu ikon tray.
 - Tautan ke luar dibuka di browser. File yang diunduh masuk ke folder Downloads, lalu foldernya ditampilkan.
 - Websitenya tidak diberi izin memakai perintah Tauri (`capabilities` kosong). Biarkan begitu kecuali memang perlu.
+
+## Aplikasi Android
+
+Isinya sama: website yang dibuka di layarnya sendiri, jadi deploy website langsung berlaku. APK baru hanya dibuat bila
+isi `src-tauri/` berubah.
+
+```
+npm run android:build  # APK di src-tauri/gen/android/app/build/outputs/apk/universal/release/
+```
+
+- Butuh JDK 21, Android SDK beserta NDK, dan target Rust `aarch64-linux-android`.
+- Naikkan `version` di `src-tauri/tauri.conf.json` setiap kali membuat APK baru.
+- Pengingat di ponsel butuh `google-services.json` dari Firebase; lihat [docs/MCP.md](docs/MCP.md#pengingat-di-ponsel).
+- APK-nya ditandatangani dengan kunci debug komputer ini. Dari komputer lain, aplikasinya harus dipasang ulang.
 
 ## Peta kode
 
@@ -135,7 +149,10 @@ Untuk melihat tampilan ponsel tanpa emulator, pilih "Open phone view" di menu ik
 | `mcp/http.ts`, `mcp/gateway/` | Gerbang MCP di server: login, izin, dan satu proses untuk tiap aplikasi yang tersambung |
 | `mcp/guard.ts`, `src/lib/agent-access.ts` | Halaman yang boleh dipakai tiap agen |
 | `src/lib/agents.ts`, `src/components/connected-apps.tsx` | Connected apps di Settings: batas halaman, catatan perubahan, dan memutusnya |
-| `src-tauri/` | Aplikasi desktop: `window.rs` untuk jendela, tautan, dan unduhan; `tray.rs` untuk ikon tray dan pintasan; `offline/` tampil saat websitenya tidak terjangkau |
+| `src-tauri/` | Aplikasi desktop: `desktop/window.rs` untuk jendela, tautan, dan unduhan; `desktop/tray.rs` untuk ikon tray dan pintasan; `offline/` tampil saat websitenya tidak terjangkau |
+| `src-tauri/src/mobile.rs`, `src-tauri/gen/android/` | Aplikasi Android. Kode Kotlin-nya mengurus tombol Kembali, file, tautan keluar, dan pemberitahuan |
+| `src/lib/native-app.ts`, `push.ts` | Pesan antara websitenya dan aplikasi Android |
+| `mcp/gateway/reminders.ts`, `mcp/upcoming.ts` | Mengirim pengingat ke ponsel; lihat [docs/MCP.md](docs/MCP.md#pengingat-di-ponsel) |
 | `deploy/` | Berkas systemd dan Caddy untuk gerbang MCP di VPS |
 | `src/lib/live.ts` | Perubahan dari tab, perangkat, atau agen lain langsung tampil, lewat realtime BaseForge |
 | `src/lib/reminders.ts` | Semua pengingat yang sudah tiba, untuk tombol lonceng dan server MCP |

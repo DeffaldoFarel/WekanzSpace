@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { BackgroundStatus } from "@/components/background-status"
 import { ConnectedApps } from "@/components/connected-apps"
 import { runExport } from "@/components/page-actions"
+import { PhoneReminders } from "@/components/phone-reminders"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,6 +19,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Field } from "@/components/form"
 import { deleteAccount } from "@/lib/account"
 import { bf, useCurrentUser } from "@/lib/baseforge"
+import { canPush } from "@/lib/push"
 import { changePassword } from "@/lib/scheduler"
 import { useSubmit } from "@/lib/use-submit"
 import { VERSION } from "@/lib/version"
@@ -27,6 +29,7 @@ const SECTIONS = [
   "Password",
   "Connected apps",
   "Run in the background",
+  ...(canPush ? ["Reminders on this phone"] : []),
   "Export all content",
   "Delete account",
 ]
@@ -185,10 +188,18 @@ export function SettingsPage() {
         </Section>
         <Section
           title="Run in the background"
-          description="Lets repeating rows and automations at set times run while WekanzSpace is closed. Add them from a table’s Options menu."
+          description="Lets repeating rows, automations at set times, and phone reminders run while WekanzSpace is closed. Add them from a table’s Options menu."
         >
           <BackgroundStatus settings />
         </Section>
+        {canPush && (
+          <Section
+            title="Reminders on this phone"
+            description="Get a notification when a reminder is due, even while WekanzSpace is closed. Its title and date are sent through Google."
+          >
+            <PhoneReminders />
+          </Section>
+        )}
         <Section
           title="Export all content"
           description="One ZIP with pages as Markdown, tables as CSV, and all attachments. Trash and history aren’t included."

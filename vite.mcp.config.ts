@@ -3,7 +3,8 @@ import { defineConfig } from "vite"
 
 /**
  * Server MCP untuk dijalankan Node, tanpa node_modules: stdio.js untuk komputer
- * sendiri, http.js beserta worker.js dan scheduler.js untuk di server.
+ * sendiri, http.js beserta worker.js, scheduler.js, dan upcoming.js untuk di
+ * server.
  */
 export default defineConfig({
   resolve: {
@@ -20,6 +21,7 @@ export default defineConfig({
         http: "mcp/http.ts",
         worker: "mcp/worker.ts",
         scheduler: "mcp/scheduler.ts",
+        upcoming: "mcp/upcoming.ts",
       },
     },
     outDir: "dist-mcp",

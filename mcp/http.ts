@@ -33,6 +33,8 @@ import {
   type Grant,
   type Tokens,
 } from "./gateway/store"
+import { Fcm } from "./gateway/fcm"
+import { Reminders } from "./gateway/reminders"
 import { Schedules, wallTime } from "./gateway/schedules"
 import { Busy, Workers } from "./gateway/workers"
 
@@ -59,12 +61,13 @@ mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 })
 const store = new Store(join(DATA_DIR, "connections.db"))
 const workers = new Workers()
 const baseforge = new BaseForgeApi(BASEFORGE_URL, BASEFORGE_PROJECT)
-const schedules = new Schedules(
-  store,
-  baseforge,
-  { baseUrl: BASEFORGE_URL, projectId: BASEFORGE_PROJECT },
-  DATA_DIR
+const SERVER = { baseUrl: BASEFORGE_URL, projectId: BASEFORGE_PROJECT }
+const schedules = new Schedules(store, baseforge, SERVER, DATA_DIR)
+const fcm = new Fcm(
+  setting("FCM_KEY", "fcm-key.json"),
+  setting("FCM_URL", "https://fcm.googleapis.com")
 )
+const reminders = new Reminders(store, baseforge, schedules, SERVER, fcm)
 
 const MINUTE = 60_000
 
@@ -594,39 +597,41 @@ async function mcp(exchange: Exchange) {
     if (typeof value !== "string") continue
     if (/^(accept|content-type|mcp-.+)$/.test(name)) headers[name] = value
   }
-  const reply = await workers.ask(
-    grant,
-    { baseUrl: BASEFORGE_URL, projectId: BASEFORGE_PROJECT, key },
-    headers,
-    body
-  )
+  const reply = await workers.ask(grant, { ...SERVER, key }, headers, body)
   if (reply === "rejected") return drop()
   send(exchange, reply.status, reply.body, reply.headers)
 }
 
 // ── Jadwal ───────────────────────────────────────────────────────────────────
 
+/** Pemilik sesi login yang dikirim websitenya. */
+async function sessionUser({ request }: Exchange): Promise<string | undefined> {
+  const [, token] =
+    request.headers.authorization?.match(/^Bearer ([\w.-]+)$/i) ?? []
+  // Agen memegang kunci, bukan sesi; ia tidak boleh mengatur ini.
+  return token && !token.startsWith("bfp_") ? baseforge.owner(token) : undefined
+}
+
+async function readJson({
+  request,
+}: Exchange): Promise<Record<string, unknown>> {
+  const body = await readBody(request, 4096)
+  try {
+    return JSON.parse(body) ?? {}
+  } catch {
+    return {}
+  }
+}
+
 /** Dipanggil websitenya, dengan sesi login penggunanya. */
 async function scheduling(exchange: Exchange) {
   limit("schedules", exchange.ip, 200, 10 * MINUTE)
   const { request } = exchange
-  const [, token] =
-    request.headers.authorization?.match(/^Bearer ([\w.-]+)$/i) ?? []
-  // Agen memegang kunci, bukan sesi; ia tidak boleh mengatur ini.
-  const user =
-    token && !token.startsWith("bfp_")
-      ? await baseforge.owner(token)
-      : undefined
+  const user = await sessionUser(exchange)
   if (!user) return sendJson(exchange, 401, { error: "unauthorized" })
 
   if (request.method === "POST") {
-    const body = await readBody(request, 4096)
-    let sent: { key?: unknown; zone?: unknown }
-    try {
-      sent = JSON.parse(body) ?? {}
-    } catch {
-      sent = {}
-    }
+    const sent = await readJson(exchange)
     const key = String(sent.key ?? "")
     const [info, owner] = /^bfp_[\w-]+$/.test(key)
       ? await Promise.all([baseforge.keyInfo(key), baseforge.owner(key)])
@@ -641,6 +646,37 @@ async function scheduling(exchange: Exchange) {
     )
   } else if (request.method === "DELETE") await schedules.turnOff(user)
   sendJson(exchange, 200, await schedules.status(user))
+}
+
+// ── Ponsel yang menerima pengingat ───────────────────────────────────────────
+
+async function devices(exchange: Exchange) {
+  limit("devices", exchange.ip, 100, 10 * MINUTE)
+  const user = await sessionUser(exchange)
+  if (!user) return sendJson(exchange, 401, { error: "unauthorized" })
+  const { device } = await readJson(exchange)
+  if (typeof device !== "string" || !/^[\w-]{10,200}$/.test(device)) {
+    throw new OAuthError("invalid_request", "This phone can’t be used.")
+  }
+  const known = store.devices(user).includes(device)
+  if (exchange.request.method === "DELETE") {
+    if (known) store.removeDevice(device)
+  } else if (!fcm.available) {
+    throw new OAuthError(
+      "temporarily_unavailable",
+      "Notifications aren’t available on this server.",
+      503
+    )
+  } else if (exchange.url.pathname.endsWith("/test")) {
+    limit("test", user, 10, 10 * MINUTE)
+    if (!known || !(await reminders.test(device))) {
+      throw new OAuthError(
+        "invalid_request",
+        "This phone can’t be reached. Turn reminders off and on again."
+      )
+    }
+  } else reminders.add(device, user)
+  sendJson(exchange, 200, { ok: true })
 }
 
 // ── Alamat ───────────────────────────────────────────────────────────────────
@@ -684,6 +720,9 @@ const ROUTES: Record<string, (exchange: Exchange) => unknown> = {
   "GET /oauth/schedules": scheduling,
   "POST /oauth/schedules": scheduling,
   "DELETE /oauth/schedules": scheduling,
+  "POST /oauth/devices": devices,
+  "DELETE /oauth/devices": devices,
+  "POST /oauth/devices/test": devices,
   "GET /oauth/health": (exchange) =>
     sendJson(exchange, 200, { ok: true, version }),
 }
@@ -748,6 +787,7 @@ const server = createServer((request, response) => {
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`MCP WekanzSpace: ${RESOURCE}`)
   schedules.start()
+  reminders.start()
 })
 
 function cleanUp() {
@@ -771,6 +811,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     timers.forEach(clearInterval)
     workers.stopAll()
     schedules.stop()
+    reminders.stop()
     server.close(() => {
       store.close()
       process.exit()

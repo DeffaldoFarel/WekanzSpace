@@ -1,10 +1,10 @@
-import { fork, type ChildProcess } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { dayOf } from "../../src/lib/calendar"
 import { dueJobs, dueRepeats } from "../../src/lib/schedule"
 import type { FromScheduler, ToScheduler } from "../scheduler"
 import type { BaseForgeApi } from "./baseforge"
+import { Children, everyMinute } from "./children"
 import { newSecret, type Scheduled, type Store } from "./store"
 
 // Menjalankan jadwal pengguna yang menyalakannya. Tiap menit hanya jadwalnya
@@ -12,10 +12,8 @@ import { newSecret, type Scheduled, type Store } from "./store"
 // waktunya.
 
 const MINUTE = 60_000
-const TIMEOUT_MS = 10 * MINUTE
 /** Yang gagal dibuka dicoba lagi setelah ini. */
 const RETRY_MS = 10 * MINUTE
-const MEMORY_MB = 256
 
 const formats = new Map<string, Intl.DateTimeFormat>()
 /** Jam dinding di sebuah zona waktu, "2026-12-26T07:00". */
@@ -45,13 +43,17 @@ function readSecret(file: string): string {
   }
 }
 
+export type Account = Scheduled & { key?: string }
+
 export class Schedules {
   private readonly store: Store
   private readonly baseforge: BaseForgeApi
   private readonly server: { baseUrl: string; projectId: string }
   private readonly secret: string
-  private timer?: ReturnType<typeof setTimeout>
-  private child?: ChildProcess
+  private readonly children = new Children<ToScheduler, FromScheduler>(
+    "scheduler.js"
+  )
+  private stopLoop?: () => void
   private stopped = false
   /**
    * Yang sudah diserahkan untuk tiap pengguna. Tabel yang ada di Trash tetap
@@ -71,9 +73,10 @@ export class Schedules {
     this.secret = readSecret(join(folder, "schedules.key"))
   }
 
-  private all = () => this.store.scheduled(this.secret)
+  /** Yang mengizinkan servernya bekerja selama aplikasinya tertutup. */
+  accounts = (): Account[] => this.store.scheduled(this.secret)
   private find = (user: string) =>
-    this.all().find(({ userId }) => userId === user)
+    this.accounts().find(({ userId }) => userId === user)
 
   async status(user: string): Promise<{ on: boolean; zone?: string }> {
     const found = this.find(user)
@@ -108,33 +111,24 @@ export class Schedules {
   // ── Tiap menit ─────────────────────────────────────────────────────────────
 
   start() {
-    if (this.stopped) return
-    // Sedikit setelah menitnya berganti.
-    const wait = MINUTE - (Date.now() % MINUTE) + 250
-    this.timer = setTimeout(async () => {
-      for (const scheduled of this.all()) {
+    this.stopLoop = everyMinute(async () => {
+      for (const account of this.accounts()) {
         if (this.stopped) return
         try {
-          await this.check(scheduled)
+          await this.check(account)
         } catch (error) {
           console.error(error)
         }
       }
-      this.start()
-    }, wait)
+    })
   }
   stop() {
     this.stopped = true
-    clearTimeout(this.timer)
-    this.child?.kill()
+    this.stopLoop?.()
+    this.children.stop()
   }
 
-  private async check({
-    userId,
-    key,
-    zone,
-    since,
-  }: Scheduled & { key?: string }) {
+  private async check({ userId, key, zone, since }: Account) {
     const tables = key && (await this.baseforge.automations(key))
     // Kuncinya dicabut, misalnya lewat Settings atau karena ganti password.
     if (!tables) {
@@ -151,42 +145,14 @@ export class Schedules {
     if (!jobs) return
     const before = this.handled.get(userId)
     if (before?.jobs === jobs && before.until > Date.now()) return
-    const done = await this.run({ ...this.server, key }, zone, since)
+    const done = await this.children.ask(zone, {
+      settings: { ...this.server, key },
+      since,
+    })
     if (!this.find(userId)) return
     this.handled.set(userId, {
       jobs,
       until: done ? Infinity : Date.now() + RETRY_MS,
-    })
-  }
-
-  /** False bila prosesnya berhenti sebelum selesai. */
-  private run(settings: ToScheduler["settings"], zone: string, since: string) {
-    return new Promise<boolean>((resolve) => {
-      const child = fork(join(import.meta.dirname, "scheduler.js"), {
-        env: {
-          TZ: zone,
-          NODE_ENV: "production",
-          // Windows tidak bisa membuka sambungan tanpanya.
-          ...(process.env.SystemRoot && {
-            SystemRoot: process.env.SystemRoot,
-          }),
-        },
-        execArgv: [`--max-old-space-size=${MEMORY_MB}`],
-      })
-      this.child = child
-      const timer = setTimeout(() => child.kill(), TIMEOUT_MS)
-      let done = false
-      child.on("message", (message: FromScheduler) => {
-        done = message === "done"
-      })
-      child.on("error", console.error)
-      child.on("close", () => {
-        clearTimeout(timer)
-        this.child = undefined
-        resolve(done)
-      })
-      const message: ToScheduler = { settings, since }
-      child.send(message, (error) => error && console.error(error))
     })
   }
 }

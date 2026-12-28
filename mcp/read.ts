@@ -1,6 +1,6 @@
 import { iconText } from "../src/lib/icons"
 import { hasCome } from "../src/lib/automation"
-import { findSyncedHosts, searchContents } from "../src/lib/backlinks"
+import { searchContents } from "../src/lib/backlinks"
 import { snippet } from "../src/lib/block-text"
 import {
   DASHBOARD,
@@ -13,7 +13,7 @@ import { formatRange, shiftRange, thisMinute } from "../src/lib/calendar"
 import { chartData, chartOf } from "../src/lib/chart"
 import { controlColumn } from "../src/lib/controls"
 import { parseCards } from "../src/lib/dashboard"
-import { cachedValues, formulaTester, loadTables } from "../src/lib/databases"
+import { formulaTester } from "../src/lib/databases"
 import { loadContent, type Blocks } from "../src/lib/documents"
 import { fetchFavorites } from "../src/lib/favorites"
 import { fileName } from "../src/lib/file-ref"
@@ -29,11 +29,6 @@ import {
   type PageNode,
 } from "../src/lib/page-tree"
 import { pivotData, pivotOf } from "../src/lib/pivot"
-import {
-  reminderTables,
-  remindersAt,
-  syncedWithReminders,
-} from "../src/lib/reminders"
 import { footerText } from "../src/lib/summary"
 import {
   displayColumn,
@@ -55,6 +50,7 @@ import { resultText, type PageFormula } from "../src/lib/tables"
 import { plural } from "../src/lib/utils"
 import { Describer, buttonsIn } from "./describe"
 import { lookOf } from "./look"
+import { openReminders } from "./reminders-due"
 import { ToolError, Workspace } from "./workspace"
 
 // Alat yang hanya membaca. Hasilnya tulisan yang ringkas, karena semuanya masuk
@@ -642,22 +638,7 @@ export async function listReminders({
   days?: number
 }): Promise<string> {
   const space = await Workspace.open()
-  const { pages, tables } = space
-  const sources = reminderTables(space.databases, tables)
-  const synced = syncedWithReminders(space.synced)
-  const [hosts] = await Promise.all([
-    synced.length > 0 ? findSyncedHosts(synced.map((p) => p.id)) : undefined,
-    loadTables(sources.map((d) => d.id)),
-  ])
-  const at = (now: string) =>
-    remindersAt(now, {
-      pages,
-      tables,
-      sources,
-      values: cachedValues,
-      synced,
-      hosts,
-    })
+  const at = await openReminders(space)
   const now = thisMinute()
   const due = at(now)
   const later = at(shiftRange(now, days)).filter(

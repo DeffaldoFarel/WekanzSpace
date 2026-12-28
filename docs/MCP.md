@@ -316,3 +316,17 @@ Gerbang MCP juga menjalankan jadwal, karena di sana mesin tombol, rumus, dan atu
 - **Yang tidak bisa dijadwalkan:** aksi yang butuh layar, yaitu membuka tautan atau baris, menyalin teks, mengekspor, dan mengisi kontrol.
 
 Jadwalnya disimpan di `automations.schedules` pada tabelnya, jadi tidak ada koleksi baru. Agen membacanya lewat `read_table` dan menulisnya lewat `set_schedule`. Ujinya di `e2e/schedules.spec.ts`.
+
+## Pengingat di ponsel
+
+Gerbang yang sama mengirim pengingat ke aplikasi Android lewat Firebase Cloud Messaging (FCM), dengan izin yang sama dengan jadwal di atas.
+
+- **Mendaftarkan ponsel:** aplikasinya meminta alamat (FID) ke Google setelah pengingat dinyalakan di Settings, lalu websitenya menyerahkannya ke `/oauth/devices`. Diserahkan lagi setiap aplikasinya dibuka, dan dihapus saat dimatikan atau logout. Yang 270 hari tidak dibuka dilupakan.
+- **Tiap menit:** gerbang hanya menanyakan perubahan terakhir di `pages`, `databases`, dan `page_properties`. Bila ada, `upcoming.js` membuka akunnya sekali dan menghitung pengingat sehari ke depan, dengan mesin yang sama dengan daftar di sidebar.
+- **Sekali untuk tiap pengingat:** `reminded` di `connections.db` mencatat sampai kapan yang sudah dikirim. Yang terlewat saat server mati menyusul, paling lama sehari.
+- **Yang lewat Google:** judul halaman, tanggalnya, dan alamat halamannya. Isi halaman tidak ikut.
+- **Tanpa jam:** dikirim pukul 9 pagi.
+
+Kuncinya, akun layanan proyek Firebase, ada di server sebagai `~/wekanzspace-mcp/fcm-key.json` (hak akses 600). Letaknya bisa diganti dengan `FCM_KEY` di `.env`. Tanpa berkas itu gerbangnya tetap berjalan, hanya tanpa pengingat di ponsel.
+
+Untuk membangun aplikasinya, simpan `google-services.json` dari Firebase di `src-tauri/gen/android/app/`, lalu `npm run android:build`. Berkas itu tidak ikut ke Git. Ujinya di `e2e/phone-reminders.spec.ts`, dengan server Google tiruan.

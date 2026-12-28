@@ -21,6 +21,9 @@ const REFRESH_MS = 60 * DAY
 /** Jawabannya bisa hilang di jalan, jadi aplikasinya boleh mengulang. */
 const REPEAT_MS = MINUTE
 const UNUSED_CLIENT_MS = DAY
+/** Google melupakan ponsel yang aplikasinya tidak dibuka selama ini. */
+const DEVICE_MS = 270 * DAY
+const MOST_DEVICES = 10
 
 export type Grant = {
   id: string
@@ -108,6 +111,12 @@ export class Store {
       CREATE TABLE IF NOT EXISTS scheduled (
         user_id TEXT PRIMARY KEY, key_id TEXT NOT NULL,
         locked_key BLOB NOT NULL, zone TEXT NOT NULL, since TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS devices (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, seen INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS reminded (
+        user_id TEXT PRIMARY KEY, at TEXT NOT NULL
       );
     `)
   }
@@ -255,6 +264,49 @@ export class Store {
     this.db.prepare("DELETE FROM scheduled WHERE user_id = ?").run(user)
   }
 
+  // ── Ponsel yang menerima pengingat ─────────────────────────────────────────
+
+  /** Satu ponsel hanya untuk satu akun, yang terakhir menyalakannya. */
+  saveDevice(id: string, user: string, now = Date.now()) {
+    this.transaction(() => {
+      this.db
+        .prepare("INSERT OR REPLACE INTO devices VALUES (?, ?, ?)")
+        .run(id, user, now)
+      this.db
+        .prepare(
+          `DELETE FROM devices WHERE user_id = ? AND id NOT IN (
+             SELECT id FROM devices WHERE user_id = ?
+             ORDER BY seen DESC LIMIT ?)`
+        )
+        .run(user, user, MOST_DEVICES)
+    })
+  }
+  removeDevice(id: string) {
+    this.db.prepare("DELETE FROM devices WHERE id = ?").run(id)
+    // Bila nanti dinyalakan lagi, yang terlewat tidak disusul.
+    this.db.exec(
+      "DELETE FROM reminded WHERE user_id NOT IN (SELECT user_id FROM devices)"
+    )
+  }
+  devices = (user: string) =>
+    this.db
+      .prepare("SELECT id FROM devices WHERE user_id = ? ORDER BY seen")
+      .all(user)
+      .map(({ id }) => String(id))
+
+  /** Pengingat sampai kapan yang sudah dikirim, dalam jam dindingnya. */
+  reminded(user: string): string | undefined {
+    const row = this.db
+      .prepare("SELECT at FROM reminded WHERE user_id = ?")
+      .get(user)
+    return row && String(row.at)
+  }
+  setReminded(user: string, at: string) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO reminded VALUES (?, ?)")
+      .run(user, at)
+  }
+
   // ── Kebersihan ─────────────────────────────────────────────────────────────
 
   cleanUp(now = Date.now()) {
@@ -272,6 +324,7 @@ export class Store {
            AND id NOT IN (SELECT client_id FROM grants)`
         )
         .run(now - UNUSED_CLIENT_MS)
+      this.db.prepare("DELETE FROM devices WHERE seen < ?").run(now - DEVICE_MS)
     })
   }
 

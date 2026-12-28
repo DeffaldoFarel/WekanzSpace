@@ -172,6 +172,27 @@ export class BaseForgeApi {
     }
   }
 
+  /**
+   * Berganti setiap kali halaman, tabel, atau isi barisnya berubah; undefined
+   * bila kuncinya sudah dicabut.
+   */
+  async version(key: string): Promise<string | undefined> {
+    const newest = await Promise.all(
+      ["pages", "databases", "page_properties"].map((name) =>
+        this.call<{ items: { id: string; updated: string }[] }>(
+          `collections/${name}/records?perPage=1&sort=-updated&fields=id,updated`,
+          { token: key }
+        )
+      )
+    )
+    if (newest.some(({ status }) => status === 401)) return undefined
+    const failed = newest.find(({ status }) => status !== 200)
+    if (failed) throw new Error(`Version: ${failed.status}`)
+    return newest
+      .map(({ data: { items } }) => `${items[0]?.id} ${items[0]?.updated}`)
+      .join(" ")
+  }
+
   revokeKey = (token: string, id: string) =>
     this.call(`auth/api-keys/${id}`, { token, method: "DELETE" })
 

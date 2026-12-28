@@ -23,7 +23,10 @@ const freePort = () =>
     })
   })
 
-export async function startGateway(folder: string) {
+export async function startGateway(
+  folder: string,
+  settings: Record<string, string> = {}
+) {
   const port = await freePort()
   const url = `http://localhost:${port}`
   const { id } = await project()
@@ -37,6 +40,7 @@ export async function startGateway(folder: string) {
         BASEFORGE_URL: API,
         BASEFORGE_PROJECT: id,
         DATA_DIR: folder,
+        ...settings,
       },
       stdio: ["ignore", "ignore", "inherit"],
     })
