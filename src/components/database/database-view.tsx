@@ -439,11 +439,13 @@ export function DatabaseView({
                             disabled={adding}
                             // Fokus yang lepas direbut menu sel yang sedang menutup.
                             focusableWhenDisabled
-                            className="data-disabled:opacity-50"
+                            className="max-sm:w-9 max-sm:px-0 data-disabled:opacity-50"
                             title="Add row"
                             onClick={() => void addRow()}
                           >
-                            <PlusIcon /> New
+                            <PlusIcon />
+                            {/* Di ponsel cukup ikonnya. */}
+                            <span className="max-sm:sr-only">New</span>
                           </Button>
                           <RowTemplates
                             database={database}

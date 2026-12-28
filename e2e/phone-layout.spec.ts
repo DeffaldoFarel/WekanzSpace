@@ -1,4 +1,4 @@
-import { devices, expect, type Page } from "@playwright/test"
+import { devices, expect, type Locator, type Page } from "@playwright/test"
 import {
   addColumn,
   addRow,
@@ -195,6 +195,167 @@ test("tabel di tengah tulisan memakai dua baris kepala", async ({ page }) => {
       Math.round((await tools.locator("thead").boundingBox())!.y)
     )
     .toBe(44)
+})
+
+test("tampilan tabel dipilih dari satu daftar", async ({ page }) => {
+  await register(page)
+  await createPage(page, "Rumah", "Pengantar")
+  const home = page.url()
+  await insertTable(page, "Belanja")
+  await addRow(page, "Beras")
+  for (const type of ["Board", "List", "Gallery"] as const)
+    await addView(page, type)
+  // Di layar lebar tetap berderet.
+  const views = page.getByRole("group", { name: "Views" })
+  await expect(views.getByRole("button", { name: "Board" })).toBeVisible()
+  await onPhone(page)
+
+  const picker = page.getByRole("button", { name: /^View: / })
+  await expect(picker).toHaveAccessibleName("View: Gallery")
+  await expect(views).toBeHidden()
+  const alone = (await picker.boundingBox())!
+  expect(alone.x + alone.width).toBeLessThanOrEqual(390)
+
+  // Di tengah tulisan, sebaris dengan toolbarnya.
+  await page.goto(home)
+  await expect(picker).toHaveAccessibleName("View: Table")
+  const add = page.getByRole("button", { name: "New", exact: true })
+  const [a, b] = [(await picker.boundingBox())!, (await add.boundingBox())!]
+  // Tombolnya hanya ikon.
+  expect(b.width).toBeLessThanOrEqual(40)
+  expect(Math.abs(a.y + a.height / 2 - b.y - b.height / 2)).toBeLessThan(3)
+  expect(b.x + b.width).toBeLessThanOrEqual(390)
+
+  await picker.tap()
+  await views.getByRole("button", { name: "List" }).tap()
+  await expect(views).toBeHidden()
+  await expect(picker).toHaveAccessibleName("View: List")
+
+  // Pengaturannya terbuka di menu yang sama, dan bisa kembali ke daftar.
+  await picker.tap()
+  await page.getByRole("button", { name: "View settings" }).tap()
+  await page.getByRole("textbox", { name: "View name" }).fill("Ringkas")
+  await page.getByRole("button", { name: "Back to views" }).tap()
+  await views.getByRole("button", { name: "Ringkas" }).tap()
+  await expect(picker).toHaveAccessibleName("View: Ringkas")
+
+  await picker.tap()
+  await page.getByRole("button", { name: "View settings" }).tap()
+  await page.getByRole("button", { name: "Move up" }).tap()
+  await picker.tap()
+  await expect(views.getByRole("button").nth(1)).toHaveText("Ringkas")
+
+  await page.getByRole("button", { name: "Add view" }).tap()
+  await page.getByRole("button", { name: "Chart" }).tap()
+  await expect(picker).toHaveAccessibleName("View: Chart")
+
+  // Yang dihapus hilang dari daftarnya, dan menunya tetap terbuka.
+  await picker.tap()
+  await page.getByRole("button", { name: "View settings" }).tap()
+  await page.getByRole("button", { name: "Delete view" }).tap()
+  await expect(views.getByRole("button")).toHaveCount(4)
+  await expect(views.getByRole("button", { name: "Chart" })).toHaveCount(0)
+})
+
+test("menu menjadi lembar dari bawah layar", async ({ page }) => {
+  await register(page)
+  await createTable(page, "Belanja")
+  await addRow(page, "Beras")
+  await addView(page, "Board")
+  const options = page.getByRole("button", { name: "Options", exact: true })
+  const panel = page.getByRole("dialog", { name: "Options" })
+  // Di layar lebar tetap di dekat tombolnya.
+  await options.click()
+  expect((await panel.boundingBox())!.width).toBeLessThan(400)
+  await page.keyboard.press("Escape")
+  await onPhone(page)
+
+  const isSheet = (menu: Locator) =>
+    expect(async () => {
+      const box = (await menu.boundingBox())!
+      expect(Math.round(box.x)).toBe(0)
+      expect(Math.round(box.width)).toBe(390)
+      expect(Math.round(box.y + box.height)).toBe(780)
+      expect(box.y).toBeGreaterThan(80)
+    }).toPass()
+
+  await options.tap()
+  await isSheet(panel)
+  // Mengetuk halaman di belakangnya hanya menutup lembarnya.
+  await page.touchscreen.tap(200, 20)
+  await expect(panel).toBeHidden()
+
+  // Ditarik sedikit kembali ke tempatnya, ditarik jauh menutup.
+  await options.tap()
+  await isSheet(panel)
+  const pull = async (distance: number) => {
+    const y = (await panel.boundingBox())!.y + 12
+    await page.mouse.move(195, y)
+    await page.mouse.down()
+    await page.mouse.move(195, y + distance, { steps: 5 })
+    await page.mouse.up()
+  }
+  await pull(40)
+  await isSheet(panel)
+  await pull(200)
+  await expect(panel).toBeHidden()
+
+  // Pilihan di dalam lembar terbuka di atasnya, lalu lembarnya masih ada.
+  await page.getByRole("button", { name: /^View: / }).tap()
+  await page.getByRole("button", { name: "View settings" }).tap()
+  await page.getByRole("combobox").tap()
+  const list = page.locator('[data-slot="select-content"]')
+  await isSheet(list)
+  await list.getByRole("option").first().tap()
+  await expect(list).toBeHidden()
+  await expect(page.getByRole("textbox", { name: "View name" })).toBeVisible()
+  await page.touchscreen.tap(200, 20)
+
+  await page.getByRole("button", { name: "Page menu" }).tap()
+  const menu = page.getByRole("menu")
+  await isSheet(menu)
+  await page.touchscreen.tap(200, 20)
+  await expect(menu).toBeHidden()
+})
+
+test("blok tab tetap sebaris dan bisa digulir", async ({ page }) => {
+  await register(page)
+  await createPage(page, "Rumah", "Pengantar")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("/tabs")
+  await page.getByRole("option", { name: /^Tabs/ }).first().click()
+  const tabs = editor(page).getByRole("tab")
+  await expect(tabs).toHaveCount(2)
+  const add = editor(page).getByRole("button", { name: "Add tab" })
+  for (let n = 3; n <= 7; n++) {
+    await add.click()
+    await page.keyboard.press("Enter")
+    await expect(tabs).toHaveCount(n)
+  }
+  await onPhone(page)
+
+  const line = async () => {
+    const boxes = await tabs.evaluateAll((all) =>
+      all.map((e) => e.getBoundingClientRect().y)
+    )
+    return new Set(boxes.map(Math.round)).size
+  }
+  await expect(tabs).toHaveCount(7)
+  expect(await line()).toBe(1)
+  // Tombol tambahnya tidak ikut tergulir keluar.
+  await expect(add).toBeInViewport({ ratio: 1 })
+
+  // Yang baru dibawa masuk ke layar, tanpa menggulir halamannya.
+  await add.tap()
+  await page.keyboard.type("Paling baru")
+  await page.keyboard.press("Enter")
+  const fresh = tabs.filter({ hasText: "Paling baru" })
+  await expect(fresh).toBeInViewport({ ratio: 1 })
+  expect(await line()).toBe(1)
+  const box = (await fresh.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(
+    (await add.boundingBox())!.x + 1
+  )
 })
 
 test("linimasa dibuka di hari ini", async ({ page }) => {

@@ -32,7 +32,7 @@ const PAGE_SIZES: Sizes = {
   large: { size: "lg", className: "h-11 px-4 text-sm" },
 }
 const ROW_SIZES: Sizes = {
-  small: { size: "xs", className: "h-5 px-1.5 text-[0.6875rem]" },
+  small: { size: "xs", className: "h-5 px-1.5" },
   medium: { size: "xs", className: "text-sm" },
   large: { size: "default" },
 }

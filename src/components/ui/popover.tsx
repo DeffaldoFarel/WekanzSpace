@@ -2,6 +2,7 @@ import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { closesOnBack } from "@/lib/back-closes"
+import { SheetHandle } from "./sheet-handle"
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />
@@ -18,16 +19,21 @@ function PopoverContent({
   side = "bottom",
   sideOffset = 4,
   anchor,
+  children,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "anchor"
   >) {
+  // Yang menyertai ketikan di editor tidak boleh menutupinya.
+  const sheet = props.initialFocus !== false
   return (
     <PopoverPrimitive.Portal>
+      {sheet && <PopoverPrimitive.Backdrop data-sheet-backdrop />}
       <PopoverPrimitive.Positioner
         ref={closesOnBack}
+        data-sheet={sheet || undefined}
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -42,7 +48,10 @@ function PopoverContent({
             className
           )}
           {...props}
-        />
+        >
+          {sheet && <SheetHandle />}
+          {children}
+        </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   )

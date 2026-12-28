@@ -421,7 +421,7 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
   const large = Math.max(Math.abs(low), high) >= 10_000
   const tickText = (tick: number) =>
     large ? compact.format(tick) : chart.format(tick)
-  const left = Math.max(...ticks.map((t) => tickText(t).length)) * 6.5 + 10
+  const left = Math.max(...ticks.map((t) => tickText(t).length)) * 7 + 10
   const inner = Math.max(width - left - 8, 1)
   const band = inner / points.length
   const x = (index: number) => left + band * (index + 0.5)
@@ -431,7 +431,7 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
 
   // Tulisan di sumbu dijarangkan sampai tidak saling menimpa.
   const widest = Math.max(...points.map((p) => p.short.length))
-  const labelWidth = Math.min(widest * 6 + 12, 96)
+  const labelWidth = Math.min(widest * 6.5 + 12, 96)
   const every = Math.max(1, Math.ceil(labelWidth / band))
 
   const move = (index: number) =>
@@ -480,7 +480,7 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
             width={width}
             height={HEIGHT}
             aria-hidden
-            className="absolute inset-0 text-[0.6875rem]"
+            className="absolute inset-0 text-xs"
           >
             {ticks.map((tick) => (
               <g key={tick}>

@@ -81,6 +81,117 @@ test("bilah di atas papan ketik menambah, mengurutkan, dan mengurungkan", async 
   await expectSaved(page)
 })
 
+test("daftar blok memenuhi layar dan batal tidak mengubah apa pun", async ({
+  page,
+}) => {
+  await register(page)
+  await createPage(page, "Catatan", "Pertama")
+  await onPhone(page)
+  const lines = editor(page).locator("[data-content-type=paragraph]")
+  await expect(lines.first()).toHaveText("Pertama")
+  const before = await lines.count()
+  const write = async () => {
+    await page.setViewportSize(PHONE)
+    await lines.first().tap()
+    await page.setViewportSize(TYPING)
+    await page.getByRole("button", { name: "Add a block" }).tap()
+    // Fokusnya lepas dari tulisan, jadi papan ketiknya turun.
+    await expect(list).toBeVisible()
+    await expect(editor(page)).not.toBeFocused()
+    await page.setViewportSize(PHONE)
+  }
+  const list = page.getByRole("dialog", { name: "Add a block" })
+  await write()
+  await expect(async () => {
+    const box = (await list.boundingBox())!
+    expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 390, 780])
+  }).toPass()
+  const shown = await list
+    .getByRole("option")
+    .evaluateAll(
+      (all) => all.filter((e) => e.getBoundingClientRect().bottom <= 780).length
+    )
+  expect(shown).toBeGreaterThan(12)
+  await list.getByRole("button", { name: "Cancel" }).tap()
+  await expect(list).toHaveCount(0)
+  await expect(lines).toHaveCount(before)
+  await expect(editor(page)).toBeFocused()
+
+  // Dicari, lalu menulis langsung di bloknya.
+  await write()
+  await list.getByRole("combobox").fill("quote")
+  await list.getByRole("option", { name: "Quote", exact: true }).tap()
+  await expect(list).toHaveCount(0)
+  await page.keyboard.type("Kata bijak")
+  await expect(editor(page).locator("[data-content-type=quote]")).toHaveText(
+    "Kata bijak"
+  )
+  await expect(lines.first()).toHaveText("Pertama")
+
+  // Yang disisipkan di dalam kalimat masuk ke tempat kursornya.
+  await write()
+  await list.getByRole("option", { name: "Date or page mention" }).tap()
+  await page.getByRole("option", { name: /^Today/ }).tap()
+  await expect(lines.first()).toHaveText(/^PertamaToday\s*$/)
+  await expectSaved(page)
+})
+
+test("papan ketik ditutup dari bilahnya", async ({ page }) => {
+  await register(page)
+  await createPage(page, "Catatan", "Pertama")
+  await onPhone(page)
+  await editor(page).getByText("Pertama").tap()
+  await page.setViewportSize(TYPING)
+  const hide = page.getByRole("button", { name: "Hide keyboard" })
+  // Terlihat tanpa menggeser bilahnya.
+  const box = (await hide.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  await hide.tap()
+  await expect(editor(page)).not.toBeFocused()
+  await expect(hide).toHaveCount(0)
+})
+
+test("kotak centang mudah disentuh dan dibacakan dengan tulisannya", async ({
+  page,
+}) => {
+  await register(page)
+  await createPage(page, "Belanja")
+  await editor(page).click()
+  await page.keyboard.type("[] Beli galon")
+  await onPhone(page)
+  const box = page.getByRole("checkbox", { name: "Beli galon" })
+  await expect(box).not.toBeChecked()
+  // Sedikit di luar kotaknya.
+  const { x, y } = (await box.boundingBox())!
+  await page.touchscreen.tap(x - 8, y + 12)
+  await expect(box).toBeChecked()
+  await expect(editor(page)).not.toBeFocused()
+  await box.tap()
+  await expect(box).not.toBeChecked()
+  await expectSaved(page)
+})
+
+test("pencarian memenuhi layar ponsel", async ({ page }) => {
+  await register(page)
+  await createPage(page, "Catatan rapat mingguan bersama seluruh tim kantor")
+  await onPhone(page)
+  await page.getByRole("button", { name: "Open sidebar" }).tap()
+  // Baris dan tombolnya cukup besar untuk jari.
+  const more = page.getByRole("button", { name: /^Catatan.* menu$/ })
+  const size = (await more.boundingBox())!
+  expect(size.width).toBeGreaterThanOrEqual(40)
+  expect(size.height).toBeGreaterThanOrEqual(44)
+  await page.getByRole("button", { name: "Search" }).tap()
+  const search = page.getByRole("dialog", { name: "Search pages" })
+  await expect(search.getByRole("combobox")).toBeFocused()
+  await expect(async () => {
+    const box = (await search.boundingBox())!
+    expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 390, 780])
+  }).toPass()
+  await search.getByRole("button", { name: "Cancel" }).tap()
+  await expect(search).toHaveCount(0)
+})
+
 test("kalender muat di layar ponsel dan isi harinya dibaca di bawahnya", async ({
   page,
 }) => {

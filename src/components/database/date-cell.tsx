@@ -157,7 +157,7 @@ export function DateCell({
               )}
             </div>
           )}
-          <label className="flex items-center gap-2">
+          <label className="flex items-center gap-2 pointer-coarse:h-10">
             <Checkbox
               checked={draft.withEnd}
               onCheckedChange={(withEnd) =>
@@ -170,7 +170,7 @@ export function DateCell({
             />
             End date
           </label>
-          <label className="flex items-center gap-2">
+          <label className="flex items-center gap-2 pointer-coarse:h-10">
             <Checkbox
               checked={draft.withTime}
               onCheckedChange={(withTime) =>

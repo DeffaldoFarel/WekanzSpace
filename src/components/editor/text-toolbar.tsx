@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from "react"
-import { SuggestionMenu } from "@blocknote/core/extensions"
 import {
   FormattingToolbar,
   FormattingToolbarController,
@@ -12,6 +11,7 @@ import {
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  KeyboardOffIcon,
   PlusIcon,
   Redo2Icon,
   Undo2Icon,
@@ -19,7 +19,7 @@ import {
 import { redoLast, undoLast } from "@/components/undo-keys"
 import { BOOKMARK, EMBED } from "@/lib/blocks"
 import { turnIntoItems } from "./block-actions"
-import { addBlock } from "./insert-line"
+import { openBlockList } from "./block-list"
 import type { Editor } from "./schema"
 
 /**
@@ -61,7 +61,7 @@ function Bar() {
     <FormattingToolbar>
       <Tool
         label="Add a block"
-        onUse={insert}
+        onUse={openBlockList}
         icon={<PlusIcon className="size-4" />}
       />
       <Tool
@@ -88,23 +88,24 @@ function Bar() {
         icon={<ArrowDownIcon className="size-4" />}
       />
       {items}
+      {/* Tetap di ujung layar. Di iPhone tidak ada tombol lain untuk ini. */}
+      <Tool
+        label="Hide keyboard"
+        className="hide-keyboard"
+        onUse={(e) => e.prosemirrorView.dom.blur()}
+        icon={<KeyboardOffIcon className="size-4" />}
+      />
     </FormattingToolbar>
   )
-}
-
-/** Menu "/" di baris ini bila kosong, atau di baris baru di bawahnya. */
-function insert(editor: Editor) {
-  const { block } = editor.getTextCursorPosition()
-  if (Array.isArray(block.content) && block.content.length === 0) {
-    editor.getExtension(SuggestionMenu)?.openSuggestionMenu("/")
-  } else addBlock(editor, block.id, "after")
 }
 
 function Tool({
   label,
   icon,
   onUse,
+  className = "",
 }: {
+  className?: string
   label: string
   icon: React.ReactElement
   onUse: (editor: Editor) => void
@@ -113,7 +114,7 @@ function Tool({
   const editor = useBlockNoteEditor() as unknown as Editor
   return (
     <Button
-      className="bn-button"
+      className={`bn-button ${className}`}
       label={label}
       mainTooltip={label}
       icon={icon}

@@ -46,7 +46,10 @@ test("tab: tulis, pindah, ganti nama, urutkan, hapus, dan bertahan", async ({
   await page.getByLabel("Tab name").press("Enter")
   await expect(tab(page, "Rencana")).toBeVisible()
 
+  // Nama bawaannya tersorot, dan Enter melanjutkan ke isinya.
   await editor(page).getByRole("button", { name: "Add tab" }).click()
+  await expect(page.getByLabel("Tab name")).toBeFocused()
+  await page.keyboard.press("Enter")
   await page.keyboard.type("Isi ketiga")
   await expect(shown(page)).toHaveText("Isi ketiga")
   await expect(editor(page).getByRole("tab")).toHaveText([
@@ -79,6 +82,55 @@ test("tab: tulis, pindah, ganti nama, urutkan, hapus, dan bertahan", async ({
   await expect(shown(page)).toHaveText("Isi pertama")
   await tab(page, "Rencana").click()
   await expect(shown(page)).toHaveText("Isi kedua")
+})
+
+test("tab baru dinamai langsung, ditarik, dan klik kanan membuka menunya", async ({
+  page,
+}) => {
+  await tabbedPage(page, "Urutan")
+  await page.keyboard.type("Isi pertama")
+  const add = editor(page).getByRole("button", { name: "Add tab" })
+  await add.click()
+  await page.keyboard.type("Rencana besar")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("Isi rencana")
+  await expect(shown(page)).toHaveText("Isi rencana")
+  const tabs = editor(page).getByRole("tab")
+  await expect(tabs).toHaveText(["Tab 1", "Tab 2", "Rencana besar"])
+
+  // Mengeklik di tempat lain juga menyimpan namanya.
+  await add.click()
+  await page.keyboard.type("Lain")
+  await titleBox(page).click()
+  await expect(tabs).toHaveText(["Tab 1", "Tab 2", "Rencana besar", "Lain"])
+  await tab(page, "Rencana besar").click()
+
+  const pull = async (name: string, over: string, ratio: number) => {
+    const from = (await tab(page, name).boundingBox())!
+    const to = (await tab(page, over).boundingBox())!
+    await page.mouse.move(from.x + 15, from.y + 14)
+    await page.mouse.down()
+    await page.mouse.move(to.x + to.width * ratio, to.y + 14, { steps: 8 })
+    await expect(editor(page).locator("[data-drop-line]")).toBeVisible()
+    await page.mouse.up()
+    // Klik tepat setelah melepas tarikan memang diabaikan.
+    await page.waitForTimeout(200)
+  }
+  // Yang sedang dibuka, lalu yang lain; yang dibuka tidak berganti.
+  await pull("Rencana besar", "Tab 1", 0.2)
+  await expect(tabs).toHaveText(["Rencana besar", "Tab 1", "Tab 2", "Lain"])
+  await expect(page.getByLabel("Tab name")).toHaveCount(0)
+  await pull("Tab 1", "Lain", 0.8)
+  await expect(tabs).toHaveText(["Rencana besar", "Tab 2", "Lain", "Tab 1"])
+  await expect(shown(page)).toHaveText("Isi rencana")
+
+  await tab(page, "Tab 1").click({ button: "right" })
+  await expect(shown(page)).toHaveText("Isi pertama")
+  await page.getByLabel("Tab name").fill("Awal")
+  await page.getByLabel("Tab name").press("Enter")
+  await expectSaved(page)
+  await page.reload()
+  await expect(tabs).toHaveText(["Rencana besar", "Tab 2", "Lain", "Awal"])
 })
 
 test("tab yang dikosongkan tetap ada, dan tab tidak ditawarkan di dalam tab", async ({

@@ -52,6 +52,21 @@ window.addEventListener(
   true
 )
 
+/** Tutup menu atau dialognya seperti Escape, dari dalamnya sendiri. */
+export function closeLayer(element: HTMLElement) {
+  // Dari dalam menunya, supaya dialog di sekitarnya tidak ikut menutup.
+  const inner = element.dataset.slot
+    ? element
+    : (element.querySelector("[data-slot]") ?? element)
+  inner.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    })
+  )
+}
+
 /** Dipasang sebagai `ref` menu dan dialog, yang sudah tertutup oleh Escape. */
 export const closesOnBack = (element: HTMLElement | null) => {
   if (!element) return
@@ -61,17 +76,7 @@ export const closesOnBack = (element: HTMLElement | null) => {
     close: () => {
       // Escape dari papan ketik juga sampai ke CloseWatcher.
       if (performance.now() - escapedAt < 200) return
-      // Dari dalam menunya, supaya dialog di sekitarnya tidak ikut menutup.
-      const inner = element.dataset.slot
-        ? element
-        : (element.querySelector("[data-slot]") ?? element)
-      inner.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Escape",
-          bubbles: true,
-          cancelable: true,
-        })
-      )
+      closeLayer(element)
     },
   })
 }

@@ -306,7 +306,7 @@ function Workspace() {
               </SidebarButton>
               <Link
                 to="/trash"
-                className="flex h-7 items-center gap-2 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10"
+                className="flex h-7 items-center gap-2 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-11"
                 activeProps={{ className: "active-page" }}
               >
                 <Trash2Icon className="size-4" /> Trash
@@ -380,7 +380,7 @@ function Workspace() {
 const SidebarButton = (props: React.ComponentProps<"button">) => (
   <button
     type="button"
-    className="flex h-7 w-full items-center gap-2 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10 [&_svg]:size-4"
+    className="flex h-7 w-full items-center gap-2 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-11 [&_svg]:size-4"
     {...props}
   />
 )

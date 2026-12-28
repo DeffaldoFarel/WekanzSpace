@@ -4,10 +4,11 @@ import { SuggestionMenuController } from "@blocknote/react"
 import { useNavigate } from "@tanstack/react-router"
 import { TemplateDialog } from "@/components/template-dialog"
 import { usePages } from "@/lib/pages"
+import { BlockList } from "./block-list"
 import { PagePickerDialog } from "./page-picker"
 import type { Editor } from "./schema"
 import { insertPageLink, slashItems } from "./slash-items"
-import { withRecent } from "./recent-items"
+import { NOT_INSERTED, withRecent } from "./recent-items"
 
 /** Menu "/": blok, template, dan tindakan atas blok ini. */
 export function SlashMenu({
@@ -25,25 +26,35 @@ export function SlashMenu({
   const [templating, setTemplating] = useState(false)
   const open = (page: string) =>
     void navigate({ to: "/p/$pageId", params: { pageId: page } })
+  const itemsFor = (query: string) =>
+    filterSuggestionItems(
+      withRecent(
+        query,
+        slashItems(editor, query, {
+          pageId,
+          open,
+          move: onMove,
+          linkPage: () => setLinking(true),
+          newFromTemplate: () => setTemplating(true),
+        })
+      ),
+      query
+    )
   return (
     <>
       <SuggestionMenuController
         triggerCharacter="/"
         getItems={async (query) =>
-          filterSuggestionItems(
-            withRecent(
-              query,
-              slashItems(editor, query, {
-                pageId,
-                open,
-                move: onMove,
-                linkPage: () => setLinking(true),
-                newFromTemplate: () => setTemplating(true),
-              })
-            ),
-            query
-            // Satu baris per pilihan, supaya lebih banyak yang terlihat.
-          ).map((item) => ({ ...item, size: "small" as const }))
+          // Satu baris per pilihan, supaya lebih banyak yang terlihat.
+          itemsFor(query).map((item) => ({ ...item, size: "small" as const }))
+        }
+      />
+      <BlockList
+        editor={editor}
+        itemsFor={(query) =>
+          itemsFor(query).filter(
+            ({ group = "" }) => !NOT_INSERTED.includes(group)
+          )
         }
       />
       <PagePickerDialog

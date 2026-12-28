@@ -1,6 +1,5 @@
 import { useRef, useState } from "react"
 import {
-  CheckIcon,
   ExternalLinkIcon,
   MailIcon,
   PhoneIcon,
@@ -496,10 +495,10 @@ function SelectCell({
       key={option.id}
       value={option.id}
       keywords={[option.name]}
+      data-checked={selected.includes(option)}
       onSelect={() => choose(option.id)}
     >
       <OptionTag option={option} />
-      {selected.includes(option) && <CheckIcon className="ml-auto" />}
     </CommandItem>
   )
 

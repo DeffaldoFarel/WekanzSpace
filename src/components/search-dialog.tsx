@@ -9,7 +9,12 @@ import {
   CommandList,
   CommandShortcut,
 } from "@/components/ui/command"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogCancel,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { errorMessage } from "@/lib/baseforge"
 import { snippet } from "@/lib/block-text"
 import { useContentSearch } from "@/lib/backlinks"
@@ -21,6 +26,7 @@ import {
   type Page,
 } from "@/lib/page-tree"
 import { shortDate } from "@/lib/short-date"
+import { useSmallScreen } from "@/lib/use-small-screen"
 
 export function SearchDialog({
   pages,
@@ -34,6 +40,7 @@ export function SearchDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        full
         showCloseButton={false}
         className="top-1/4 translate-y-0 overflow-hidden p-0 sm:max-w-lg"
       >
@@ -54,6 +61,7 @@ function SearchResults({
   const navigate = useNavigate()
   const [input, setInput] = useState("")
   const [query, setQuery] = useState("")
+  const recent = useSmallScreen() ? 20 : 8
   useEffect(() => {
     const timer = setTimeout(() => setQuery(input.trim()), 250)
     return () => clearTimeout(timer)
@@ -64,7 +72,9 @@ function SearchResults({
   const needle = input.trim().toLowerCase()
   const byTitle = needle
     ? active.filter((p) => nameIncludes(p, needle)).slice(0, 10)
-    : active.toSorted((a, b) => b.updated.localeCompare(a.updated)).slice(0, 8)
+    : active
+        .toSorted((a, b) => b.updated.localeCompare(a.updated))
+        .slice(0, recent)
   const byContent = (needle ? (content.data ?? []) : []).flatMap((match) => {
     const page = active.find((p) => p.id === match.page)
     return page && !byTitle.includes(page) ? [{ page, text: match.text }] : []
@@ -83,8 +93,8 @@ function SearchResults({
     >
       <PageIcon page={page} />
       <div className="min-w-0 flex-1">
-        <div className="flex gap-2">
-          <span className="max-w-3/4 shrink-0 truncate">{nameOf(page)}</span>
+        <div className="flex gap-x-2 max-sm:flex-col">
+          <span className="shrink-0 truncate sm:max-w-3/4">{nameOf(page)}</span>
           {/* Membedakan halaman yang namanya sama. */}
           <span className="truncate text-muted-foreground">
             {pathOf(pages, page.id)}
@@ -108,8 +118,9 @@ function SearchResults({
         placeholder="Search page titles or content…"
         value={input}
         onValueChange={setInput}
+        action={<DialogCancel />}
       />
-      <CommandList className="max-h-80">
+      <CommandList className="max-h-80 max-sm:max-h-none max-sm:flex-1">
         {byTitle.length > 0 && (
           <CommandGroup heading={needle ? "Title" : "Last edited"}>
             {byTitle.map((page) => item(page))}

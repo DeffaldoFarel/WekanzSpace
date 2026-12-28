@@ -194,6 +194,32 @@
     align-items: center;
     min-height: 2.5rem;
   }
+  /* Bidang sentuh yang lebih luas daripada gambarnya. */
+  .bn-editor [data-content-type="checkListItem"] > div:has(> input) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -3px 0 -3px -8px;
+    }
+    & > input {
+      position: relative;
+      z-index: 1;
+      width: 16px;
+    }
+  }
+  .callout-icon button,
+  .bn-toggle-button {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -4px -6px;
+    }
+  }
+  .callout-icon button::after {
+    inset: -8px -9px;
+  }
   /* Selebar tulisannya. */
   .bn-suggestion-menu {
     width: min(100vw - 2.5rem, 24rem);
@@ -202,6 +228,17 @@
   body:has(.bn-mobile-formatting-toolbar) [data-sonner-toaster] {
     bottom: 4rem !important;
   }
+}
+/* Tetap terlihat saat bilahnya digeser. */
+.bn-mobile-formatting-toolbar .hide-keyboard {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  margin-inline-start: auto;
+  border-inline-start: 1px solid var(--border);
+  background: var(--popover);
+  /* Menutup sisa ruang di tepi bilahnya. */
+  box-shadow: 1rem 0 0 var(--popover);
 }
 /* Yang ditulis tidak tertutup bilah di atas papan ketik. Angkanya dari editor. */
 body:has(.bn-mobile-formatting-toolbar) .app-layout {
@@ -964,10 +1001,91 @@ body:has(.bn-mobile-formatting-toolbar) .app-layout {
   initial-value: 0%;
 }
 
+/* Di ponsel, menu dan pilihan muncul sebagai lembar dari bawah layar, supaya
+   terjangkau ibu jari. Batas lebarnya sama dengan `useSmallScreen`. */
+[data-sheet-backdrop],
+[data-sheet-handle] {
+  display: none;
+}
+@media (max-width: 640px) {
+  [data-sheet-backdrop] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgb(0 0 0 / 0.4);
+    /* Halaman di belakangnya tidak ikut tergulir. */
+    touch-action: none;
+  }
+  [data-sheet-backdrop][data-open] {
+    animation: panel-fade-in 200ms ease-out;
+  }
+  [data-sheet-backdrop][data-closed] {
+    animation: panel-fade-in 160ms ease-in reverse forwards;
+  }
+  /* Letaknya ditulis Base UI di elemennya, jadi perlu ditimpa. */
+  [data-sheet] {
+    --available-height: 75dvh !important;
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    transform: none !important;
+  }
+  [data-sheet] > [data-slot] {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: 85dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  [data-sheet] > [data-slot^="dropdown-menu"] {
+    padding-inline: 0.25rem;
+  }
+  [data-sheet] > [data-open] {
+    animation: sheet-in 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  [data-sheet] > [data-closed] {
+    animation: sheet-out 160ms ease-in forwards;
+  }
+  [data-sheet-handle] {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    height: 1.5rem;
+    background: var(--popover);
+    cursor: grab;
+    touch-action: none;
+  }
+  [data-sheet-handle]::before {
+    content: "";
+    width: 2.5rem;
+    height: 0.25rem;
+    background: color-mix(in oklab, var(--foreground) 25%, transparent);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 /* Menu, dialog, panel, dan lipatan menunggu animasinya selesai sebelum lepas,
    jadi dibuat sekejap dan bukan dihapus. */
 @media (prefers-reduced-motion: reduce) {
   [data-slot]:is([data-open], [data-closed]),
+  [data-sheet-backdrop]:is([data-open], [data-closed]),
   .fold[data-move],
   :is(.panel-side, .panel-center, .panel-backdrop),
   :is(.panel-side, .panel-center, .panel-backdrop)[data-move="out"] {

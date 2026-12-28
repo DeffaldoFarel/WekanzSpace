@@ -7,7 +7,12 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogCancel,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { nameOf, findPages, type Page } from "@/lib/page-tree"
 import { usePages } from "@/lib/pages"
 
@@ -30,6 +35,7 @@ export function PagePickerDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
+        full
         showCloseButton={false}
         className="top-1/4 translate-y-0 overflow-hidden p-0 sm:max-w-md"
       >
@@ -50,8 +56,9 @@ function Choices({ label, placeholder, allowed, onSelect, top }: Props) {
         placeholder={placeholder}
         value={query}
         onValueChange={setQuery}
+        action={<DialogCancel />}
       />
-      <CommandList className="max-h-80 p-1">
+      <CommandList className="max-h-80 p-1 max-sm:max-h-none max-sm:flex-1">
         {top && !query.trim() && (
           <CommandItem value="top" onSelect={top.onSelect}>
             <PanelLeftIcon className="size-3.5 text-muted-foreground" />

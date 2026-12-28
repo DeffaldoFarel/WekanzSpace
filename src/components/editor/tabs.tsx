@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { createBlockSpec } from "@blocknote/core"
 import {
   createReactBlockSpec,
@@ -12,7 +12,9 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
+import { isTouch } from "@/components/database/row-menu"
 import { LiveInput } from "@/components/live-input"
+import { OrderedTab, TabOrderArea } from "@/components/tab-order"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -74,6 +76,10 @@ function TabsFrame({
   const [tabs, setTabs] = useState(() => tabsIn(block))
   const [opened, setOpened] = useState(() => lastOpened.get(id))
   const active = tabs.find((tab) => tab.id === opened) ?? tabs[0]
+  const activeId = active?.id
+  /** Tab yang menunya terbuka, dan tab baru yang namanya sedang diketik. */
+  const [menu, setMenu] = useState<string | null>(null)
+  const [naming, setNaming] = useState<string | null>(null)
 
   const show = (tab: string) => {
     lastOpened.set(id, tab)
@@ -133,6 +139,17 @@ function TabsFrame({
     return () => element?.removeEventListener(REVEAL, reveal)
   }, [editor, id])
 
+  // Di ponsel deretnya sebaris dan digulir, jadi tab yang dibuka dibawa masuk.
+  // Bukan dengan `scrollIntoView`, yang ikut menggulir halamannya.
+  useLayoutEffect(() => {
+    const row = list.current
+    const tab = row?.querySelector(`[data-settle="${activeId}"]`)
+    if (!row || !tab || row.scrollWidth <= row.clientWidth) return
+    const [frame, box] = [row, tab].map((e) => e.getBoundingClientRect())
+    if (box.left < frame.left) row.scrollLeft += box.left - frame.left
+    else if (box.right > frame.right) row.scrollLeft += box.right - frame.right
+  }, [activeId, naming, tabs.length])
+
   const open = (tab: string) => {
     show(tab)
     // Kursor tidak boleh tertinggal di tab yang tertutup.
@@ -148,18 +165,37 @@ function TabsFrame({
     )
     show(added.id)
     editor.setTextCursorPosition(added.children[0], "start")
-    editor.focus()
+    setNaming(added.id)
   }
-  const move = (tab: string, by: 1 | -1) => {
+  /** Selesai menamai; Enter melanjutkan ke isinya. */
+  const named = (write: boolean) => {
+    setNaming(null)
+    if (write) editor.focus()
+  }
+  /** Tab yang sedang dibuka tetap terbuka, juga bila yang lain yang pindah. */
+  const place = (tab: string, before: string | null) => {
     const block = editor.getBlock(tab)
-    const beside = tabs[tabs.findIndex((t) => t.id === tab) + by]
-    if (!block || !beside) return
+    const last = tabs.findLast((t) => t.id !== tab)
+    if (!block || !active || !last) return
+    const writing = tabAtCursor(editor, id) !== undefined
     editor.transact(() => {
       editor.removeBlocks([block])
-      editor.insertBlocks([block], beside.id, by < 0 ? "before" : "after")
+      editor.insertBlocks(
+        [block],
+        before ?? last.id,
+        before ? "before" : "after"
+      )
+      const first = editor.getBlock(active.id)?.children[0]
+      if (writing && first) editor.setTextCursorPosition(first)
     })
-    show(tab)
+    show(active.id)
   }
+  const move = (tab: string, by: 1 | -1) => {
+    const index = tabs.findIndex((t) => t.id === tab)
+    place(tab, tabs[by < 0 ? index - 1 : index + 2]?.id ?? null)
+  }
+  const rename = (tab: string, title: string) =>
+    editor.updateBlock(tab, { props: { title } } as unknown as Block)
   const remove = (tab: string) => {
     const index = tabs.findIndex((t) => t.id === tab)
     open((tabs[index + 1] ?? tabs[index - 1]).id)
@@ -187,74 +223,115 @@ function TabsFrame({
         {...island}
         className="tab-bar flex items-end border-b text-sm outline-none select-none"
       >
-        <div
-          ref={list}
-          role="tablist"
-          aria-label="Tabs"
-          className="flex min-w-0 flex-wrap"
+        <TabOrderArea
+          ids={tabs.map((tab) => tab.id)}
+          onPlace={place}
+          lifted={(id) => (
+            <span className="truncate">
+              {tabs.find((tab) => tab.id === id)?.title || "Untitled"}
+            </span>
+          )}
         >
-          {tabs.map((tab, index) => {
-            const selected = tab.id === active?.id
-            const props = {
-              role: "tab",
-              "aria-selected": selected,
-              "data-tab": tab.id,
-              tabIndex: selected ? 0 : -1,
-              onKeyDown: (event: React.KeyboardEvent) =>
-                onKeyDown(event, index),
-              className: `-mb-px flex h-8 max-w-48 items-center gap-1 border-b-2 px-2.5 outline-none hover:bg-muted focus-visible:bg-muted ${
+          <div
+            ref={list}
+            role="tablist"
+            aria-label="Tabs"
+            data-tab-order
+            data-settle-area
+            className="-mb-px flex min-w-0 flex-wrap max-sm:no-scrollbar max-sm:flex-nowrap max-sm:overflow-x-auto"
+          >
+            {tabs.map((tab, index) => {
+              const selected = tab.id === activeId
+              const look = `flex h-8 max-w-48 items-center gap-1 border-b-2 px-2.5 outline-none pointer-coarse:h-10 ${
                 selected
                   ? "border-foreground font-medium"
                   : "border-transparent text-muted-foreground"
-              }`,
-            } as const
-            const name = (
-              <span className="truncate">{tab.title || "Untitled"}</span>
-            )
-            return selected && editable ? (
-              <TabSettings
-                key={tab.id}
-                trigger={
-                  <button
-                    type="button"
-                    data-tip="Tab settings"
-                    aria-description="Tab settings"
-                    {...props}
-                  >
-                    {name}
-                    <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  </button>
-                }
-                title={tab.title}
-                onRename={(title) =>
-                  editor.updateBlock(tab.id, {
-                    props: { title },
-                  } as unknown as Block)
-                }
-                onMove={(by) => move(tab.id, by)}
-                canMove={{ "-1": index > 0, "1": index < tabs.length - 1 }}
-                onRemove={tabs.length > 1 ? () => remove(tab.id) : undefined}
-              />
-            ) : (
-              <button
-                key={tab.id}
-                type="button"
-                {...props}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => open(tab.id)}
-              >
-                {name}
-              </button>
-            )
-          })}
-        </div>
+              }`
+              const props = {
+                role: "tab",
+                "aria-selected": selected,
+                "data-tab": tab.id,
+                tabIndex: selected ? 0 : -1,
+                onKeyDown: (event: React.KeyboardEvent) =>
+                  onKeyDown(event, index),
+                onContextMenu: (event: React.MouseEvent) => {
+                  if (!editable || isTouch(event)) return
+                  event.preventDefault()
+                  open(tab.id)
+                  setMenu(tab.id)
+                },
+                className: `${look} hover:bg-muted focus-visible:bg-muted`,
+              } as const
+              const name = (
+                <span className="truncate">{tab.title || "Untitled"}</span>
+              )
+              return (
+                <OrderedTab
+                  key={tab.id}
+                  id={tab.id}
+                  role="none"
+                  gap={0}
+                  disabled={!editable || naming === tab.id}
+                  // Fokusnya tidak berpindah dari tulisan.
+                  onMouseDown={
+                    selected ? undefined : (event) => event.preventDefault()
+                  }
+                >
+                  {naming === tab.id ? (
+                    <div className={look}>
+                      <TabName
+                        title={tab.title}
+                        onRename={(title) => rename(tab.id, title)}
+                        onDone={named}
+                      />
+                    </div>
+                  ) : selected && editable ? (
+                    <TabSettings
+                      open={menu === tab.id}
+                      onOpenChange={(open) => setMenu(open ? tab.id : null)}
+                      trigger={
+                        <button
+                          type="button"
+                          data-tip="Tab settings"
+                          aria-description="Tab settings"
+                          {...props}
+                        >
+                          {name}
+                          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                        </button>
+                      }
+                      title={tab.title}
+                      onRename={(title) => rename(tab.id, title)}
+                      onMove={(by) => move(tab.id, by)}
+                      canMove={{
+                        "-1": index > 0,
+                        "1": index < tabs.length - 1,
+                      }}
+                      onRemove={
+                        tabs.length > 1 ? () => remove(tab.id) : undefined
+                      }
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      {...props}
+                      onClick={() => open(tab.id)}
+                    >
+                      {name}
+                    </button>
+                  )}
+                </OrderedTab>
+              )
+            })}
+          </div>
+        </TabOrderArea>
         {editable && (
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label="Add tab"
             title="Add tab"
-            className="ml-0.5 self-center"
+            className="ml-0.5 shrink-0 self-center"
             onClick={add}
           >
             <PlusIcon />
@@ -266,8 +343,45 @@ function TabsFrame({
   )
 }
 
+/** Di luar komponennya, supaya hanya sekali dan bukan di tiap ketikan. */
+const selectName = (input: HTMLInputElement | null) => input?.select()
+
+/** Nama tab baru, diketik langsung di deretnya. */
+function TabName({
+  title,
+  onRename,
+  onDone,
+}: {
+  title: string
+  onRename: (title: string) => void
+  /** `write` bila dilanjutkan dengan mengisi tabnya. */
+  onDone: (write: boolean) => void
+}) {
+  return (
+    <LiveInput
+      ref={selectName}
+      aria-label="Tab name"
+      placeholder="Untitled"
+      maxLength={100}
+      value={title}
+      onType={onRename}
+      onBlur={() => onDone(false)}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.nativeEvent.isComposing) return
+        if (!["Enter", "Tab", "Escape"].includes(event.key)) return
+        event.preventDefault()
+        onDone(true)
+      }}
+      className="field-sizing-content h-6 w-auto min-w-10 border-0 bg-transparent px-0 focus-visible:ring-0 dark:bg-transparent"
+    />
+  )
+}
+
 /** Tab yang sedang dibuka. Menekannya membuka nama dan urutannya. */
 function TabSettings({
+  open,
+  onOpenChange,
   trigger,
   title,
   onRename,
@@ -275,6 +389,8 @@ function TabSettings({
   canMove,
   onRemove,
 }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   trigger: React.ReactElement
   title: string
   onRename: (title: string) => void
@@ -282,14 +398,13 @@ function TabSettings({
   canMove: Record<"-1" | "1", boolean>
   onRemove?: () => void
 }) {
-  const [open, setOpen] = useState(false)
   const item = "w-full justify-start gap-2 font-normal"
   const run = (action: () => void) => () => {
-    setOpen(false)
+    onOpenChange(false)
     action()
   }
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={trigger} />
       <PopoverContent align="start" className="w-52 gap-1 p-2">
         <LiveInput
@@ -300,7 +415,7 @@ function TabSettings({
           onType={onRename}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              setOpen(false)
+              onOpenChange(false)
             }
           }}
           className="mb-1"

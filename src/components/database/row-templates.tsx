@@ -93,7 +93,7 @@ export function RowTemplates({
                     <span className="flex min-w-0 flex-col items-start">
                       <span className="max-w-full truncate">{name}</span>
                       {repeat && (
-                        <span className="max-w-full truncate text-[0.625rem] text-muted-foreground">
+                        <span className="max-w-full truncate text-xs text-muted-foreground">
                           {describeRepeat(repeat)}
                         </span>
                       )}

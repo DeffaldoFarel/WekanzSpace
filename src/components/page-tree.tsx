@@ -42,6 +42,9 @@ import {
   type PageNode,
 } from "@/lib/page-tree"
 
+/** Setinggi barisnya, supaya dua tombol yang bersebelahan tidak tertukar. */
+const rowButton = "pointer-coarse:h-11 pointer-coarse:w-10"
+
 const EXPANDED_KEY = "ws-expanded"
 
 function useExpanded(pages: Page[], activeId?: string) {
@@ -288,7 +291,7 @@ function TreeItem({
         data-settle={node.id}
         style={{ paddingLeft: indent }}
         className={cn(
-          "group relative flex h-7 items-center pr-1 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10",
+          "group relative flex h-7 items-center pr-1 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-11",
           active && "active-page",
           isDragging && "opacity-40",
           zone === "inside" && "bg-sidebar-accent ring-1 ring-ring ring-inset",
@@ -307,7 +310,7 @@ function TreeItem({
             aria-expanded={open}
             onClick={() => onToggle(node.id)}
             style={{ left: indent }}
-            className="absolute z-10 flex size-6 items-center justify-center text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+            className="absolute z-10 flex size-6 items-center justify-center text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:-ml-1 pointer-coarse:h-11 pointer-coarse:w-8 pointer-coarse:opacity-100"
           >
             <ChevronRightIcon
               className={cn(
@@ -350,7 +353,9 @@ function TreeItem({
         <div className="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon-xs" />}
+              render={
+                <Button variant="ghost" size="icon-xs" className={rowButton} />
+              }
               aria-label={`${title} menu`}
               title="Page menu"
             >
@@ -384,6 +389,7 @@ function TreeItem({
           <Button
             variant="ghost"
             size="icon-xs"
+            className={rowButton}
             aria-label={`${isTable ? "Add row" : "Add sub-page"} to ${title}`}
             title={isTable ? "Add row" : "Add sub-page"}
             onClick={() => {

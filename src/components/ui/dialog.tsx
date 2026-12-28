@@ -42,9 +42,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  full = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  /** Di ponsel memenuhi layar sampai ke atas papan ketik. */
+  full?: boolean
 }) {
   return (
     <DialogPortal>
@@ -54,7 +57,9 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-none bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className
+          className,
+          full &&
+            "max-sm:top-[var(--bn-vv-top,0px)] max-sm:left-0 max-sm:h-[var(--bn-vv-height,100dvh)] max-sm:max-w-none max-sm:translate-x-0 max-sm:grid-rows-[minmax(0,1fr)] max-sm:ring-0 max-sm:data-open:zoom-in-100 max-sm:data-closed:zoom-out-100"
         )}
         {...props}
       >
@@ -76,6 +81,18 @@ function DialogContent({
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>
+  )
+}
+
+/** Untuk dialog `full`, yang di ponsel tidak punya latar untuk diketuk. */
+function DialogCancel() {
+  return (
+    <DialogPrimitive.Close
+      data-slot="dialog-close"
+      render={<Button variant="ghost" className="sm:hidden" />}
+    >
+      Cancel
+    </DialogPrimitive.Close>
   )
 }
 
@@ -144,6 +161,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogCancel,
   DialogClose,
   DialogContent,
   DialogDescription,

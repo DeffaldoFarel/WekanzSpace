@@ -20,7 +20,7 @@ export function Favorites({ pages }: { pages: Page[] }) {
             <Link
               to="/p/$pageId"
               params={{ pageId: page.id }}
-              className="flex h-7 items-center gap-1.5 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-10"
+              className="flex h-7 items-center gap-1.5 px-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent pointer-coarse:h-11"
               activeProps={{ className: "active-page" }}
             >
               <PageIcon page={page} />

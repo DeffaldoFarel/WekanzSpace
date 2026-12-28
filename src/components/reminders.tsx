@@ -145,7 +145,7 @@ export function Reminders({
       <PopoverTrigger render={trigger}>
         <BellIcon /> Reminders
         {items.length > 0 && (
-          <span className="ml-auto bg-primary px-1.5 text-[0.625rem] leading-4 text-primary-foreground tabular-nums">
+          <span className="ml-auto bg-primary px-1.5 text-xs leading-4 text-primary-foreground tabular-nums">
             {items.length}
           </span>
         )}

@@ -1,4 +1,5 @@
 import { createCheckListItemBlockSpec } from "@blocknote/core"
+import { newId } from "@/lib/table"
 import { isUsable } from "./use-editable"
 
 const base = createCheckListItemBlockSpec()
@@ -18,6 +19,20 @@ const render: Render = function (...args) {
     editor.updateBlock(block, { props: { checked: box.checked } })
   })
   old.replaceWith(box)
+  // Dibacakan dengan tulisannya, atau "To-do" selama masih kosong.
+  box.ariaLabel = "To-do"
+  if (view.contentDOM) {
+    view.contentDOM.id = `to-do-${newId()}`
+    box.setAttribute("aria-labelledby", view.contentDOM.id)
+  }
+  // Ruang di sekitar kotaknya ikut mencentang, tanpa memunculkan papan ketik.
+  const area = box.parentElement!
+  area.addEventListener("mousedown", (event) => {
+    if (event.target === area) event.preventDefault()
+  })
+  area.addEventListener("click", (event) => {
+    if (event.target === area) box.click()
+  })
   return view
 }
 

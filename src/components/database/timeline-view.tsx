@@ -330,7 +330,7 @@ export function TimelineView({
                 <span
                   key={day}
                   className={cn(
-                    "absolute bottom-1 flex h-4 justify-center text-[0.625rem] leading-4 tabular-nums",
+                    "absolute bottom-1 flex h-4 justify-center text-xs leading-4 tabular-nums",
                     day === now
                       ? "bg-primary font-medium text-primary-foreground"
                       : "text-muted-foreground"
@@ -386,7 +386,7 @@ export function TimelineView({
           <div className="flex">
             <QuickAdd
               label="Add row to timeline"
-              className="sticky left-0 z-20 h-8 w-28 px-2 sm:w-44"
+              className="sticky left-0 z-20 h-8 w-28 bg-background px-2 sm:w-44"
               inputClassName="sticky left-0 z-20 h-8 w-44"
               onAdd={(title) =>
                 onAdd({ [column.id]: inside ? now : start }, title)

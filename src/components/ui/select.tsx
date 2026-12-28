@@ -2,6 +2,7 @@ import * as React from "react"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "cn"
 import { closesOnBack } from "@/lib/back-closes"
+import { SheetHandle } from "./sheet-handle"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 const Select = SelectPrimitive.Root
@@ -68,8 +69,10 @@ function SelectContent({
   >) {
   return (
     <SelectPrimitive.Portal>
+      <SelectPrimitive.Backdrop data-sheet-backdrop />
       <SelectPrimitive.Positioner
         ref={closesOnBack}
+        data-sheet
         side={side}
         sideOffset={sideOffset}
         align={align}
@@ -86,6 +89,7 @@ function SelectContent({
           )}
           {...props}
         >
+          <SheetHandle />
           <SelectScrollUpButton />
           <SelectPrimitive.List>{children}</SelectPrimitive.List>
           <SelectScrollDownButton />

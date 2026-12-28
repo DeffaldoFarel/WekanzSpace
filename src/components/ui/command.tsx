@@ -63,15 +63,22 @@ function CommandDialog({
 
 function CommandInput({
   className,
+  action,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  /** Tombol di samping isiannya. */
+  action?: React.ReactNode
+}) {
   return (
-    <div data-slot="command-input-wrapper" className="border-b pb-0">
-      <InputGroup className="h-8 border-none border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+    <div
+      data-slot="command-input-wrapper"
+      className="flex shrink-0 items-center border-b pb-0"
+    >
+      <InputGroup className="h-8 min-w-0 flex-1 border-none border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2! pointer-coarse:h-11">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
-            "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+            "h-full w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
             className
           )}
           {...props}
@@ -80,6 +87,7 @@ function CommandInput({
           <SearchIcon className="size-4 shrink-0 opacity-50" />
         </InputGroupAddon>
       </InputGroup>
+      {action}
     </div>
   )
 }

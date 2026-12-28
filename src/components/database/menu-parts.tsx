@@ -92,7 +92,7 @@ export const Toggle = ({
   checked: boolean
   onChange: (checked: boolean) => void
 }) => (
-  <label className="flex h-7 cursor-pointer items-center justify-between gap-2 text-muted-foreground">
+  <label className="flex h-7 cursor-pointer items-center justify-between gap-2 text-muted-foreground pointer-coarse:h-10">
     {label}
     <Switch
       aria-label={label}

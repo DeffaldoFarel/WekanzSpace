@@ -23,7 +23,7 @@ const remember = (title: string) =>
   )
 
 /** Tindakan atas blok yang sudah ada, bukan sesuatu yang disisipkan. */
-const NOT_INSERTED = ["Actions", "Turn into", "Color"]
+export const NOT_INSERTED = ["Actions", "Turn into", "Color"]
 
 /** Yang terakhir dipakai naik ke atas, selama belum ada yang dicari. */
 export function withRecent(query: string, items: Item[]): Item[] {

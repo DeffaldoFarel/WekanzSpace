@@ -30,7 +30,7 @@ export function Backlinks({
             <Link
               to="/p/$pageId"
               params={{ pageId: page.id }}
-              className="-mx-2 flex h-7 items-center gap-1.5 px-2 text-sm hover:bg-muted"
+              className="-mx-2 flex h-7 items-center gap-1.5 px-2 text-sm hover:bg-muted pointer-coarse:h-10"
             >
               <PageIcon page={page} />
               <span className="truncate">{nameOf(page)}</span>

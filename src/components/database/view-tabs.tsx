@@ -1,7 +1,9 @@
 import { useState } from "react"
 import {
+  ArrowDownIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
+  ArrowUpIcon,
   ChevronDownIcon,
   CopyIcon,
   PlusIcon,
@@ -24,6 +26,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { updateDatabase, type Database } from "@/lib/databases"
+import { useSmallScreen } from "@/lib/use-small-screen"
 import { cn } from "@/lib/utils"
 import {
   addColumn,
@@ -63,7 +66,125 @@ type TabsProps = {
   onSelect: (id: string) => void
 }
 
+/** Di ponsel deretnya tidak muat, jadi diganti satu pilihan. */
 export function ViewTabs(props: TabsProps) {
+  const small = useSmallScreen()
+  return small && props.database.views.length > 1 ? (
+    <ViewPicker {...props} />
+  ) : (
+    <TabRow {...props} />
+  )
+}
+
+/** Tampilan yang sedang dibuka; menekannya membuka daftar semuanya. */
+function ViewPicker({ database, active, onSelect }: TabsProps) {
+  const { setup } = useTableLock()
+  const [open, setOpen] = useState(false)
+  const [panel, setPanel] = useState<"views" | "settings" | "add">("views")
+  const add = adderOf({ database, active, onSelect })
+  const { label, icon: Icon } = viewTypes[active.type]
+  const back = () => setPanel("views")
+  const pick = (id: string) => {
+    setOpen(false)
+    onSelect(id)
+  }
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) back()
+        setOpen(next)
+      }}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`View: ${active.name || label}`}
+            // Sebaris dengan toolbarnya bila namanya masih terbaca; bila tidak,
+            // sebaris sendiri.
+            className="min-w-0 flex-1 basis-28 justify-start"
+          />
+        }
+      >
+        <Icon /> <span className="truncate">{active.name || label}</span>
+        <ChevronDownIcon className="ml-auto text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-60 gap-1 p-2">
+        {panel === "settings" ? (
+          <ViewSettingsPanel
+            stacked
+            database={database}
+            view={active}
+            onBack={back}
+            onClose={() => setOpen(false)}
+            onSelect={onSelect}
+          />
+        ) : panel === "add" ? (
+          <>
+            <MenuBack aria-label="Back to views" onClick={back}>
+              Add view
+            </MenuBack>
+            <div>
+              {(Object.keys(viewTypes) as ViewType[]).map((type) => {
+                const { label, icon: Icon } = viewTypes[type]
+                return (
+                  <MenuItem
+                    key={type}
+                    onClick={() => {
+                      setOpen(false)
+                      add(type)
+                    }}
+                  >
+                    <Icon /> {label}
+                  </MenuItem>
+                )
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              role="group"
+              aria-label="Views"
+              className="max-h-[50svh] overflow-y-auto"
+            >
+              {database.views.map((view) => {
+                const { label, icon: Icon } = viewTypes[view.type]
+                return (
+                  <MenuItem
+                    key={view.id}
+                    active={view.id === active.id}
+                    onClick={() => pick(view.id)}
+                  >
+                    <Icon />
+                    <span className="truncate">{view.name || label}</span>
+                  </MenuItem>
+                )
+              })}
+            </div>
+            {!setup && (
+              <>
+                <MenuSeparator />
+                <div>
+                  <MenuItem more onClick={() => setPanel("settings")}>
+                    <Settings2Icon /> View settings
+                  </MenuItem>
+                  <MenuItem more onClick={() => setPanel("add")}>
+                    <PlusIcon /> Add view
+                  </MenuItem>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function TabRow(props: TabsProps) {
   const { database, active, onSelect } = props
   const lock = useTableLock()
   const [opened, setOpened] = useState<string | null>(null)
@@ -84,9 +205,9 @@ export function ViewTabs(props: TabsProps) {
         role="group"
         aria-label="Views"
         data-views
+        data-tab-order
         data-settle-area
-        // Di ponsel tabnya sebaris dan digulir ke samping.
-        className="isolate mr-auto flex min-w-0 flex-wrap items-center gap-1 max-sm:no-scrollbar max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto"
+        className="isolate mr-auto flex min-w-0 flex-wrap items-center gap-1"
       >
         {database.views.map((view) => {
           const Icon = viewTypes[view.type].icon
@@ -158,13 +279,17 @@ export function SingleView(props: TabsProps) {
   )
 }
 
-function AddView({ database, onSelect }: TabsProps) {
-  const add = (type: ViewType) => {
+const adderOf =
+  ({ database, onSelect }: TabsProps) =>
+  (type: ViewType) => {
     const view = newView(type, database)
     addMissingColumn(database, view)
     updateDatabase(database.id, addView(view))
     onSelect(view.id)
   }
+
+function AddView(props: TabsProps) {
+  const add = adderOf(props)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -209,36 +334,7 @@ function ViewSettings({
   onOpenChange: (open: boolean) => void
   onSelect: (id: string) => void
 }) {
-  /** Sedang memilih wujudnya, di dalam menu yang sama. */
-  const [typing, setTyping] = useState(false)
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) setTyping(false)
-  }
-  const { views } = database
-  const index = views.indexOf(view)
-  const place = (before: string | null) => {
-    onOpenChange(false)
-    updateDatabase(database.id, placeView(view.id, before))
-  }
-  const duplicate = () => {
-    const copy = copyView({ ...view, name: view.name || label }, views)
-    updateDatabase(database.id, addView(copy, view.id))
-    onOpenChange(false)
-    onSelect(copy.id)
-  }
   const { label, icon: Icon } = viewTypes[view.type]
-  const choices = viewColumns(view, database.columns)
-  const update = (patch: Partial<View>) =>
-    updateDatabase(
-      database.id,
-      changeView(view.id, () => patch)
-    )
-  const remove = () => {
-    updateDatabase(database.id, removeView(view.id))
-    toastUndo(`View “${view.name || label}” deleted.`)
-  }
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {icon ? (
@@ -276,103 +372,159 @@ function ViewSettings({
         </PopoverTrigger>
       )}
       <PopoverContent align="start" className="w-60 gap-1 p-2">
-        {typing ? (
-          <>
-            <MenuBack
-              aria-label="Back to view menu"
-              onClick={() => setTyping(false)}
+        <ViewSettingsPanel
+          database={database}
+          view={view}
+          onClose={() => onOpenChange(false)}
+          onSelect={onSelect}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Isi menu sebuah tampilan. */
+function ViewSettingsPanel({
+  database,
+  view,
+  stacked = false,
+  onBack,
+  onClose,
+  onSelect,
+}: {
+  database: Database
+  view: View
+  /** Tampilannya tersusun ke bawah, bukan berderet ke samping. */
+  stacked?: boolean
+  /** Bila dibuka dari daftar tampilan. */
+  onBack?: () => void
+  onClose: () => void
+  onSelect: (id: string) => void
+}) {
+  /** Sedang memilih wujudnya, di dalam menu yang sama. */
+  const [typing, setTyping] = useState(false)
+  const { views } = database
+  const index = views.indexOf(view)
+  const place = (before: string | null) => {
+    onClose()
+    updateDatabase(database.id, placeView(view.id, before))
+  }
+  const duplicate = () => {
+    const copy = copyView({ ...view, name: view.name || label }, views)
+    updateDatabase(database.id, addView(copy, view.id))
+    onClose()
+    onSelect(copy.id)
+  }
+  const { label, icon: Icon } = viewTypes[view.type]
+  const choices = viewColumns(view, database.columns)
+  const update = (patch: Partial<View>) =>
+    updateDatabase(
+      database.id,
+      changeView(view.id, () => patch)
+    )
+  const remove = () => {
+    updateDatabase(database.id, removeView(view.id))
+    onBack?.()
+    toastUndo(`View “${view.name || label}” deleted.`)
+  }
+  return typing ? (
+    <>
+      <MenuBack aria-label="Back to view menu" onClick={() => setTyping(false)}>
+        View type
+      </MenuBack>
+      <TypePanel database={database} view={view} />
+    </>
+  ) : (
+    <>
+      {onBack && (
+        <MenuBack aria-label="Back to views" onClick={onBack}>
+          View settings
+        </MenuBack>
+      )}
+      <LiveInput
+        aria-label="View name"
+        maxLength={100}
+        value={view.name}
+        onType={(name) => update({ name })}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onClose()
+        }}
+        className="mb-1"
+      />
+      <div>
+        <MenuItem more detail={label} onClick={() => setTyping(true)}>
+          <Icon /> View type
+        </MenuItem>
+        {choices.length > 0 && (
+          <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
+            {view.type === "board" ? "Group by" : "Date by"}
+            <Select
+              size="sm"
+              className="w-28 text-foreground"
+              value={viewColumn(view, database.columns)!.id}
+              onChange={(next) => update({ column: next })}
             >
-              View type
-            </MenuBack>
-            <TypePanel database={database} view={view} />
-          </>
-        ) : (
+              {choices.map((column) => (
+                <Option key={column.id} value={column.id}>
+                  {column.name || "Untitled"}
+                </Option>
+              ))}
+            </Select>
+          </label>
+        )}
+        {view.type === "timeline" && (
+          <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
+            Color by
+            <Select
+              size="sm"
+              className="w-28 text-foreground"
+              value={colorColumn(view, database.columns)?.id ?? ""}
+              onChange={(next) => update({ color: next })}
+            >
+              <Option value="">No color</Option>
+              {database.columns
+                .filter((c) => c.type === "select")
+                .map((column) => (
+                  <Option key={column.id} value={column.id}>
+                    {column.name || "Untitled"}
+                  </Option>
+                ))}
+            </Select>
+          </label>
+        )}
+      </div>
+      <MenuSeparator />
+      <div>
+        <MenuItem onClick={duplicate}>
+          <CopyIcon /> Duplicate view
+        </MenuItem>
+        {views.length > 1 && (
           <>
-            <LiveInput
-              aria-label="View name"
-              maxLength={100}
-              value={view.name}
-              onType={(name) => update({ name })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") onOpenChange(false)
-              }}
-              className="mb-1"
-            />
-            <div>
-              <MenuItem more detail={label} onClick={() => setTyping(true)}>
-                <Icon /> View type
-              </MenuItem>
-              {choices.length > 0 && (
-                <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
-                  {view.type === "board" ? "Group by" : "Date by"}
-                  <Select
-                    size="sm"
-                    className="w-28 text-foreground"
-                    value={viewColumn(view, database.columns)!.id}
-                    onChange={(next) => update({ column: next })}
-                  >
-                    {choices.map((column) => (
-                      <Option key={column.id} value={column.id}>
-                        {column.name || "Untitled"}
-                      </Option>
-                    ))}
-                  </Select>
-                </label>
-              )}
-              {view.type === "timeline" && (
-                <label className="flex items-center justify-between gap-2 py-0.5 pr-1 pl-2 text-muted-foreground">
-                  Color by
-                  <Select
-                    size="sm"
-                    className="w-28 text-foreground"
-                    value={colorColumn(view, database.columns)?.id ?? ""}
-                    onChange={(next) => update({ color: next })}
-                  >
-                    <Option value="">No color</Option>
-                    {database.columns
-                      .filter((c) => c.type === "select")
-                      .map((column) => (
-                        <Option key={column.id} value={column.id}>
-                          {column.name || "Untitled"}
-                        </Option>
-                      ))}
-                  </Select>
-                </label>
-              )}
-            </div>
-            <MenuSeparator />
-            <div>
-              <MenuItem onClick={duplicate}>
-                <CopyIcon /> Duplicate view
-              </MenuItem>
-              {views.length > 1 && (
-                <>
-                  <MenuItem
-                    disabled={index === 0}
-                    onClick={() => place(views[index - 1].id)}
-                  >
-                    <ArrowLeftIcon /> Move left
-                  </MenuItem>
-                  <MenuItem
-                    disabled={index === views.length - 1}
-                    onClick={() => place(views[index + 2]?.id ?? null)}
-                  >
-                    <ArrowRightIcon /> Move right
-                  </MenuItem>
-                </>
-              )}
-            </div>
-            <MenuSeparator />
             <MenuItem
-              disabled={views.length === 1}
-              className="text-destructive"
-              onClick={remove}
+              disabled={index === 0}
+              onClick={() => place(views[index - 1].id)}
             >
-              <Trash2Icon /> Delete view
+              {stacked ? <ArrowUpIcon /> : <ArrowLeftIcon />}
+              {stacked ? "Move up" : "Move left"}
+            </MenuItem>
+            <MenuItem
+              disabled={index === views.length - 1}
+              onClick={() => place(views[index + 2]?.id ?? null)}
+            >
+              {stacked ? <ArrowDownIcon /> : <ArrowRightIcon />}
+              {stacked ? "Move down" : "Move right"}
             </MenuItem>
           </>
         )}
-      </PopoverContent>
-    </Popover>
+      </div>
+      <MenuSeparator />
+      <MenuItem
+        disabled={views.length === 1}
+        className="text-destructive"
+        onClick={remove}
+      >
+        <Trash2Icon /> Delete view
+      </MenuItem>
+    </>
   )
 }
