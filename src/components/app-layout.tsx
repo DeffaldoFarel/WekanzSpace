@@ -63,6 +63,7 @@ import {
 } from "@/lib/baseforge"
 import { useBackButton, useClosesOnBack } from "@/lib/back-closes"
 import { useToday } from "@/lib/clock"
+import { useArrival } from "@/lib/use-arrival"
 import { useRowNames, useDatabaseIds, useDatabases } from "@/lib/databases"
 import { flushAll, hasUnsaved } from "@/lib/documents"
 import { keysOf } from "@/lib/keys"
@@ -89,6 +90,7 @@ function Workspace() {
   const databaseIds = useDatabaseIds()
   const loaded = pages.data && databases.data
   const error = pages.error ?? databases.error
+  const arrival = useArrival(!loaded)
   const navigate = useNavigate()
   const { pageId } = useParams({ strict: false })
   const row = usePeek()
@@ -264,7 +266,7 @@ function Workspace() {
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
               {loaded && <Favorites pages={pages.data} />}
-              <nav aria-label="Pages">
+              <nav aria-label="Pages" className={arrival}>
                 {!loaded && !error ? (
                   <div className="flex flex-col gap-2 p-1">
                     <Skeleton className="h-5 w-4/5" />

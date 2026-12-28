@@ -1,7 +1,8 @@
-import { memo, useMemo, useState } from "react"
+import { memo, useMemo, useRef, useState } from "react"
 import { EllipsisIcon } from "lucide-react"
 import { IconView, PageIcon } from "@/components/page-icon"
 import { RowLink } from "@/components/row-link"
+import { Shifts } from "@/components/shifts"
 import { Button } from "@/components/ui/button"
 import type { Page } from "@/lib/page-tree"
 import type { Painter } from "@/lib/groups"
@@ -92,33 +93,42 @@ export function ListView({
         (row) =>
           coverOf(row, files, source) || (source === "cover" && row.page.icon)
       ))
+  const area = useRef<HTMLDivElement>(null)
   const [grid] = SIZES[cards.size ?? "medium"]
   return (
     <>
       <RowOrderArea {...props} tiles={tiles}>
         <div
+          ref={area}
           data-settle-area
           className={cn(tiles && cn("grid gap-3 py-3", grid))}
         >
-          <ul className={tiles ? "contents" : "-ml-5 py-1 pl-5"}>
-            {loaded.map((row) => {
-              const item = { row, columns, tint: paint(row)?.[""] }
-              return tiles ? (
-                <Tile
-                  key={row.page.id}
-                  {...item}
-                  pictured={pictured}
-                  cards={cards}
-                  source={source}
-                  files={files}
-                />
-              ) : (
-                <ListRow key={row.page.id} {...item} />
-              )
-            })}
-          </ul>
+          <Shifts
+            area={area}
+            order={loaded.map((row) => row.page.id).join(" ")}
+            rows={loaded.length}
+          >
+            <ul className={tiles ? "contents" : "-ml-5 py-1 pl-5"}>
+              {loaded.map((row) => {
+                const item = { row, columns, tint: paint(row)?.[""] }
+                return tiles ? (
+                  <Tile
+                    key={row.page.id}
+                    {...item}
+                    pictured={pictured}
+                    cards={cards}
+                    source={source}
+                    files={files}
+                  />
+                ) : (
+                  <ListRow key={row.page.id} {...item} />
+                )
+              })}
+            </ul>
+          </Shifts>
           {tiles && onAdd && (
             <AddRowButton
+              data-settle=""
               className="h-full min-h-20 justify-center border"
               onClick={onAdd}
             />

@@ -1,4 +1,10 @@
-import { createContext, useContext, useRef, useState } from "react"
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { createPortal } from "react-dom"
 import {
   DndContext,
@@ -8,7 +14,7 @@ import {
   type DragMoveEvent,
 } from "@dnd-kit/core"
 import { useDragSensors } from "@/lib/drag"
-import { settleDrop } from "@/lib/settle"
+import { settleDrop, stretchFrom } from "@/lib/settle"
 import type { View } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { useTableLock } from "./table-lock"
@@ -132,12 +138,39 @@ function Lifted({ view }: { view: View }) {
   )
 }
 
+/** Latar tab yang aktif, yang bergeser dari tab sebelumnya. */
+function Marker({ previous }: { previous: string | null }) {
+  const marker = useRef<HTMLSpanElement>(null)
+  const from = useRef(previous)
+  useLayoutEffect(() => {
+    const tabs = marker.current?.closest("[data-views]")
+    const last = [
+      ...(tabs?.querySelectorAll<HTMLElement>("[data-view]") ?? []),
+    ].find((tab) => tab.dataset.settle === from.current)
+    if (marker.current && last) stretchFrom(marker.current, last)
+    from.current = null
+  }, [])
+  return (
+    <span
+      ref={marker}
+      aria-hidden
+      data-marker
+      className="absolute inset-0 -z-1 bg-secondary"
+    />
+  )
+}
+
 /** Satu tab di dalam ViewOrderArea, dengan garis tempat jatuhnya. */
 export function ViewTab({
   id,
+  active,
+  previous,
   children,
 }: {
   id: string
+  active: boolean
+  /** Tab yang aktif sebelumnya, tempat penandanya berangkat. */
+  previous: string | null
   children: React.ReactNode
 }) {
   const { dragged, target } = useContext(ViewOrderContext)
@@ -157,10 +190,16 @@ export function ViewTab({
       ref={setNodeRef}
       data-view
       data-settle={id}
-      className={cn("relative flex shrink-0", dragged === id && "opacity-40")}
+      className={cn(
+        "relative flex shrink-0",
+        // Penandanya lewat di belakang tab lain.
+        active && "isolate -z-1",
+        dragged === id && "opacity-40"
+      )}
       onMouseDown={own("onMouseDown")}
       onTouchStart={own("onTouchStart")}
     >
+      {active && <Marker previous={previous} />}
       {children}
       {side && (
         <div

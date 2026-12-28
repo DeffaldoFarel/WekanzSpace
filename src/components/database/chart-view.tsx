@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react"
+import { useEffect, useId, useMemo, useState } from "react"
 import {
   ChartColumnIcon,
   ChartLineIcon,
@@ -267,13 +267,13 @@ function Bars({ chart, points }: { chart: Chart; points: Point[] }) {
               <span className="relative h-full flex-1">
                 <span
                   className={cn(
-                    "absolute inset-y-0 bg-(--chart-blue) group-hover/point:opacity-80",
+                    "glide absolute inset-y-0 bg-(--chart-blue) group-hover/point:opacity-80",
                     (value ?? 0) < 0 ? "rounded-l-[4px]" : "rounded-r-[4px]"
                   )}
                   style={{ left: `${from}%`, width: `${size}%` }}
                 />
                 <span
-                  className="absolute inset-y-0 flex items-center pl-1.5 whitespace-nowrap tabular-nums"
+                  className="glide absolute inset-y-0 flex items-center pl-1.5 whitespace-nowrap tabular-nums"
                   style={{ left: `${from + size}%` }}
                 >
                   {chart.format(value)}
@@ -336,6 +336,7 @@ function Pie({ chart, points }: { chart: Chart; points: Point[] }) {
           {slices.map(({ point, color, size, start }) => (
             <circle
               key={point.key}
+              className="glide"
               cx="50"
               cy="50"
               r={RADIUS}
@@ -402,6 +403,13 @@ const compact = new Intl.NumberFormat("en-US", {
 
 function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
   const [ref, width] = useWidth()
+  // Selagi lebarnya berubah, isinya mengikuti tanpa tertinggal.
+  const [steady, setSteady] = useState(width)
+  useEffect(() => {
+    const timer = setTimeout(() => setSteady(width), 100)
+    return () => clearTimeout(timer)
+  }, [width])
+  const glide = steady === width && "glide"
   const [active, setActive] = useState<number | null>(null)
   const tableId = useId()
   const [showTable, setShowTable] = useState(false)
@@ -530,7 +538,7 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
                   strokeWidth="2"
                   strokeLinejoin="round"
                   strokeLinecap="round"
-                  className="stroke-(--chart-blue)"
+                  className={cn("stroke-(--chart-blue)", glide)}
                 />
                 {points.map(({ key, value }, index) =>
                   value !== null &&
@@ -543,7 +551,10 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
                       cy={y(value)}
                       r="4"
                       strokeWidth="2"
-                      className="fill-(--chart-blue) stroke-background"
+                      className={cn(
+                        "fill-(--chart-blue) stroke-background",
+                        glide
+                      )}
                     />
                   ) : null
                 )}
@@ -554,7 +565,7 @@ function Plot({ chart, points }: { chart: Chart; points: Point[] }) {
                   <path
                     key={key}
                     d={columnPath(x(index), y(0), y(value), thickness)}
-                    className="fill-(--chart-blue)"
+                    className={cn("fill-(--chart-blue)", glide)}
                     opacity={active === null || active === index ? 1 : 0.45}
                   />
                 ) : null

@@ -173,6 +173,8 @@ export function InputCell({
   const [editing, setEditing] = useState(false)
   /** Huruf pertama yang diketik saat selnya belum dibuka; mengganti isinya. */
   const [typed, setTyped] = useState<string | null>(null)
+  /** Isinya saat terakhir dibuka. */
+  const [before, setBefore] = useState<Value>(null)
   const display = useRef<HTMLButtonElement>(null)
   // Enter dan Escape menutup kotak isian, yang juga memicu onBlur.
   const finished = useRef(false)
@@ -182,6 +184,7 @@ export function InputCell({
   const open = (first: string | null) => {
     finished.current = false
     setTyped(first)
+    setBefore(value)
     setEditing(true)
   }
 
@@ -210,7 +213,7 @@ export function InputCell({
           LINK_TYPES.includes(column.type) && "underline underline-offset-2"
         )}
       >
-        <ProgressBar format={column.format} value={value} />
+        <ProgressBar format={column.format} value={value} from={before} />
         <span
           className={cn(
             textLines(lines),

@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react"
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   DndContext,
   DragOverlay,
@@ -27,7 +27,7 @@ import {
 } from "@/lib/calendar"
 import { setValue } from "@/lib/databases"
 import { gentleScroll, useDragSensors } from "@/lib/drag"
-import { settleDrop } from "@/lib/settle"
+import { enterFrom, settleDrop } from "@/lib/settle"
 import { getValue, type Column, type Row, type Values } from "@/lib/table"
 import { useSmallScreen } from "@/lib/use-small-screen"
 import { cn, plural } from "@/lib/utils"
@@ -71,7 +71,15 @@ export function CalendarView({
   const [month, setMonth] = useState(
     () => lastMonth.get(viewId) ?? now.slice(0, 7)
   )
+  const grid = useRef<HTMLDivElement>(null)
+  /** Arah bulan yang baru dipilih; kosong setelah ia masuk. */
+  const turn = useRef<1 | -1 | null>(null)
+  useLayoutEffect(() => {
+    if (turn.current && grid.current) enterFrom(grid.current, turn.current)
+    turn.current = null
+  }, [month])
   const show = (next: string) => {
+    if (next !== month) turn.current = next > month ? 1 : -1
     lastMonth.set(viewId, next)
     setMonth(next)
   }
@@ -194,7 +202,10 @@ export function CalendarView({
           <Undated name={undatedName} rows={undated} />
         )}
         <div data-settle-frame className="overflow-x-auto">
-          <div className="grid grid-cols-7 border-t border-l sm:min-w-[35rem]">
+          <div
+            ref={grid}
+            className="grid grid-cols-7 border-t border-l sm:min-w-[35rem]"
+          >
             {days.slice(0, 7).map((day) => (
               <div
                 key={day}

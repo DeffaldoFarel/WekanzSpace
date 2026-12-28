@@ -72,6 +72,7 @@ import {
   isOff,
 } from "@/lib/table"
 import { settleFold } from "@/lib/settle"
+import { Shifts } from "@/components/shifts"
 import { useWidth } from "@/lib/use-width"
 import { cn, plural } from "@/lib/utils"
 import { ButtonCell } from "./button-cell"
@@ -263,6 +264,15 @@ export function TableView({
     [items, limit, shown.added, layout]
   )
   const loadedRows = useMemo(() => rowsIn(loaded), [loaded])
+  const drawnOrder = useMemo(
+    () =>
+      loaded
+        .map((item) =>
+          "group" in item ? groupKey(item.group) : item.row.page.id
+        )
+        .join(" "),
+    [loaded]
+  )
   const indexes = useMemo(
     () => new Map(loadedRows.map((row, index) => [row.page.id, index])),
     [loadedRows]
@@ -1171,7 +1181,9 @@ export function TableView({
             }
           >
             <GroupOrderProvider value={groupOrder.context}>
-              {content}
+              <Shifts area={body} order={drawnOrder} rows={loaded.length}>
+                {content}
+              </Shifts>
             </GroupOrderProvider>
           </div>
           {opened && (

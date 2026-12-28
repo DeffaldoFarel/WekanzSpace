@@ -200,6 +200,8 @@ test("cari dan ganti isi sel, lalu diurungkan", async ({ page }) => {
   await expect(dialog.getByRole("status")).toHaveText("2 matches in 2 cells")
   await dialog.getByRole("button", { name: "Replace all" }).click()
   await expect(rowNames(page)).toHaveText(["Kios A", "Kios B", "Pasar"])
+  // Selama masih menyimpan, dialognya yang menerima ketikan.
+  await expect(dialog).toHaveCount(0)
   await page.keyboard.press("Control+z")
   await expect(rowNames(page)).toHaveText(["Toko A", "Toko B", "Pasar"])
 })

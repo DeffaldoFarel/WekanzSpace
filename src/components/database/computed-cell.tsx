@@ -11,13 +11,21 @@ import type { CellProps } from "./cells"
 export function ProgressBar({
   format,
   value,
+  from,
 }: {
   format?: NumberFormat
   value: Value
+  /** Nilai sebelum diedit, tempat batangnya berangkat. */
+  from?: Value
 }) {
   if (format?.style !== "progress" || typeof value !== "number") return null
   const filled = filledPart(value, format)
   const color = format.color && barColors[format.color]
+  const isEdited = typeof from === "number"
+  const start = isEdited
+    ? ({ "--from": filledPart(from, format) } as React.CSSProperties)
+    : undefined
+  const glide = cn("glide", isEdited && "glide-from")
   if (format.look === "ring") {
     return (
       <svg
@@ -34,7 +42,8 @@ export function ProgressBar({
           r={6}
           pathLength={100}
           strokeDasharray={`${filled} 100`}
-          className="stroke-(--bar,var(--primary))"
+          className={cn(glide, "stroke-(--bar,var(--primary))")}
+          style={start}
         />
       </svg>
     )
@@ -49,8 +58,8 @@ export function ProgressBar({
       )}
     >
       <span
-        className="block h-full bg-(--bar,var(--primary))"
-        style={{ width: `${filled}%` }}
+        className={cn(glide, "block h-full bg-(--bar,var(--primary))")}
+        style={{ width: `${filled}%`, ...start }}
       />
     </span>
   )

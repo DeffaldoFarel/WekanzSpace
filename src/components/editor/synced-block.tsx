@@ -14,6 +14,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSyncedHosts } from "@/lib/backlinks"
 import { errorMessage } from "@/lib/baseforge"
+import { useArrival } from "@/lib/use-arrival"
 import { blocksToText } from "@/lib/block-text"
 import { SYNCED } from "@/lib/blocks"
 import { copyFiles } from "@/lib/copy-files"
@@ -21,7 +22,7 @@ import type { Blocks } from "@/lib/documents"
 import { usePages } from "@/lib/pages"
 import { useCurrentPage } from "@/lib/row-panel"
 import { holdSynced, synced, useSynced } from "@/lib/synced"
-import { plural } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { withoutId, type Block } from "./block-actions"
 import { Note as DashedNote } from "./database-block"
 import { dragBetweenEditors } from "./drag-between"
@@ -147,6 +148,7 @@ function SyncedContent({
   const owner = outer.at(-1) ?? page
   const content = useSynced(id)
   useEffect(() => holdSynced(id), [id])
+  const arrival = useArrival(content.state === "loading")
 
   if (outer.includes(id)) {
     return <Note>A synced block can’t be shown inside itself.</Note>
@@ -186,7 +188,10 @@ function SyncedContent({
   }
 
   return (
-    <section aria-label="Synced block" className="synced-block w-full min-w-0">
+    <section
+      aria-label="Synced block"
+      className={cn("synced-block w-full min-w-0", arrival)}
+    >
       <div className="synced-ui flex h-6 items-center gap-0.5 text-xs text-muted-foreground">
         <Popover>
           <PopoverTrigger

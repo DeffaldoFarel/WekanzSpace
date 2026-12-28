@@ -17,6 +17,7 @@ import {
   PlusIcon,
 } from "lucide-react"
 import { RowLink } from "@/components/row-link"
+import { Shifts } from "@/components/shifts"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -148,6 +149,13 @@ export function BoardView({
   }
 
   const all = [null, ...options]
+  const order = all
+    .map((option) =>
+      rowsIn(option?.id ?? null)
+        .map((row) => row.page.id)
+        .join(" ")
+    )
+    .join("|")
   const has = (keys: string[] | undefined, option: SelectOption | null) =>
     keys?.includes(boardKey(column.id, option?.id ?? null)) ?? false
   const hidden = all.filter((option) => has(view.hiddenGroups, option))
@@ -229,28 +237,30 @@ export function BoardView({
         data-settle-area
         className="flex min-h-64 gap-3 overflow-x-auto py-3"
       >
-        {all
-          .filter((option) => !hidden.includes(option))
-          .map((option) => (
-            <Group
-              key={option?.id ?? ""}
-              databaseId={databaseId}
-              column={column}
-              option={option}
-              folded={has(view.collapsed, option)}
-              onFold={(folded) => mark("collapsed", option, folded)}
-              onHide={() => mark("hiddenGroups", option, true)}
-              rows={rowsIn(option?.id ?? null)}
-              shownColumns={shownColumns}
-              drop={drop?.group === (option?.id ?? null) ? drop : null}
-              showLine={!sorted}
-              paint={paint}
-              summed={summed}
-              onAdd={(title) =>
-                onAdd({ [column.id]: option?.id ?? null }, title)
-              }
-            />
-          ))}
+        <Shifts area={board} order={order} rows={rows.length}>
+          {all
+            .filter((option) => !hidden.includes(option))
+            .map((option) => (
+              <Group
+                key={option?.id ?? ""}
+                databaseId={databaseId}
+                column={column}
+                option={option}
+                folded={has(view.collapsed, option)}
+                onFold={(folded) => mark("collapsed", option, folded)}
+                onHide={() => mark("hiddenGroups", option, true)}
+                rows={rowsIn(option?.id ?? null)}
+                shownColumns={shownColumns}
+                drop={drop?.group === (option?.id ?? null) ? drop : null}
+                showLine={!sorted}
+                paint={paint}
+                summed={summed}
+                onAdd={(title) =>
+                  onAdd({ [column.id]: option?.id ?? null }, title)
+                }
+              />
+            ))}
+        </Shifts>
         {!lock.setup && (
           <div data-board-group className="w-44 shrink-0">
             <QuickAdd

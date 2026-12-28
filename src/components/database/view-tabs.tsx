@@ -24,6 +24,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { updateDatabase, type Database } from "@/lib/databases"
+import { cn } from "@/lib/utils"
 import {
   addColumn,
   addView,
@@ -52,6 +53,10 @@ export function addMissingColumn(database: Database, view: View) {
   if (column) updateDatabase(database.id, addColumn(column))
 }
 
+/** Latarnya digambar terpisah, supaya bisa bergeser antar tab. */
+const onMarker =
+  "bg-transparent hover:bg-foreground/5 aria-expanded:bg-transparent"
+
 type TabsProps = {
   database: Database
   active: View
@@ -62,6 +67,12 @@ export function ViewTabs(props: TabsProps) {
   const { database, active, onSelect } = props
   const lock = useTableLock()
   const [opened, setOpened] = useState<string | null>(null)
+  const [last, setLast] = useState<{ id: string; previous: string | null }>({
+    id: active.id,
+    previous: null,
+  })
+  if (last.id !== active.id) setLast({ id: active.id, previous: last.id })
+  const { previous } = last
   return (
     <ViewOrderArea
       views={database.views}
@@ -75,14 +86,14 @@ export function ViewTabs(props: TabsProps) {
         data-views
         data-settle-area
         // Di ponsel tabnya sebaris dan digulir ke samping.
-        className="mr-auto flex min-w-0 flex-wrap items-center gap-1 max-sm:no-scrollbar max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto"
+        className="isolate mr-auto flex min-w-0 flex-wrap items-center gap-1 max-sm:no-scrollbar max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto"
       >
         {database.views.map((view) => {
           const Icon = viewTypes[view.type].icon
           const name = view.name || viewTypes[view.type].label
           if (view.id === active.id && !lock.setup) {
             return (
-              <ViewTab key={view.id} id={view.id}>
+              <ViewTab key={view.id} id={view.id} active previous={previous}>
                 <ViewSettings
                   database={database}
                   view={view}
@@ -94,14 +105,19 @@ export function ViewTabs(props: TabsProps) {
             )
           }
           return (
-            <ViewTab key={view.id} id={view.id}>
+            <ViewTab
+              key={view.id}
+              id={view.id}
+              active={view.id === active.id}
+              previous={previous}
+            >
               <Button
                 variant={view.id === active.id ? "secondary" : "ghost"}
                 aria-current={view.id === active.id || undefined}
                 size="sm"
                 className={
                   view.id === active.id
-                    ? "max-w-48"
+                    ? cn("max-w-48", onMarker)
                     : "max-w-40 font-normal text-muted-foreground"
                 }
                 onClick={() => onSelect(view.id)}
@@ -246,7 +262,7 @@ function ViewSettings({
               size="sm"
               aria-current="true"
               title="View settings"
-              className="max-w-48"
+              className={cn("max-w-48", onMarker)}
               onContextMenu={(event) => {
                 if (isTouch(event)) return
                 event.preventDefault()

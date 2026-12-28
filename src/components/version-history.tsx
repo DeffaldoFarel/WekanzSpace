@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
+import { useArrival } from "@/lib/use-arrival"
 import { shownRefs } from "@/lib/blocks"
 import {
   loadContent,
@@ -84,6 +85,9 @@ function Versions({ pageId, font, editable, saver, onRestored }: Props) {
     queryFn: () => loadVersion(selected!),
   })
 
+  const listArrival = useArrival(versions.isPending)
+  const arrival = useArrival(!content.data)
+
   const error = versions.error ?? content.error
   if (error) {
     return (
@@ -146,13 +150,20 @@ function Versions({ pageId, font, editable, saver, onRestored }: Props) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row">
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col-reverse sm:flex-row",
+        listArrival
+      )}
+    >
       <div
         data-font={font}
         className="page-font page-editor min-h-0 min-w-0 flex-1 overflow-y-auto py-6"
       >
         {content.data ? (
-          <Preview key={selected.id} blocks={content.data} />
+          <div key={selected.id} className={arrival}>
+            <Preview blocks={content.data} />
+          </div>
         ) : (
           <Skeleton className="mx-14 h-4 w-1/2" />
         )}

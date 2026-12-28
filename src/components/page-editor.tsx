@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button"
 import { VersionHistory } from "@/components/version-history"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/baseforge"
+import { useArrival } from "@/lib/use-arrival"
 import { blocksToText, countText, type TextCount } from "@/lib/block-text"
 import { isBlank } from "@/lib/blocks"
 import {
@@ -93,6 +94,8 @@ export default function PageEditor(props: Props) {
     }
   }, [pageId, generation])
 
+  const arrival = useArrival(!state?.opened)
+
   if (state?.error) {
     return (
       <div className="flex flex-col items-start gap-3 px-5 text-sm sm:px-14">
@@ -118,12 +121,14 @@ export default function PageEditor(props: Props) {
     )
   }
   return (
-    <LoadedEditor
-      key={state.generation}
-      {...props}
-      opened={state.opened}
-      onReload={() => setGeneration((n) => n + 1)}
-    />
+    <div className={arrival}>
+      <LoadedEditor
+        key={state.generation}
+        {...props}
+        opened={state.opened}
+        onReload={() => setGeneration((n) => n + 1)}
+      />
+    </div>
   )
 }
 

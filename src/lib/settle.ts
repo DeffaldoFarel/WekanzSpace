@@ -32,6 +32,8 @@ const isCalm = () =>
 
 /** Yang sedang bergerak di tiap daerah. */
 const running = new WeakMap<Element, () => void>()
+/** Yang perubahannya sedang diikuti. */
+const waiting = new WeakSet<Element>()
 
 /** Sisa jarak yang belum ditempuh. */
 function offset({ from }: Seen): Point {
@@ -177,11 +179,16 @@ export function settle(
 
   // Dipanggil setelah tiap penggambaran ulang, sebelum terlihat di layar.
   const observer = new MutationObserver(play)
-  const timer = setTimeout(() => observer.disconnect(), WAIT_MS)
+  const stop = () => {
+    observer.disconnect()
+    waiting.delete(area)
+  }
+  const timer = setTimeout(stop, WAIT_MS)
+  waiting.add(area)
   observer.observe(area, { childList: true, subtree: true })
   running.set(area, () => {
     clearTimeout(timer)
-    observer.disconnect()
+    stop()
     for (const animation of [...animations]) animation.cancel()
   })
   // Yang dilepas segera menggantikan bayangannya di kursor, juga bila tidak
@@ -192,6 +199,49 @@ export function settle(
 /** Dipanggil sebelum sebuah kelompok atau induk baris dilipat atau dibuka. */
 export const settleFold = (inside: Element | null) =>
   settle(inside?.closest("[data-settle-area]"), { reveal: SETTLES })
+
+/**
+ * Dipanggil sebelum daftarnya digambar dengan urutan baru. Yang baru dilepas
+ * atau dilipat sudah diikuti sejak sebelum datanya berubah.
+ */
+export function settleOrder(area: Element | null) {
+  if (area && !waiting.has(area)) settle(area, { reveal: SETTLES })
+}
+
+/** Kotak polos yang bergeser dan melebar dari letak `from`. */
+export function stretchFrom(element: Element, from: Element) {
+  if (isCalm()) return
+  const now = element.getBoundingClientRect()
+  const last = from.getBoundingClientRect()
+  if (now.width === 0 || now.height === 0 || last.width === 0) return
+  const move = `translate(${last.left - now.left}px, ${last.top - now.top}px)`
+  const size = `scale(${last.width / now.width}, ${last.height / now.height})`
+  element.animate(
+    [
+      { transformOrigin: "0 0", transform: `${move} ${size}` },
+      { transformOrigin: "0 0", transform: "none" },
+    ],
+    TIMING
+  )
+}
+
+/** Isi yang diganti seluruhnya masuk dari kanan (1) atau kiri (-1). */
+export function enterFrom(element: HTMLElement, side: 1 | -1) {
+  if (isCalm()) return
+  const frame = element.parentElement!
+  // Yang masih di luar tepinya tidak memunculkan bilah gulir sebentar.
+  const fits = frame.scrollWidth <= frame.clientWidth
+  if (fits) frame.style.overflow = "hidden"
+  const animation = element.animate(
+    [{ opacity: 0, transform: `translateX(${side * 3}rem)` }, {}],
+    TIMING
+  )
+  const release = () => {
+    if (fits) frame.style.overflow = ""
+  }
+  animation.onfinish = release
+  animation.oncancel = release
+}
 
 /** Seperti `settle`, untuk yang baru dilepas dari tarikan di dalam sebuah daerah. */
 export function settleDrop(

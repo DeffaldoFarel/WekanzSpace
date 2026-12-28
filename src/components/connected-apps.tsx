@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog"
 import { Option, Select } from "@/components/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useArrival } from "@/lib/use-arrival"
 import { IconView } from "@/components/page-icon"
 import type { Access } from "@/lib/agent-access"
 import {
@@ -36,7 +37,7 @@ import { useScheduler, useSchedulerApp } from "@/lib/scheduler"
 import { useDatabaseIds } from "@/lib/databases"
 import { usePages } from "@/lib/pages"
 import { nameOf, buildTree, isInTrash, type PageNode } from "@/lib/page-tree"
-import { plural } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
@@ -80,6 +81,8 @@ export function ConnectedApps() {
   const [disconnecting, setDisconnecting] = useState<App | null>(null)
   const [activity, setActivity] = useState(false)
 
+  const arrival = useArrival(!apps.data || loading)
+
   if (apps.error) {
     return (
       <p role="alert" className="text-xs text-destructive">
@@ -94,7 +97,10 @@ export function ConnectedApps() {
       {shown.length === 0 ? (
         <p className="text-xs text-muted-foreground">No apps are connected.</p>
       ) : (
-        <ul className="w-full divide-y border" aria-label="Connected apps">
+        <ul
+          className={cn("w-full divide-y border", arrival)}
+          aria-label="Connected apps"
+        >
           {shown.map((app) => (
             <li
               key={app.id}
@@ -355,6 +361,7 @@ function Activity({ app, onLeave }: { app: App | null; onLeave: () => void }) {
   const list = useAgentChanges(app?.id ?? null, page)
   const pages = usePages().data ?? []
   const known = new Set(pages.map(({ id }) => id))
+  const arrival = useArrival(!list.data)
   return (
     <DialogContent className="flex max-h-[85svh] flex-col sm:max-w-2xl">
       <div className="flex flex-col gap-1 pr-6">
@@ -375,7 +382,7 @@ function Activity({ app, onLeave }: { app: App | null; onLeave: () => void }) {
         ) : list.data.items.length === 0 ? (
           <p className="text-xs text-muted-foreground">Nothing changed yet.</p>
         ) : (
-          <ul className="divide-y border" aria-label="Changes">
+          <ul className={cn("divide-y border", arrival)} aria-label="Changes">
             {list.data.items.map(
               ({ id, app: name, action, summary, created }) => (
                 <li key={id} className="flex flex-col gap-1 p-3 text-sm">

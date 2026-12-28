@@ -50,6 +50,7 @@ import {
   type Values,
   type View,
 } from "@/lib/table"
+import { useArrival } from "@/lib/use-arrival"
 import { cn, plural } from "@/lib/utils"
 import { BoardView } from "./board-view"
 import { CalendarView } from "./calendar-view"
@@ -191,6 +192,11 @@ export function DatabaseView({
           },
     [view, narrowing]
   )
+  const arrival = useArrival(!readRow && !error)
+  /** Tampilan yang dibuka pertama ikut animasi halamannya. */
+  const drawing = `${view.id}:${view.type}`
+  const [first, setFirst] = useState<string | null>(drawing)
+  if (first !== null && first !== drawing) setFirst(null)
   const isForm = view.type === "form"
   const listId = useId()
   const openIn = view.type === "gallery" ? (view.openIn ?? "side") : undefined
@@ -336,11 +342,13 @@ export function DatabaseView({
     ? `${shown.length} of ${plural(rows.length, "row")}${by.length > 0 ? `, filtered by ${by.join(", ")}` : ""}`
     : plural(rows.length, "row")
   // Kaki tabelnya sudah menuliskan jumlah yang sama.
-  const [first] = visible
+  const [firstColumn] = visible
   const counted =
     view.type === "table" &&
     (countInFooter(view, visible) ||
-      (!filtered && first && view.calculations?.[first.id] === "count"))
+      (!filtered &&
+        firstColumn &&
+        view.calculations?.[firstColumn.id] === "count"))
   const sorted = view.sorts.length > 0
   const tabs = { database, active: view, onSelect: onSelectView }
   const single = heading !== undefined && views.length === 1
@@ -450,155 +458,161 @@ export function DatabaseView({
                 )}
               </div>
             )}
-            {!bare && readRow && !isForm && showsPart(view, "chips") && (
-              <ViewChips
-                key={`chips-${view.id}`}
-                databaseId={database.id}
-                view={view}
-                columns={dataColumns(columns)}
-                locked={lock !== undefined}
-              />
-            )}
-            {!readRow ? (
-              error ? (
-                <div className="flex flex-col items-start gap-3 py-3 text-sm">
-                  <p>Couldn’t load the table. {errorMessage(error)}</p>
-                  <Button variant="outline" onClick={retry}>
-                    Try again
-                  </Button>
+            <div
+              // Yang baru dimuat dan yang baru dipilih memudar masuk.
+              key={readRow ? drawing : "waiting"}
+              className={arrival ?? (first === null ? "arrive" : undefined)}
+            >
+              {!bare && readRow && !isForm && showsPart(view, "chips") && (
+                <ViewChips
+                  key={`chips-${view.id}`}
+                  databaseId={database.id}
+                  view={view}
+                  columns={dataColumns(columns)}
+                  locked={lock !== undefined}
+                />
+              )}
+              {!readRow ? (
+                error ? (
+                  <div className="flex flex-col items-start gap-3 py-3 text-sm">
+                    <p>Couldn’t load the table. {errorMessage(error)}</p>
+                    <Button variant="outline" onClick={retry}>
+                      Try again
+                    </Button>
+                  </div>
+                ) : (
+                  <Skeleton className="mt-2 h-24 w-full" />
+                )
+              ) : view.type === "table" ? (
+                <TableView
+                  key={view.id}
+                  databaseId={database.id}
+                  pages={pages}
+                  view={view}
+                  columns={visible}
+                  allColumns={ordered}
+                  rows={shown}
+                  unfiltered={unfiltered}
+                  count={bare ? undefined : count}
+                  paint={paint}
+                  selectable={!bare && lock !== "rows"}
+                  naming={naming}
+                  onNamed={onNamed}
+                  adding={adding}
+                  onAdd={(values, position) =>
+                    void addRow(undefined, values, position)
+                  }
+                  onCreate={async (added) => {
+                    const ids = await createRows(
+                      database.id,
+                      added.map(({ title, values }) => ({
+                        title,
+                        values: { ...defaults, ...values },
+                      }))
+                    )
+                    keepShown(...ids)
+                    return ids
+                  }}
+                />
+              ) : view.type === "list" || view.type === "gallery" ? (
+                <ListView
+                  key={view.id}
+                  tiles={view.type === "gallery"}
+                  cards={view.cards}
+                  size={view.type === "gallery" ? loadLimit(view) : undefined}
+                  kept={fresh.ids}
+                  allColumns={columns}
+                  pages={pages}
+                  columns={visible}
+                  rows={shown}
+                  sorted={sorted || lock === "rows"}
+                  paint={paint}
+                  onAdd={
+                    bare || lock === "rows" || !showsPart(view, "newRow")
+                      ? undefined
+                      : () => void addRow()
+                  }
+                />
+              ) : isForm ? (
+                <FormView
+                  key={view.id}
+                  databaseId={database.id}
+                  view={view}
+                  columns={ordered}
+                />
+              ) : view.type === "chart" ? (
+                <ChartView
+                  key={view.id}
+                  databaseId={database.id}
+                  view={view}
+                  columns={columns}
+                  rows={shown}
+                  quiet={bare}
+                />
+              ) : view.type === "pivot" ? (
+                <PivotView
+                  key={view.id}
+                  databaseId={database.id}
+                  view={view}
+                  columns={columns}
+                  rows={shown}
+                  quiet={bare}
+                />
+              ) : !column ? (
+                <div className="flex flex-col items-start gap-3 py-6 text-sm">
+                  <p>
+                    {view.type === "board"
+                      ? "A board view needs a select column to group cards by."
+                      : `${viewTypes[view.type].label} view needs a date column.`}
+                  </p>
+                  {!lock && (
+                    <Button
+                      variant="outline"
+                      onClick={() => addMissingColumn(database, view)}
+                    >
+                      <PlusIcon /> Add the column
+                    </Button>
+                  )}
                 </div>
+              ) : view.type === "timeline" ? (
+                <TimelineView
+                  key={view.id}
+                  databaseId={database.id}
+                  view={view}
+                  column={column}
+                  color={colorColumn(view, columns)}
+                  dependency={dependencyColumn(view, columns)}
+                  rows={shown}
+                  onAdd={addCard}
+                />
+              ) : view.type === "calendar" ? (
+                <CalendarView
+                  key={view.id}
+                  databaseId={database.id}
+                  viewId={view.id}
+                  column={column}
+                  rows={shown}
+                  onAdd={addCard}
+                />
               ) : (
-                <Skeleton className="mt-2 h-24 w-full" />
-              )
-            ) : view.type === "table" ? (
-              <TableView
-                key={view.id}
-                databaseId={database.id}
-                pages={pages}
-                view={view}
-                columns={visible}
-                allColumns={ordered}
-                rows={shown}
-                unfiltered={unfiltered}
-                count={bare ? undefined : count}
-                paint={paint}
-                selectable={!bare && lock !== "rows"}
-                naming={naming}
-                onNamed={onNamed}
-                adding={adding}
-                onAdd={(values, position) =>
-                  void addRow(undefined, values, position)
-                }
-                onCreate={async (added) => {
-                  const ids = await createRows(
-                    database.id,
-                    added.map(({ title, values }) => ({
-                      title,
-                      values: { ...defaults, ...values },
-                    }))
-                  )
-                  keepShown(...ids)
-                  return ids
-                }}
-              />
-            ) : view.type === "list" || view.type === "gallery" ? (
-              <ListView
-                key={view.id}
-                tiles={view.type === "gallery"}
-                cards={view.cards}
-                size={view.type === "gallery" ? loadLimit(view) : undefined}
-                kept={fresh.ids}
-                allColumns={columns}
-                pages={pages}
-                columns={visible}
-                rows={shown}
-                sorted={sorted || lock === "rows"}
-                paint={paint}
-                onAdd={
-                  bare || lock === "rows" || !showsPart(view, "newRow")
-                    ? undefined
-                    : () => void addRow()
-                }
-              />
-            ) : isForm ? (
-              <FormView
-                key={view.id}
-                databaseId={database.id}
-                view={view}
-                columns={ordered}
-              />
-            ) : view.type === "chart" ? (
-              <ChartView
-                key={view.id}
-                databaseId={database.id}
-                view={view}
-                columns={columns}
-                rows={shown}
-                quiet={bare}
-              />
-            ) : view.type === "pivot" ? (
-              <PivotView
-                key={view.id}
-                databaseId={database.id}
-                view={view}
-                columns={columns}
-                rows={shown}
-                quiet={bare}
-              />
-            ) : !column ? (
-              <div className="flex flex-col items-start gap-3 py-6 text-sm">
-                <p>
-                  {view.type === "board"
-                    ? "A board view needs a select column to group cards by."
-                    : `${viewTypes[view.type].label} view needs a date column.`}
-                </p>
-                {!lock && (
-                  <Button
-                    variant="outline"
-                    onClick={() => addMissingColumn(database, view)}
-                  >
-                    <PlusIcon /> Add the column
-                  </Button>
-                )}
-              </div>
-            ) : view.type === "timeline" ? (
-              <TimelineView
-                key={view.id}
-                databaseId={database.id}
-                view={view}
-                column={column}
-                color={colorColumn(view, columns)}
-                dependency={dependencyColumn(view, columns)}
-                rows={shown}
-                onAdd={addCard}
-              />
-            ) : view.type === "calendar" ? (
-              <CalendarView
-                key={view.id}
-                databaseId={database.id}
-                viewId={view.id}
-                column={column}
-                rows={shown}
-                onAdd={addCard}
-              />
-            ) : (
-              <BoardView
-                key={view.id}
-                databaseId={database.id}
-                pages={pages}
-                view={view}
-                column={column}
-                columns={visible}
-                rows={shown}
-                sorted={sorted}
-                paint={paint}
-                summed={summedColumns(database, view, columns)}
-                onAdd={addCard}
-              />
-            )}
-            {!bare && readRow && !isForm && !counted && (
-              <p className="py-2 text-xs text-muted-foreground">{count}</p>
-            )}
+                <BoardView
+                  key={view.id}
+                  databaseId={database.id}
+                  pages={pages}
+                  view={view}
+                  column={column}
+                  columns={visible}
+                  rows={shown}
+                  sorted={sorted}
+                  paint={paint}
+                  summed={summedColumns(database, view, columns)}
+                  onAdd={addCard}
+                />
+              )}
+              {!bare && readRow && !isForm && !counted && (
+                <p className="py-2 text-xs text-muted-foreground">{count}</p>
+              )}
+            </div>
           </div>
         </LockContext>
       </OpenInContext>

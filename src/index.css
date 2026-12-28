@@ -935,6 +935,35 @@ body:has(.bn-mobile-formatting-toolbar) .app-layout {
   overflow-y: hidden;
 }
 
+/* Isi yang menggantikan kerangka atau tampilan sebelumnya. */
+@media (prefers-reduced-motion: no-preference) {
+  .arrive {
+    animation: panel-fade-in 180ms ease-out;
+  }
+  /* Batang, cincin, dan garis yang nilainya berubah. */
+  .glide {
+    transition: 300ms cubic-bezier(0.2, 0, 0, 1);
+    transition-property:
+      left, width, d, cx, cy, stroke-dasharray, stroke-dashoffset;
+  }
+  /* Selnya digambar ulang setelah diedit, jadi awalnya disebutkan. */
+  @starting-style {
+    .glide-from {
+      width: calc(var(--from) * 1%) !important;
+      stroke-dasharray: var(--from) 100;
+    }
+  }
+  /* Selama ditarik, isinya tetap menempel di kursor. */
+  .control-range[data-bar]:not(:active) {
+    transition: --filled 300ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+@property --filled {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
 /* Menu, dialog, panel, dan lipatan menunggu animasinya selesai sebelum lepas,
    jadi dibuat sekejap dan bukan dihapus. */
 @media (prefers-reduced-motion: reduce) {
