@@ -71,8 +71,11 @@ function gapAt(
   const next = editor.getBlock(lower.dataset.id!)
   if (!next) return undefined
   if (!upper) {
-    // Di atas blok pertama halaman tidak ada blok lain untuk ditekan Enter.
-    const isFirst = at === 0 && editor.document[0]?.id === next.id
+    // Di atas blok pertama halaman atau tab tidak ada blok lain untuk ditekan
+    // Enter.
+    const parent = editor.getParentBlock(next)
+    const siblings = parent?.type === TAB ? parent.children : editor.document
+    const isFirst = siblings[0]?.id === next.id
     if (!isFirst || WRITING_BLOCKS.includes(next.type)) return undefined
     const { top, left, width } = lower.getBoundingClientRect()
     return { block: next.id, side: "before", x: left, y: top, width }

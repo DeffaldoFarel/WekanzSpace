@@ -35,6 +35,7 @@ import {
   type ViewType,
 } from "@/lib/table"
 import { blockKeys } from "./block-keys"
+import { dropOver } from "./drop-over"
 import { isCreating, takeUnnamed } from "./new-table"
 import { island } from "./island"
 import { useControls } from "./use-controls"
@@ -283,5 +284,5 @@ export const databaseBlock = createReactBlockSpec(
       )
     },
   },
-  [blockKeys]
+  [blockKeys, dropOver()]
 )

@@ -24,6 +24,7 @@ import { uniqueName } from "@/lib/table"
 import type { Block } from "./block-actions"
 import type { Editor } from "./schema"
 import { island } from "./island"
+import { tabLine } from "./tab-line"
 import { useEditable } from "./use-editable"
 import { REVEAL } from "./use-headings"
 
@@ -362,7 +363,8 @@ export const tab = createBlockSpec(
       dom.append(title, childrenDOM)
       return { dom, childrenDOM }
     },
-  }
+  },
+  [tabLine()]
 )
 
 /** Deret tab. Tab yang isinya dikosongkan tetap ada. */
