@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBui
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_window_state::AppHandleExt;
 
-use crate::REMEMBERED;
+use super::REMEMBERED;
 
 pub const MAIN: &str = "main";
 /// Jendela seukuran ponsel, hanya di `npm run desktop`.

@@ -5,7 +5,8 @@ import { useRouter } from "@tanstack/react-router"
  * Di ponsel tombol Kembali menutup yang sedang terbuka, bukan pindah halaman.
  *
  * Chrome di Android memberi tahu lewat CloseWatcher, juga saat tidak ada
- * halaman sebelumnya. Browser lain hanya bisa menahan perpindahannya.
+ * halaman sebelumnya. Browser lain hanya bisa menahan perpindahannya, dan
+ * aplikasi Android bertanya dulu lewat `appback` (MainActivity.kt).
  */
 type Layer = { isOpen: () => boolean; close: () => void }
 
@@ -89,6 +90,13 @@ export function useClosesOnBack(open: boolean, close: () => void) {
   )
 }
 
+/** Tutup yang paling atas, bila ada yang terbuka. */
+function closeTop() {
+  const top = layers.findLast((layer) => layer.isOpen())
+  top?.close()
+  return top !== undefined
+}
+
 /** Dipasang sekali, di kerangka aplikasinya. */
 export function useBackButton() {
   const { history } = useRouter()
@@ -102,17 +110,17 @@ export function useBackButton() {
       }
       release ??= history.block({
         enableBeforeUnload: false,
-        blockerFn: ({ action }) => {
-          if (action !== "BACK") return false
-          const top = layers.findLast((layer) => layer.isOpen())
-          top?.close()
-          return top !== undefined
-        },
+        blockerFn: ({ action }) => action === "BACK" && closeTop(),
       })
     }
+    const onAppBack = (event: Event) => {
+      if (closeTop()) event.preventDefault()
+    }
     listeners.add(update)
+    window.addEventListener("appback", onAppBack)
     update()
     return () => {
+      window.removeEventListener("appback", onAppBack)
       listeners.delete(update)
       release?.()
     }

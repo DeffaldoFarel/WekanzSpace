@@ -19,6 +19,8 @@
     "desktop": "tauri dev --config src-tauri/dev.conf.json",
     "desktop:phone": "src-tauri\\target\\debug\\wekanzspace.exe --phone",
     "desktop:build": "tauri build",
+    "tauri": "tauri",
+    "android:build": "tauri android build --apk --target aarch64",
     "mcp:build": "vite build --config vite.mcp.config.ts",
     "mcp:key": "npm run -s mcp:build -- --logLevel error && node scripts/mcp-key.mjs"
   },

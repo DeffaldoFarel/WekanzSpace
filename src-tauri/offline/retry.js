@@ -1,4 +1,5 @@
-// Alamat yang gagal dibuka, dititipkan src/window.rs setelah tanda #.
+// Alamat yang gagal dibuka, dititipkan window.rs atau PageClient.kt
+// setelah tanda #.
 const page = location.hash.slice(1)
 const open = () => location.replace(page)
 

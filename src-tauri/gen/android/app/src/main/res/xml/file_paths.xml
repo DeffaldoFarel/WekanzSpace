@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Foto dari kamera, dipakai Tauri. -->
+    <external-path name="my_images" path="." />
+    <cache-path name="opened" path="opened" />
+</paths>

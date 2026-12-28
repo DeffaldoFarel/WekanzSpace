@@ -1,4 +1,5 @@
 import { toast } from "sonner"
+import { inNativeApp, sendFile } from "./native-app"
 
 /** Kode di folder ini juga dipakai server MCP, yang tidak punya layar. */
 export const inBrowser = typeof window !== "undefined"
@@ -13,7 +14,12 @@ export const device = {
   },
   copyText: (text: string) => navigator.clipboard.writeText(text),
   saveFile: (name: string, data: BlobPart) => {
-    const url = URL.createObjectURL(new Blob([data]))
+    const blob = new Blob([data])
+    if (inNativeApp) {
+      void sendFile(name, blob)
+      return
+    }
+    const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
     link.download = name

@@ -15,8 +15,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { errorMessage } from "@/lib/baseforge"
-import { resolveFileUrl, uploadFile } from "@/lib/documents"
-import { fileName, isImage, withName } from "@/lib/file-ref"
+import { downloadFile, resolveFileUrl, uploadFile } from "@/lib/documents"
+import { FILE_SCHEME, fileName, isImage, withName } from "@/lib/file-ref"
+import { inNativeApp, sendFile } from "@/lib/native-app"
 import { pageCreated } from "@/lib/pages"
 import { cn, plural } from "@/lib/utils"
 import { cellClass, tagLines } from "./cell-class"
@@ -27,6 +28,10 @@ const MAX_SIZE = 20 * 1024 * 1024
 
 async function open(url: string, download: boolean) {
   try {
+    if (inNativeApp && url.startsWith(FILE_SCHEME)) {
+      await sendFile(fileName(url), await downloadFile(url), !download)
+      return
+    }
     const link = document.createElement("a")
     link.href = await resolveFileUrl(url)
     if (download) link.download = fileName(url)

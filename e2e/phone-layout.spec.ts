@@ -149,6 +149,18 @@ test("tombol Kembali menutup yang terbuka, bukan pindah halaman", async ({
   await expect(page.getByRole("menu")).toBeHidden()
   await expect(page).toHaveURL(url)
 
+  // Aplikasi Android bertanya dulu, dan hanya pindah bila tidak dijawab.
+  const askPage = () =>
+    page.evaluate(
+      () => !dispatchEvent(new Event("appback", { cancelable: true }))
+    )
+  await page.getByRole("button", { name: "Page menu" }).tap()
+  await expect(page.getByRole("menu")).toBeVisible()
+  expect(await askPage()).toBe(true)
+  await expect(page.getByRole("menu")).toBeHidden()
+  await expect.poll(askPage).toBe(false)
+  await expect(page).toHaveURL(url)
+
   // Tanpa yang terbuka, Kembali tetap pindah halaman.
   await back()
   await expect(page).not.toHaveURL(url)

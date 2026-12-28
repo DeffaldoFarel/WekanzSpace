@@ -1,5 +1,7 @@
 import * as React from "react"
 
+import { setBarColor } from "@/lib/native-app"
+
 type Theme = "dark" | "light" | "system"
 type ResolvedTheme = "dark" | "light"
 
@@ -93,9 +95,11 @@ export function ThemeProvider({
       root.classList.remove("light", "dark")
       root.classList.add(resolvedTheme)
       // Bilah status ponsel sewarna dengan halamannya.
+      const color = resolvedTheme === "dark" ? "#0a0a0a" : "#ffffff"
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", resolvedTheme === "dark" ? "#0a0a0a" : "#fff")
+        ?.setAttribute("content", color)
+      setBarColor(color)
 
       if (restoreTransitions) {
         restoreTransitions()
