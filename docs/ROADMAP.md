@@ -36,8 +36,8 @@ Disusun 24 Desember 2026, diperbarui 25 Desember 2026. Pembandingnya Notion dan 
 | Rumus dan kontrol di tengah tulisan | ❔ | ✅ kontrol; rumus ¹ | ✅ | 6 |
 | Fungsi daftar (map, filter) dan regex di rumus | ✅ | ✅ ¹ | ✅ | 6 |
 | Tampilan lain | ✅ daftar, galeri, linimasa, grafik, peta, feed | ✅ kartu, detail, linimasa, grafik, awan kata | ✅ daftar, galeri, linimasa, grafik, pivot | 5 dan 8 |
-| Aplikasi desktop dan mobile | ✅ | ✅ | ❌ | ditunda |
-| Offline | 🟡 per halaman, hanya di aplikasi | 🟡 aplikasi macOS dan mobile | ❌ | ditunda |
+| Aplikasi desktop dan mobile | ✅ | ✅ | 🟡 Windows | 11 |
+| Offline | 🟡 per halaman, hanya di aplikasi | 🟡 aplikasi macOS dan mobile | ❌ | 11 |
 | Rumus | ✅ | ✅ | ✅ | 6 |
 | Tombol dan otomatisasi | ✅ | ✅ | ✅ | 7 |
 | Otomatisasi terjadwal tanpa aplikasi terbuka | ✅ harian, mingguan | ✅ per jam, harian, mingguan | ✅ per jam, harian, mingguan, bulanan | 7 |
@@ -131,12 +131,16 @@ Butuh dari pemilik: kunci API penyedia AI, dan pemakaiannya berbayar.
 ### 10. Whiteboard (ukuran: besar)
 Kanvas bebas berisi kartu, panah, dan gambar, dengan kartu yang tersambung ke halaman dan baris tabel.
 
+### 11. Aplikasi desktop dan Android (sisa: Android dan offline)
+Aplikasi Windows membuka websitenya di jendela sendiri, dengan ikon tray dan pintasan `Ctrl+Alt+W`. Cara membuatnya ada di [README](../README.md#aplikasi-desktop-windows).
+
+Belum:
+1. Aplikasi Android dengan Tauri, termasuk pengingat lewat FCM saat aplikasinya tertutup.
+2. Mode offline: membaca dulu, lalu menulis dan menyinkronkan.
+
 ## Pilihan, bila dibutuhkan
 - Halaman publik, dan formulir yang diisi orang lain.
 - Kolaborasi: berbagi, komentar, dan menulis bersama. Ini mengubah aturan akses dan cara simpan, jadi biayanya paling besar.
-
-## Ditunda
-Aplikasi desktop dan mobile (Tauri), dan mode offline. Websitenya sudah terpasang di VPS.
 
 ## Yang sebaiknya tidak ditiru dulu
 - Agen AI yang bekerja sendiri berjam-jam.

@@ -1,0 +1,37 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "WekanzSpace",
+  "identifier": "id.wekanz.space",
+  "build": {
+    "frontendDist": "offline"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "url": "https://space.wekanz.id",
+        "title": "WekanzSpace",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 400,
+        "minHeight": 480,
+        "center": true,
+        "dragDropEnabled": false,
+        "zoomHotkeysEnabled": true
+      }
+    ],
+    "security": {
+      "capabilities": [],
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src http: https:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Wekanz",
+    "category": "Productivity",
+    "shortDescription": "Notes, tables, and automations in one place.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"]
+  }
+}

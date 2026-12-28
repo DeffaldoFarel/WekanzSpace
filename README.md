@@ -67,6 +67,26 @@ Koleksi dan fungsi di `backend/` tidak ikut; untuk itu jalankan `npm run connect
 Email lupa kata sandi dan verifikasi baru terkirim setelah SMTP diatur di BaseForge. Supaya tautannya kembali ke
 website ini, tambahkan alamatnya ke `AUTH_REDIRECT_ORIGINS`.
 
+## Aplikasi desktop (Windows)
+
+Aplikasinya dibuat dengan [Tauri](https://v2.tauri.app) dan membuka websitenya di jendela sendiri. Jadi `npm run deploy`
+langsung berlaku di sini juga; installer baru hanya dibuat bila isi `src-tauri/` berubah.
+
+```bash
+npm run desktop:build  # installer di src-tauri/target/release/bundle/nsis/
+npm run desktop        # versi uji, terpisah dari aplikasi yang terpasang
+```
+
+Butuh [Rust dan Visual Studio Build Tools](https://v2.tauri.app/start/prerequisites/). Versi uji membuka website yang sama;
+untuk website di komputer sendiri, isi dulu variabel `WEKANZSPACE_URL`, misalnya `http://localhost:5273`.
+
+- Alamat websitenya ada di `src-tauri/tauri.conf.json`, nomor versi aplikasinya di `src-tauri/Cargo.toml`. Nomor itu
+  terpisah dari versi websitenya.
+- Tombol X menyembunyikan jendelanya ke tray. `Ctrl+Alt+W` menampilkan dan menyembunyikannya dari aplikasi mana pun, dan
+  Quit ada di menu ikon tray.
+- Tautan ke luar dibuka di browser. File yang diunduh masuk ke folder Downloads, lalu foldernya ditampilkan.
+- Websitenya tidak diberi izin memakai perintah Tauri (`capabilities` kosong). Biarkan begitu kecuali memang perlu.
+
 ## Peta kode
 
 | Tempat | Isi |
@@ -110,6 +130,7 @@ website ini, tambahkan alamatnya ke `AUTH_REDIRECT_ORIGINS`.
 | `mcp/http.ts`, `mcp/gateway/` | Gerbang MCP di server: login, izin, dan satu proses untuk tiap aplikasi yang tersambung |
 | `mcp/guard.ts`, `src/lib/agent-access.ts` | Halaman yang boleh dipakai tiap agen |
 | `src/lib/agents.ts`, `src/components/connected-apps.tsx` | Connected apps di Settings: batas halaman, catatan perubahan, dan memutusnya |
+| `src-tauri/` | Aplikasi desktop: `window.rs` untuk jendela, tautan, dan unduhan; `tray.rs` untuk ikon tray dan pintasan; `offline/` tampil saat websitenya tidak terjangkau |
 | `deploy/` | Berkas systemd dan Caddy untuk gerbang MCP di VPS |
 | `src/lib/live.ts` | Perubahan dari tab, perangkat, atau agen lain langsung tampil, lewat realtime BaseForge |
 | `src/lib/reminders.ts` | Semua pengingat yang sudah tiba, untuk tombol lonceng dan server MCP |

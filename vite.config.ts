@@ -51,7 +51,12 @@ export default defineConfig({
     // Data lokal dan hasil uji bukan kode; perubahannya tidak perlu memuat
     // ulang halaman yang sedang dibuka.
     watch: {
-      ignored: ["**/.baseforge*/**", "**/e2e/**", "**/test-results/**"],
+      ignored: [
+        "**/.baseforge*/**",
+        "**/e2e/**",
+        "**/test-results/**",
+        "**/src-tauri/**",
+      ],
     },
   },
   resolve: {
