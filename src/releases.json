@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.12.0",
+    "notes": [
+      [
+        "Smoother movement",
+        "Rows, cards, and columns glide to their new place when you move, sort, filter, or fold them. Panels, views, and calendar months slide or fade in."
+      ],
+      [
+        "Charts and progress",
+        "Bars, lines, and slices move to their new values when your data changes."
+      ],
+      [
+        "Prefer it still?",
+        "Turn on reduced motion in your device’s settings, and WekanzSpace stops moving things too."
+      ]
+    ]
+  },
+  {
     "version": "1.11.0",
     "date": "2026-12-28",
     "notes": [

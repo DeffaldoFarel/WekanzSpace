@@ -161,9 +161,9 @@ test("baris yang dicentang digandakan, disalin, dan diekspor", async ({
   const bar = page.getByRole("toolbar", { name: "Selected rows" })
   await bar.getByRole("button", { name: "Copy" }).click()
   await expect(page.getByText("2 rows copied.")).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "Beras\t\t\t5\nTeh\t\t\t9"
-  )
+  // Papan klip Windows mengganti akhir barisnya.
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied.replaceAll("\r\n", "\n")).toBe("Beras\t\t\t5\nTeh\t\t\t9")
   const file = await downloaded(page, () =>
     bar.getByRole("button", { name: "Export" }).click()
   )

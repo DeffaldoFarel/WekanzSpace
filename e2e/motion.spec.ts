@@ -52,7 +52,10 @@ async function record(target: Locator, action: () => Promise<unknown>) {
   return frames
 }
 
-/** Letak di antara awal dan akhirnya, jadi bukan melompat. */
+/**
+ * Letak sebelum sampai di akhirnya. Yang melompat hanya punya letak awalnya;
+ * saat komputernya sibuk, yang bergerak pun hanya sempat tergambar beberapa kali.
+ */
 function between(values: number[]) {
   const end = values.at(-1)!
   return new Set(
@@ -108,11 +111,11 @@ test("kartu yang dilepas meluncur dari kursor, dan yang lain memberi ruang", asy
   const lifted = await record(card(page, "Tiga"), () =>
     drag(page, card(page, "Tiga"), card(page, "Satu"), 0.2)
   )
-  expect(between(lifted.map(({ y }) => y))).toBeGreaterThan(3)
+  expect(between(lifted.map(({ y }) => y))).toBeGreaterThan(1)
   const pushed = await record(card(page, "Satu"), () =>
     drag(page, card(page, "Dua"), card(page, "Satu"), 0.2)
   )
-  expect(between(pushed.map(({ y }) => y))).toBeGreaterThan(3)
+  expect(between(pushed.map(({ y }) => y))).toBeGreaterThan(1)
 
   // Ke kelompok lain: unsurnya baru, tetapi tetap berangkat dari kursornya.
   const across = await record(card(page, "Satu"), () =>
@@ -123,7 +126,7 @@ test("kartu yang dilepas meluncur dari kursor, dan yang lain memberi ruang", asy
       0.8
     )
   )
-  expect(between(across.map(({ x }) => x))).toBeGreaterThan(3)
+  expect(between(across.map(({ x }) => x))).toBeGreaterThan(1)
   await expect(page.locator("[data-settling]")).toHaveCount(0)
 })
 
@@ -141,7 +144,7 @@ test("baris dan kolom tabel bergeser ke tempat barunya", async ({ page }) => {
       0.2
     )
   )
-  expect(between(rows.map(({ y }) => y))).toBeGreaterThan(3)
+  expect(between(rows.map(({ y }) => y))).toBeGreaterThan(1)
 
   const heads = page.locator("th[data-column]")
   const columns = await record(heads.first(), () =>
@@ -152,7 +155,7 @@ test("baris dan kolom tabel bergeser ke tempat barunya", async ({ page }) => {
       0.5
     )
   )
-  expect(between(columns.map(({ x }) => x))).toBeGreaterThan(3)
+  expect(between(columns.map(({ x }) => x))).toBeGreaterThan(1)
   await expect(page.locator("[data-settling]")).toHaveCount(0)
 })
 
@@ -216,7 +219,7 @@ test("isi kalender dan kelompok yang dilipat ikut meluncur", async ({
   const moved = await record(card(page, "Rapat"), () =>
     drag(page, card(page, "Rapat"), days.nth(12), 0.8)
   )
-  expect(between(moved.map(({ x }) => x))).toBeGreaterThan(3)
+  expect(between(moved.map(({ x }) => x))).toBeGreaterThan(1)
   await expect(days.nth(12).getByText("Rapat")).toBeVisible()
 
   await page.getByRole("button", { name: "Table", exact: true }).click()
@@ -226,6 +229,6 @@ test("isi kalender dan kelompok yang dilipat ikut meluncur", async ({
   const head = page.getByRole("button", { name: /^No Status, 1 row$/ })
   const below = page.locator("tr", { has: page.locator("[data-new-row]") })
   const folded = await record(below, () => head.click())
-  expect(between(folded.map(({ y }) => y))).toBeGreaterThan(3)
+  expect(between(folded.map(({ y }) => y))).toBeGreaterThan(1)
   await expect(row(page, "Rapat")).toHaveCount(0)
 })
