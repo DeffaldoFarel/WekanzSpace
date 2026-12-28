@@ -74,11 +74,16 @@ langsung berlaku di sini juga; installer baru hanya dibuat bila isi `src-tauri/`
 
 ```bash
 npm run desktop:build  # installer di src-tauri/target/release/bundle/nsis/
-npm run desktop        # versi uji, terpisah dari aplikasi yang terpasang
+npm run desktop        # versi uji, perubahannya langsung terlihat
 ```
 
-Butuh [Rust dan Visual Studio Build Tools](https://v2.tauri.app/start/prerequisites/). Versi uji membuka website yang sama;
-untuk website di komputer sendiri, isi dulu variabel `WEKANZSPACE_URL`, misalnya `http://localhost:5273`.
+Butuh [Rust dan Visual Studio Build Tools](https://v2.tauri.app/start/prerequisites/). Versi uji menyalakan
+`npm run dev` dan membukanya di aplikasi "WekanzSpace Dev", terpisah dari aplikasi yang terpasang, tetapi datanya sama-sama
+di BaseForge online. Perubahan di `src/` langsung tampil; perubahan di `src-tauri/` membuka ulang aplikasinya sendiri.
+Hentikan dulu `npm run dev` yang sedang menyala.
+
+Untuk melihat tampilan ponsel tanpa emulator, pilih "Open phone view" di menu ikon tray versi uji, atau jalankan
+`npm run desktop:phone` selama versi uji menyala. Klik menjadi sentuhan, dan Esc menggantikan tombol kembali. Papan ketik layar tidak ditiru; pendekkan jendelanya untuk menirunya.
 
 - Alamat websitenya ada di `src-tauri/tauri.conf.json`, nomor versi aplikasinya di `src-tauri/Cargo.toml`. Nomor itu
   terpisah dari versi websitenya.

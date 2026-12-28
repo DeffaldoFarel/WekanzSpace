@@ -36,11 +36,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         open = open.accelerator(SHORTCUT);
     }
     let open = open.build(app)?;
-    let menu = MenuBuilder::new(app)
-        .item(&open)
-        .separator()
-        .text("quit", "Quit")
-        .build()?;
+    let mut menu = MenuBuilder::new(app).item(&open);
+    if tauri::is_dev() {
+        menu = menu.text("phone", "Open phone view");
+    }
+    let menu = menu.separator().text("quit", "Quit").build()?;
 
     let mut tray = TrayIconBuilder::new()
         .tooltip("WekanzSpace")
@@ -48,6 +48,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => window::show_main(app),
+            "phone" => window::show_phone(app),
             "quit" => quit(app),
             _ => {}
         })

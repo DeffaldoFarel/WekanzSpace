@@ -16,8 +16,12 @@ fn main() {
     tauri::Builder::default()
         // Harus yang pertama: aplikasi yang dibuka dua kali cukup menampilkan
         // jendela yang sudah ada.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            window::show_main(app)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if tauri::is_dev() && args.iter().any(|arg| arg == "--phone") {
+                window::show_phone(app)
+            } else {
+                window::show_main(app)
+            }
         }))
         .plugin(
             tauri_plugin_window_state::Builder::default()

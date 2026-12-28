@@ -13,6 +13,8 @@ use tauri_plugin_window_state::AppHandleExt;
 use crate::REMEMBERED;
 
 pub const MAIN: &str = "main";
+/// Jendela seukuran ponsel, hanya di `npm run desktop`.
+const PHONE: &str = "phone";
 
 /// Halaman kosong yang dituju jendela yang akan ditutup.
 const LEFT: &str = "about:blank#left";
@@ -20,13 +22,21 @@ const LEFT: &str = "about:blank#left";
 const OFFLINE: &str = "http://tauri.localhost/index.html";
 
 pub fn show_main(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN) {
+    show_or_open(app, MAIN);
+}
+
+pub fn show_phone(app: &AppHandle) {
+    show_or_open(app, PHONE);
+}
+
+fn show_or_open(app: &AppHandle, label: &'static str) {
+    if let Some(window) = app.get_webview_window(label) {
         show(&window);
         return;
     }
     // Membuat jendela dari dalam peristiwa jendela lain bisa macet di Windows.
     let app = app.clone();
-    std::thread::spawn(move || open(&app, MAIN, None));
+    std::thread::spawn(move || open(&app, label, None));
 }
 
 /// Pintasannya juga menyembunyikan jendela yang sedang dipakai.
@@ -112,16 +122,21 @@ fn open(
     opener: Option<NewWindowFeatures>,
 ) -> tauri::Result<WebviewWindow> {
     let mut config = app.config().app.windows[0].clone();
-    // Untuk mencobanya dengan website di komputer sendiri.
-    if cfg!(debug_assertions)
-        && let Ok(url) = std::env::var("WEKANZSPACE_URL")
+    // `npm run desktop` membuka website yang berjalan di komputer ini.
+    if tauri::is_dev()
+        && let Some(url) = &app.config().build.dev_url
     {
-        config.url = WebviewUrl::External(url.parse().expect("WEKANZSPACE_URL"));
+        config.url = WebviewUrl::External(url.clone());
     }
     let WebviewUrl::External(site) = config.url.clone() else {
         panic!("url di tauri.conf.json harus alamat website");
     };
     config.label = label.into();
+    if label == PHONE {
+        (config.width, config.height) = (390.0, 780.0);
+        (config.min_width, config.min_height) = (Some(320.0), Some(320.0));
+        config.center = false;
+    }
     if opener.is_some() {
         config.url = WebviewUrl::External("about:blank".parse().unwrap());
     }
@@ -183,7 +198,14 @@ fn open(
 
     let window = builder.build()?;
     #[cfg(windows)]
-    show_offline_page(&window, last)?;
+    if label == PHONE {
+        act_like_phone(&window)?;
+    }
+    // Folder offline/ tidak ikut disajikan oleh `npm run desktop`.
+    #[cfg(windows)]
+    if !tauri::is_dev() {
+        show_offline_page(&window, last)?;
+    }
     Ok(window)
 }
 
@@ -192,6 +214,41 @@ fn open_outside(app: &AppHandle, url: &Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
         let _ = app.opener().open_url(url.as_str(), None::<&str>);
     }
+}
+
+/// Klik menjadi sentuhan dan halamannya mengira dibuka di Chrome Android.
+#[cfg(windows)]
+fn act_like_phone(window: &WebviewWindow) -> tauri::Result<()> {
+    use windows::core::HSTRING;
+
+    const SETTINGS: [(&str, &str); 4] = [
+        // Ukuran 0 berarti mengikuti jendelanya.
+        (
+            "Emulation.setDeviceMetricsOverride",
+            r#"{"width":0,"height":0,"deviceScaleFactor":0,"mobile":true}"#,
+        ),
+        (
+            "Emulation.setTouchEmulationEnabled",
+            r#"{"enabled":true,"maxTouchPoints":5}"#,
+        ),
+        (
+            "Emulation.setEmitTouchEventsForMouse",
+            r#"{"enabled":true,"configuration":"mobile"}"#,
+        ),
+        (
+            "Emulation.setUserAgentOverride",
+            r#"{"userAgent":"Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36","platform":"Android"}"#,
+        ),
+    ];
+    window.with_webview(|webview| {
+        let Ok(core) = (unsafe { webview.controller().CoreWebView2() }) else {
+            return;
+        };
+        for (method, settings) in SETTINGS {
+            let (method, settings) = (HSTRING::from(method), HSTRING::from(settings));
+            let _ = unsafe { core.CallDevToolsProtocolMethod(&method, &settings, None) };
+        }
+    })
 }
 
 /// Ganti halaman galat bawaan bila websitenya tidak terjangkau.

@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "preview": "vite preview",
     "deploy": "node scripts/deploy.mjs",
-    "desktop": "tauri dev --no-dev-server --config src-tauri/dev.conf.json",
+    "desktop": "tauri dev --config src-tauri/dev.conf.json",
+    "desktop:phone": "src-tauri\\target\\debug\\wekanzspace.exe --phone",
     "desktop:build": "tauri build",
     "mcp:build": "vite build --config vite.mcp.config.ts",
     "mcp:key": "npm run -s mcp:build -- --logLevel error && node scripts/mcp-key.mjs"

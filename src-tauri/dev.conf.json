@@ -1,4 +1,8 @@
 {
   "productName": "WekanzSpace Dev",
-  "identifier": "id.wekanz.space.dev"
+  "identifier": "id.wekanz.space.dev",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173"
+  }
 }
