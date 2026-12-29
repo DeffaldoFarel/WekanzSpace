@@ -1,21 +1,27 @@
 import { useState, type ReactNode } from "react"
-import { Option, Select } from "@/components/select"
-import { isRuleActive, newRule } from "@/lib/automation"
-import { updateDatabase, type Database } from "@/lib/databases"
+import { isRuleActive, ruleSteps, splitSteps } from "@/lib/automation"
+import { updateDatabase, useTables, type Database } from "@/lib/databases"
 import {
   assignableColumns,
-  changeOperator,
   changeRules,
-  needsValue,
-  operatorsFor,
+  isFilterGroup,
+  type FilterGroup,
+  type FilterItem,
   type Rule,
 } from "@/lib/table"
-import { AssignmentList } from "./assignment-list"
+import {
+  Check,
+  StepSections,
+  isUsable,
+  keyed,
+  newStep,
+  type RowHome,
+} from "./button-form"
 import { Actions, Heading } from "./dialog-parts"
 import { useUnsaved } from "./form-dialog"
-import { FilterValue } from "./view-controls"
+import { FilterList } from "./view-controls"
 
-/** Saat isi sebuah baris berubah, kolom lainnya ikut diisi. */
+/** Aksi yang berjalan saat sebuah baris berubah, atau baru dibuat. */
 export function RuleForm({
   database,
   rule,
@@ -28,17 +34,50 @@ export function RuleForm({
   trigger?: ReactNode
   onClose: () => void
 }) {
-  const { columns } = database
-  const [when, setWhen] = useState(rule.when)
-  const [then, setThen] = useState(rule.then)
-  useUnsaved(when !== rule.when || then !== rule.then)
-  const triggers = assignableColumns(columns)
-  const column = triggers.find((c) => c.id === when.column) ?? triggers[0]
-  const result = { ...rule, when, then }
-  const complete = isRuleActive(result, columns) && then.length > 0
+  const { id: table, columns } = database
+  const isAdded = rule.on === "add"
+  const tables = useTables()
+  const [home] = useState<RowHome>({ table, rule: true })
+  const [{ filters, match }, setWhen] = useState<
+    Pick<FilterGroup, "filters" | "match">
+  >(
+    isFilterGroup(rule.when)
+      ? rule.when
+      : { match: "all", filters: [rule.when] }
+  )
+  const [steps, setSteps] = useState(() => {
+    const stored = ruleSteps(rule)
+    return keyed(stored.length > 0 ? stored : [newStep("fill", home)])
+  })
+  const [again, setAgain] = useState(rule.again)
+
+  const [only] = filters
+  // Satu syarat disimpan seperti dulu, supaya tab yang lama mengenalinya.
+  const when: FilterItem =
+    !isAdded && filters.length === 1 && !isFilterGroup(only)
+      ? only
+      : { id: rule.when.id, match, filters }
+  const split = splitSteps(
+    steps.map(({ step }) => step),
+    columns
+  )
+  const repeatable = !isAdded && split.steps !== undefined
+  const result: Rule = {
+    id: rule.id,
+    ...(isAdded && { on: "add" }),
+    when,
+    ...split,
+    ...(repeatable && again && { again }),
+  }
+  const written = JSON.stringify(result)
+  const [initial] = useState(written)
+  useUnsaved(written !== initial)
+
+  const usable = steps.every(({ step }) => isUsable(step, tables, home))
+  const complete = isRuleActive(result, columns) && usable
   const save = () => {
     updateDatabase(
-      database.id,
+      table,
       changeRules((all) =>
         all.some(({ id }) => id === rule.id)
           ? all.map((r) => (r.id === rule.id ? result : r))
@@ -49,77 +88,59 @@ export function RuleForm({
   }
   return (
     <>
-      <Heading
-        title={rule.then.length > 0 ? "Edit automation" : "New automation"}
-      >
-        For example, when Status becomes Done, set its date to today.
-      </Heading>
-      {trigger}
-      <div className="flex flex-col gap-2 text-sm">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="w-10 text-muted-foreground">When</span>
-          <Select
-            size="sm"
-            aria-label="Trigger column"
-            title={column.name}
-            className="w-32 sm:w-40"
-            value={column.id}
-            onChange={(next) =>
-              setWhen(
-                newRule(
-                  "",
-                  triggers.find((c) => c.id === next)!
-                ).when
-              )
-            }
+      <Heading title={trigger ? "New automation" : "Edit automation"} />
+      <div className="-m-4 flex flex-col divide-y">
+        <div className="flex flex-col gap-3 p-4 text-sm">
+          {trigger}
+          <div
+            role="group"
+            aria-label="Conditions"
+            className="flex flex-col gap-2"
           >
-            {triggers.map((c) => (
-              <Option key={c.id} value={c.id}>
-                {c.name || "Untitled"}
-              </Option>
-            ))}
-          </Select>
-          <Select
-            size="sm"
-            aria-label="Trigger condition"
-            value={when.operator}
-            onChange={(next) => setWhen(changeOperator(when, next))}
-          >
-            {operatorsFor(column).map(([operator, label]) => (
-              <Option key={operator} value={operator}>
-                {label}
-              </Option>
-            ))}
-          </Select>
-          {needsValue(when.operator) && (
-            <FilterValue
-              column={column}
-              filter={when}
-              onChange={(value) => setWhen({ ...when, value })}
-            />
-          )}
-        </div>
-        <div className="flex gap-1.5">
-          <span className="w-10 shrink-0 pt-1.5 text-muted-foreground">
-            Then
-          </span>
-          <div className="min-w-0 flex-1">
-            <AssignmentList
-              place={{
-                table: database.id,
-                hint: "Calculated from the row that changed, such as today() + [Days].",
-              }}
-              columns={triggers}
-              trigger={column.id}
-              assignments={then}
-              onChange={setThen}
+            <p className="text-muted-foreground">
+              {isAdded
+                ? filters.length === 0
+                  ? "Runs for every new row. Add a filter to pick some."
+                  : "Runs for new rows that match as soon as they’re added:"
+                : "Runs when a row starts to match:"}
+            </p>
+            <FilterList
+              label="Match"
+              place={{ table, hint: "" }}
+              columns={assignableColumns(columns)}
+              formulas={false}
+              filters={filters}
+              match={match}
+              onMatch={(match) => setWhen((when) => ({ ...when, match }))}
+              onChange={(change) =>
+                setWhen((when) => ({ ...when, filters: change(when.filters) }))
+              }
             />
           </div>
         </div>
+        <StepSections
+          home={home}
+          steps={steps}
+          first="Do this"
+          onChange={setSteps}
+        />
+        {repeatable && (
+          <div className="flex flex-col gap-1 p-4">
+            <Check
+              label="Run again if the row matches again later"
+              checked={again}
+              onChange={setAgain}
+            />
+            <p className="text-xs text-muted-foreground">
+              Otherwise it runs once per row, so changing a row back and forth
+              doesn’t add things twice.
+            </p>
+          </div>
+        )}
       </div>
       <Actions
         onClose={onClose}
-        note={!complete && "Complete the condition and what to fill in."}
+        note={!complete && "Complete the conditions and actions."}
         disabled={!complete}
         onClick={save}
       >

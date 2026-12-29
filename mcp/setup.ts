@@ -8,6 +8,7 @@ import {
 import { calculationsFor, showCalculation } from "../src/lib/summary"
 import {
   addColumn,
+  allFilters,
   arrangeOptions,
   assignableColumns,
   changeColumn,
@@ -25,10 +26,12 @@ import {
   type Column,
   type ColumnType,
   type DatabaseConfig,
+  type FilterItem,
   type Rule,
   type SelectOption,
 } from "../src/lib/table"
-import { toSingle } from "./conditions"
+import { toFilters, toSingle } from "./conditions"
+import { Describer } from "./describe"
 import type { Plan } from "./plan"
 import type {
   ColumnChange,
@@ -600,6 +603,30 @@ export class Setup {
     }
   }
 
+  /** Yang ditunggu sebuah aturan: hanya kolom yang isinya diketik. */
+  private trigger(source: string | undefined, isAdded: boolean): FilterItem {
+    if (!source) return { id: newId(), match: "all", filters: [] }
+    const { stored } = this.space.condition(source, this.table, "“when”")
+    const { match, filters } = toFilters(stored, this.columnsOf())
+    const watched = assignableColumns(this.columnsOf())
+    for (const filter of allFilters(filters)) {
+      if (filter.formula !== undefined) {
+        throw new ToolError(
+          `“when” has to compare columns of this table with fixed values, such as [Status] = "Done" and [Amount] > 100.`
+        )
+      }
+      if (!watched.some((c) => c.id === filter.column)) {
+        const { name } = this.find(filter.column)
+        throw new ToolError(
+          `“when” can’t watch [${name}], because its value is not typed in this table.`
+        )
+      }
+    }
+    return !isAdded && filters.length === 1
+      ? filters[0]
+      : { id: newId(), match, filters }
+  }
+
   /** Syarat atas satu kolom biasa di tabel ini. */
   private single(source: string, what: string) {
     const { stored } = this.space.condition(source, this.table, what)
@@ -618,14 +645,42 @@ export class Setup {
 
   async rules(given: RuleInput[]) {
     const rules: Rule[] = []
-    for (const [index, { when, set }] of given.entries()) {
-      await within(`Rule ${index + 1}`, () => {
-        const then = this.builder.assignments(this.table, set)
-        if (then.length === 0) throw new ToolError("“set” is empty.")
-        if (then.some(({ column }) => column === "title")) {
-          throw new ToolError("A rule can’t change the name of a row.")
+    const builder = new StepBuilder(() => this.plan.now, {
+      at: "rule",
+      table: this.table,
+    })
+    const describe = new Describer(this.plan.now, this.table)
+    const known = new Map(
+      this.plan
+        .config(this.table)
+        .automations?.rules?.map((r) => [describe.rule(r), r.id])
+    )
+    for (const [index, input] of given.entries()) {
+      await within(`Rule ${index + 1}`, async () => {
+        const { when, set, steps, again } = input
+        const isAdded = input.on === "add"
+        const then = builder.assignments(this.table, set)
+        if (then.length === 0 && !steps?.length) {
+          throw new ToolError("It needs “set” or “steps”.")
         }
-        rules.push({ id: newId(), when: this.single(when, "“when”"), then })
+        if (then.some(({ column }) => column === "title")) {
+          throw new ToolError(
+            "“set” can’t change the name of a row. Use a fill step."
+          )
+        }
+        if (!when && !isAdded) throw new ToolError("It needs “when”.")
+        const made: Rule = {
+          id: "",
+          ...(isAdded && { on: "add" }),
+          when: this.trigger(when, isAdded),
+          then,
+          ...(steps?.length && { steps: await builder.steps(steps) }),
+          ...(again && steps?.length && !isAdded && { again }),
+        }
+        // Yang tidak berubah tetap ingat di baris mana ia sudah berjalan.
+        const text = describe.rule(made)
+        rules.push({ ...made, id: known.get(text) ?? newId() })
+        known.delete(text)
       })
     }
     this.plan.change(

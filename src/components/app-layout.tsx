@@ -73,6 +73,7 @@ import { useLive } from "@/lib/live"
 import { createPage, trashPage, usePages } from "@/lib/pages"
 import { ancestors, type Page } from "@/lib/page-tree"
 import { createDueRows } from "@/lib/templates"
+import { useRules } from "@/lib/use-rules"
 import { useUnread } from "@/lib/releases"
 import { usePeek } from "@/lib/row-panel"
 import { RowPanel } from "@/pages/lazy-page"
@@ -128,6 +129,7 @@ function Workspace() {
 
   useLive()
   useRowNames()
+  useRules()
   useNewVersion()
   const reminders = useReminders()
   const day = useToday()

@@ -1,4 +1,4 @@
-import { describeRepeat, REMINDER_DAYS } from "../src/lib/automation"
+import { describeRepeat, REMINDER_DAYS, ruleSteps } from "../src/lib/automation"
 import { describeSchedule } from "../src/lib/schedule"
 import { BUTTON, visitNodes } from "../src/lib/blocks"
 import { readPageButton, type PageButton } from "../src/lib/button-steps"
@@ -479,8 +479,26 @@ export class Describer {
     return parts
   }
 
-  rule = ({ when, then }: Rule) =>
-    `- When ${this.filter(when)}, set ${this.fill(then)}`
+  rule = (rule: Rule) => {
+    const { on, when, steps, again } = rule
+    const isOpen = isFilterGroup(when) && when.filters.length === 0
+    const condition = isOpen
+      ? ""
+      : isFilterGroup(when)
+        ? this.filters(when)
+        : this.filter(when)
+    const start =
+      on === "add"
+        ? `When a row is added${condition && ` where ${condition}`}`
+        : `When ${condition}`
+    const often =
+      on === "add" || !steps?.length
+        ? ""
+        : again
+          ? " (every time)"
+          : " (once per row)"
+    return `- ${start}, ${this.steps(ruleSteps(rule))}${often}`
+  }
 
   /** Langkahnya tidak berdiri di baris mana pun, walau milik tabel ini. */
   schedule = ({ name, off, steps, ...timing }: Schedule) =>

@@ -14,6 +14,7 @@ import { whileLive } from "./freshness"
 import type { CellEdit } from "./cell-blocks"
 import {
   applyRules,
+  ranKey,
   initialValues,
   resultValue,
   seenKey,
@@ -22,7 +23,7 @@ import {
 import { today } from "./calendar"
 import { useToday } from "./clock"
 import { saveEverything } from "./documents"
-import { edit, pendingValue } from "./edits"
+import { edit, finish, pendingValue } from "./edits"
 import {
   allCachedPages,
   cachedPages,
@@ -67,6 +68,7 @@ import {
   type Conversion,
   type DatabaseConfig,
   type FormulaTest,
+  type Rule,
   type Value,
   type Values,
   type View,
@@ -574,39 +576,93 @@ export const newRow = (database: string, id: string, title = ""): Page => {
   }
 }
 
+/** Aturan yang langkah-langkahnya harus dijalankan di sebuah baris. */
+export type Fired = {
+  table: string
+  row: string
+  rule: Rule
+  /** Tombol dan aturan yang menyebabkannya. */
+  chain: readonly string[]
+}
+let onFired: (fired: Fired) => void = () => {}
+/** Yang menjalankannya ada di rule-runner.ts. */
+export const listenForRules = (listener: typeof onFired) => {
+  onFired = listener
+}
+export const ruleKey = (table: string, rule: string) => `rule:${table}/${rule}`
+
+type Cause = {
+  /** Barisnya baru dibuat. */
+  isNew?: boolean
+  /** Isinya sebelum diubah, bila belum dimuat. */
+  known?: Values
+  chain?: readonly string[]
+}
+
 /** Perubahan beserta yang diisi oleh aturan tabelnya. */
 function withRules(
   database: string,
   row: string,
   patch: Values,
+  { isNew, known, chain = [] }: Cause = {},
   page = cachedPages().find((p) => p.id === row)
-): Values {
+): ReturnType<typeof applyRules> {
   const config = cachedDatabases().find((d) => d.id === database)
   const rules = config?.automations?.rules
   // Template hanya pola; aturannya berjalan di baris yang dibuat darinya.
-  if (!rules?.length || page?.template) return patch
+  if (!rules?.length || page?.template) return { values: patch, fired: [] }
   return applyRules(
-    rules,
+    // Yang sedang berjalan tidak boleh memicu dirinya sendiri lagi.
+    rules.map((rule) =>
+      rule.steps && chain.includes(ruleKey(database, rule.id))
+        ? { ...rule, steps: undefined }
+        : rule
+    ),
     config!.columns,
-    cachedValues(database, row) ?? {},
+    known ?? cachedValues(database, row) ?? {},
     patch,
     today(),
-    calculator(database, page ?? newRow(database, row))
+    calculator(database, page ?? newRow(database, row)),
+    isNew
   )
+}
+
+/** Tandai, atau lupakan, bahwa aturan itu sudah berjalan di baris ini. */
+export const markRan = (
+  table: string,
+  row: string,
+  rule: string,
+  on: boolean
+) =>
+  editValues(table, row, (values) => {
+    const next = { ...values }
+    if (on) next[ranKey(rule)] = true
+    else delete next[ranKey(rule)]
+    return next
+  })
+
+/** Tunggu sampai baris dan isinya tersimpan. */
+export async function rowSaved(row: string) {
+  await pageCreated(row)
+  await finish(valuesKey(row))
 }
 
 /** Mengembalikan cara mengurungkannya. */
 export function setValues(
   database: string,
   row: string,
-  change: Values
+  change: Values,
+  cause: Cause = {}
 ): () => void {
-  const to = withRules(database, row, change)
-  const known = cachedValues(database, row) ?? {}
+  const { values: to, fired } = withRules(database, row, change, cause)
+  const { chain = [], known = cachedValues(database, row) ?? {} } = cause
   const from: Values = Object.fromEntries(
     Object.keys(to).map((column) => [column, known[column] ?? null])
   )
-  editValues(database, row, (values) => ({ ...values, ...to }))
+  if (Object.keys(to).length > 0) {
+    editValues(database, row, (values) => ({ ...values, ...to }))
+  }
+  fired.forEach((rule) => onFired({ table: database, row, rule, chain }))
   const apply = (from: Values, to: Values) =>
     editValues(database, row, (values) => {
       const next = { ...values }
@@ -845,13 +901,18 @@ function withInitial(database: string, values: Values, page: Page): Values {
   )
 }
 
-export async function createRow(database: string, values: Values, title = "") {
+export async function createRow(
+  database: string,
+  values: Values,
+  title = "",
+  chain?: readonly string[]
+) {
   await loadInputs(database)
   const page = await createPage(database, title)
   if (!page) return null
   rowCreated(page.id)
   const all = withInitial(database, values, page)
-  if (Object.keys(all).length > 0) setValues(database, page.id, all)
+  setValues(database, page.id, all, { isNew: true, chain })
   return page
 }
 
@@ -865,7 +926,7 @@ export function startRow(
   const id = startPage(database, position)
   rowCreated(id)
   const all = withInitial(database, values, newRow(database, id))
-  if (Object.keys(all).length > 0) setValues(database, id, all)
+  setValues(database, id, all, { isNew: true })
   return id
 }
 
@@ -947,7 +1008,13 @@ export async function createRows(
   {
     onProgress,
     undoable = true,
-  }: { onProgress?: (done: number) => void; undoable?: boolean } = {}
+    imported = false,
+  }: {
+    onProgress?: (done: number) => void
+    undoable?: boolean
+    /** Ribuan baris lama: aturannya mengisi kolom, tanpa langkah lainnya. */
+    imported?: boolean
+  } = {}
 ): Promise<string[]> {
   await Promise.all([pageCreated(database), loadInputs(database)])
   const positions = generateNKeysBetween(
@@ -957,15 +1024,21 @@ export async function createRows(
   )
   const requests: BatchRequest[] = []
   let created = 0
+  const allFired: Fired[] = []
   const ids = rows.map(({ title, values }, index) => {
     const page = crypto.randomUUID()
     const draft = newRow(database, page, title)
-    const properties = withRules(
+    const { values: properties, fired } = withRules(
       database,
       page,
       withInitial(database, values, draft),
+      { isNew: true },
       draft
     )
+    for (const rule of fired) {
+      if (imported) delete properties[ranKey(rule.id)]
+      else allFired.push({ table: database, row: page, rule, chain: [] })
+    }
     const create = (collection: string, data: object) =>
       requests.push({
         action: "create",
@@ -1002,6 +1075,7 @@ export async function createRows(
       })
     }
   }
+  allFired.forEach((fired) => onFired(fired))
   return ids
 }
 
@@ -1038,19 +1112,25 @@ export function linkRow(
   database: string,
   row: string,
   link: string,
-  added: RowPlace
+  added: RowPlace,
+  chain?: readonly string[]
 ) {
   const relation = cachedDatabases()
     .find((d) => d.id === database)
     ?.columns.find((c) => c.id === link)?.relation
   if (relation?.table !== added.table) return
   if (relation.column) {
-    setValue(added.table, added.page.id, relation.column, [row])
+    setValues(
+      added.table,
+      added.page.id,
+      { [relation.column]: [row] },
+      { chain }
+    )
   } else {
     const linked = relation.single
       ? []
       : idList(cachedValues(database, row)?.[link])
-    setValue(database, row, link, [...linked, added.page.id])
+    setValues(database, row, { [link]: [...linked, added.page.id] }, { chain })
   }
 }
 

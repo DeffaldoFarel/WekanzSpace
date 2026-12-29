@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest"
 import {
   applyRules,
+  ranKey,
+  splitSteps,
   assign,
   describeRepeat,
   dueDay,
@@ -16,6 +18,7 @@ import {
   replaceColumn,
   type Assignment,
   type Column,
+  type Filter,
   type DatabaseConfig,
   type Repeat,
   type Rule,
@@ -73,7 +76,7 @@ describe("aturan", () => {
     column: string,
     value: Value,
     then: Assignment[],
-    operator: Rule["when"]["operator"] = "is"
+    operator: Filter["operator"] = "is"
   ): Rule => ({
     id: `${column}${value}`,
     when: { id: "w", column, operator, value },
@@ -81,7 +84,7 @@ describe("aturan", () => {
   })
   const done = rule("s", "x", [{ column: "d", kind: "today", value: 0 }])
   const apply = (rules: Rule[], before: Values, patch: Values) =>
-    applyRules(rules, columns, before, patch, TODAY)
+    applyRules(rules, columns, before, patch, TODAY).values
 
   test("berjalan hanya saat syaratnya baru terpenuhi", () => {
     expect(apply([done], { s: "b" }, { s: "x" })).toEqual({ s: "x", d: TODAY })
@@ -103,6 +106,71 @@ describe("aturan", () => {
       rule("s", "b", [set("s", "x")]),
     ]
     expect(apply(flip, {}, { s: "x" })).toEqual({ s: "x" })
+  })
+
+  const both: Rule = {
+    ...done,
+    when: {
+      id: "g",
+      match: "all",
+      filters: [
+        { id: "1", column: "s", operator: "is", value: "x" },
+        { id: "2", column: "n", operator: "gt", value: 1 },
+      ],
+    },
+  }
+
+  test("beberapa syarat harus terpenuhi bersama, atau salah satunya", () => {
+    expect(apply([both], {}, { s: "x" })).toEqual({ s: "x" })
+    expect(apply([both], { s: "x" }, { n: 2 })).toEqual({ n: 2, d: TODAY })
+    // Yang sudah memenuhinya tidak memicunya lagi.
+    expect(apply([both], { s: "x", n: 2 }, { n: 3 })).toEqual({ n: 3 })
+    const any: Rule = {
+      ...both,
+      when: { ...both.when, match: "any" } as Rule["when"],
+    }
+    expect(apply([any], {}, { s: "x" })).toEqual({ s: "x", d: TODAY })
+    expect(apply([any], { s: "x" }, { n: 2 })).toEqual({ n: 2 })
+  })
+
+  test("yang menunggu baris baru tidak berjalan saat baris diubah", () => {
+    const every: Rule = {
+      id: "baru",
+      on: "add",
+      when: { id: "g", match: "all", filters: [] },
+      then: [set("n", 1)],
+    }
+    const some: Rule = { ...every, when: done.when, then: [set("c", true)] }
+    const added = (patch: Values) =>
+      applyRules([every, some], columns, {}, patch, TODAY, undefined, true)
+        .values
+    expect(added({})).toEqual({ n: 1 })
+    expect(added({ s: "x" })).toEqual({ s: "x", n: 1, c: true })
+    expect(apply([every, some], {}, { s: "x" })).toEqual({ s: "x" })
+  })
+
+  test("langkah lainnya hanya berjalan sekali di tiap baris", () => {
+    const once: Rule = { ...done, steps: [{ kind: "duplicate" }] }
+    const run = (rule: Rule, before: Values) =>
+      applyRules([rule], columns, before, { s: "x" }, TODAY)
+    const first = run(once, {})
+    expect(first.fired).toEqual([once])
+    expect(first.values[ranKey(once.id)]).toBe(true)
+    expect(run(once, { ...first.values, s: "b" }).fired).toEqual([])
+    const again = { ...once, again: true }
+    expect(run(again, { ...first.values, s: "b" }).fired).toEqual([again])
+  })
+
+  test("isian di awal disimpan bersama barisnya", () => {
+    const fill = { kind: "fill" as const, values: [set("n", 1)] }
+    const title = { kind: "fill" as const, values: [set("title", "a")] }
+    const other = { kind: "duplicate" as const }
+    expect(splitSteps([fill], columns)).toEqual({ then: fill.values })
+    expect(splitSteps([fill, other], columns)).toEqual({
+      then: fill.values,
+      steps: [other],
+    })
+    expect(splitSteps([title], columns)).toEqual({ then: [], steps: [title] })
   })
 
   test("aturan yang belum lengkap dilewati", () => {
@@ -288,11 +356,35 @@ test("menghapus dan mengganti kolom ikut merapikan otomatisasinya", () => {
 
   const next: Column = { ...columns[1], id: "baru" }
   const replaced = replaceColumn("s", next)(config)
-  expect(replaced.automations!.rules![0].when.column).toBe("baru")
+  expect(replaced.automations!.rules![0].when).toMatchObject({
+    column: "baru",
+  })
   expect(replaced.columns.at(-2)!.steps).toMatchObject([
     { values: [{ column: "baru" }, { column: "c" }] },
   ])
   expect(replaced.columns[1]).toEqual({ ...next, was: ["s"] })
+  // Aturan yang kehilangan salah satu syaratnya akan terlalu sering berjalan.
+  const link: Rule = {
+    id: "3",
+    when: {
+      id: "g",
+      match: "all",
+      filters: [
+        { id: "a", column: "c", operator: "is", value: true },
+        { id: "b", column: "s", operator: "is", value: "x" },
+      ],
+    },
+    then: [],
+    steps: [{ kind: "add", table: "lain", values: [], link: "s" }],
+  }
+  const linked = { ...config, automations: { rules: [link] } }
+  expect(removeColumn("s")(linked).automations!.rules).toEqual([])
+  expect(replaceColumn("s", next)(linked).automations!.rules).toMatchObject([
+    {
+      when: { filters: [{ column: "c" }, { column: "baru" }] },
+      steps: [{ link: "baru" }],
+    },
+  ])
   // Mengurungkannya mengembalikan semuanya.
   expect(replaceColumn("baru", columns[1])(replaced)).toEqual(config)
 })

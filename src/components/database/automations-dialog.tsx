@@ -5,12 +5,12 @@ import { BackgroundStatus } from "@/components/background-status"
 import { Button } from "@/components/ui/button"
 import { Option, Select } from "@/components/select"
 import { Switch } from "@/components/ui/switch"
-import { newRule } from "@/lib/automation"
+import { newAddRule, newRule, ruleSteps } from "@/lib/automation"
 import { isStepReady } from "@/lib/button-steps"
 import { formatRange, thisMinute } from "@/lib/calendar"
 import { useMinute } from "@/lib/clock"
-import { updateDatabase, type Database } from "@/lib/databases"
-import { describeFilter, nameOfColumn } from "@/lib/filter-text"
+import { updateDatabase, useTables, type Database } from "@/lib/databases"
+import { describeConditions, nameOfColumn } from "@/lib/filter-text"
 import { NOWHERE, describeSchedule, nextMoment } from "@/lib/schedule"
 import { useScheduler } from "@/lib/scheduler"
 import {
@@ -28,6 +28,7 @@ import { FormDialog } from "./form-dialog"
 import { RuleForm } from "./rule-form"
 import { RunButton } from "./run-button"
 import { ScheduleForm } from "./schedule-form"
+import { actionLabel } from "./step-picker"
 
 /** Yang berjalan sendiri: saat baris berubah, atau pada waktunya. */
 export const AutomationsDialog = ({
@@ -65,29 +66,37 @@ function Automations({ database }: { database: Database }) {
   const [editing, setEditing] = useState<Editing | null>(null)
   const back = () => setEditing(null)
   const triggers = assignableColumns(database.columns)
-  const create = (kind: "row" | "time") =>
+  const create = (kind: "row" | "add" | "time") =>
     setEditing(
-      kind === "row"
-        ? { isNew: true, rule: newRule(newId(), triggers[0]) }
-        : { isNew: true, schedule: newSchedule() }
+      kind === "time"
+        ? { isNew: true, schedule: newSchedule() }
+        : {
+            isNew: true,
+            rule:
+              kind === "add"
+                ? newAddRule(newId())
+                : newRule(newId(), triggers[0]),
+          }
     )
   if (editing) {
     const picker = editing.isNew && (
       <Field label="Runs">
         <Select
           className="w-full"
-          value={"rule" in editing ? "row" : "time"}
+          value={"rule" in editing ? (editing.rule.on ?? "row") : "time"}
           onChange={create}
         >
           {triggers.length > 0 && (
             <Option value="row">When a row changes</Option>
           )}
+          <Option value="add">When a row is added</Option>
           <Option value="time">At set times</Option>
         </Select>
       </Field>
     )
     return "rule" in editing ? (
       <RuleForm
+        key={editing.rule.id}
         database={database}
         rule={editing.rule}
         trigger={picker}
@@ -107,7 +116,8 @@ function Automations({ database }: { database: Database }) {
   return (
     <>
       <Heading title="Automations">
-        Actions that run on their own, when a row changes or at set times.
+        Actions that run on their own, when a row changes or is added, or at set
+        times.
       </Heading>
       {schedules.length > 0 && <BackgroundStatus />}
       {rules.length + schedules.length > 0 && (
@@ -135,7 +145,7 @@ function Automations({ database }: { database: Database }) {
         variant="outline"
         size="sm"
         className="w-fit"
-        onClick={() => create(triggers.length > 0 ? "row" : "time")}
+        onClick={() => create(triggers.length > 0 ? "row" : "add")}
       >
         <PlusIcon /> Add automation
       </Button>
@@ -164,19 +174,32 @@ function RuleItem({
   rule: Rule
   onEdit: () => void
 }) {
-  const condition = describeFilter(rule.when, columns)
-  if (!condition) return null
-  const name = `When ${condition}`
-  const filled = rule.then.flatMap(({ column }) => {
-    const found = columns.find((c) => c.id === column)
-    return found ? [nameOfColumn(found)] : []
+  const tables = useTables()
+  const condition = describeConditions(rule.when, columns)
+  const name =
+    rule.on === "add"
+      ? `When a row is added${condition && ` and ${condition}`}`
+      : `When ${condition || "a row changes"}`
+  const actions = ruleSteps(rule).map((step) => {
+    if (step.kind === "fill") {
+      const filled = step.values.flatMap(({ column }) => {
+        const found = columns.find((c) => c.id === column)
+        return found ? [nameOfColumn(found)] : []
+      })
+      return `Fills in ${filled.join(", ")}`
+    }
+    const label = actionLabel(step.kind)
+    const target = "table" in step && step.table
+    return target && target !== table
+      ? `${label}: ${tables.title(target)}`
+      : label
   })
   return (
     <li className="flex flex-col gap-2 p-3 text-sm">
       <div>
         <p className="font-medium wrap-anywhere">{name}</p>
         <p className="wrap-anywhere text-muted-foreground">
-          Fills in {filled.join(", ")}
+          {actions.join(" · ")}
         </p>
       </div>
       <div className="flex gap-1">

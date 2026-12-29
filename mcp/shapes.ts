@@ -363,10 +363,30 @@ export type LookInput = z.infer<typeof look>
 export type OptionInput = z.infer<typeof option>
 
 export const rule = z.object({
+  on: z
+    .enum(["change", "add"])
+    .optional()
+    .describe(
+      "change, the default: when a row, also a new one, starts to match “when”. add: only when a row is added, and “when” can be left out"
+    ),
   when: formula(
-    'One column of this table compared with a fixed value, such as [Status] = "Done"'
-  ),
-  set: values,
+    'Columns of this table compared with fixed values, such as [Status] = "Done" or [Status] = "Paid" and [Amount] > 0. Works with typed columns, not with formulas, rollups or relations'
+  ).optional(),
+  set: values
+    .optional()
+    .describe("Columns to fill in the same row, saved together with it"),
+  steps: z
+    .array(step)
+    .optional()
+    .describe(
+      "What else to do, in order, as in a button of that row. Steps that need someone at the screen, such as open_link, can’t be used"
+    ),
+  again: z
+    .boolean()
+    .optional()
+    .describe(
+      "With steps and on: change, a rule runs once per row, so nothing is added twice when a row is changed back and forth. true runs it every time the row starts to match"
+    ),
 })
 export type RuleInput = z.infer<typeof rule>
 

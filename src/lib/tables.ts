@@ -793,8 +793,17 @@ export function copyFormulas(
 ): DatabaseConfig {
   const copyOf = (table: string) => copies.get(table) ?? table
   const moved = mapFormulas(config, (formula) => moveFormula(formula, copyOf))
+  const rules = moved.automations?.rules
   return {
     ...moved,
+    ...(rules && {
+      automations: {
+        ...moved.automations,
+        rules: rules.map((rule) =>
+          rule.steps ? { ...rule, steps: moveSteps(rule.steps, copyOf) } : rule
+        ),
+      },
+    }),
     columns: moved.columns.map((column) =>
       column.steps
         ? { ...column, steps: moveSteps(column.steps, copyOf) }

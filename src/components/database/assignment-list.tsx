@@ -15,15 +15,12 @@ import {
 export function AssignmentList({
   place,
   columns: available,
-  trigger,
   assignments,
   onChange,
 }: {
   place: FormulaPlace
   /** Kolom yang bisa diisi. */
   columns: Column[]
-  /** Kolom pemicu aturannya, yang jarang perlu diisi lagi. */
-  trigger?: string
   assignments: Assignment[]
   onChange: (assignments: Assignment[]) => void
 }) {
@@ -97,9 +94,7 @@ export function AssignmentList({
           className="w-fit"
           disabled={unused.length === 0}
           onClick={() => {
-            const next =
-              unused.find((c) => c.id !== trigger && c.type !== "title") ??
-              unused[0]
+            const next = unused.find((c) => c.type !== "title") ?? unused[0]
             onChange([...assignments, newAssignment(next)])
           }}
         >

@@ -44,9 +44,14 @@ import { StepPicker } from "./step-picker"
 import { FilterList } from "./view-controls"
 
 /** Tempat tombolnya: di tiap baris sebuah tabel, atau di sebuah halaman. */
-type Home =
-  /** `column` kosong selama kolom tombolnya belum ada. */
-  { table: string; column?: string } | PageHome
+type Home = RowHome | PageHome
+export type RowHome = {
+  table: string
+  /** Kosong selama kolom tombolnya belum ada. */
+  column?: string
+  /** Langkah sebuah aturan: barisnya ada, tetapi tidak ada yang menunggu. */
+  rule?: true
+}
 export type PageHome = {
   page: string
   controls: Control[]
@@ -59,13 +64,16 @@ export type PageHome = {
   schedule?: string
 }
 const scheduledIn = (home: Home) => ("page" in home ? home.schedule : undefined)
+/** Berjalan sendiri, jadi tidak ada yang bisa dibuka di layar. */
+const runsAlone = (home: Home) =>
+  "page" in home ? home.schedule !== undefined : home.rule === true
 /** Halaman tombolnya, bila memang ada. */
 const pageOf = (home: Home) =>
   "page" in home && home.schedule === undefined ? home.page : undefined
 
 export function newStep(kind: Step["kind"], home: Home): Step {
   const table = scheduledIn(home)
-  const open = table === undefined || undefined
+  const open = !runsAlone(home) || undefined
   switch (kind) {
     case "fill":
       return { kind, values: [] }
@@ -100,7 +108,9 @@ function useOwnPlace(home: Home): FormulaPlace {
     if ("table" in home) {
       return {
         table: home.table,
-        hint: "Calculated from the row whose button is pressed, such as [Price] * [Quantity].",
+        hint: home.rule
+          ? "Calculated from the row that changed, such as today() + [Days]."
+          : "Calculated from the row whose button is pressed, such as [Price] * [Quantity].",
       }
     }
     const { controls, values } = controlPlace(home.controls)
@@ -131,7 +141,7 @@ function targetPlace(own: FormulaPlace, table: string): FormulaPlace {
     : {
         table,
         button: own.table,
-        hint: "[Name] is the row being checked or changed. [Button row.Name] is the row whose button is pressed.",
+        hint: "[Name] is the row being checked or changed. [Button row.Name] is the row this starts from.",
       }
 }
 
@@ -229,7 +239,7 @@ export function StepSections({
                 label={index === 0 ? first : "Then"}
                 value={step.kind}
                 onPage={onPage}
-                scheduled={scheduledIn(home) !== undefined}
+                alone={runsAlone(home)}
                 onChange={(kind) => replace(key, newStep(kind, home))}
               />
             </div>
@@ -701,7 +711,7 @@ function TemplateSelect({
   )
 }
 
-const Check = ({
+export const Check = ({
   label,
   checked = false,
   onChange,
@@ -775,7 +785,7 @@ function AddStep({ home, own, step, onChange }: StepProps<"add">) {
             assignments={step.values}
             onChange={(values) => onChange({ ...step, values })}
           />
-          {scheduledIn(home) === undefined && (
+          {!runsAlone(home) && (
             <Check
               label="Open the new row"
               checked={step.open}
@@ -1196,7 +1206,7 @@ function CopyPageStep({ home, step, onChange }: StepProps<"copyPage">) {
         The copy goes right below the page, with its subpages, tables, and
         files.
       </p>
-      {scheduledIn(home) === undefined && (
+      {!runsAlone(home) && (
         <Check
           label="Open the copy"
           checked={step.open}

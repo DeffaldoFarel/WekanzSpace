@@ -16,6 +16,7 @@ import { flatten, takeSnapshot } from "./snapshot"
 import type { Values } from "./table"
 import { mergeReminders } from "./text-dates"
 import { copyFormulas, copyRelations } from "./tables"
+import { isRanKey } from "./automation"
 
 const copyTitle = (page: Page) =>
   `${(page.title || "Untitled").slice(0, 480)} (copy)`
@@ -111,12 +112,16 @@ async function copyCellFiles(page: string, values: Values, columns: string[]) {
   await bf.collection("page_properties").update(page, { properties })
 }
 
-/** Baris yang disalin di tabel yang sama mendapat nomor otomatisnya sendiri. */
+/**
+ * Baris yang disalin di tabel yang sama mendapat nomor otomatisnya sendiri, dan
+ * otomasinya belum pernah berjalan di sana.
+ */
 const unnumbered = (values?: Values, database?: Database) =>
   values &&
   Object.fromEntries(
     Object.entries(values).filter(
       ([id]) =>
+        !isRanKey(id) &&
         !database?.columns.some((c) => c.id === id && c.type === "serial")
     )
   )

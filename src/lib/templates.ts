@@ -178,7 +178,10 @@ export async function createRowFromTemplate(
   database: string,
   template: string,
   defaults: Values,
-  options?: { now?: Date; id?: string }
+  {
+    chain,
+    ...options
+  }: { now?: Date; id?: string; chain?: readonly string[] } = {}
 ): Promise<string> {
   await loadInputs(database)
   const id = await createFromPage(database, template, options)
@@ -186,7 +189,11 @@ export async function createRowFromTemplate(
   const missing = Object.entries(defaults).filter(
     ([column]) => (filled[column] ?? null) === null
   )
-  if (missing.length > 0) setValues(database, id, Object.fromEntries(missing))
+  setValues(database, id, Object.fromEntries(missing), {
+    isNew: true,
+    known: filled,
+    chain,
+  })
   return id
 }
 

@@ -33,6 +33,23 @@ export function describeFilter(item: FilterItem, columns: Column[]) {
   return words.join(" ")
 }
 
+/** Semua syaratnya, misalnya "Status is Done and Amount > 100". */
+export function describeConditions(
+  item: FilterItem,
+  columns: Column[]
+): string {
+  if (!isFilterGroup(item)) return describeFilter(item, columns) ?? ""
+  return item.filters
+    .map((inner) => {
+      const text = describeConditions(inner, columns)
+      return isFilterGroup(inner) && inner.filters.length > 1
+        ? `(${text})`
+        : text
+    })
+    .filter(Boolean)
+    .join(item.match === "any" ? " or " : " and ")
+}
+
 function valueText(column: Column, { operator, value }: Filter): string {
   const type = valueType(column)
   if (type === "checkbox") return value === true ? "checked" : "unchecked"

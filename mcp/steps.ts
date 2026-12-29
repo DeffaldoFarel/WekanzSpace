@@ -44,6 +44,8 @@ export async function within<T>(
  */
 export type Home =
   | { at: "row"; table: string }
+  /** Aturan: ada barisnya, tetapi tidak ada orang di depan layarnya. */
+  | { at: "rule"; table: string }
   | { at: "schedule"; table: string }
   | {
       at: "page"
@@ -54,7 +56,10 @@ export type Home =
 
 /** Yang tidak bisa dipakai di mana saja. */
 const ONLY_AT: Partial<Record<StepInput["do"], [Home["at"][], string]>> = {
-  fill: [["row"], "there is no row of its own here; use change with where"],
+  fill: [
+    ["row", "rule"],
+    "there is no row of its own here; use change with where",
+  ],
   show: [["row", "page"], "nobody is looking when it runs"],
   export: [["row", "page"], "nobody is looking when it runs"],
   open_link: [["row", "page"], "nobody is looking when it runs"],
@@ -63,6 +68,12 @@ const ONLY_AT: Partial<Record<StepInput["do"], [Home["at"][], string]>> = {
   set_control: [["page"], "only buttons on a page can do this"],
   reset_controls: [["page"], "only buttons on a page can do this"],
 }
+
+/** Baris tempat langkahnya berjalan, bila ada. */
+const rowTable = (home: Home) =>
+  home.at === "row" || home.at === "rule" ? home.table : undefined
+/** Berjalan dengan akses penuh, juga bila agen pembuatnya dibatasi. */
+const runsAlone = ({ at }: Home) => at === "rule" || at === "schedule"
 
 export class StepBuilder {
   private readonly now: () => Workspace
@@ -74,8 +85,8 @@ export class StepBuilder {
     this.now = now
     this.home = home
     this.own =
-      home.at === "row"
-        ? { table: home.table }
+      rowTable(home) !== undefined
+        ? { table: rowTable(home) }
         : { button: home.at === "page" ? home.columns : [] }
   }
 
@@ -194,13 +205,11 @@ export class StepBuilder {
           throw new ToolError(`This can’t be used here: ${reason}.`)
         }
         const made = this.step(input, self)
-        if (!isStepReady(made, this.home.at !== "row")) {
+        if (!isStepReady(made, rowTable(this.home) === undefined)) {
           throw new ToolError("Something is missing in this step.")
         }
-        this.refuseHidden(
-          ...this.copiedBy(made, this.home.at === "row" ? this.home.table : "")
-        )
-        if (this.home.at === "schedule") this.refuseOutside(made)
+        this.refuseHidden(...this.copiedBy(made, rowTable(this.home) ?? ""))
+        if (runsAlone(this.home)) this.refuseOutside(made)
         return made
       })
       steps.push(step)
@@ -211,7 +220,7 @@ export class StepBuilder {
   /** Rumus di baris `table` yang bisa membaca tempat tombolnya. */
   private rowOf = (table: string): Spot => ({
     table,
-    button: this.home.at === "row" ? this.home.table : this.own.button,
+    button: rowTable(this.home) ?? this.own.button,
   })
 
   private filters(
@@ -251,7 +260,7 @@ export class StepBuilder {
   private picked({ table: name, where }: StepInput): Picked {
     if (name === undefined) {
       if (where !== undefined) throw new ToolError("“where” also needs table.")
-      if (this.home.at !== "row") {
+      if (rowTable(this.home) === undefined) {
         throw new ToolError("It needs table and where: there is no row here.")
       }
       return {}
@@ -273,7 +282,7 @@ export class StepBuilder {
       return input[key] as never
     }
     const { home, space } = this
-    const open = input.open && home.at !== "schedule" ? { open: true } : {}
+    const open = input.open && !runsAlone(home) ? { open: true } : {}
     switch (input.do) {
       case "fill":
         return {
@@ -406,8 +415,7 @@ export class StepBuilder {
     if (button.type !== "button" || button.id === self) {
       throw new ToolError(`[${button.name}] isn’t another button.`)
     }
-    // Jadwal berjalan dengan akses penuh, juga bila agennya dibatasi.
-    if (home.at === "schedule") this.refuseUnseen(table, button)
+    if (runsAlone(home)) this.refuseUnseen(table, button)
     return { kind: "push", button: button.id, ...picked }
   }
 
@@ -465,10 +473,10 @@ export class StepBuilder {
   }
 
   private link(name: string, table: string): string {
-    if (this.home.at !== "row") {
+    const own = rowTable(this.home)
+    if (own === undefined) {
       throw new ToolError("“link” needs a row, and there is none here.")
     }
-    const own = this.home.table
     const column = this.space.column(own, name)
     if (column.relation?.table === table) return column.id
     const fitting = this.columnsOf(own).filter(

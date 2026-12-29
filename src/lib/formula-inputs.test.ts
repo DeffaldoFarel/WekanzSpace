@@ -247,7 +247,7 @@ describe("rumus di isian", () => {
         { qty: 4 },
         TODAY,
         calculator(jual)
-      )
+      ).values
     ).toEqual({ qty: 4, nama: "x4" })
   })
 

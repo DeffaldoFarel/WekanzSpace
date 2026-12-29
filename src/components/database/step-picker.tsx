@@ -148,18 +148,21 @@ const ACTIONS = Object.assign({}, ...GROUPS.map((g) => g.actions)) as Record<
   Action
 >
 
+export const actionLabel = (kind: Step["kind"]) => ACTIONS[kind].label
+
 /** Pilihan aksi sebuah langkah tombol, berkelompok dan bisa dicari. */
 export function StepPicker({
   label,
   value,
   onPage,
-  scheduled,
+  alone,
   onChange,
 }: {
   label: string
   value: Step["kind"]
   onPage: boolean
-  scheduled: boolean
+  /** Berjalan sendiri, tanpa orang di depan layarnya. */
+  alone: boolean
   onChange: (kind: Step["kind"]) => void
 }) {
   const id = useId()
@@ -170,8 +173,7 @@ export function StepPicker({
     name,
     items: (Object.entries(actions) as [Step["kind"], Action][])
       .filter(
-        ([, { only = place, screen }]) =>
-          only === place && !(scheduled && screen)
+        ([, { only = place, screen }]) => only === place && !(alone && screen)
       )
       .map(([id, { icon: Icon, label, also }]) => ({
         id,

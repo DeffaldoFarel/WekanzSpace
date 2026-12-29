@@ -2,6 +2,12 @@ import { errorMessage } from "../src/lib/baseforge"
 import { device } from "../src/lib/device"
 import { saveEverything } from "../src/lib/documents"
 import { discardEdits } from "../src/lib/edits"
+import {
+  forgetWaiting,
+  isWaiting,
+  nextBatch,
+  runBatch,
+} from "../src/lib/rule-runner"
 import { newId } from "../src/lib/table"
 import { ToolError, Workspace } from "./workspace"
 
@@ -147,15 +153,30 @@ export const writes = (
     notes = []
     const change = new Change()
     let text = ""
+    const ran: string[] = []
     let error: unknown
     try {
       text = await run(change)
       await settle()
+      // Yang ditolak server tidak memicu apa-apa.
+      while (isWaiting() && problems.length === 0) {
+        const report = await runBatch(nextBatch())
+        await settle()
+        if (!report) continue
+        if (report.undo) change.undoWith(report.undo)
+        ran.push(report.message)
+        if (report.error !== undefined) {
+          ran.push(
+            `An automation couldn’t finish: ${errorMessage(report.error)}`
+          )
+        }
+      }
     } catch (caught) {
       error = caught
     }
     // Yang gagal tidak boleh dikirim diam-diam nanti.
     discardEdits()
+    forgetWaiting()
     if (error !== undefined) {
       // Yang sudah ditolak server lebih menjelaskan daripada akibatnya.
       if (change.undos.length === 0 && problems.length === 0) throw error
@@ -168,6 +189,7 @@ export const writes = (
     const failed = problems.length > 0
     const report = [
       text,
+      ...ran,
       failed &&
         `${undo || text ? "Not everything was saved" : "Nothing was saved"}: ${[...new Set(problems)].join(" ")}`,
     ].filter(Boolean)

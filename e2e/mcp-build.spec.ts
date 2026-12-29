@@ -569,7 +569,7 @@ test("yang salah ditolak sebelum ada yang tersimpan", async ({ page }) => {
     ],
     [
       { rules: [{ when: "[Price] > [Double]", set: { Kind: "A" } }] },
-      "with a fixed value",
+      "with fixed values",
     ],
     [{}, "Say what to do"],
   ] as const) {

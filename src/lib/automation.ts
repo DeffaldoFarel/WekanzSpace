@@ -12,12 +12,14 @@ import {
 import type { Formula } from "./formula"
 import type { Page } from "./page-tree"
 import {
+  allFilters,
   assignableColumns,
+  filterTest,
   formatValue,
   getValue,
   isComplete,
-  matches,
   newFilter,
+  newId,
   operatorsFor,
   textReader,
   type Assignment,
@@ -25,6 +27,7 @@ import {
   type Repeat,
   type Row,
   type Rule,
+  type Step,
   type Value,
   type Values,
 } from "./table"
@@ -178,19 +181,62 @@ export function initialValues(
 }
 
 /** Syaratnya lengkap, dan masih cocok dengan jenis kolomnya. */
-export const isRuleActive = ({ when }: Rule, columns: Column[]): boolean =>
-  isComplete(when, assignableColumns(columns))
+export function isRuleActive({ on, when }: Rule, columns: Column[]): boolean {
+  const filters = allFilters([when])
+  const usable = assignableColumns(columns)
+  return (
+    (filters.length > 0 || on === "add") &&
+    filters.every((f) => f.formula === undefined && isComplete(f, usable))
+  )
+}
+
+/** Tanda di isi baris bahwa aturan itu sudah berjalan di sana. */
+export const ranKey = (rule: string) => `ran:${rule}`
+export const isRanKey = (key: string) => key.startsWith("ran:")
+/** Langkahnya hanya boleh berjalan sekali di tiap baris. */
+export const runsOnce = ({ on, steps, again }: Rule) =>
+  on !== "add" && !again && Boolean(steps?.length)
 
 export const newRule = (id: string, column: Column): Rule => ({
   id,
   when: { ...newFilter(column), operator: operatorsFor(column)[0][0] },
   then: [],
 })
+export const newAddRule = (id: string): Rule => ({
+  id,
+  on: "add",
+  when: { id: newId(), match: "all", filters: [] },
+  then: [],
+})
+
+/** Semua yang dikerjakan sebuah aturan, seperti langkah-langkah tombol. */
+export const ruleSteps = ({ then, steps = [] }: Rule): Step[] =>
+  then.length > 0 ? [{ kind: "fill", values: then }, ...steps] : steps
+
+/**
+ * Isian di awal disimpan bersama perubahan barisnya. Judul baris tersimpan di
+ * halamannya, jadi mengisinya selalu langkah tersendiri.
+ */
+export function splitSteps(
+  all: Step[],
+  columns: Column[]
+): Pick<Rule, "then" | "steps"> {
+  const [first, ...rest] = all
+  const own = new Set(assignableColumns(columns).map(({ id }) => id))
+  const together =
+    first?.kind === "fill" && first.values.every((v) => own.has(v.column))
+  const steps = together ? rest : all
+  return {
+    then: together ? first.values : [],
+    ...(steps.length > 0 && { steps }),
+  }
+}
 
 /**
  * Perubahan `patch` ditambah semua yang diisi oleh aturan. Sebuah aturan
  * berjalan saat syaratnya baru terpenuhi, dan boleh memicu aturan lain, tetapi
- * masing-masing paling banyak sekali.
+ * masing-masing paling banyak sekali. `fired` adalah yang langkah-langkahnya
+ * masih harus dijalankan setelah barisnya tersimpan.
  */
 export function applyRules(
   rules: Rule[],
@@ -198,26 +244,36 @@ export function applyRules(
   before: Values,
   patch: Values,
   today: string,
-  calculate?: Calculate
-): Values {
+  calculate?: Calculate,
+  isNew = false
+): { values: Values; fired: Rule[] } {
   let result = patch
-  let waiting = rules.filter((rule) => isRuleActive(rule, columns))
+  const fired: Rule[] = []
+  const test = ({ when }: Rule, values: Values) =>
+    filterTest(when, columns, undefined, today)?.(rowOf(values)) ?? true
+  let waiting = rules.filter(
+    (rule) =>
+      isRuleActive(rule, columns) &&
+      (isNew || rule.on !== "add") &&
+      !(runsOnce(rule) && before[ranKey(rule.id)])
+  )
   for (;;) {
     const after = { ...before, ...result }
-    const rule = waiting.find(({ when }) => {
-      if (!(when.column in result)) return false
-      const column = columns.find((c) => c.id === when.column)!
-      return (
-        matches(rowOf(after), when, column, today) &&
-        !matches(rowOf(before), when, column, today)
-      )
-    })
-    if (!rule) return result
+    const rule = waiting.find((rule) =>
+      rule.on === "add"
+        ? test(rule, after)
+        : allFilters([rule.when]).some(({ column }) => column in result) &&
+          test(rule, after) &&
+          !test(rule, before)
+    )
+    if (!rule) return { values: result, fired }
     waiting = waiting.filter((other) => other !== rule)
     result = {
       ...result,
       ...assign(rule.then, columns, after, today, calculate),
+      ...(runsOnce(rule) && { [ranKey(rule.id)]: true }),
     }
+    if (rule.steps?.length) fired.push(rule)
   }
 }
 

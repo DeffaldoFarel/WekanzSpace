@@ -165,6 +165,7 @@ export function FilterList({
   match,
   group = null,
   depth = 1,
+  formulas = true,
   onMatch,
   onChange,
 }: {
@@ -178,6 +179,8 @@ export function FilterList({
   /** ID kelompoknya; null untuk tingkat teratas. */
   group?: string | null
   depth?: number
+  /** Syaratnya boleh ditulis sendiri sebagai rumus. */
+  formulas?: boolean
   onMatch: (match: FilterGroup["match"]) => void
   /** Selalu mengubah seluruh syarat tampilannya, bukan hanya kelompok ini. */
   onChange: (change: (filters: FilterItem[]) => FilterItem[]) => void
@@ -227,6 +230,7 @@ export function FilterList({
                 match={item.match}
                 group={item.id}
                 depth={depth + 1}
+                formulas={formulas}
                 onMatch={(match) =>
                   onChange((all) =>
                     editFilters(all, item.id, (current) => ({
@@ -255,6 +259,7 @@ export function FilterList({
               columns={columns}
               column={column}
               filter={item}
+              formulas={formulas}
               onChange={replace}
             />
             <RemoveButton
@@ -265,7 +270,12 @@ export function FilterList({
         )
       })}
       <div className="flex gap-1.5">
-        <AddFilter place={place} columns={columns} onAdd={add} />
+        <AddFilter
+          place={place}
+          columns={columns}
+          formulas={formulas}
+          onAdd={add}
+        />
         {depth < MAX_DEPTH && (
           <Button
             variant="ghost"
@@ -291,10 +301,12 @@ export function FilterList({
 function AddFilter({
   place,
   columns,
+  formulas,
   onAdd,
 }: {
   place: FormulaPlace
   columns: Column[]
+  formulas: boolean
   onAdd: (filter: Filter) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -325,18 +337,22 @@ function AddFilter({
                   }
                 }),
               },
-              {
-                name: "More",
-                items: [
-                  {
-                    id: FORMULA,
-                    label: "Formula",
-                    also: "custom advanced",
-                    icon: <SquareFunctionIcon />,
-                    hint: "Write your own",
-                  },
-                ],
-              },
+              ...(formulas
+                ? [
+                    {
+                      name: "More",
+                      items: [
+                        {
+                          id: FORMULA,
+                          label: "Formula",
+                          also: "custom advanced",
+                          icon: <SquareFunctionIcon />,
+                          hint: "Write your own",
+                        },
+                      ],
+                    },
+                  ]
+                : []),
             ]}
             onSelect={({ id }) => {
               setOpen(false)
@@ -364,6 +380,7 @@ function Condition({
   columns,
   column,
   filter,
+  formulas = true,
   onChange,
 }: {
   place: FormulaPlace
@@ -371,6 +388,7 @@ function Condition({
   /** Kosong untuk rumus. */
   column?: Column
   filter: Filter
+  formulas?: boolean
   onChange: (filter: Filter) => void
 }) {
   const [writing, setWriting] = useState(false)
@@ -381,7 +399,7 @@ function Condition({
       <ColumnSelect
         columns={columns}
         value={column?.id ?? FORMULA}
-        onFormula={() => setWriting(true)}
+        onFormula={formulas ? () => setWriting(true) : undefined}
         onChange={(next) => onChange({ ...newFilter(next), id: filter.id })}
       />
       <FormulaDialog

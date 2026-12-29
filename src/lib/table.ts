@@ -239,8 +239,19 @@ export const offKey = (id: string) => `${id}:off`
 export const isOff = ({ values }: Pick<Row, "values">, column: Column) =>
   offFormula(column) !== undefined && values[offKey(column.id)] === true
 
-/** Saat isi sebuah baris mulai memenuhi `when`, kolom lainnya ikut diisi. */
-export type Rule = { id: string; when: Filter; then: Assignment[] }
+/** Yang berjalan saat isi sebuah baris mulai memenuhi `when`. */
+export type Rule = {
+  id: string
+  /** Hanya saat barisnya dibuat; `when` lalu boleh kelompok kosong. */
+  on?: "add"
+  when: FilterItem
+  /** Kolom di baris yang sama, disimpan bersama perubahannya. */
+  then: Assignment[]
+  /** Dijalankan setelah barisnya tersimpan, seperti tombol di baris itu. */
+  steps?: Step[]
+  /** Yang punya `steps` hanya berjalan sekali di tiap baris, kecuali ini. */
+  again?: boolean
+}
 
 /** Baris baru dari template menurut jadwal. */
 export type Repeat = {
@@ -1888,6 +1899,32 @@ function moveView(view: View, id: string, next: string): View {
   return moved
 }
 
+/** Yang menyebut kolom `id` di tabelnya sendiri; tanpa `next`, dibuang. */
+const moveOwnSteps = (steps: Step[], id: string, next?: string) =>
+  steps.map((step): Step => {
+    if (step.kind === "fill") {
+      return { ...step, values: step.values.flatMap(moveTo(id, next)) }
+    }
+    if (step.kind === "open" && step.column === id) {
+      return { ...step, column: next }
+    }
+    if (step.kind === "add" && step.link === id) {
+      return { ...step, link: next }
+    }
+    return step
+  })
+const moveTo =
+  (id: string, next?: string) =>
+  <T extends { column?: string }>(item: T): T[] =>
+    item.column !== id ? [item] : next ? [{ ...item, column: next }] : []
+
+const moveFilter = (item: FilterItem, id: string, next: string): FilterItem =>
+  isFilterGroup(item)
+    ? { ...item, filters: item.filters.map((f) => moveFilter(f, id, next)) }
+    : item.column === id
+      ? { ...item, column: next }
+      : item
+
 /**
  * Kolom `id` di tombol, pengingat, aturan, dan baris berulang diarahkan ke
  * `next`, atau dibuang bila kolomnya dihapus.
@@ -1897,26 +1934,14 @@ function moveAutomation(
   id: string,
   next?: string
 ): Pick<DatabaseConfig, "columns" | "automations"> {
-  const move = <T extends { column?: string }>(item: T): T[] =>
-    item.column !== id ? [item] : next ? [{ ...item, column: next }] : []
+  const move = moveTo(id, next)
   return {
     columns: columns.map((column) => {
       const { steps, reminder } = column
       if (steps) {
         return {
           ...column,
-          steps: steps.map((step): Step => {
-            if (step.kind === "fill") {
-              return { ...step, values: step.values.flatMap(move) }
-            }
-            if (step.kind === "open" && step.column === id) {
-              return { ...step, column: next }
-            }
-            if (step.kind === "add" && step.link === id) {
-              return { ...step, link: next }
-            }
-            return step
-          }),
+          steps: moveOwnSteps(steps, id, next),
         }
       }
       if (reminder?.unless?.column === id) {
@@ -1929,9 +1954,20 @@ function moveAutomation(
       automations: {
         ...automations,
         rules: automations.rules?.flatMap((rule) => {
-          const [when] = move(rule.when)
+          // Tanpa salah satu syaratnya, ia akan berjalan terlalu sering.
+          const lost =
+            !next && allFilters([rule.when]).some((f) => f.column === id)
           const then = rule.then.flatMap(move)
-          return when && then.length > 0 ? [{ ...rule, when, then }] : []
+          const steps = rule.steps && moveOwnSteps(rule.steps, id, next)
+          if (lost || (then.length === 0 && !steps?.length)) return []
+          return [
+            {
+              ...rule,
+              when: next ? moveFilter(rule.when, id, next) : rule.when,
+              then,
+              ...(steps && { steps }),
+            },
+          ]
         }),
         repeats: automations.repeats?.map((repeat) =>
           repeat.column === id ? { ...repeat, column: next } : repeat
@@ -2063,6 +2099,7 @@ export function mapFormulas(
           rules: automations.rules.map((rule) => ({
             ...rule,
             then: rule.then.map((v) => mapContent(v, change)),
+            ...(rule.steps && { steps: mapSteps(rule.steps, change) }),
           })),
         }),
         ...(automations.schedules && {
@@ -2075,6 +2112,23 @@ export function mapFormulas(
     }),
   }
 }
+
+const retargetSteps = (
+  steps: Step[],
+  table: string,
+  id: string,
+  next: string
+) =>
+  steps.map((step): Step =>
+    (step.kind === "add" || step.kind === "change") && step.table === table
+      ? {
+          ...step,
+          values: step.values.map((v) =>
+            v.column === id ? { ...v, column: next } : v
+          ),
+        }
+      : step
+  )
 
 /**
  * Yang membaca atau mengisi kolom `id` di `table` dari tabel ini memakai
@@ -2092,6 +2146,7 @@ export const retargetColumn =
         ? outside.replaceAll(`{${id}}`, `{${next}}`)
         : outside
     })
+    const rules = moved.automations?.rules
     // Syaratnya sengaja tidak ikut: nilainya belum tentu cocok dengan jenis
     // yang baru, dan tombolnya tidak boleh mengubah baris yang salah.
     return {
@@ -2101,17 +2156,7 @@ export const retargetColumn =
         if (steps) {
           return {
             ...column,
-            steps: steps.map((step): Step =>
-              (step.kind === "add" || step.kind === "change") &&
-              step.table === table
-                ? {
-                    ...step,
-                    values: step.values.map((v) =>
-                      v.column === id ? { ...v, column: next } : v
-                    ),
-                  }
-                : step
-            ),
+            steps: retargetSteps(steps, table, id, next),
           }
         }
         if (rollup?.column !== id) return column
@@ -2119,6 +2164,16 @@ export const retargetColumn =
         return relation?.relation?.table === table
           ? { ...column, rollup: { ...rollup, column: next } }
           : column
+      }),
+      ...(rules?.some(({ steps }) => steps) && {
+        automations: {
+          ...moved.automations,
+          rules: rules.map((rule) =>
+            rule.steps
+              ? { ...rule, steps: retargetSteps(rule.steps, table, id, next) }
+              : rule
+          ),
+        },
       }),
     }
   }

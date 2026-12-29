@@ -229,7 +229,11 @@ function ImportForm({
         )
         // Tabelnya sudah ada, jadi ditampilkan juga bila barisnya gagal.
         place.onCreated(id)
-        await createRows(id, rows, { onProgress: setDone, undoable: false })
+        await createRows(id, rows, {
+          onProgress: setDone,
+          undoable: false,
+          imported: true,
+        })
         toast.success(`${plural(rows.length, "row")} imported.`)
       } else {
         const { table } = place
@@ -238,7 +242,10 @@ function ImportForm({
           for (const { column, option } of plan.options) {
             updateDatabase(table, addOption(column, option))
           }
-          const ids = await createRows(table, rows, { onProgress: setDone })
+          const ids = await createRows(table, rows, {
+            onProgress: setDone,
+            imported: true,
+          })
           plan.rows.forEach(({ links }, index) =>
             links.forEach(([column, value]) =>
               setCell(table, ids[index], column, value)

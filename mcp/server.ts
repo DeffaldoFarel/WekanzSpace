@@ -137,7 +137,7 @@ const TABLES = `Nothing is saved unless all of it is right, and the answer says 
 - Button: {"name": "Pay", "type": "button", "steps": [{"do": "add", "table": "Payments", "link": "Payments", "values": {"Date": "= today()", "Amount": "= [Amount]"}}]}
 Formulas read columns of the same table as [Column] and of any other as [Table.Column]; see calculate for the functions.`
 const RULES =
-  "When a row starts to match the condition, other columns are filled in."
+  'Run on their own when a row starts to match a condition or is added: fill its other columns, or do steps such as adding a row to another table. {"when": "[Status] = \\"Paid\\"", "steps": [{"do": "add", "table": "Payments", "values": {"Amount": "= [Amount]"}}]}.'
 
 const ICON =
   "One emoji, or a line icon with an optional color, such as wallet or wallet blue"

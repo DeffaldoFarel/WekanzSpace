@@ -1,7 +1,19 @@
 [
   {
+    "version": "1.15.0",
+    "notes": [
+      [
+        "Automations can do more",
+        "When a row changes, an automation can now use the same actions as a button, such as adding a row to another table. It can also check several conditions."
+      ],
+      [
+        "When a row is added",
+        "Automations can also run for every new row, or only for new rows that match your conditions."
+      ]
+    ]
+  },
+  {
     "version": "1.14.0",
-    "date": "2026-12-29",
     "date": "2026-12-29",
     "notes": [
       [

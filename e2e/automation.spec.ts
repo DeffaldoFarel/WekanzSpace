@@ -36,7 +36,7 @@ test("tombol dan aturan mengisi kolom lainnya", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Options" })).toHaveCount(0)
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Add automation" }).click()
-  await pickOption(dialog.getByLabel("Trigger column"), "Status")
+  await pickOption(dialog.getByLabel("Columns", { exact: true }), "Status")
   const save = dialog.getByRole("button", { name: "Save" })
   await expect(save).toBeDisabled()
   await pickValues(dialog, "Done")

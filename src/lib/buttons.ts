@@ -111,7 +111,8 @@ function columnsOf(table: string, what: string) {
 /** Isi baris `target`, termasuk namanya. Null bila tidak ada yang berubah. */
 function changeRow(
   { table, page }: RowPlace,
-  patch: Values
+  patch: Values,
+  chain: Chain
 ): (() => void) | null {
   const current: Values = {
     ...cachedValues(table, page.id),
@@ -122,7 +123,7 @@ function changeRow(
   )
   const undos: (() => void)[] = []
   if (Object.keys(values).length > 0) {
-    undos.push(setValues(table, page.id, values))
+    undos.push(setValues(table, page.id, values, { chain }))
   }
   if (title !== undefined) {
     const before = page.title ?? ""
@@ -236,7 +237,7 @@ async function matching(
   return { ...found, columns, rows, title: tables.title(table) }
 }
 
-async function fill(row: RowPlace, { values }: StepOf<"fill">) {
+async function fill(row: RowPlace, { values }: StepOf<"fill">, chain: Chain) {
   const { tables, calculate } = await reading(row, values)
   const patch = assign(
     values,
@@ -245,42 +246,45 @@ async function fill(row: RowPlace, { values }: StepOf<"fill">) {
     today(),
     calculate()
   )
-  return { undo: changeRow(row, patch) ?? undefined }
+  return { undo: changeRow(row, patch, chain) ?? undefined }
 }
 
 /** Baris baru berisi `patch`. Null bila gagal, dan kegagalannya sudah tampil. */
 async function createFilled(
   table: string,
   { [TITLE_COLUMN]: title, ...values }: Values,
+  chain: Chain,
   template?: string
 ): Promise<Page | null> {
-  if (!template) return createRow(table, values, titleText(title))
+  if (!template) return createRow(table, values, titleText(title), chain)
   const pages = cachedPages()
   if (!pages.some((p) => p.id === template)) {
     throw new Error("The template this button uses has been deleted.")
   }
-  const id = await createRowFromTemplate(table, template, {})
+  const id = await createRowFromTemplate(table, template, {}, { chain })
   rowCreated(id)
   const page = cachedPages().find((p) => p.id === id) ?? newRow(table, id)
   // Yang diisi tombolnya mendahului isi templatenya.
   changeRow(
     { table, page },
-    title === undefined ? values : { ...values, [TITLE_COLUMN]: title }
+    title === undefined ? values : { ...values, [TITLE_COLUMN]: title },
+    chain
   )
   return page
 }
 
 async function add(
   place: Place,
-  { table, values, link, template, open }: StepOf<"add">
+  { table, values, link, template, open }: StepOf<"add">,
+  chain: Chain
 ): Promise<StepResult | null> {
   const columns = columnsOf(table, "adds to")
   const { tables, calculate } = await reading(place, values)
   const patch = assign(values, columns, {}, today(), calculate())
-  const page = await createFilled(table, patch, template)
+  const page = await createFilled(table, patch, chain, template)
   if (!page) return null
   if (link && isRow(place)) {
-    linkRow(place.table, place.page.id, link, { table, page })
+    linkRow(place.table, place.page.id, link, { table, page }, chain)
   }
   return {
     message: `Row added to “${tables.title(table)}”.`,
@@ -291,7 +295,8 @@ async function add(
 
 async function change(
   place: Place,
-  step: StepOf<"change">
+  step: StepOf<"change">,
+  chain: Chain
 ): Promise<StepResult | null> {
   const { table, filters, match, values, orAdd } = step
   const { columns, rows, title, calculate } = await matching(
@@ -308,7 +313,7 @@ async function change(
       ...known,
       ...assign(values, columns, known, today(), calculate(blank)),
     }
-    const page = await createFilled(table, patch)
+    const page = await createFilled(table, patch, chain)
     if (!page) return null
     return {
       message: `Row added to “${title}”.`,
@@ -331,7 +336,7 @@ async function change(
   })
   const undos: (() => void)[] = []
   await inBatches(changes, ({ page, patch }) => {
-    const undo = changeRow(latest({ table, page }), patch)
+    const undo = changeRow(latest({ table, page }), patch, chain)
     if (undo) undos.push(undo)
   })
   if (undos.length === 0) return { message: `Nothing to change in “${title}”.` }
@@ -704,11 +709,11 @@ async function runStep(
 ): Promise<StepResult | null> {
   switch (step.kind) {
     case "fill":
-      return isRow(place) ? fill(latest(place), step) : {}
+      return isRow(place) ? fill(latest(place), step, chain) : {}
     case "add":
-      return add(place, step)
+      return add(place, step, chain)
     case "change":
-      return change(place, step)
+      return change(place, step, chain)
     case "duplicate":
       return duplicate(place, step)
     case "delete":
@@ -742,7 +747,7 @@ async function runStep(
  * Jalankan langkah-langkah sebuah tombol. Berhenti di langkah pertama yang
  * gagal; yang sudah dikerjakan tetap dilaporkan supaya bisa diurungkan.
  */
-async function runSteps(place: Place, steps: Step[], chain: Chain) {
+export async function runSteps(place: Place, steps: Step[], chain: Chain) {
   const results: StepResult[] = []
   let error: unknown
   let complete = false
@@ -796,13 +801,26 @@ async function ownMessage(
   return result.trim().slice(0, 300) || undefined
 }
 
+/** Tombol yang sedang berjalan. */
+const pressing = new Set<Promise<unknown>>()
+/** Aturan yang dipicu tombol menunggu semua langkah tombolnya selesai. */
+export async function buttonsDone() {
+  while (pressing.size > 0) await Promise.all(pressing)
+}
+
 export type Pressed = Awaited<ReturnType<typeof pressButton>>
 
 /** `id` mengenali tombolnya, supaya ia tidak menekan dirinya sendiri. */
-export async function pressButton(
-  place: Place,
-  { id, steps, look }: Omit<Target, "name">
-) {
+export function pressButton(place: Place, target: Omit<Target, "name">) {
+  const run = press(place, target)
+  const settled: Promise<unknown> = run
+    .catch(() => {})
+    .then(() => pressing.delete(settled))
+  pressing.add(settled)
+  return run
+}
+
+async function press(place: Place, { id, steps, look }: Omit<Target, "name">) {
   const run = await runSteps(place, steps, [id])
   const { results, messages, undo, open, error } = run
   // Yang hanya mengisi barisnya sendiri atau kontrol juga harus bisa diurungkan.
