@@ -209,6 +209,23 @@ test("tabel di tengah tulisan memakai dua baris kepala", async ({ page }) => {
     .toBe(44)
 })
 
+test("filter dan urutan di ponsel hanya ada di Options", async ({ page }) => {
+  await register(page)
+  await createTable(page, "Belanja")
+  await addRow(page, "Beras")
+  const filter = page.getByRole("button", { name: "Filter", exact: true })
+  const sort = page.getByRole("button", { name: "Sort", exact: true })
+  await expect(filter).toBeVisible()
+  await expect(sort).toBeVisible()
+  await onPhone(page)
+  await expect(filter).toBeHidden()
+  await expect(sort).toBeHidden()
+  await page.getByRole("button", { name: "Options", exact: true }).tap()
+  const options = page.getByRole("dialog", { name: "Options" })
+  await expect(options.getByRole("button", { name: /^Filter/ })).toBeVisible()
+  await expect(options.getByRole("button", { name: /^Sort/ })).toBeVisible()
+})
+
 test("tampilan tabel dipilih dari satu daftar", async ({ page }) => {
   await register(page)
   await createPage(page, "Rumah", "Pengantar")

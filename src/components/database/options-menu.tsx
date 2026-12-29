@@ -226,7 +226,7 @@ export function OptionsMenu({
     setPanel(id)
     setOpen(true)
   }
-  /** Ikon yang selalu ada; yang sedang dipakai diberi latar. */
+  /** Ikon di layar lebar; yang sedang dipakai diberi latar. */
   const shortcut = (id: string, count: number) => {
     const entry = entries[id]
     // Tabel terkunci hanya menunjukkan yang memang dipakai.
@@ -239,7 +239,7 @@ export function OptionsMenu({
         aria-label={label}
         title={label}
         // Di ponsel tempatnya tidak cukup; keduanya juga ada di Options.
-        className={cn(embedded && count === 0 && "max-sm:hidden")}
+        className="max-sm:hidden"
         disabled={lock !== undefined}
         onClick={() => show(id)}
       >
