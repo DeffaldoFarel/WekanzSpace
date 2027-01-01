@@ -49,7 +49,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { AutomationsDialog } from "./automations-dialog"
-import { ChartPanel } from "./chart-view"
+import { ChartPanel } from "./chart-panel"
 import { FormPanel } from "./form-view"
 import { FindDialog } from "./find-dialog"
 import { GalleryPanel } from "./gallery-panel"
@@ -169,12 +169,14 @@ export function OptionsMenu({
       panel: <FilterPanel {...data} />,
       wide: true,
     },
-    sort: !isForm && {
-      label: "Sort",
-      icon: <ArrowUpDownIcon />,
-      detail: sorts,
-      panel: <SortPanel {...data} />,
-    },
+    // Grafik punya urutannya sendiri di Chart settings.
+    sort: !isForm &&
+      (view.type !== "chart" || sorts > 0) && {
+        label: "Sort",
+        icon: <ArrowUpDownIcon />,
+        detail: sorts,
+        panel: <SortPanel {...data} />,
+      },
     group: isTable && {
       label: "Group and sub-items",
       icon: <LayersIcon />,

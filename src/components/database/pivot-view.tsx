@@ -20,7 +20,7 @@ import {
 } from "@/lib/table"
 import { cn } from "@/lib/utils"
 import { cardAction, optionColors } from "./cell-class"
-import { Choice } from "./chart-view"
+import { Choice } from "./chart-panel"
 import { useTableLock } from "./table-lock"
 
 export function PivotView({

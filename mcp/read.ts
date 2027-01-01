@@ -10,7 +10,7 @@ import {
   visitNodes,
 } from "../src/lib/blocks"
 import { formatRange, shiftRange, thisMinute } from "../src/lib/calendar"
-import { chartData, chartOf } from "../src/lib/chart"
+import { axisText, chartData, chartOf, scatterData } from "../src/lib/chart"
 import { controlColumn } from "../src/lib/controls"
 import { parseCards } from "../src/lib/dashboard"
 import { formulaTester } from "../src/lib/databases"
@@ -570,9 +570,64 @@ function totals(view: View, columns: Column[], rows: Row[]): string[] {
 function drawn(view: View, columns: Column[], rows: Row[]): string[] {
   if (view.type === "chart") {
     const chart = chartOf(view, columns)
-    const { points, notes } = chartData(rows, chart)
-    return section(`Chart “${chart.title}”:`, [
-      ...points.map((p) => `- ${p.label}: ${chart.format(p.value)}`),
+    const title = `Chart “${chart.title}”:`
+    if (chart.kind === "scatter") {
+      // Barisnya sudah tertulis di atas; di sini cukup sumbunya.
+      const { dots, notes } = scatterData(rows, chart)
+      const { axes } = chart
+      const range = (column: Column, values: number[]) =>
+        `- ${column.name}: ${axisText(column, Math.min(...values))} to ${axisText(column, Math.max(...values))}`
+      return section(title, [
+        plural(dots.length, "dot"),
+        ...(axes && dots.length > 0
+          ? [
+              range(
+                axes.x,
+                dots.map((d) => d.x)
+              ),
+              range(
+                axes.y,
+                dots.map((d) => d.y)
+              ),
+            ]
+          : []),
+        ...notes,
+      ])
+    }
+    const { points, series, stacked, comparison, notes } = chartData(
+      rows,
+      chart
+    )
+    const { target } = chart
+    const lines =
+      series.length > 1
+        ? [
+            csv([
+              "",
+              ...series.map((s) => s.label),
+              ...(stacked ? ["Total"] : []),
+            ]),
+            ...points.map((p, index) =>
+              csv([
+                p.label,
+                ...series.map((s) => s.format(s.values[index])),
+                ...(stacked ? [chart.format(p.value)] : []),
+              ])
+            ),
+          ]
+        : points.map((p) => `- ${p.label}: ${chart.format(p.value)}`)
+    return section(title, [
+      ...lines,
+      ...(comparison
+        ? [
+            `- ${comparison.label}, compared with ${chart.format(comparison.previous)} in ${comparison.previousLabel}${
+              comparison.change === null
+                ? ""
+                : `: ${comparison.change > 0 ? "+" : ""}${Number(comparison.change.toFixed(1))}%`
+            }`,
+          ]
+        : []),
+      ...(target === undefined ? [] : [`- Target: ${chart.format(target)}`]),
       ...notes,
     ])
   }

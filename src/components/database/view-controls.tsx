@@ -15,7 +15,7 @@ import { addDependencies, addNesting, updateDatabase } from "@/lib/databases"
 import { DATE_RANGES } from "@/lib/date-ranges"
 import { dependencyColumn } from "@/lib/dependencies"
 import {
-  INTERVALS,
+  PERIODS,
   groupColumns,
   groupings,
   nestColumns,
@@ -1006,7 +1006,7 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
         <LayoutChoice
           label="Dates by"
           value={group.interval}
-          options={Object.entries(INTERVALS)}
+          options={PERIODS}
           onChange={(value) =>
             update({
               interval: value as View["interval"],
@@ -1057,7 +1057,7 @@ export function GroupPanel({ databaseId, view, columns }: Props) {
         <LayoutChoice
           label="Then dates by"
           value={subgroup.interval}
-          options={Object.entries(INTERVALS)}
+          options={PERIODS}
           onChange={(value) =>
             update({
               subgroup: {

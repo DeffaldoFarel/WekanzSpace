@@ -14,7 +14,7 @@ export const device = {
   },
   copyText: (text: string) => navigator.clipboard.writeText(text),
   saveFile: (name: string, data: BlobPart) => {
-    const blob = new Blob([data])
+    const blob = data instanceof Blob ? data : new Blob([data])
     if (inNativeApp) {
       void sendFile(name, blob)
       return

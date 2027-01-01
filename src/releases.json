@@ -1,5 +1,34 @@
 [
   {
+    "version": "1.16.0",
+    "notes": [
+      [
+        "Split a chart",
+        "Chart settings can divide each bar or line once more, such as spending per month by category, or measure two columns side by side."
+      ],
+      [
+        "Click a chart",
+        "Click a bar, point, or slice to see its rows. On a phone, touch the chart to read it."
+      ],
+      [
+        "Area and scatter charts",
+        "Show a total as a filled area, or every row as a dot between two numbers."
+      ],
+      [
+        "Targets and comparisons",
+        "Draw a line at your budget, add a running total, or compare a number with the previous month."
+      ],
+      [
+        "Make charts your own",
+        "Choose the order, color, direction, and size, and leave out groups. Group dates by quarter or day of the week."
+      ],
+      [
+        "Save a chart as an image",
+        "Use the button at the top right of a chart."
+      ]
+    ]
+  },
+  {
     "version": "1.15.0",
     "date": "2026-12-29",
     "notes": [

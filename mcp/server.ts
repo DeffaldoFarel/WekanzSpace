@@ -612,6 +612,7 @@ Renaming a column keeps every formula that uses it. When something would clear f
     "Set a view",
     `Add a view to a table, or change one: give view to change it, leave it out to add one. Only what is given changes. Charts and pivots are views too:
 - Monthly spending: {"type": "chart", "chart": "bar", "by": "Date", "per": "month", "value": "Amount", "calculation": "sum"}
+- The same per category, stacked, with a budget: {"type": "chart", "chart": "bar", "by": "Date", "per": "month", "then_by": "Category", "value": "Amount", "chart_options": {"target": 5000000}}
 - A pivot: {"type": "pivot", "by": "Category", "then_by": "Date", "then_per": "month", "value": "Amount", "calculation": "sum"}
 - Open tasks per status: {"type": "board", "by": "Status", "where": "[Done] = false"}
 To show a view on a page, use edit_page with <database table="…" view="…"/>.`,

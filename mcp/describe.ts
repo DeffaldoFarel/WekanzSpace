@@ -363,10 +363,22 @@ export class Describer {
     }
   }
 
+  private chart(view: View): string[] {
+    const chart = chartOf(view, this.columns)
+    const { kind, order, target, hidden, compare } = chart
+    return [
+      `${kind} chart, ${chart.title}`,
+      order && `${order} first`.replace("name first", "by name"),
+      target !== undefined && `target ${chart.format(target)}`,
+      compare && `compared with the previous ${compare.interval}`,
+      hidden.length > 0 && `${hidden.length} groups hidden`,
+    ].filter((part) => typeof part === "string")
+  }
+
   view(view: View): string {
     const parts: string[] = []
     const { columns } = this
-    if (view.type === "chart") parts.push(chartOf(view, columns).title)
+    if (view.type === "chart") parts.push(...this.chart(view))
     else if (view.type === "pivot") parts.push(pivotOf(view, columns).title)
     else if (view.type === "table") {
       const by = groupings(view, columns).map(

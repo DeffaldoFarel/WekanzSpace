@@ -1,4 +1,10 @@
-import { chartCalculations, chartColumns } from "../src/lib/chart"
+import {
+  CHART_DEFAULTS,
+  axisColumns,
+  chartCalculations,
+  chartColumns,
+  hasSeries,
+} from "../src/lib/chart"
 import { groupColumns, nestColumns } from "../src/lib/groups"
 import { pivotSettings } from "../src/lib/pivot"
 import { calculationsFor } from "../src/lib/summary"
@@ -55,9 +61,10 @@ const ONLY_FOR: Partial<Record<keyof ViewInput, ViewType[]>> = {
   columns: ["table", "board", "list", "gallery", "form"],
   by: ["table", "board", "calendar", "timeline", "chart", "pivot"],
   per: ["table", "chart", "pivot"],
-  then_by: ["table", "pivot"],
-  then_per: ["table", "pivot"],
+  then_by: ["table", "pivot", "chart"],
+  then_per: ["table", "pivot", "chart"],
   chart: ["chart"],
+  chart_options: ["chart"],
   value: ["chart", "pivot"],
   calculation: ["chart", "pivot"],
   totals: ["table"],
@@ -76,12 +83,6 @@ const ONLY_FOR: Partial<Record<keyof ViewInput, ViewType[]>> = {
   open_button: ["table"],
   description: ["form"],
   required: ["form"],
-}
-
-const CHART: ChartSettings = {
-  kind: "bar",
-  interval: "month",
-  calculation: "count",
 }
 
 /** Tambahkan tampilan, atau ubah tampilan `id`. Mengembalikan ID-nya. */
@@ -405,6 +406,9 @@ class Settings {
     if (per && !isDate(main)) {
       throw new ToolError("“per” goes with a date column in “by”.")
     }
+    if (view.type === "table" && (per === "weekday" || thenPer === "weekday")) {
+      throw new ToolError("“weekday” only works in a chart or pivot.")
+    }
     if (view.type === "table") {
       if (per) patch.interval = per
       if (order !== undefined) {
@@ -457,8 +461,31 @@ class Settings {
           : undefined
       }
     }
-    if (view.type === "chart" && per) {
-      patch.chart = { ...CHART, ...view.chart, interval: per }
+    if (view.type === "chart") {
+      const chart = { ...CHART_DEFAULTS, ...view.chart }
+      const kind = given.chart ?? chart.kind
+      if (per) chart.interval = per
+      if (thenBy !== undefined) {
+        if (thenBy.trim() && !hasSeries(kind) && kind !== "scatter") {
+          throw new ToolError(`A ${kind} chart can’t be split with “then_by”.`)
+        }
+        chart.split = thenBy.trim()
+          ? this.among(thenBy, fitting, "grouped by").id
+          : undefined
+      }
+      if (thenPer) {
+        if (!isDate(chart.split)) {
+          throw new ToolError("“then_per” goes with a date in “then_by”.")
+        }
+        chart.splitInterval = thenPer
+      }
+      // Yang disembunyikan adalah kelompok dari kolom yang lama.
+      if (per || (by !== undefined && patch.column !== view.column)) {
+        chart.hidden = undefined
+      }
+      if (per || thenBy !== undefined || thenPer || by !== undefined) {
+        patch.chart = chart
+      }
     }
     if (view.type === "pivot" && (per || thenBy !== undefined || thenPer)) {
       const settings = pivotSettings(view)
@@ -489,7 +516,12 @@ class Settings {
         `The groups of [${column.name}] can only be ordered asc or desc.`
       )
     }
-    return order.map((name) => {
+    return this.groupKeys(order, column)
+  }
+
+  private groupKeys(names: string[], column: Column): string[] {
+    const type = valueType(column)
+    return names.map((name) => {
       const wanted = name.trim()
       if (!wanted) return ""
       if (!isChoice(type)) return `=${wanted}`
@@ -508,13 +540,15 @@ class Settings {
 
   private measure(): Partial<View> {
     const { view, given } = this
-    const { chart: kind, value, calculation } = given
-    if (!kind && value === undefined && calculation === undefined) return {}
+    const { chart: kind, value, calculation, chart_options: options } = given
+    if (!kind && !options && value === undefined && calculation === undefined) {
+      return {}
+    }
     const isChart = view.type === "chart"
     // Yang sudah diatur bersama kelompoknya ikut dibawa.
     const grouped = this.grouping()
     const settings = isChart
-      ? { ...CHART, ...view.chart, ...grouped.chart }
+      ? { ...CHART_DEFAULTS, ...view.chart, ...grouped.chart }
       : { ...pivotSettings(view), ...grouped.pivot }
     const type = isChart ? (kind ?? (settings as ChartSettings).kind) : "bar"
     const measured =
@@ -545,8 +579,117 @@ class Settings {
       calculation: chosen,
     }
     return isChart
-      ? { chart: { ...(result as ChartSettings), kind: type } }
+      ? {
+          chart: {
+            ...(result as ChartSettings),
+            kind: type,
+            ...(options &&
+              this.chartOptions(options, type, grouped.column ?? view.column, {
+                ...(result as ChartSettings),
+              })),
+          },
+        }
       : { pivot: { ...pivotSettings(view), ...result } }
+  }
+
+  private chartOptions(
+    given: NonNullable<ViewInput["chart_options"]>,
+    kind: ChartSettings["kind"],
+    by: string | undefined,
+    { split, second, measure }: ChartSettings
+  ): Partial<ChartSettings> {
+    const columns = dataColumns(this.columns)
+    const patch: Partial<ChartSettings> = {}
+    const { second_value: value, second_calculation: calculation } = given
+    if (value !== undefined || calculation !== undefined) {
+      if (value?.trim() && !hasSeries(kind)) {
+        throw new ToolError(`A ${kind} chart has no “second_value”.`)
+      }
+      if (value?.trim() && split) {
+        throw new ToolError(
+          "“second_value” doesn’t go together with “then_by”. Empty one of them."
+        )
+      }
+      const isCount = value?.trim().toLowerCase() === "rows"
+      const column =
+        value === undefined
+          ? this.columns.find((c) => c.id === second?.measure)
+          : value.trim() && !isCount
+            ? this.among(value, columns, "calculated")
+            : undefined
+      const choices = column ? chartCalculations(kind, column) : []
+      const wanted = calculation ?? choices[0]?.[0]
+      if (column && !wanted) {
+        throw new ToolError(`[${column.name}] can’t be calculated here.`)
+      }
+      if (column) {
+        patch.second = {
+          measure: column.id,
+          calculation: findCalculation(choices, wanted!, column),
+        }
+      } else if (calculation !== undefined) {
+        throw new ToolError(
+          "“second_calculation” needs a column in “second_value”."
+        )
+      } else patch.second = isCount ? { calculation: "count" } : undefined
+    }
+    if (given.x !== undefined) {
+      if (kind !== "scatter") {
+        throw new ToolError("“x” is only for a scatter chart.")
+      }
+      patch.x = this.among(
+        given.x,
+        axisColumns(columns, true).filter((c) => c.id !== measure),
+        "the horizontal axis: it needs a number or date column"
+      ).id
+    }
+    if (given.order) {
+      patch.order = given.order === "usual" ? undefined : given.order
+    }
+    if (given.hide) {
+      const column = this.columns.find((c) => c.id === by)
+      if (!column) throw new ToolError("“hide” needs a column in “by”.")
+      if (valueType(column) === "date" || column.type === "relation") {
+        throw new ToolError(
+          `Groups of [${column.name}] can’t be hidden by name. Use “where”.`
+        )
+      }
+      patch.hidden = given.hide.length
+        ? this.groupKeys(given.hide, column)
+        : undefined
+    }
+    if (given.target !== undefined) patch.target = given.target ?? undefined
+    if (given.running !== undefined) patch.running = given.running || undefined
+    if (given.compare !== undefined) {
+      if (given.compare && kind !== "number") {
+        throw new ToolError("“compare” is only for a number chart.")
+      }
+      patch.compare = given.compare
+        ? {
+            column: this.among(
+              given.compare.date,
+              columns.filter((c) => valueType(c) === "date"),
+              "compared by: it needs a date column"
+            ).id,
+            interval: given.compare.per,
+            whole: given.compare.whole || undefined,
+          }
+        : undefined
+    }
+    if (given.stacked !== undefined) patch.beside = !given.stacked || undefined
+    if (given.color) {
+      patch.color = given.color === "per_group" ? "group" : given.color
+    }
+    if (given.direction) {
+      patch.direction = given.direction === "vertical" ? "up" : "across"
+    }
+    if (given.size) {
+      patch.size = given.size === "medium" ? undefined : given.size
+    }
+    if (given.show_values !== undefined) {
+      patch.labels = given.show_values || undefined
+    }
+    return patch
   }
 
   private totals(given: NonNullable<ViewInput["totals"]>) {

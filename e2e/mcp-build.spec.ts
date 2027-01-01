@@ -768,3 +768,95 @@ test("tombol dan aturan yang ditulis agen berjalan seperti di aplikasi", async (
   expect(left).toMatch(/b,Swim,1/)
   expect(left).not.toContain("c,Run")
 })
+
+test("grafik lengkap dari agen, dan hasilnya terbaca kembali", async ({
+  page,
+}) => {
+  const email = await register(page)
+  const { ask, refused } = await agent(await makeKey(email, "write"))
+  const table = idIn(
+    await ask("create_table", {
+      title: "Spending",
+      columns: [
+        { name: "Date", type: "date" },
+        { name: "Kind", type: "select", options: ["Food", "Home"] },
+        { name: "Out", type: "number" },
+        { name: "In", type: "number" },
+      ],
+    })
+  )
+  await ask("add_rows", {
+    table,
+    rows: [
+      { Name: "a", Date: "2026-10-02", Kind: "Food", Out: 30, In: 100 },
+      { Name: "b", Date: "2026-10-05", Kind: "Home", Out: 50, In: 10 },
+      { Name: "c", Date: "2026-11-09", Kind: "Food", Out: 20, In: 40 },
+    ],
+  })
+  const chart = { table, view: "Money" }
+  const made = await ask("set_view", {
+    table,
+    name: "Money",
+    type: "chart",
+    chart: "bar",
+    by: "Date",
+    per: "month",
+    then_by: "Kind",
+    value: "Out",
+    calculation: "sum",
+    chart_options: { target: 60, running: true },
+  })
+  expect(made).toContain("bar chart, Running sum Out by month and Kind")
+  expect(made).toContain("target 60")
+  const rows = await ask("query_rows", chart)
+  expect(rows).toContain("October 2026,30,50,80")
+  expect(rows).toContain("November 2026,50,50,100")
+  expect(rows).toContain("Target: 60")
+
+  await ask("set_view", {
+    ...chart,
+    then_by: "",
+    chart_options: { second_value: "In", running: false, target: null },
+  })
+  const two = await ask("query_rows", chart)
+  expect(two).toContain("Sum Out and Sum In by month")
+  expect(two).toContain("October 2026,80,110")
+  expect(two).not.toContain("Target")
+
+  await ask("set_view", {
+    ...chart,
+    by: "Kind",
+    chart_options: { second_value: "", hide: ["Home"], color: "per_group" },
+  })
+  expect(await ask("query_rows", chart)).toContain("1 group hidden.")
+  await ask("set_view", {
+    ...chart,
+    chart: "scatter",
+    chart_options: { x: "In" },
+  })
+  expect(await ask("query_rows", chart)).toContain("Out by In")
+  await ask("set_view", {
+    ...chart,
+    chart: "number",
+    chart_options: { compare: { date: "Date", per: "year", whole: true } },
+  })
+  expect(await ask("query_rows", chart)).toContain("compared with")
+
+  for (const [input, message] of [
+    [{ chart: "pie", then_by: "Kind" }, "can’t be split"],
+    [{ chart: "bar", chart_options: { x: "In" } }, "only for a scatter"],
+    [
+      {
+        chart: "bar",
+        chart_options: { compare: { date: "Date", per: "day" } },
+      },
+      "only for a number chart",
+    ],
+    [{ chart: "bar", chart_options: { hide: ["Nope"] } }, "has no option"],
+  ] as const) {
+    expect(
+      await refused("set_view", { ...chart, ...input }),
+      JSON.stringify(input)
+    ).toContain(message)
+  }
+})

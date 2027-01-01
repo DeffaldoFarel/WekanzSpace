@@ -426,7 +426,7 @@ export const repeat = z.object({
 })
 export type RepeatInput = z.infer<typeof repeat>
 
-const per = z.enum(["day", "week", "month", "year"])
+const per = z.enum(["day", "week", "month", "quarter", "year", "weekday"])
 const position = z.enum(["inline", "top", "left"])
 const groupOrder = z.union([z.enum(["asc", "desc"]), z.array(z.string())])
 export const viewSettings = {
@@ -455,12 +455,16 @@ export const viewSettings = {
     .describe(
       "Column that groups the rows of a table, board, chart, or pivot (down), or the date column of a calendar or timeline. Empty to stop grouping a table"
     ),
-  per: per.optional().describe("Width of the groups when by is a date"),
+  per: per
+    .optional()
+    .describe(
+      "Width of the groups when by is a date. weekday adds up all Mondays, all Tuesdays, and so on; only in a chart or pivot"
+    ),
   then_by: z
     .string()
     .optional()
     .describe(
-      "Second grouping: inside the groups of a table, or across in a pivot. Empty for none"
+      "Second grouping: inside the groups of a table, across in a pivot, or the colors of a bar, line, area or scatter chart. Empty for none"
     ),
   then_per: per.optional(),
   position: position
@@ -477,7 +481,68 @@ export const viewSettings = {
       "table: order of the groups of by. asc or desc, or the group names in the order you want, with “” for the rows without a value; groups left out come last"
     ),
   then_group_order: groupOrder.optional().describe("The same for then_by"),
-  chart: z.enum(["bar", "line", "pie", "number"]).optional(),
+  chart: z
+    .enum(["bar", "line", "area", "pie", "scatter", "number"])
+    .optional()
+    .describe(
+      "scatter draws a dot per row: value is up, chart_options.x across"
+    ),
+  chart_options: z
+    .object({
+      second_value: z
+        .string()
+        .optional()
+        .describe(
+          "bar, line, area without then_by: another column to draw beside value, such as expenses beside income; “rows” counts the rows, empty for none"
+        ),
+      second_calculation: z.string().optional(),
+      x: z.string().optional().describe("scatter: number or date column"),
+      order: z
+        .enum(["usual", "largest", "smallest", "name"])
+        .optional()
+        .describe("Order of the groups"),
+      hide: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "Names of groups to leave out, with “” for the rows without a value; replaces the current list"
+        ),
+      target: z
+        .number()
+        .nullable()
+        .optional()
+        .describe(
+          "Draws a line at this number, such as a budget; null for none"
+        ),
+      running: z
+        .boolean()
+        .optional()
+        .describe("Running total over the dates, such as for savings"),
+      compare: z
+        .object({
+          date: z.string().describe("Date column"),
+          per: z.enum(["day", "week", "month", "quarter", "year"]),
+          whole: z
+            .boolean()
+            .optional()
+            .describe("Count whole periods, not both up to the same day"),
+        })
+        .nullable()
+        .optional()
+        .describe(
+          "number: show only this day, week, … and the change from the one before; null for none"
+        ),
+      stacked: z
+        .boolean()
+        .optional()
+        .describe("bar, area with then_by: true (default) or side by side"),
+      color: z.union([color, z.literal("per_group")]).optional(),
+      direction: z.enum(["horizontal", "vertical"]).optional().describe("bar"),
+      size: z.enum(["small", "medium", "large"]).optional(),
+      show_values: z.boolean().optional(),
+    })
+    .optional()
+    .describe("chart: only what is given changes"),
   value: z
     .string()
     .optional()

@@ -18,7 +18,7 @@ import {
   isStored,
   selectedOptions,
   valueType,
-  type ChartSettings,
+  type Interval,
   type Column,
   type Change,
   type FormulaTest,
@@ -35,14 +35,26 @@ import {
 // Baris yang dikelompokkan menurut isi sebuah kolom: di tabel, grafik, dan
 // tabel pivot.
 
-export type Interval = ChartSettings["interval"]
+export type { Interval }
 
 export const INTERVALS: Record<Interval, string> = {
   day: "day",
   week: "week",
   month: "month",
+  quarter: "quarter",
   year: "year",
+  weekday: "day of the week",
 }
+/** Yang berurutan di kalender, jadi tiap kelompoknya punya tanggal mulai. */
+export const PERIODS = (
+  Object.entries(INTERVALS) as [Exclude<Interval, "weekday">, string][]
+).filter(([id]) => (id as Interval) !== "weekday")
+
+/** Minggu pertama yang dipakai sebagai kunci hari: 4 Januari 1970 itu Minggu. */
+const FIRST_SUNDAY = "1970-01-04"
+export const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
+  shiftDay(FIRST_SUNDAY, i)
+)
 
 const utc = { timeZone: "UTC" } as const
 const shortDay = new Intl.DateTimeFormat("en-US", {
@@ -60,19 +72,32 @@ const longMonth = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   ...utc,
 })
+const longWeekday = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  ...utc,
+})
+const shortWeekday = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  ...utc,
+})
 export const dateOf = (day: string) => new Date(`${day}T00:00:00Z`)
 
 /** Hari pertama kelompok waktu yang memuat `day`. */
 export function bucketOf(day: string, interval: Interval): string {
   if (interval === "week") return shiftDay(day, -weekdayOf(day))
+  if (interval === "weekday") return WEEKDAYS[weekdayOf(day)]
   if (interval === "month") return `${day.slice(0, 7)}-01`
+  if (interval === "quarter") {
+    const first = Math.floor((Number(day.slice(5, 7)) - 1) / 3) * 3 + 1
+    return `${day.slice(0, 4)}-${String(first).padStart(2, "0")}-01`
+  }
   return interval === "year" ? `${day.slice(0, 4)}-01-01` : day
 }
 
 export function previousBucket(bucket: string, interval: Interval): string {
-  if (interval === "day") return shiftDay(bucket, -1)
+  if (interval === "day" || interval === "weekday") return shiftDay(bucket, -1)
   if (interval === "week") return shiftDay(bucket, -7)
-  const months = interval === "month" ? -1 : -12
+  const months = { month: -1, quarter: -3, year: -12 }[interval]
   return `${shiftMonth(bucket.slice(0, 7), months)}-01`
 }
 
@@ -88,6 +113,15 @@ export function bucketLabels(bucket: string, interval: Interval) {
       }
     case "month":
       return { label: longMonth.format(date), short: shortMonth.format(date) }
+    case "quarter": {
+      const label = `Q${Math.ceil(Number(bucket.slice(5, 7)) / 3)} ${bucket.slice(0, 4)}`
+      return { label, short: label }
+    }
+    case "weekday":
+      return {
+        label: longWeekday.format(date),
+        short: shortWeekday.format(date),
+      }
     case "year":
       return { label: bucket.slice(0, 4), short: bucket.slice(0, 4) }
   }

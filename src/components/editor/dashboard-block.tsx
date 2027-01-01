@@ -216,7 +216,9 @@ function CardBody({
 const NEW_CHARTS: Record<ChartSettings["kind"], string> = {
   bar: "Bar chart",
   line: "Line chart",
+  area: "Area chart",
   pie: "Pie chart",
+  scatter: "Scatter chart",
   number: "Number",
 }
 const NEW = "baru:"

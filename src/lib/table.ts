@@ -381,19 +381,57 @@ export type FormSettings = {
   required?: string[]
 }
 
+/** Lebar kelompok tanggal. "weekday" menggabungkan semua Senin, dan seterusnya. */
+export type Interval = "day" | "week" | "month" | "quarter" | "year" | "weekday"
 export type ChartSettings = {
-  kind: "bar" | "line" | "pie" | "number"
+  kind: "bar" | "line" | "area" | "pie" | "scatter" | "number"
   /** Untuk kelompok tanggal. */
-  interval: "day" | "week" | "month" | "year"
+  interval: Interval
   /** Kolom yang dihitung; kosong berarti jumlah barisnya. */
   measure?: string
   calculation: Calculation
+  /** Ukuran kedua, digambar di sebelah yang pertama. */
+  second?: { measure?: string; calculation: Calculation }
+  /** Kolom yang membagi tiap kelompok lagi, dan mewarnai diagram sebar. */
+  split?: string
+  splitInterval?: Interval
+  /** Pembagiannya berdampingan, bukan bertumpuk. */
+  beside?: boolean
+  /** Tiap titik ditambahkan ke jumlah sebelumnya. */
+  running?: boolean
+  /** Kosong berarti urutan yang wajar untuk kolomnya. */
+  order?: "largest" | "smallest" | "name"
+  /** Kelompok yang tidak digambar; kuncinya dari bucketsOf. */
+  hidden?: string[]
+  target?: number
+  /** "group" memakai warna tiap kelompoknya. */
+  color?: OptionColor | "group"
+  /** Arah batang; kosong berarti menurut isinya. */
+  direction?: "across" | "up"
+  /** Kosong berarti sedang. */
+  size?: "small" | "large"
+  /** Tulis angkanya di gambar yang punya sumbu. */
+  labels?: boolean
+  /**
+   * Diagram angka: hanya periode ini, dibanding periode sebelumnya. Keduanya
+   * dihitung sampai hari yang sama, kecuali `whole`.
+   */
+  compare?: {
+    column: string
+    interval: Exclude<Interval, "weekday">
+    whole?: boolean
+  }
+  /** Diagram sebar: kolom untuk sumbu datarnya. */
+  x?: string
 }
 /** Tabel pivot; kolom untuk barisnya adalah kolom tampilannya. */
-export type PivotSettings = Omit<ChartSettings, "kind"> & {
+export type PivotSettings = Pick<
+  ChartSettings,
+  "interval" | "measure" | "calculation"
+> & {
   /** Kolom yang nilainya berjajar ke kanan; "" berarti hanya totalnya. */
   across?: string
-  acrossInterval: ChartSettings["interval"]
+  acrossInterval: Interval
 }
 /** Halaman baris dibuka di panel samping, di tengah layar, atau sepenuhnya. */
 export type OpenIn = "side" | "center" | "full"
@@ -433,7 +471,7 @@ export type View = {
   /** Relasi ke tabel ini sendiri yang menunjuk induk tiap baris. */
   nest?: string
   /** Lebar kelompok tanggal di tabel. */
-  interval?: ChartSettings["interval"]
+  interval?: Interval
   /** Letak kelompoknya di tabel. */
   side?: GroupSide
   /** Kosong berarti mengikuti urutan tabelnya. */
@@ -446,7 +484,7 @@ export type View = {
   /** Kelompok tingkat kedua di tabel. */
   subgroup?: {
     column: string
-    interval?: ChartSettings["interval"]
+    interval?: Interval
     side?: GroupSide
     order?: GroupOrder
   }
@@ -1874,8 +1912,23 @@ function moveView(view: View, id: string, next: string): View {
     when: rule.when.column === id ? { ...rule.when, column: next } : rule.when,
     column: rule.column === id ? next : rule.column,
   }))
-  if (view.chart?.measure === id) {
-    moved.chart = { ...view.chart, measure: next }
+  if (view.chart) {
+    const { chart } = view
+    const swap = (column?: string) => (column === id ? next : column)
+    moved.chart = {
+      ...chart,
+      measure: swap(chart.measure),
+      split: swap(chart.split),
+      x: swap(chart.x),
+      second: chart.second && {
+        ...chart.second,
+        measure: swap(chart.second.measure),
+      },
+      compare: chart.compare && {
+        ...chart.compare,
+        column: swap(chart.compare.column)!,
+      },
+    }
   }
   if (view.pivot) {
     const { measure, across } = view.pivot
